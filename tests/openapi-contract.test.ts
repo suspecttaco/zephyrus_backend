@@ -1,0 +1,631 @@
+import assert from "node:assert/strict";
+import { after, before, test } from "node:test";
+import { DomainEventType } from "../src/domain/domain-event-types.js";
+import { GroupRole, SettlementStatus, UserRole } from "../src/domain/enums.js";
+import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
+import { seedAccount, seedInstallmentPurchase } from "./helpers.js";
+import { AccountType, MovementCategory, MovementType } from "../src/domain/enums.js";
+import { OPENAPI_OPERATIONS, buildOpenApiDocument } from "../src/presentation/openapi/openapi.js";
+import { openParityApi, runEntitiesScenario } from "./contracts/entities-http-parity.js";
+import { seedFixtures } from "./contracts/fixtures.js";
+import { runReportsScenario } from "./contracts/reports-http-parity.js";
+import { metricsFlow } from "./support/metrics-flow.js";
+import { withAuthedApp } from "./support/authed-app.js";
+import { withEntities } from "./support/entities-support.js";
+import { INVESTMENTS, withInvestmentWorld } from "./support/investment-http.js";
+import { LOANS, withLoanWorld } from "./support/loan-http.js";
+import { seedCard, seedDebit } from "./support/card-payment-support.js";
+import { INSTALLMENT_PURCHASES, withInstallmentWorld } from "./support/installment-http.js";
+import { CONTACTS, withContactWorld } from "./support/contact-http.js";
+import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
+import { withMyShareWorld } from "./support/my-share-http.js";
+import { withDebtWorld } from "./support/personal-debt-http.js";
+import { SHOPPING_LISTS, withShoppingListWorld } from "./support/shopping-list-http.js";
+import { withNotifications } from "./support/notifications-support.js";
+import { startRbacApp } from "./support/rbac-support.js";
+import { allEntries, makeAuditEntry } from "./support/audit-log.js";
+import { makeEvent } from "./support/domain-events.js";
+import { ContractError, createContractValidator } from "./support/openapi-contract.js";
+import { withProjection } from "./support/projection.js";
+import { reportsHttpWorld } from "./support/reports-http.js";
+import { addMovement } from "./support/report-facts.js";
+import { recordResponses } from "./support/response-recorder.js";
+import type { ResponseRecorder } from "./support/response-recorder.js";
+import { PREFIXES, settlementWorld } from "./support/settlement-http.js";
+import { summaryWorld } from "./support/summary-world.js";
+
+const doc = buildOpenApiDocument();
+const validator = createContractValidator(doc);
+let recorder: ResponseRecorder;
+
+const NO_JSON_SUCCESS = new Map<string, string>([
+    ["GET /reportes/exportar/excel", "descarga binaria xlsx; se valida Content-Type"],
+    ["GET /reportes/exportar/pdf", "descarga binaria pdf; se valida Content-Type"],
+    ["GET /reports/export-csv", "descarga csv; se valida el tipo base ignorando charset"],
+    ["GET /reportes/exportar/csv", "descarga csv; se valida el tipo base ignorando charset"],
+]);
+
+async function memoryBackend() {
+    const repos = createMemoryRepositories({ seedCatalog: false });
+    await seedFixtures(repos);
+    return { repos, dispose: () => Promise.resolve() };
+}
+
+async function identityFlow(): Promise<void> {
+    const app = await startRbacApp();
+    try {
+        const admin = await app.addUser(UserRole.HOUSEHOLD_ADMIN, "admin@example.com");
+        const adminToken = await app.tokenOf(admin);
+        await app.send("GET", "/api/v1/health");
+        await app.send("GET", "/api/v1/items");
+        await app.send("GET", "/api/v1/items?page=0");
+        const registered = await app.send("POST", "/api/v1/auth/register", {
+            body: { email: "nuevo@example.com", password: "ejemplo-1234", name: "Nuevo" },
+        });
+        const session = (await registered.json()) as { accessToken: string; user: { id: string } };
+        await app.send("POST", "/api/v1/auth/register", { body: {} });
+        await app.send("POST", "/api/v1/auth/register", {
+            body: { email: "nuevo@example.com", password: "ejemplo-1234", name: "Nuevo" },
+        });
+        await app.send("POST", "/api/v1/auth/login", {
+            body: { email: "nuevo@example.com", password: "ejemplo-1234" },
+        });
+        await app.send("POST", "/api/v1/auth/login", { body: { email: "x@example.com", password: "ejemplo-1234" } });
+        await app.send("GET", "/api/v1/auth/me", { token: session.accessToken });
+        await app.send("GET", "/api/v1/auth/me");
+        const closing = (await (
+            await app.send("POST", "/api/v1/auth/login", {
+                body: { email: "nuevo@example.com", password: "ejemplo-1234" },
+            })
+        ).json()) as { accessToken: string };
+        await app.send("POST", "/api/v1/auth/logout", { token: closing.accessToken });
+        await app.send("POST", "/api/v1/auth/logout", { token: closing.accessToken });
+        await app.send("GET", "/api/v1/auth/me", { token: closing.accessToken });
+        await app.send("POST", "/api/v1/auth/logout", { token: session.accessToken, body: { jti: "x" } });
+        await app.send("POST", "/api/v1/auth/logout");
+        await app.send("GET", "/api/v1/usuarios", { token: adminToken });
+        await app.send("GET", "/api/v1/usuarios?page=0", { token: adminToken });
+        await app.send("GET", "/api/v1/usuarios", { token: session.accessToken });
+        await app.send("GET", `/api/v1/usuarios/${session.user.id}`, { token: adminToken });
+        await app.send("GET", `/api/v1/usuarios/${crypto.randomUUID()}`, { token: adminToken });
+        await app.send("POST", "/api/v1/usuarios", {
+            token: adminToken,
+            body: { email: "creado@example.com", password: "ejemplo-1234", name: "Creado" },
+        });
+        await app.send("PATCH", `/api/v1/usuarios/${session.user.id}`, { token: adminToken, body: { name: "Otro" } });
+        await app.send("PATCH", `/api/v1/usuarios/${session.user.id}/rol`, {
+            token: adminToken,
+            body: { role: UserRole.READER },
+        });
+        await app.send("PATCH", `/api/v1/usuarios/${session.user.id}/rol`, { token: adminToken, body: { role: "x" } });
+        await app.send("PUT", "/api/v1/health");
+        await app.send("PUT", "/api/v1/auth/login");
+        await app.send("POST", "/api/v1/health");
+        await app.send("PUT", "/api/v1/items");
+        await app.send("POST", "/api/v1/usuarios", { token: adminToken, rawBody: "{no-json" });
+    } finally {
+        await app.close();
+    }
+}
+
+async function settlementFlow(): Promise<void> {
+    await withNotifications(async (app) => {
+        const house = await settlementWorld(app);
+        for (const prefix of PREFIXES) {
+            const id = await house.create(40, prefix);
+            await app.settle();
+            await house.get(id, prefix);
+            await house.history(id, house.ana, prefix);
+            await house.patch(house.carla, id, SettlementStatus.NOTIFIED, undefined, prefix);
+            await house.patch(house.beto, id, SettlementStatus.PAID_UNDER_REVIEW, undefined, prefix);
+            await house.patch(house.carla, id, SettlementStatus.VERIFIED_SETTLED, undefined, prefix);
+            await app.settle();
+            const other = await house.create(10, prefix);
+            await house.patch(house.carla, other, SettlementStatus.NOTIFIED, undefined, prefix);
+            await house.patch(house.beto, other, SettlementStatus.PAID_UNDER_REVIEW, undefined, prefix);
+            await house.patch(house.carla, other, SettlementStatus.CALCULATED_PENDING, undefined, prefix);
+            await house.patch(house.carla, other, SettlementStatus.CANCELLED, undefined, prefix);
+        }
+        await app.settle();
+        const listed = await app.call("GET", "/api/v1/notificaciones", house.beto);
+        await app.call("GET", "/api/v1/notificaciones?page=0", house.beto);
+        await app.call("GET", "/api/v1/notificaciones/unread-count", house.beto);
+        await app.call("GET", "/api/v1/notificaciones");
+        const first = (listed.body.data as { id: string }[])[0];
+        await app.call("GET", `/api/v1/notificaciones/${first.id}`, house.beto);
+        await app.call("GET", `/api/v1/notificaciones/${crypto.randomUUID()}`, house.beto);
+        await app.call("PATCH", `/api/v1/notificaciones/${first.id}/leida`, house.beto);
+        await app.call("PATCH", "/api/v1/notificaciones/leidas", house.carla);
+        await app.call("PATCH", "/api/v1/notificaciones/leidas", house.beto);
+    });
+}
+
+async function eventsAndAuditFlow(): Promise<void> {
+    await withEntities(async (app) => {
+        const who = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const reader = await app.actor(UserRole.READER);
+        await app.repos.eventRepository.append(makeEvent({ type: DomainEventType.EXPENSE_CREATED }));
+        await app.repos.auditLogRepository.append(makeAuditEntry());
+        assert.ok((await allEntries(app.repos.auditLogRepository)).length > 0);
+        for (const path of ["/api/v1/eventos", "/api/v1/audit-logs"]) {
+            await app.call("GET", path, who);
+            await app.call("GET", `${path}?page=0`, who);
+            await app.call("GET", path, reader);
+            await app.call("GET", path);
+        }
+    });
+}
+
+async function summaryFlow(): Promise<void> {
+    await withProjection(async (app, runner) => {
+        const world = await summaryWorld(app);
+        await world.spend(world.carla, 1000);
+        await runner.idle();
+        const path = `/api/v1/grupos/${world.group.id}/resumen`;
+        await app.call("GET", path, world.ana);
+        await app.call("GET", `${path}?x=1`, world.ana);
+        await app.call("GET", path, world.ajeno);
+        await app.call("GET", path);
+        const ledger = `/api/v1/grupos/${world.group.id}/libreta`;
+        await app.call("GET", ledger, world.ana);
+        await app.call("GET", `${ledger}?limit=0`, world.ana);
+        await app.call("GET", ledger, world.ajeno);
+        await app.call("GET", ledger);
+        await app.call("POST", ledger, world.ana, {});
+    });
+}
+
+async function exportsFlow(): Promise<void> {
+    await withEntities(async (app) => {
+        const world = await reportsHttpWorld(app);
+        await world.spend({ amountInCents: 3000, shares: [[world.beto, 1000]] });
+        await world.budget({ limitAmountInCents: 2000 });
+        for (const format of ["excel", "pdf", "csv", "export-csv"] as const) {
+            await world.download(format, world.ana);
+            await world.download(format, world.lector);
+            await world.download(format, world.ajeno);
+            await world.download(format);
+            await world.download(format, world.ana, "mes=2026-13");
+        }
+        const monthly = "/api/v1/reportes/mensual";
+        const debit = await world.account(world.ana, { name: "Nomina", balanceInCents: 5_000 });
+        const card = await world.account(world.ana, { name: "Visa", type: AccountType.CREDIT, balanceInCents: 700 });
+        await addMovement(app.repos, debit.id, { type: MovementType.INCOME, amountInCents: 900 });
+        await addMovement(app.repos, debit.id, { amountInCents: 300, category: MovementCategory.GROCERIES });
+        await addMovement(app.repos, card.id, { amountInCents: 700 });
+        await addMovement(app.repos, debit.id, { type: MovementType.TRANSFER, amountInCents: 200, to: card.id });
+        const thisMonth = "2026-11";
+        await app.call("GET", `${monthly}?mes=${thisMonth}`, world.ana);
+        await app.call("GET", `${monthly}?mes=${thisMonth}&grupo=${world.group.id}`, world.ana);
+        await app.call("GET", monthly, world.ajeno);
+        await app.call("GET", `${monthly}?grupo=${world.group.id}`, world.ajeno);
+        await app.call("GET", `${monthly}?grupo=${crypto.randomUUID()}`, world.adminGlobal);
+        await app.call("GET", `${monthly}?mes=2026-13`, world.ana);
+        await app.call("GET", monthly);
+        await app.call("POST", monthly, world.ana, {});
+    });
+}
+
+async function aliasesFlow(): Promise<void> {
+    await withEntities(async (app) => {
+        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const member = await app.actor();
+        const group = await app.seedGroup(admin.user, [[member.user, GroupRole.MEMBER]]);
+        for (const base of ["/api/v1/categoriagastos", "/api/v1/categories"]) {
+            const created = await app.call("POST", base, admin, { name: `Cat ${base}` });
+            const id = String(created.body.id);
+            await app.call("GET", `${base}/${id}`, member);
+            await app.call("PATCH", `${base}/${id}`, admin, { name: `Cat ${base} 2` });
+            await app.call("DELETE", `${base}/${id}`, admin);
+            await app.call("GET", `${base}/${id}`, member);
+        }
+        const household = await app.seedGroup(admin.user, [[member.user, GroupRole.MEMBER]]);
+        const categoryId = await app.firstCategoryId();
+        const split = [{ userId: admin.user.id, amountInCents: 900 }];
+        const expenseBody = { groupId: household.id, categoryId, description: "Alias", amountInCents: 900, split };
+        const aliased = await app.call("POST", "/api/v1/expenses", admin, expenseBody);
+        const expenseId = String(aliased.body.id);
+        await app.call("GET", `/api/v1/expenses?grupo=${household.id}`, member);
+        await app.call("GET", `/api/v1/expenses/${expenseId}`, member);
+        await app.call("PATCH", `/api/v1/expenses/${expenseId}`, admin, { description: "Alias editado" });
+        await app.call("POST", "/api/v1/expenses/split", admin, {
+            groupId: household.id,
+            categoryId,
+            description: "Reparto alias",
+            amountInCents: 900,
+            splitType: "equal",
+            participants: [{ userId: admin.user.id }, { userId: member.user.id }],
+        });
+        await app.call("DELETE", `/api/v1/expenses/${expenseId}`, admin);
+        await app.call("PATCH", `/api/v1/grupohogares/${group.id}/miembros/${member.user.id}`, admin, {
+            role: GroupRole.GROUP_ADMIN,
+        });
+        await app.call("DELETE", `/api/v1/grupohogares/${group.id}`, admin);
+    });
+}
+
+async function personalFinanceFlow(): Promise<void> {
+    await withAuthedApp(async (app) => {
+        const created = await app.api("/accounts", { method: "POST", body: { name: "Cartera", type: "CASH" } });
+        const account = (await created.json()) as { id: string };
+        const target = (await (
+            await app.api("/accounts", { method: "POST", body: { name: "Ahorro", type: "DEBIT" } })
+        ).json()) as { id: string };
+        await app.api("/accounts");
+        await app.api(`/accounts/${account.id}`);
+        await app.api(`/accounts/${account.id}`, { method: "PUT", body: { name: "Cartera chica" } });
+        const movement = (await (
+            await app.api(`/accounts/${account.id}/movements`, {
+                method: "POST",
+                body: { type: "INCOME", amountInCents: 5000, description: "Nomina", category: "OTHER" },
+            })
+        ).json()) as { id: string };
+        await app.api(`/accounts/${account.id}/movements`, {
+            method: "POST",
+            body: { type: "TRANSFER", amountInCents: 1000, description: "Ahorro", destinationAccountId: target.id },
+        });
+        await app.api(`/accounts/${account.id}/movements`);
+        await app.api(`/accounts/${account.id}/movements/${movement.id}`);
+        const spare = (await (
+            await app.api("/accounts", { method: "POST", body: { name: "Aparte", type: "CASH" } })
+        ).json()) as { id: string };
+        const extra = (await (
+            await app.api(`/accounts/${spare.id}/movements`, {
+                method: "POST",
+                body: { type: "INCOME", amountInCents: 700, description: "Regalo" },
+            })
+        ).json()) as { id: string };
+        await app.api(`/accounts/${spare.id}/movements/${extra.id}`, {
+            method: "PUT",
+            body: {
+                type: "INCOME",
+                amountInCents: 900,
+                accountId: spare.id,
+                description: "Regalo corregido",
+                date: "2026-11-05T10:00:00.000Z",
+            },
+        });
+        await app.api(`/accounts/${spare.id}/movements/${extra.id}`, { method: "DELETE" });
+        const card = await seedAccount(app.repos, {
+            userId: app.user.id,
+            name: "Tarjeta",
+            type: AccountType.CREDIT,
+            creditLimitInCents: 100_000,
+            cutOffDay: 10,
+        });
+        const purchase = await seedInstallmentPurchase(app.repos, {
+            accountId: card.id,
+            description: "Laptop",
+            totalAmountInCents: 12_000,
+            totalInstallments: 12,
+            monthlyPaymentInCents: 1_000,
+        });
+        await app.api(`/installment-purchases/${purchase.id}/cancel`, { method: "POST", body: {} });
+        const empty = (await (
+            await app.api("/accounts", { method: "POST", body: { name: "Vacia", type: "CASH" } })
+        ).json()) as { id: string };
+        await app.api(`/accounts/${empty.id}`, { method: "DELETE" });
+    });
+}
+
+async function loansFlow(): Promise<void> {
+    await withLoanWorld(async (world, app) => {
+        const id = String((await world.loan({ amountInCents: 1000 })).id);
+        await world.list(world.ana);
+        await app.call("GET", `${LOANS}?grupo=${world.group.id}&page=0`, world.ana);
+        await world.list(world.ajeno);
+        await world.get(world.beto, id);
+        await world.get(world.ajeno, id);
+        await world.pay(world.carla, id, 300);
+        await world.pay(world.carla, id, 5000);
+        await world.pay(world.carla, id, 0);
+        await world.payments(world.beto, id);
+        await app.call("GET", `${LOANS}/${id}/abonos?page=0`, world.beto);
+        await world.create(world.beto, { borrowerId: world.beto.user.id });
+        await world.create(world.beto, {});
+        await world.liquidate(world.beto, id);
+        await world.liquidate(world.beto, id);
+        await world.liquidate(world.carla, id);
+        await world.liquidate(world.admin, crypto.randomUUID());
+        await app.call("GET", `${LOANS}/${crypto.randomUUID()}/abonos`, world.admin);
+        await app.call("GET", `${LOANS}/${id}`);
+    });
+}
+
+async function installmentPurchasesFlow(): Promise<void> {
+    await withInstallmentWorld(async (world, app) => {
+        const card = await world.card();
+        const id = String((await world.purchase(card.id)).id);
+        await world.list(world.ana, card.id);
+        await app.call("GET", `${INSTALLMENT_PURCHASES}?cuenta=${card.id}&page=0`, world.ana);
+        await world.list(world.beto, card.id);
+        await world.get(world.ana, id);
+        await world.get(world.beto, id);
+        await world.create(world.ana, card.id, { totalInstallments: 0 });
+        await world.create(world.beto, card.id);
+        await world.create(world.lector, card.id);
+        await world.pay(world.ana, id, {});
+        await world.pay(world.ana, id, { count: 1 });
+        await world.pay(world.beto, id, {});
+        await world.pay(world.lector, id, {});
+        await world.advance(world.ana, id, { count: 2 });
+        await world.advance(world.ana, id, { count: 99 });
+        await world.advance(world.ana, id, { count: 0 });
+        await world.advance(world.beto, id, { count: 1 });
+        await world.cancel(world.ana, id, {});
+        await world.cancel(world.ana, id, {});
+        await world.cancel(world.beto, id, {});
+        await world.cancel(world.lector, id, {});
+        await app.call("GET", `${INSTALLMENT_PURCHASES}/${id}`);
+        const summary = `/api/v1/cuentas/${card.id}/resumen`;
+        await app.call("GET", summary, world.ana);
+        await app.call("GET", summary, world.beto);
+        await app.call("GET", `${summary}?x=1`, world.ana);
+        await app.call("GET", summary);
+        await app.call("POST", summary, world.ana, {});
+        const debt = await seedCard(app.repos, world.ana.user.id, { debtInCents: 50_000 });
+        const source = await seedDebit(app.repos, world.ana.user.id, 100_000);
+        const payments = `/api/v1/cuentas/${debt.id}/pagos`;
+        await app.call("POST", payments, world.ana, { sourceAccountId: source.id, amountInCents: 20_000 });
+        await app.call("POST", payments, world.ana, { sourceAccountId: source.id, amountInCents: 30_001 });
+        await app.call("POST", payments, world.beto, { sourceAccountId: source.id, amountInCents: 1 });
+        await app.call("POST", payments, world.ana, { sourceAccountId: source.id });
+        await app.call("POST", payments, world.lector, { sourceAccountId: source.id, amountInCents: 1 });
+        await app.call("POST", payments, undefined, { sourceAccountId: source.id, amountInCents: 1 });
+        await app.call("GET", payments, world.ana);
+        await app.call("GET", `${payments}?page=0`, world.ana);
+        await app.call("GET", payments, world.beto);
+        await app.call("GET", `/api/v1/cuentas/${source.id}/pagos`, world.ana);
+        await app.call("GET", payments);
+        await app.call("DELETE", payments, world.ana);
+        const cutoffs = "/api/v1/cuentas/cortes";
+        await app.call("GET", cutoffs, world.ana);
+        await app.call("GET", `${cutoffs}?dias=7`, world.ana);
+        await app.call("GET", `${cutoffs}?dias=-1`, world.ana);
+        await app.call("GET", cutoffs);
+        await app.call("POST", cutoffs, world.ana, {});
+    });
+}
+
+async function shoppingListsFlow(): Promise<void> {
+    await withShoppingListWorld(async (world, app) => {
+        const id = String((await world.shoppingList()).id);
+        const item = String((await world.item(id, { name: "Leche", quantity: 2, estimatedPriceInCents: 900 })).id);
+        await world.list(world.ana);
+        await app.call("GET", `${SHOPPING_LISTS}?grupo=${world.group.id}&page=0`, world.ana);
+        await world.list(world.ajeno);
+        await world.get(world.beto, id);
+        await world.get(world.ajeno, id);
+        await world.create(world.ana, {});
+        await world.create(world.lector);
+        await world.addItem(world.beto, id, { name: "Pan" });
+        await world.addItem(world.beto, id, { name: "" });
+        await world.addItem(world.lector, id, { name: "Pan" });
+        await world.items(world.beto, id);
+        await app.call("GET", `${SHOPPING_LISTS}/${id}/items?page=0`, world.beto);
+        await world.purchase(world.beto, id, item, { priceInCents: 1800 });
+        await world.purchase(world.beto, id, item, { priceInCents: 1800 });
+        await world.purchase(world.beto, id, item, { priceInCents: 0 });
+        await world.purchase(world.beto, id, crypto.randomUUID(), { priceInCents: 1 });
+        await world.purchase(world.lector, id, item, { priceInCents: 1 });
+        await app.call("GET", `${SHOPPING_LISTS}/${crypto.randomUUID()}/items`, world.admin);
+        await app.call("GET", `${SHOPPING_LISTS}/${id}`);
+    });
+}
+
+async function personalDebtsFlow(): Promise<void> {
+    await withDebtWorld(async (w) => {
+        const cash = await w.account(w.ana, AccountType.CASH, 1_000);
+        const contact = await w.contact(w.ana);
+        const debt = await w.ok(
+            w.create(w.ana, {
+                contactId: contact,
+                concept: "p",
+                amountInCents: 300,
+                source: { type: "CASH_LOAN", accountId: cash },
+            }),
+        );
+        const id = String(debt.id);
+        await w.create(w.ana, {});
+        await w.list(w.ana, "estado=ACTIVE&sortBy=amountInCents&order=asc");
+        await w.summary(w.ana);
+        await w.get(w.ana, id);
+        await w.get(w.beto, id);
+        await w.collect(w.ana, id, { amountInCents: 100 });
+        await w.collections(w.ana, id);
+        await w.collect(w.ana, id, { amountInCents: 9_999 });
+        await w.cancel(w.ana, id);
+        const other = await w.ok(
+            w.create(w.ana, {
+                contactId: contact,
+                concept: "q",
+                amountInCents: 50,
+                source: { type: "NEW_EXPENSE", accountId: cash, spentInCents: 50, description: "g" },
+            }),
+        );
+        await w.cancel(w.ana, String(other.id));
+    });
+}
+
+async function householdDebtsFlow(): Promise<void> {
+    await withHouseholdDebtWorld(async (w) => {
+        const debt = await w.debt();
+        const id = String(debt.id);
+        await w.create(w.beto, {});
+        await w.create(w.beto, w.newExpenseBody(), { "Idempotency-Key": "contrato-clave-1" });
+        await w.create(w.beto, w.newExpenseBody(), { "Idempotency-Key": "contrato-clave-1" });
+        await w.list(w.beto, "estado=ACTIVE&sortBy=amountInCents&order=asc");
+        await w.summary(w.beto);
+        await w.get(w.beto, id);
+        await w.get(w.dora, id);
+        await w.collect(w.beto, id, 100, { "Idempotency-Key": "contrato-cobro-1" });
+        await w.collect(w.beto, id, 100, { "Idempotency-Key": "contrato-cobro-1" });
+        await w.collect(w.beto, id, 99_999);
+        await w.collections(w.beto, id);
+        await w.dispute(w.carla, id);
+        await w.withdraw(w.carla, id);
+        await w.dispute(w.carla, id);
+        await w.resolve(w.beto, id, "KEEP");
+        await w.cancel(w.carla, id);
+        const other = await w.debt();
+        await w.cancel(w.beto, String(other.id));
+        const third = await w.debt();
+        await w.dispute(w.carla, String(third.id));
+        await w.resolve(w.beto, String(third.id), "CANCEL");
+    });
+}
+
+async function myShareFlow(): Promise<void> {
+    await withMyShareWorld(async (w, app) => {
+        await w.designScenario();
+        await w.summary(w.ana);
+        await w.summary(w.dora);
+        await w.detail(w.ana);
+        await w.detail(w.ana, `origin=SHOPPING_LIST&direction=i_owe&counterpartyId=${w.beto.user.id}&page=1&limit=5`);
+        await w.detail(w.ana, "origin=NOPE");
+        await app.call("GET", `${w.path()}?x=1`, w.ana);
+        await w.summary(undefined);
+        await w.detail(undefined);
+        await w.summary(w.ajeno);
+        await w.detail(w.admin);
+        await app.call("POST", w.path(), w.ana, {});
+        await app.call("DELETE", w.path("/detalle"), w.ana);
+        await app.call("DELETE", `/api/v1/grupohogares/${w.group.id}`, w.ana);
+        await w.summary(w.beto);
+        await w.detail(w.beto);
+    });
+}
+
+async function contactsFlow(): Promise<void> {
+    await withContactWorld(async (world, app) => {
+        const id = String((await world.contact(world.ana, { name: "Ana", email: "ana@example.com" })).id);
+        await world.contact(world.ana, { name: "Otra" });
+        await world.create(world.ana, { name: "Ana" });
+        await world.create(world.ana, {});
+        await world.list(world.ana, "buscar=ana&sortBy=createdAt&order=desc");
+        await world.list(world.ana, "page=0");
+        await world.get(world.ana, id);
+        await world.get(world.beto, id);
+        await world.patch(world.ana, id, { name: "Ana M" });
+        await world.patch(world.ana, id, {});
+        await world.archive(world.ana, id);
+        await world.archive(world.ana, id);
+        await world.patch(world.ana, id, { name: "Otra vez" });
+        await world.list(world.ana, "estado=ARCHIVED");
+        await world.restore(world.ana, id);
+        await world.restore(world.ana, id);
+        await world.remove(world.ana, id);
+        await world.remove(world.ana, id);
+        await app.call("GET", CONTACTS);
+        await app.call("GET", `${CONTACTS}/not-a-uuid`, world.ana);
+    });
+}
+
+async function investmentsFlow(): Promise<void> {
+    await withInvestmentWorld(async (world, app) => {
+        const id = String((await world.investment({ expectedReturn: 4.5 })).id);
+        const account = await world.account(world.beto, 1000);
+        await world.list(world.ana);
+        await app.call("GET", `${INVESTMENTS}?grupo=${world.group.id}&page=0`, world.ana);
+        await world.list(world.ajeno);
+        await world.get(world.beto, id);
+        await world.get(world.ajeno, id);
+        await world.create(world.ana, {});
+        await world.create(world.beto);
+        await world.contribute(world.beto, id, { accountId: account.id, amountInCents: 300 });
+        await world.contribute(world.beto, id, { accountId: account.id, amountInCents: 50_000 });
+        await world.contribute(world.beto, id, { accountId: crypto.randomUUID(), amountInCents: 1 });
+        await world.contribute(world.beto, id, { amountInCents: 0 });
+        await world.contributions(world.beto, id);
+        await app.call("GET", `${INVESTMENTS}/${id}/aportes?page=0`, world.beto);
+        await world.registerReturn(world.ana, id, { amountInCents: -40, description: "comision" });
+        await world.registerReturn(world.ana, id, { amountInCents: 0 });
+        await world.registerReturn(world.beto, id, { amountInCents: 1 });
+        await world.registerReturn(world.admin, crypto.randomUUID(), { amountInCents: 1 });
+        await world.returns(world.beto, id);
+        await app.call("GET", `${INVESTMENTS}/${id}/rendimientos?page=0`, world.beto);
+        await app.call("GET", `${INVESTMENTS}/${crypto.randomUUID()}/aportes`, world.admin);
+        await app.call("GET", `${INVESTMENTS}/${id}`);
+    });
+}
+
+before(async () => {
+    recorder = recordResponses();
+    for (const scenario of [runEntitiesScenario, runReportsScenario]) {
+        const api = await openParityApi(await memoryBackend());
+        try {
+            await scenario(api);
+        } finally {
+            await api.close();
+        }
+    }
+    await identityFlow();
+    await metricsFlow();
+    await settlementFlow();
+    await eventsAndAuditFlow();
+    await summaryFlow();
+    await exportsFlow();
+    await aliasesFlow();
+    await personalFinanceFlow();
+    await loansFlow();
+    await investmentsFlow();
+    await shoppingListsFlow();
+    await contactsFlow();
+    await personalDebtsFlow();
+    await householdDebtsFlow();
+    await myShareFlow();
+    await installmentPurchasesFlow();
+});
+after(() => {
+    recorder.stop();
+});
+
+function validateAll(): { failures: string[]; successes: Set<string>; statuses: Set<string> } {
+    const failures: string[] = [];
+    const successes = new Set<string>();
+    const statuses = new Set<string>();
+    for (const response of recorder.responses) {
+        try {
+            const result = validator.validate(response);
+            statuses.add(`${result.key} ${result.status}`);
+            if (result.status.startsWith("2")) successes.add(result.key);
+        } catch (error) {
+            failures.push(error instanceof ContractError ? error.message : String(error));
+        }
+    }
+    return { failures, successes, statuses };
+}
+
+void test("R5: every recorded response matches the documented status, headers and body schema", () => {
+    assert.ok(recorder.responses.length > 300, `solo ${String(recorder.responses.length)} respuestas registradas`);
+    assert.deepEqual(validateAll().failures, []);
+});
+
+void test("R6: every documented operation has a validated 2xx response", () => {
+    const { successes } = validateAll();
+    const missing = OPENAPI_OPERATIONS.map((op) => `${op.method.toUpperCase()} ${op.path}`).filter(
+        (key) => !successes.has(key),
+    );
+    assert.deepEqual(missing, [], `operaciones sin respuesta 2xx validada:\n${missing.join("\n")}`);
+});
+
+void test("R6: the non-JSON exception list matches the binary operations and names no unknown operation", () => {
+    const known = new Set(OPENAPI_OPERATIONS.map((op) => `${op.method.toUpperCase()} ${op.path}`));
+    for (const key of NO_JSON_SUCCESS.keys()) assert.ok(known.has(key), `${key} no existe`);
+    const binary = OPENAPI_OPERATIONS.filter((op) => op.success.binary ?? op.success.text).map(
+        (op) => `${op.method.toUpperCase()} ${op.path}`,
+    );
+    assert.deepEqual([...NO_JSON_SUCCESS.keys()].sort(), binary.sort());
+    const exported = recorder.responses.filter((response) => response.path.includes("/reportes/exportar/"));
+    assert.ok(exported.some((response) => response.status === 200 && response.body === null));
+});
+
+void test("R6: every error status the walk observed is declared and validated", () => {
+    const { statuses } = validateAll();
+    for (const code of ["400", "401", "403", "404", "405", "409"]) {
+        assert.ok(
+            [...statuses].some((entry) => entry.endsWith(` ${code}`)),
+            `no se observó ningún ${code}`,
+        );
+    }
+});

@@ -1,0 +1,14 @@
+{
+  "all": true,
+  "src": ["src"],
+  "include": ["src/**/*.ts"],
+  "exclude": ["**/*.d.ts", "src/**/*.js", "tests/**", "scripts/**", "dist/**", "node_modules/**"],
+  "reporter": ["text", "lcov", "json-summary", "html"],
+  "reports-dir": "coverage",
+  "clean": true,
+  "check-coverage": true,
+  "lines": 80,
+  "statements": 80,
+  "functions": 80,
+  "branches": 80
+}

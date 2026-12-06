@@ -1,0 +1,125 @@
+# Guía de entrega: instalar, levantar, operar y verificar
+
+Ruta de lectura para quien recibe el proyecto: qué instalar, cómo arrancarlo, qué hacer a diario y cómo comprobar que funciona. Reúne el orden, los comandos mínimos y el criterio de éxito de cada paso; el detalle vive en el [README](../_old_README.md), al que cada tabla enlaza. Todos los comandos se ejecutan desde `sgfpc/`.
+
+Orden recomendado: [Instalar](#instalar), [Levantar](#levantar), [Operar](#operar), [Verificar](#verificar). Lo que aún no existe está en [Pendiente de documentar](#pendiente-de-documentar).
+
+## Instalar
+
+| Requisito                   | Versión o nota                                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Node.js y npm               | Node 26, la versión del `Dockerfile` (`NODE_VERSION=26`) y de CI; `package.json` no fija `engines`    |
+| Docker con Compose v2       | Solo para PostgreSQL, Redis y el camino Docker                                                        |
+| `openssl`                   | Para generar secretos                                                                                 |
+| [k6](https://k6.io/)        | Opcional, solo para `npm run perf:k6`; no se instala con npm                                          |
+
+```bash
+npm ci
+cp .env.example .env
+```
+
+`.env.example` trae valores de desarrollo que bastan para el camino en memoria. Variables que importan al instalar (tabla completa en [Variables de entorno](../_old_README.md#variables-de-entorno)):
+
+- `JWT_SECRET`: obligatorio con `NODE_ENV=production`, de 32 bytes o más y sin el prefijo `dev-only-`. Genéralo con `openssl rand -base64 48` (ver [Tokens de acceso](../_old_README.md#tokens-de-acceso-jwt)).
+- `SEED_DEMO_PASSWORD`: contraseña de los usuarios demo; obligatoria para `npm run db:seed`.
+- `METRICS_TOKEN`: opcional, 16 caracteres o más; habilita `GET /api/v1/metricas/rendimiento`.
+
+Éxito: `npm ci` termina con 0 y existe `.env`.
+
+## Levantar
+
+Los tres caminos se comprueban igual: `GET /api/v1/health` responde `200` con `"status":"ok"` y el bloque `services` (ver [Salud de servicios](../_old_README.md#salud-de-servicios)).
+
+```bash
+curl http://localhost:3000/api/v1/health
+```
+
+| Camino                      | Pasos                                                                                                                                   | `services` esperado                                   |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| En memoria, sin servicios   | `npm run dev` (o `npm run build && npm start`)                                                                                          | `database` y `redis` `disabled`; `cache` y `queue` `degraded` |
+| Local con PostgreSQL y Redis | `npm run db:up && npm run redis:up`; en `.env` `PERSISTENCE_DRIVER=postgres`; `npm run db:migrate`; `npm run db:seed`; `npm run dev`; en otra terminal `npm run worker` | los cinco servicios `up`                              |
+| Docker                      | `JWT_SECRET` real en `.env`; `npm run docker:up`; `npm run docker:ps`                                                                   | los cinco servicios `up`                              |
+
+- **En memoria:** los datos se pierden al reiniciar. Detalle en [Ejecutar el servidor](../_old_README.md#ejecutar-el-servidor).
+- **Local:** la aplicación nunca migra por sí sola y sale con código 1 si hay migraciones pendientes; `db:migrate` va antes de arrancar. Detalle en [Base de datos (PostgreSQL)](../_old_README.md#base-de-datos-postgresql) y [Cola de trabajos (BullMQ)](../_old_README.md#cola-de-trabajos-bullmq).
+- **Docker:** `docker:up` lee `.env`, que debe llevar un `JWT_SECRET` real (`openssl rand -base64 48`). El contenedor aplica las migraciones al arrancar, nunca siembra y rechaza un `JWT_SECRET` de ejemplo. Detalle en [Docker](../_old_README.md#docker).
+- **Tiempo real:** el mismo proceso atiende `GET /api/v1/ws` (WebSocket con el JWT en el subprotocolo `bearer`); `WS_ENABLED=false` lo apaga. Detalle en [Tiempo real (WebSockets)](../_old_README.md#tiempo-real-websockets).
+- **Apagado:** `Ctrl+C` (SIGINT/SIGTERM) cierra los sockets, HTTP, worker, cola, Redis y persistencia en orden ([Despliegue horizontal y cierre](../_old_README.md#despliegue-horizontal-y-cierre)); `npm run docker:down`, `npm run db:down` bajan los contenedores sin borrar volúmenes.
+
+Éxito: el `curl` devuelve `200` y, en los caminos con servicios, ninguno de los servicios aparece `down` ni `degraded`.
+
+## Operar
+
+| Tarea                               | Comando                                                              | Detalle en el README                                                                            |
+| ----------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Respaldar la base                   | `npm run docker:backup`, `npm run docker:backup:list`                | [Respaldo y restauración de la base](../_old_README.md#respaldo-y-restauración-de-la-base)           |
+| Restaurar un respaldo               | `pg-backup.sh restore` dentro del servicio `backup`                  | [Respaldo y restauración de la base](../_old_README.md#respaldo-y-restauración-de-la-base)           |
+| Migrar, revisar o revertir esquema  | `npm run db:migrate`, `npm run db:status`, `npm run db:rollback`     | [Base de datos (PostgreSQL)](../_old_README.md#base-de-datos-postgresql)                             |
+| Ejecutar el worker de la cola       | `npm run worker` (local), `npm run start:worker` (compilado)         | [Cola de trabajos (BullMQ)](../_old_README.md#cola-de-trabajos-bullmq)                               |
+| Revisar y reintentar trabajos muertos | `npm run queue:dlq -- list`, `retry`, `discard`, `stats`           | [Dead letter queue](../_old_README.md#dead-letter-queue)                                             |
+| Reconstruir la proyección del hogar | `npm run projections:rebuild`                                        | [Proyección CQRS (resumen del hogar)](../_old_README.md#proyección-cqrs-resumen-del-hogar)           |
+| Leer logs                           | `npm run docker:logs`; nivel con `LOG_LEVEL`                         | [Registro estructurado (JSON)](../_old_README.md#registro-estructurado-json)                         |
+| Comprobar salud                     | `curl http://localhost:3000/api/v1/health`, `npm run docker:ps`      | [Salud de servicios](../_old_README.md#salud-de-servicios)                                           |
+| Leer métricas de rendimiento        | `GET /api/v1/metricas/rendimiento` con `Authorization: Bearer <METRICS_TOKEN>` | [Pruebas de pico (k6) y métricas de rendimiento](../_old_README.md#pruebas-de-pico-k6-y-métricas-de-rendimiento) |
+| Medir carga                         | `npm run perf:seed -- --profile standard`, `npm run perf:k6`; reportes en `perf/reports/k6/` | [Pruebas estrictas y carga](../_old_README.md#pruebas-estrictas-y-carga)             |
+| Rotar el secreto JWT                | `JWT_SECRET` nuevo y `JWT_SECRET_PREVIOUS` con el anterior           | [Tokens de acceso (JWT)](../_old_README.md#tokens-de-acceso-jwt)                                     |
+| Ajustar el canal de tiempo real     | `WS_HEARTBEAT_INTERVAL_MS`, `WS_MAX_CONNECTIONS_PER_USER`, `WS_MAX_BUFFERED_BYTES`, `WS_ALLOWED_ORIGINS` | [Tiempo real (WebSockets)](../_old_README.md#tiempo-real-websockets) |
+| Escalar workers                     | `docker compose ... up -d --build --scale worker=3`                  | [Despliegue horizontal y cierre](../_old_README.md#despliegue-horizontal-y-cierre)                   |
+
+Éxito de cada fila: el comando sale con 0 y su salida coincide con lo que describe la sección enlazada.
+
+## Verificar
+
+Cada comando tiene un criterio de éxito. Los que usan servicios exigen `npm run db:up && npm run redis:up`; las pruebas con base real se ejecutan de una en una, nunca a la vez.
+
+| Comando                                                    | Qué comprueba                                                                            | Éxito                                                            |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `./init.sh`                                                | Typecheck, lint, build, unit, capas, timing y smoke de semana 05                         | Salida 0; con `RUN_INTEGRATION=1` añade integration y e2e        |
+| `npm run format:check`                                     | Formato con Prettier                                                                     | Salida 0                                                         |
+| `npm test`                                                 | Capa unit                                                                                | 0 fallos                                                         |
+| `npm run test:timing`                                      | Umbrales absolutos de tiempo (RNF02)                                                     | 0 fallos                                                         |
+| `npm run test:integration`                                 | PostgreSQL y Redis reales                                                                | 0 fallos, sin `SKIPPED` con `REQUIRE_SERVICES=1`                 |
+| `npm run test:e2e`                                         | Servidor real de punta a punta                                                           | 0 fallos                                                         |
+| `npm run test:all`                                         | Unit, timing, integration y e2e                                                          | Salida 0                                                         |
+| `npm run test:order`                                       | Unit en orden inverso y serial                                                           | Mismo número de pruebas, 0 fallos                                |
+| `npm run test:layers`                                      | Guardia de capas e inventario sin duplicados                                             | Salida 0                                                         |
+| `npm run test:coverage`                                    | Cobertura de la capa unit                                                                | Salida 0: líneas, sentencias, funciones y ramas de 80 % o más    |
+| `npm run test:coverage:full`                               | Cobertura de unit, integration y e2e fusionadas (unos 10 min)                            | Salida 0 con las mismas cuatro métricas de 80 % o más            |
+| `node scripts/official/smoke_test.js --deliverable=e5.2`         | Suite oficial acumulada del docente contra el servidor levantado                         | Todos los casos aprobados                                        |
+| `node scripts/official/smoke_test.js --deliverable=all`          | Todos los entregables                                                                    | Todos los casos aprobados                                        |
+| `node scripts/official/security_robustness_test.js`              | Robustez y seguridad ofensiva contra el servidor levantado                               | Sin fallos                                                       |
+| `node scripts/official/test_strict_s1.js`, `..._s2.js`           | Suites estrictas de las semanas 1 y 2 (servidor con `npm run dev`)                       | Sin fallos                                                       |
+| `npm run smoke:realtime`                                   | Canal WebSocket contra el servidor levantado: handshake, `expense.created`, `balance.changed` y aislamiento | Salida 0 |
+| `npm run perf:k6`                                          | Carga sostenida y pico con k6                                                            | Umbrales `p(95)<200` y `http_req_failed<0.01` aprobados          |
+| `npm run verify:final`                                     | Cierre reproducible: init con servicios, formato, cobertura unit, smoke y compose        | Salida 0                                                         |
+
+Detalle de las capas en [Pruebas por capas](../_old_README.md#pruebas-por-capas), de la cobertura en [Cobertura](../_old_README.md#cobertura), del cierre en [Verificación final](../_old_README.md#verificación-final) y de CI en [Integración continua](../_old_README.md#integración-continua).
+
+### Última medición de cobertura
+
+Tomada de `coverage/coverage-summary.json`, artefacto del job `coverage` del CI el 5 dic 2026 (commit `2f98b10`): unit con `npm run test:coverage` (4 492 pruebas). La columna completa (`npm run test:coverage:full`) es de la última medición, el 3 dic 2026 (commit `f8b6694`: 3 860 unit, 862 de integration y 44 de e2e, 26 min 4 s), y no se repitió con las features posteriores. Se vuelve a rellenar desde ese archivo tras cada remedición, no de memoria.
+
+| Métrica    | Unit (5 dic) | Completa, 3 dic (unit + integration + e2e) | Umbral |
+| ---------- | ------------ | ------------------------------------------ | ------ |
+| Líneas     | 87,93 %      | 96,68 %                                    | 80 %   |
+| Sentencias | 87,93 %      | 96,68 %                                    | 80 %   |
+| Funciones  | 89,42 %      | 98,35 %                                    | 80 %   |
+| Ramas      | 96,19 %      | 96,85 %                                    | 80 %   |
+
+### Verificación final de la versión 1.0.0
+
+Corrida del 5 dic 2026 sobre el commit `2f98b10`, en serie; `npm test`, `test:layers`, `test:timing`, los smokes y k6 se ejecutaron en local y la integración, el e2e y la cobertura salen del CI de `dev` (PostgreSQL y Redis reales). `verify:final` no incluye k6 ni `test:coverage:full`.
+
+| Paso                                                                  | Resultado                                                                 |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `npm test`, `test:layers`, `test:timing`                              | 4 492 (14 de ellas de capas; 8 min 23 s), 14 y 11 en verde, sin omitidas  |
+| `test:integration` y `test:e2e` (CI)                                  | 970 (22 min 14 s) y 70 (1 min 14 s) en verde                              |
+| `--deliverable=e5.2` y `--deliverable=all`, en memoria                | 59/59 y 59/59                                                             |
+| `security_robustness_test.js`, en memoria                             | 11/11                                                                     |
+| `npm run smoke:realtime`, en memoria                                  | 14/14                                                                     |
+| `npm run perf:k6` sobre el compose completo (`K6_SCENARIO=all`)       | 122 603 peticiones, p(95) 12,34 ms, 0 fallidas, 0 respuestas 5xx, Cache Hit Ratio 85,05 %; reporte en `perf/reports/k6/final.md` |
+| `K6_SCENARIO=spike` con Redis detenido                                | 19 126 peticiones, p(95) 8,6 ms, 0 respuestas 5xx, caché en memoria; reporte en `perf/reports/k6/spike-redis-down.md` |
+
+## Pendiente de documentar
+
+Nada pendiente: la versión `1.0.0` (etiqueta `v1.0.0-final`) cierra el entregable E5.2 y su historial está en [CHANGELOG.md](../CHANGELOG.md). Lo que se añada después se lista aquí hasta que se documente.

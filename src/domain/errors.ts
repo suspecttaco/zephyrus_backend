@@ -1,0 +1,123 @@
+export class DomainError extends Error {
+    constructor(message: string, options?: ErrorOptions) {
+        super(message, options);
+        this.name = this.constructor.name;
+    }
+}
+
+export class NegativeBalanceError extends DomainError {}
+export class CreditLimitExceededError extends DomainError {}
+export class InvalidMovementAmountError extends DomainError {}
+export class ExpenseSplitMismatchError extends DomainError {}
+export class DuplicateGroupMembershipError extends DomainError {}
+export class InvalidInstallmentPurchaseError extends DomainError {}
+export class InvalidLoanError extends DomainError {}
+// Subclase de InvalidLoanError para que quien ya la capturaba siga funcionando; HTTP la traduce a 409.
+export class LoanAlreadySettledError extends InvalidLoanError {}
+export class InvalidBudgetPeriodError extends DomainError {}
+export class UnauthorizedGroupActionError extends DomainError {}
+export class NotFoundError extends DomainError {}
+export class DomainValidationError extends DomainError {}
+export class InvalidTransferError extends DomainError {}
+export class InvalidExpenseError extends DomainError {}
+export class EmailAlreadyRegisteredError extends DomainError {}
+export class InvalidCredentialsError extends DomainError {
+    constructor(
+        message: string,
+        readonly reason: "unknown_subject" | "bad_password" = "bad_password",
+        readonly userId: string | null = null,
+        options?: ErrorOptions,
+    ) {
+        super(message, options);
+    }
+}
+export class BusinessConflictError extends DomainError {}
+export class NoBalanceToSettleError extends BusinessConflictError {}
+export class DebtAlreadySettledError extends BusinessConflictError {}
+export class SettlementExceedsDebtError extends BusinessConflictError {}
+export class LoanPaymentExceedsBalanceError extends BusinessConflictError {}
+export class InvestmentNotActiveError extends BusinessConflictError {}
+export class ShoppingListNotOpenError extends BusinessConflictError {}
+export class ShoppingListItemAlreadyPurchasedError extends BusinessConflictError {}
+export class InvalidSettlementTransitionError extends BusinessConflictError {}
+export class PersonalDebtPaymentExceedsBalanceError extends BusinessConflictError {}
+export class IdempotencyConflictError extends BusinessConflictError {}
+export class CashLoanNotCancellableError extends BusinessConflictError {}
+export class InvalidPersonalDebtTransitionError extends BusinessConflictError {}
+export class HouseholdDebtPaymentExceedsBalanceError extends BusinessConflictError {}
+export class InvalidHouseholdDebtTransitionError extends BusinessConflictError {}
+export class DisputeAlreadyResolvedError extends BusinessConflictError {}
+export class UnauthenticatedError extends DomainError {}
+export class ForbiddenError extends DomainError {
+    constructor(
+        message: string,
+        readonly reason: "insufficient_role" | "not_owner_or_member" | "policy_rule" = "policy_rule",
+        options?: ErrorOptions,
+    ) {
+        super(message, options);
+    }
+}
+export class UnprocessableEntityError extends DomainError {}
+export class CollectionAccountRequiredError extends UnprocessableEntityError {}
+export class CashLoanAccountTypeError extends UnprocessableEntityError {}
+
+// Un campo concreto de la petición es ambiguo o falta: se responde 400 con `details` por campo.
+export class FieldValidationError extends DomainValidationError {
+    constructor(
+        readonly field: string,
+        message: string,
+    ) {
+        super(message);
+    }
+}
+
+export class TooManyAttemptsError extends DomainError {
+    constructor(readonly retryAfterSeconds: number) {
+        super("too many attempts");
+    }
+}
+
+export class PersistenceError extends DomainError {}
+export class UniqueConstraintViolationError extends PersistenceError {}
+export class PersistenceUnavailableError extends PersistenceError {}
+export class ForeignKeyViolationError extends PersistenceError {}
+export class DataIntegrityError extends PersistenceError {}
+export class SerializationFailureError extends PersistenceError {}
+export class TransactionRetriesExhaustedError extends SerializationFailureError {
+    constructor(
+        readonly attempts: number,
+        readonly sqlState: string | undefined,
+    ) {
+        super("transaction conflict");
+    }
+}
+
+export type ComputeUnavailableReason = "saturated" | "closed" | "crashed" | "unknown-task";
+
+const UNAVAILABLE_MESSAGES: Record<ComputeUnavailableReason, string> = {
+    saturated: "compute pool is saturated",
+    closed: "compute pool is closed",
+    crashed: "compute worker terminated unexpectedly",
+    "unknown-task": "unknown compute task",
+};
+
+// Los mensajes son fijos: el detalle del hilo (pila, rutas, payload) solo viaja en `cause`.
+export class ComputeError extends DomainError {}
+export class ComputeTaskError extends ComputeError {
+    constructor(options?: ErrorOptions) {
+        super("compute task failed", options);
+    }
+}
+export class ComputeTimeoutError extends ComputeError {
+    constructor(options?: ErrorOptions) {
+        super("compute task timed out", options);
+    }
+}
+export class ComputeUnavailableError extends ComputeError {
+    constructor(
+        readonly reason: ComputeUnavailableReason,
+        options?: ErrorOptions,
+    ) {
+        super(UNAVAILABLE_MESSAGES[reason], options);
+    }
+}

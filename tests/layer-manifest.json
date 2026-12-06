@@ -1,0 +1,285 @@
+{
+  "hermeticProcess": {
+    "tests/compute-server-composition.test.ts": "arranca src/server.ts con PERSISTENCE_DRIVER=memory y sin Redis: solo verifica la composicion del pool de computo",
+    "tests/e5-2-validation-ops-smoke.test.ts": "arranca src/server.ts en memoria con puerto efimero para comprobar la linea de log operativa de arranque y apagado",
+    "tests/log-no-secrets.test.ts": "arranca src/server.ts en memoria con puerto efimero y un Redis inexistente para comprobar que arranque y apagado no filtran secretos",
+    "tests/queue-bootstrap.test.ts": "arranca server y worker sin Redis o contra el puerto muerto 127.0.0.1:1: verifica el aborto de la configuracion",
+    "tests/redis-bootstrap.test.ts": "arranca el servidor contra un Redis inexistente para comprobar la degradacion; no usa un servicio real",
+    "tests/server-bootstrap.test.ts": "arranca src/server.ts en memoria con puerto efimero para probar el arranque y el apagado",
+    "tests/smoke-script.test.ts": "arranca el servidor en memoria con puerto efimero para ejecutar el smoke de semana 05"
+  },
+  "sharedContracts": {
+    "admin-visibility-contract": {
+      "files": [
+        "tests/admin-visibility-repository-memory.test.ts",
+        "tests/integration/audit-logs.itest.ts",
+        "tests/integration/domain-events.itest.ts"
+      ],
+      "reason": "el contrato define los escenarios de visibilidad del administrador una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "audit-log-repository-contract": {
+      "files": ["tests/audit-log-repository-memory.test.ts", "tests/integration/audit-logs.itest.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "auth-http-contract": {
+      "files": ["tests/auth-endpoints.test.ts", "tests/integration/auth-endpoints.itest.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "uuid-case-params-contract": {
+      "files": ["tests/uuid-case-params.test.ts", "tests/integration/uuid-case-params.itest.ts"],
+      "reason": "el escenario se define una vez en tests/support y cada capa solo aporta el adaptador (memoria o PostgreSQL)"
+    },
+    "bola-matrix-contract": {
+      "files": ["tests/bola-matrix.test.ts", "tests/integration/bola-matrix.itest.ts"],
+      "reason": "la matriz y sus escenarios se definen una vez en tests/support y cada capa solo aporta el adaptador (memoria o PostgreSQL)"
+    },
+    "cross-balance-contract": {
+      "files": ["tests/cross-balance-memory.test.ts", "tests/integration/cross-balances.itest.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "entities-http-parity": {
+      "files": ["tests/entities-http-parity.test.ts", "tests/integration/entities-http-parity.itest.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "event-repository-contract": {
+      "files": ["tests/event-repository-memory.test.ts", "tests/integration/domain-events.itest.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "group-expenses-contract": {
+      "files": ["tests/group-expenses.test.ts", "tests/integration/group-expenses.itest.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "household-projection-contract": {
+      "files": ["tests/household-projection-memory.test.ts", "tests/integration/household-projection.itest.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "http-parity": {
+      "files": ["tests/integration/http-parity.itest.ts", "tests/memory-http-parity.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "loan-concurrency-contract": {
+      "files": ["tests/integration/loans-concurrency.itest.ts", "tests/loans-concurrency.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "loan-repository-contract": {
+      "files": ["tests/integration/loans-postgres.itest.ts", "tests/loan-repository-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "loan-payment-repository-contract": {
+      "files": ["tests/integration/loans-postgres.itest.ts", "tests/loan-payment-repository-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "contact-repository-contract": {
+      "files": ["tests/integration/contacts-postgres.itest.ts", "tests/contact-repository-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "personal-debt-repository-contract": {
+      "files": ["tests/integration/personal-debts-postgres.itest.ts", "tests/personal-debt-repository-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "household-debt-repository-contract": {
+      "files": [
+        "tests/integration/household-debts-postgres.itest.ts",
+        "tests/household-debt-repository-memory.test.ts"
+      ],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "personal-debt-concurrency-contract": {
+      "files": [
+        "tests/integration/personal-debts-concurrency.itest.ts",
+        "tests/personal-debts-concurrency-repository.test.ts"
+      ],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "contact-concurrency-contract": {
+      "files": ["tests/integration/contacts-concurrency.itest.ts", "tests/contacts-concurrency.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "investment-concurrency-contract": {
+      "files": ["tests/integration/investments-concurrency.itest.ts", "tests/investments-concurrency.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "investment-repository-contract": {
+      "files": ["tests/integration/investments-postgres.itest.ts", "tests/investment-repository-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "investment-contribution-repository-contract": {
+      "files": [
+        "tests/integration/investments-postgres.itest.ts",
+        "tests/investment-contribution-repository-memory.test.ts"
+      ],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "investment-return-repository-contract": {
+      "files": ["tests/integration/investments-postgres.itest.ts", "tests/investment-return-repository-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "account-summary-concurrency-contract": {
+      "files": ["tests/integration/account-summary-concurrency.itest.ts", "tests/account-summary-concurrency.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "installment-purchase-concurrency-contract": {
+      "files": [
+        "tests/integration/installment-purchases-concurrency.itest.ts",
+        "tests/installment-purchases-concurrency.test.ts"
+      ],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "installment-purchase-repository-contract": {
+      "files": [
+        "tests/integration/installment-purchases-postgres.itest.ts",
+        "tests/installment-purchase-repository-memory.test.ts"
+      ],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "shopping-list-concurrency-contract": {
+      "files": ["tests/integration/shopping-lists-concurrency.itest.ts", "tests/shopping-lists-concurrency.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "shopping-list-repository-contract": {
+      "files": ["tests/integration/shopping-lists-postgres.itest.ts", "tests/shopping-list-repository-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "notification-contract": {
+      "files": ["tests/integration/notifications.itest.ts", "tests/notification-repository-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "persistence-contract": {
+      "files": ["tests/integration/persistence.itest.ts", "tests/persistence.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "job-queue-contract": {
+      "files": ["tests/integration/queue-redis.itest.ts", "tests/job-queue-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "race-conditions-contract": {
+      "files": ["tests/integration/race-conditions.itest.ts", "tests/race-conditions.test.ts"],
+      "reason": "la bateria de rafagas se define una vez en tests/support y cada capa solo aporta el adaptador (memoria o PostgreSQL)"
+    },
+    "monthly-movement-facts-contract": {
+      "files": ["tests/integration/monthly-movement-facts.itest.ts", "tests/monthly-movement-facts-repository.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "report-data-contract": {
+      "files": ["tests/integration/report-data.itest.ts", "tests/report-data-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "repository-contract": {
+      "files": ["tests/integration/repositories.itest.ts", "tests/memory-repository-contract.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "security-audit-repository-contract": {
+      "files": ["tests/integration/security-audit.itest.ts", "tests/security-audit-repository-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "settlement-history-contract": {
+      "files": ["tests/integration/settlement-history.itest.ts", "tests/settlement-history-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "settlement-transition-contract": {
+      "files": ["tests/integration/settlement-state-machine.itest.ts", "tests/settlement-transition-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "soft-delete-scenarios": {
+      "files": ["tests/integration/soft-delete.itest.ts", "tests/soft-delete.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "name:auth-endpoints": {
+      "files": ["tests/auth-endpoints.test.ts", "tests/integration/auth-endpoints.itest.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:authenticate": {
+      "files": ["tests/authenticate.test.ts", "tests/integration/authenticate.itest.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:credentials": {
+      "files": ["tests/credentials.test.ts", "tests/integration/credentials.itest.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:cross-balances": {
+      "files": ["tests/cross-balances.test.ts", "tests/integration/cross-balances.itest.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:debts-concurrency": {
+      "files": ["tests/debts-concurrency.test.ts", "tests/integration/debts-concurrency.itest.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:entities-http-parity": {
+      "files": ["tests/entities-http-parity.test.ts", "tests/integration/entities-http-parity.itest.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:group-expenses": {
+      "files": ["tests/group-expenses.test.ts", "tests/integration/group-expenses.itest.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:household-summary-consistency": {
+      "files": [
+        "tests/household-summary-consistency.test.ts",
+        "tests/integration/household-summary-consistency.itest.ts"
+      ],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:persistence": {
+      "files": ["tests/integration/persistence.itest.ts", "tests/persistence.test.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:reports-cache": {
+      "files": ["tests/integration/reports-cache.itest.ts", "tests/reports-cache.test.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:settle-concurrency": {
+      "files": ["tests/integration/settle-concurrency.itest.ts", "tests/settle-concurrency.test.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:settlement-history": {
+      "files": ["tests/integration/settlement-history.itest.ts", "tests/settlement-history.test.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:settlement-state-machine": {
+      "files": ["tests/integration/settlement-state-machine.itest.ts", "tests/settlement-state-machine.test.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:soft-delete": {
+      "files": ["tests/integration/soft-delete.itest.ts", "tests/soft-delete.test.ts"],
+      "reason": "mismo escenario de negocio ejecutado sobre memoria (unit) y sobre el servicio real (integration); los titulos difieren por adaptador"
+    },
+    "name:reports-event-loop": {
+      "files": ["tests/reports-event-loop.test.ts", "tests/timing/reports-event-loop.timing.ts"],
+      "reason": "misma medicion de event loop (support/event-loop-reports): unit con aserciones relativas a la duracion del reporte y timing con los umbrales absolutos de RNF02; los titulos difieren"
+    }
+  },
+  "clockAllowlist": {
+    "tests/audit-log-emission.test.ts": "adelanta el reloj inyectado del caso de uso respecto de ahora para que venza el ciclo de la compra sembrada hoy",
+    "tests/domain-events-emission.test.ts": "adelanta el reloj inyectado del caso de uso respecto de ahora para que venza el ciclo de la compra sembrada hoy",
+    "tests/installment-charge-cli.test.ts": "adelanta el reloj inyectado del barrido respecto de ahora para que la compra sembrada hoy este vencida",
+    "tests/msi-cancel.test.ts": "reloj inyectable que arranca en ahora y solo avanza por incrementos; las aserciones no dependen del valor absoluto",
+    "tests/notification-background.test.ts": "adelanta el reloj inyectado del barrido respecto de ahora para que la compra sembrada hoy este vencida",
+    "tests/race-lock-order.test.ts": "adelanta el reloj inyectado respecto de ahora para que la compra sembrada hoy este vencida",
+    "tests/health-acceptance.test.ts": "compara el timestamp de /health con el instante de la peticion dentro de una ventana de 5 s, sin umbral absoluto",
+    "tests/auth-endpoints.test.ts": "toma una marca de tiempo y compara con el timestamp de /health dentro de una ventana, sin umbral absoluto",
+    "tests/compute-worker-pool.test.ts": "sondeo con plazo de 5 s y limites de 3 s sobre hilos reales; no hay reloj inyectable",
+    "tests/cached-repositories.test.ts": "fecha de borrado relativa a ahora; solo ordena la fila, la aserCion no depende del valor",
+    "tests/db-backup-script.test.ts": "fija la mtime de los respaldos de prueba relativa a ahora para ordenar la retencion",
+    "tests/http-basics.test.ts": "sondeo con plazo de 20 s para observar la visibilidad entre procesos del servidor",
+    "tests/smoke-script.test.ts": "plazo de 30 s para esperar el arranque del servidor hijo",
+    "tests/redis-bootstrap.test.ts": "apagado del proceso hijo con Redis ausente en menos de 5 s (limite de aceptacion, no de CPU)",
+    "tests/reconcile-notifications.test.ts": "el reloj del barrido se adelanta 60 s sobre ahora para pasar la ventana de gracia",
+    "tests/server-bootstrap.test.ts": "plazo de 15 s para esperar la salida del servidor hijo",
+    "tests/security-audit-denied-http.test.ts": "limite de 1.5 s para que una escritura colgada no retrase la respuesta 403 (supera con holgura el tope de 50 ms)"
+  },
+  "duplicatesJustified": [],
+  "hermeticService": {
+    "tests/ci-workflow.test.ts": "solo lee el texto de ci.yml: las variables TEST_* aparecen como cadenas a comprobar",
+    "tests/persistence-config.test.ts": "enumera nombres de variables de entorno; no abre conexiones",
+    "tests/postgres-test-support.test.ts": "prueba las funciones puras del soporte (resolveTestDatabase, assertTestDatabaseName); no conecta",
+    "tests/repository-secrets.test.ts": "solo lee .env.example y compara la variable TEST_DATABASE_URL como cadena; no abre conexiones",
+    "tests/require-services.test.ts": "prueba el preflight con sockets locales falsos y puertos inexistentes; no usa Postgres ni Redis"
+  },
+  "layerSupport": {
+    "tests/integration/postgres-test-support.ts": "conexion y esquema de la base *_test de la capa integration",
+    "tests/integration/schema-snapshot.ts": "instantanea del esquema usada solo por schema.itest.ts"
+  },
+  "fixedPortAllowlist": {
+    "tests/server-config.test.ts": "loadServerConfig solo parsea PORT; no abre ningun socket"
+  }
+}

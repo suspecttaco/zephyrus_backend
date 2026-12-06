@@ -1,0 +1,109 @@
+{
+  "generatedAt": "2026-12-02T02:13:39.904Z",
+  "label": "spike",
+  "k6Version": "k6 v2.4.0 (commit/devel, go1.27.4, linux/amd64)",
+  "profile": "pico (ramping-vus: 5s a 250 VUs, meseta 10s, bajada 5s; sleep(1); solo lecturas; calentamiento en setup; lectura del pool cada 1s y 5s despues del pico; Redis disponible)",
+  "environment": "docker compose (postgres 16, redis 7, una replica de app con UV_THREADPOOL_SIZE=16, worker externo; NODE_ENV=production, PERSISTENCE_DRIVER=postgres, DATABASE_POOL_MAX=10 por defecto fijado para la corrida, METRICS_TOKEN definido), host Linux 16 CPU y 29 GiB de RAM, k6 en el mismo host, sin otras suites activas",
+  "dataset": "perf:seed --profile standard (2000 usuarios, 200 hogares, 300000 gastos, 100000 liquidaciones) en la base backend_perf, sembrada justo antes de la corrida",
+  "metrics": {
+    "http_reqs": {
+      "count": 18976,
+      "rate": 731.03
+    },
+    "http_req_duration_ms": {
+      "avg": 4.44,
+      "med": 2.6,
+      "p(90)": 10.89,
+      "p(95)": 14.65,
+      "p(99)": 22.25,
+      "max": 197.21
+    },
+    "http_req_failed": {
+      "rate": 0,
+      "fails": 0
+    },
+    "checks": {
+      "passes": 45480,
+      "fails": 0,
+      "rate": 1
+    },
+    "iterations": 3809,
+    "vus_max": 251,
+    "writes": 0,
+    "status_429": 0,
+    "status_401": 0
+  },
+  "thresholds": [
+    {
+      "metric": "pg_pool_samples",
+      "threshold": "count>=10",
+      "passed": true
+    },
+    {
+      "metric": "http_req_duration",
+      "threshold": "p(95)<200",
+      "passed": true
+    },
+    {
+      "metric": "http_req_duration{name:metrics}",
+      "threshold": "p(95)<50",
+      "passed": true
+    },
+    {
+      "metric": "http_req_failed{scenario:spike}",
+      "threshold": "rate<0.01",
+      "passed": true
+    },
+    {
+      "metric": "http_req_failed",
+      "threshold": "rate<0.01",
+      "passed": true
+    },
+    {
+      "metric": "cache_hit_ratio",
+      "threshold": "value>=0.8",
+      "passed": true
+    },
+    {
+      "metric": "pg_pool_within_max",
+      "threshold": "rate==1",
+      "passed": true
+    },
+    {
+      "metric": "metrics_ok",
+      "threshold": "rate==1",
+      "passed": true
+    },
+    {
+      "metric": "http_5xx{scenario:spike}",
+      "threshold": "count==0",
+      "passed": true
+    },
+    {
+      "metric": "pg_pool_waiting_after_spike",
+      "threshold": "value==0",
+      "passed": true
+    },
+    {
+      "metric": "pg_pool_errors",
+      "threshold": "value==0",
+      "passed": true
+    }
+  ],
+  "spike": {
+    "cache_hit_ratio": 0.9996,
+    "cache_mode_memory_rate": 0,
+    "pg_pool": {
+      "max": 10,
+      "total_peak": 10,
+      "idle_peak": 10,
+      "waiting_peak": 0,
+      "waiting_after_spike": 0,
+      "errors": 0
+    },
+    "metrics_reads_ok_rate": 1,
+    "pool_samples": 20,
+    "metrics_endpoint_p95_ms": 3.7,
+    "http_5xx": 0
+  }
+}

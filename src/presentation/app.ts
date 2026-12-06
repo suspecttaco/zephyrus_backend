@@ -1,0 +1,909 @@
+import express from "express";
+import type { Express } from "express";
+import compression from "compression";
+import cors from "cors";
+import { directUnitOfWork } from "../application/unit-of-work.js";
+import type { UnitOfWork } from "../application/unit-of-work.js";
+import type { PasswordHasher } from "../application/password-hasher.js";
+import type { TokenService } from "../application/token-service.js";
+import type { IUserRepository } from "../domain/repositories/user-repository.js";
+import { ChangeUserRole } from "../application/use-cases/change-user-role.js";
+import { GetCurrentUser } from "../application/use-cases/get-current-user.js";
+import { GetUser } from "../application/use-cases/get-user.js";
+import { ListUsers } from "../application/use-cases/list-users.js";
+import { LoginUser } from "../application/use-cases/login-user.js";
+import { RegisterUser } from "../application/use-cases/register-user.js";
+import type { IAccountRepository } from "../domain/repositories/account-repository.js";
+import type { IInstallmentPurchaseRepository } from "../domain/repositories/installment-purchase-repository.js";
+import type { IMovementRepository } from "../domain/repositories/movement-repository.js";
+import { CancelInstallmentPurchase } from "../application/use-cases/cancel-installment-purchase.js";
+import { AdvanceInstallments } from "../application/use-cases/advance-installments.js";
+import { PayInstallment } from "../application/use-cases/pay-installment.js";
+import { AdvanceInstallmentsForOwner } from "../application/use-cases/installment-purchases/advance-installments-for-owner.js";
+import { CreateInstallmentPurchaseForOwner } from "../application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
+import { GetInstallmentPurchase } from "../application/use-cases/installment-purchases/get-installment-purchase.js";
+import { ListInstallmentPurchases } from "../application/use-cases/installment-purchases/list-installment-purchases.js";
+import { PayInstallmentForOwner } from "../application/use-cases/installment-purchases/pay-installment-for-owner.js";
+import { CreateAccount } from "../application/use-cases/create-account.js";
+import { DeleteAccount } from "../application/use-cases/delete-account.js";
+import { DeleteMovement } from "../application/use-cases/delete-movement.js";
+import { GetAccount } from "../application/use-cases/get-account.js";
+import { ListCardPayments } from "../application/use-cases/list-card-payments.js";
+import { RegisterCardPayment } from "../application/use-cases/register-card-payment.js";
+import { GetAccountSummary } from "../application/use-cases/get-account-summary.js";
+import { ListCardCutoffs } from "../application/use-cases/list-card-cutoffs.js";
+import { GetMovement, ListAccountMovements } from "../application/use-cases/list-account-movements.js";
+import { ListAccounts } from "../application/use-cases/list-accounts.js";
+import { RegisterMovement } from "../application/use-cases/register-movement.js";
+import { UpdateAccount } from "../application/use-cases/update-account.js";
+import { UpdateMovement } from "../application/use-cases/update-movement.js";
+import { DEFAULT_LOGIN_RATE_LIMIT_CONFIG, LoginThrottle } from "../application/login-throttle.js";
+import { AttemptGuardedLogin } from "../application/use-cases/attempt-guarded-login.js";
+import { MemoryLoginAttemptStore } from "../application/memory-login-attempt-store.js";
+import { MemoryTokenRevocationStore } from "../application/memory-token-revocation-store.js";
+import type { TokenRevocationStore } from "../application/token-revocation-store.js";
+import { Logout } from "../application/use-cases/logout.js";
+import { createAuthenticate } from "./authenticate.js";
+import { createErrorHandler, notFoundHandler } from "./error-handlers.js";
+import { REQUEST_ID_HEADER, rebindRequestScope, requestContext } from "./request-logging.js";
+import { createLegacyRouter } from "./routes/legacy-routes.js";
+import { addAccountRoutes } from "./routes/account-routes.js";
+import { addAuthRoutes } from "./routes/auth-routes.js";
+import { addRealtimeRoutes } from "./routes/realtime-routes.js";
+import { addInstallmentPurchaseRoutes } from "./routes/installment-purchase-routes.js";
+import { addMovementRoutes } from "./routes/movement-routes.js";
+import type { HealthProbes } from "../application/service-health.js";
+import { addHealthRoutes } from "./routes/health-routes.js";
+import { addMetricsRoutes } from "./routes/metrics-routes.js";
+import type { MetricsAccess } from "../application/performance-metrics.js";
+import type { RequestCacheOutcomes } from "../application/cache-outcome.js";
+import { cacheDiagnostics } from "./cache-diagnostics.js";
+import { DEFAULT_BODY_LIMIT_BYTES, applyHttpHardening, jsonBodyParser } from "./http-hardening.js";
+import { addDocsRoutes } from "./routes/docs-routes.js";
+import { buildOpenApiDocument } from "./openapi/openapi.js";
+import { addProfileRoutes } from "./routes/profile-routes.js";
+import { addSessionRoutes } from "./routes/session-routes.js";
+import { addUserRoutes } from "./routes/user-routes.js";
+import { createProtectedRouter, createPublicRouter } from "./route-access.js";
+import { addBudgetRoutes } from "./routes/budget-routes.js";
+import { addCategoryRoutes } from "./routes/category-routes.js";
+import { addPublicCatalogRoutes } from "./routes/catalog-routes.js";
+import { addExpenseRoutes } from "./routes/expense-routes.js";
+import { addGroupBalanceRoutes } from "./routes/group-balance-routes.js";
+import { addMyShareRoutes } from "./routes/my-share-routes.js";
+import { addGroupRoutes } from "./routes/group-routes.js";
+import { addParticipationRoutes } from "./routes/participation-routes.js";
+import { addAuditLogRoutes } from "./routes/audit-log-routes.js";
+import { ListAuditLogs } from "../application/use-cases/audit/list-audit-logs.js";
+import { AuditLogSink } from "../application/audit-log-sink.js";
+import type { IAuditLogRepository } from "../domain/repositories/audit-log-repository.js";
+import type { ISecurityAuditRepository } from "../domain/repositories/security-audit-repository.js";
+import { AuditedLogin } from "../application/audited-login.js";
+import { AuditedRegisterUser } from "../application/audited-register-user.js";
+import { BestEffortSecurityAuditRecorder } from "../application/security-audit-recorder.js";
+import type { SecurityAuditRecorder } from "../application/security-audit-recorder.js";
+import { SubjectFingerprint } from "../application/security-subject-fingerprint.js";
+import { addReportRoutes } from "./routes/report-routes.js";
+import type { ComputePool } from "../application/compute-pool.js";
+import type { ReportCache } from "../application/report-cache.js";
+import { ExportExecutiveReport } from "../application/use-cases/reports/export-executive-report.js";
+import { GetAnalyticsReport } from "../application/use-cases/reports/get-analytics-report.js";
+import { GetBalanceReport } from "../application/use-cases/reports/get-balance-report.js";
+import { GetBudgetReport } from "../application/use-cases/reports/get-budget-report.js";
+import { GetDistributionReport } from "../application/use-cases/reports/get-distribution-report.js";
+import { GetMonthlyReport } from "../application/use-cases/reports/get-monthly-report.js";
+import type { IReportDataRepository } from "../domain/repositories/report-data-repository.js";
+import { addHouseholdSummaryRoutes } from "./routes/household-summary-routes.js";
+import { GetHouseholdSummary } from "../application/use-cases/projections/get-household-summary.js";
+import { HouseholdProjectionRunner } from "../application/projections/household-projection-runner.js";
+import type { IHouseholdProjectionRepository } from "../domain/repositories/household-projection-repository.js";
+import { addEventRoutes } from "./routes/event-routes.js";
+import { ListDomainEvents } from "../application/use-cases/events/list-domain-events.js";
+import { addNotificationRoutes } from "./routes/notification-routes.js";
+import { addInvestmentRoutes } from "./routes/investment-routes.js";
+import { addShoppingListRoutes } from "./routes/shopping-list-routes.js";
+import { addPersonalDebtRoutes } from "./routes/personal-debt-routes.js";
+import { PersonalDebtContactUsage } from "../application/personal-debt-contact-usage.js";
+import { CancelPersonalDebt } from "../application/use-cases/personal-debts/cancel-personal-debt.js";
+import { CreatePersonalDebt } from "../application/use-cases/personal-debts/create-personal-debt.js";
+import { MovementMarker } from "../application/use-cases/personal-debts/movement-marks.js";
+import { PersonalDebtViewBuilder } from "../application/use-cases/personal-debts/personal-debt-views.js";
+import { RecordCollectionIncome } from "../application/use-cases/personal-debts/record-collection-income.js";
+import { RegisterDebtCollection } from "../application/use-cases/personal-debts/register-debt-collection.js";
+import {
+    GetDebtSummary,
+    GetPersonalDebt,
+    ListDebtCollections,
+    ListPersonalDebts,
+} from "../application/use-cases/personal-debts/queries.js";
+import { SyncDebtsForPurchase } from "../application/use-cases/personal-debts/sync-debts-for-purchase.js";
+import type { IDebtCollectionRepository } from "../domain/repositories/debt-collection-repository.js";
+import type { IPersonalDebtRepository } from "../domain/repositories/personal-debt-repository.js";
+import { addContactRoutes } from "./routes/contact-routes.js";
+import type { ContactUsage } from "../application/contact-usage.js";
+import { ArchiveContact } from "../application/use-cases/contacts/archive-contact.js";
+import { CreateContact } from "../application/use-cases/contacts/create-contact.js";
+import { DeleteContact } from "../application/use-cases/contacts/delete-contact.js";
+import { GetContact } from "../application/use-cases/contacts/get-contact.js";
+import { ListContacts } from "../application/use-cases/contacts/list-contacts.js";
+import { RestoreContact } from "../application/use-cases/contacts/restore-contact.js";
+import { UpdateContact } from "../application/use-cases/contacts/update-contact.js";
+import type { IContactRepository } from "../domain/repositories/contact-repository.js";
+import { addLoanRoutes } from "./routes/loan-routes.js";
+import { addHouseholdDebtRoutes } from "./routes/household-debt-routes.js";
+import { addSettlementRoutes } from "./routes/settlement-routes.js";
+import type { IBudgetRepository } from "../domain/repositories/budget-repository.js";
+import type { ICrossBalanceRepository } from "../domain/repositories/cross-balance-repository.js";
+import type { IExpenseCategoryRepository } from "../domain/repositories/expense-category-repository.js";
+import type { IExpenseParticipationRepository } from "../domain/repositories/expense-participation-repository.js";
+import type { IExpenseRepository } from "../domain/repositories/expense-repository.js";
+import type { IGroupMembershipRepository } from "../domain/repositories/group-membership-repository.js";
+import type { IGroupRepository } from "../domain/repositories/group-repository.js";
+import type { IInvestmentContributionRepository } from "../domain/repositories/investment-contribution-repository.js";
+import type { IInvestmentRepository } from "../domain/repositories/investment-repository.js";
+import type { IInvestmentReturnRepository } from "../domain/repositories/investment-return-repository.js";
+import type { IShoppingListRepository } from "../domain/repositories/shopping-list-repository.js";
+import type { IHouseholdDebtCollectionRepository } from "../domain/repositories/household-debt-collection-repository.js";
+import type { IHouseholdDebtRepository } from "../domain/repositories/household-debt-repository.js";
+import type { ILoanPaymentRepository } from "../domain/repositories/loan-payment-repository.js";
+import type { ILoanRepository } from "../domain/repositories/loan-repository.js";
+import type { INotificationRepository } from "../domain/repositories/notification-repository.js";
+import type { ISettlementHistoryRepository } from "../domain/repositories/settlement-history-repository.js";
+import type { ISettlementRepository } from "../domain/repositories/settlement-repository.js";
+import { DomainEventBus } from "../application/domain-event-bus.js";
+import { TransactionalDomainEventRecorder } from "../application/domain-event-recorder.js";
+import type { TransactionalEventSink } from "../application/domain-event-recorder.js";
+import type { IEventRepository } from "../domain/repositories/event-repository.js";
+import { CrossBalanceLedger } from "../application/cross-balance-ledger.js";
+import { CreateExpense } from "../application/use-cases/create-expense.js";
+import { CreateBudget } from "../application/use-cases/budgets/create-budget.js";
+import { ListBudgets } from "../application/use-cases/budgets/list-budgets.js";
+import { CreateCategory } from "../application/use-cases/categories/create-category.js";
+import { DeleteCategory } from "../application/use-cases/categories/delete-category.js";
+import { GetCategory } from "../application/use-cases/categories/get-category.js";
+import { ListCategories } from "../application/use-cases/categories/list-categories.js";
+import { ListPublicCatalog } from "../application/use-cases/categories/list-public-catalog.js";
+import { RenameCategory } from "../application/use-cases/categories/rename-category.js";
+import { SplitExpense } from "../application/use-cases/expenses/split-expense.js";
+import { CreateExpenseForGroup } from "../application/use-cases/expenses/create-expense-for-group.js";
+import { DeleteExpense } from "../application/use-cases/expenses/delete-expense.js";
+import { GetExpense } from "../application/use-cases/expenses/get-expense.js";
+import { ListExpenses } from "../application/use-cases/expenses/list-expenses.js";
+import { UpdateExpense } from "../application/use-cases/expenses/update-expense.js";
+import { CreateGroupForUser } from "../application/use-cases/groups/create-group-for-user.js";
+import { DeleteGroup } from "../application/use-cases/groups/delete-group.js";
+import { GetGroup } from "../application/use-cases/groups/get-group.js";
+import type { TrustProxySetting } from "../application/trust-proxy-setting.js";
+import { GetGroupLedger } from "../application/use-cases/get-group-ledger.js";
+import { GetGroupLedgerPage } from "../application/use-cases/groups/get-group-ledger-view.js";
+import { GetMyShare } from "../application/use-cases/my-share/get-my-share.js";
+import { GetMyShareDetail } from "../application/use-cases/my-share/get-my-share-detail.js";
+import { passThroughGroupViewCache } from "../application/group-view-cache.js";
+import type { GroupViewCache } from "../application/group-view-cache.js";
+import { GetGroupDebts } from "../application/use-cases/groups/get-group-debts.js";
+import { GetGroupNetBalances } from "../application/use-cases/groups/get-group-net-balances.js";
+import { GetGroupBalance } from "../application/use-cases/groups/get-group-balance.js";
+import { ListGroups } from "../application/use-cases/groups/list-groups.js";
+import { UpdateGroupDetails } from "../application/use-cases/groups/update-group-details.js";
+import { AddMember } from "../application/use-cases/members/add-member.js";
+import { ListMembers } from "../application/use-cases/members/list-members.js";
+import { RemoveMember } from "../application/use-cases/members/remove-member.js";
+import { UpdateMemberRole } from "../application/use-cases/members/update-member-role.js";
+import { CreateParticipation } from "../application/use-cases/participations/create-participation.js";
+import { DeleteParticipation } from "../application/use-cases/participations/delete-participation.js";
+import { GetParticipation } from "../application/use-cases/participations/get-participation.js";
+import { ListParticipations } from "../application/use-cases/participations/list-participations.js";
+import { UpdateParticipation } from "../application/use-cases/participations/update-participation.js";
+import { CountUnreadNotifications } from "../application/use-cases/notifications/count-unread-notifications.js";
+import { GetNotification } from "../application/use-cases/notifications/get-notification.js";
+import { ListNotifications } from "../application/use-cases/notifications/list-notifications.js";
+import { MarkAllNotificationsRead } from "../application/use-cases/notifications/mark-all-notifications-read.js";
+import { MarkNotificationRead } from "../application/use-cases/notifications/mark-notification-read.js";
+import type { SettlementEventPublisher } from "../application/settlement-events.js";
+import { CreateInvestmentForGroup } from "../application/use-cases/investments/create-investment-for-group.js";
+import { GetInvestment } from "../application/use-cases/investments/get-investment.js";
+import { ListInvestmentContributions } from "../application/use-cases/investments/list-investment-contributions.js";
+import { ListInvestmentReturns } from "../application/use-cases/investments/list-investment-returns.js";
+import { ListInvestments } from "../application/use-cases/investments/list-investments.js";
+import { RegisterContributionForGroup } from "../application/use-cases/investments/register-contribution-for-group.js";
+import { RegisterInvestmentReturn } from "../application/use-cases/investments/register-investment-return.js";
+import { AddShoppingListItem } from "../application/use-cases/shopping-lists/add-shopping-list-item.js";
+import { CreateShoppingListForGroup } from "../application/use-cases/shopping-lists/create-shopping-list-for-group.js";
+import { GetShoppingList } from "../application/use-cases/shopping-lists/get-shopping-list.js";
+import { ListShoppingListItems } from "../application/use-cases/shopping-lists/list-shopping-list-items.js";
+import { ListShoppingLists } from "../application/use-cases/shopping-lists/list-shopping-lists.js";
+import { PurchaseShoppingListItem } from "../application/use-cases/shopping-lists/purchase-shopping-list-item.js";
+import { CreateHouseholdDebt } from "../application/use-cases/household-debts/create-household-debt.js";
+import { ExpenseDebtViews } from "../application/use-cases/household-debts/expense-debt-views.js";
+import { HouseholdDebtNotifier } from "../application/use-cases/household-debts/household-debt-notifier.js";
+import {
+    GetHouseholdDebt,
+    GetHouseholdDebtSummary,
+    ListHouseholdDebtCollections,
+    ListHouseholdDebts,
+} from "../application/use-cases/household-debts/household-debt-queries.js";
+import {
+    CancelHouseholdDebt,
+    DisputeHouseholdDebt,
+    ResolveHouseholdDebtDispute,
+    WithdrawHouseholdDebtDispute,
+} from "../application/use-cases/household-debts/household-debt-transitions.js";
+import { RegisterHouseholdDebtCollection } from "../application/use-cases/household-debts/register-household-debt-collection.js";
+import { GetLoan } from "../application/use-cases/loans/get-loan.js";
+import { LiquidateLoanForGroup } from "../application/use-cases/loans/liquidate-loan-for-group.js";
+import { ListLoanPayments } from "../application/use-cases/loans/list-loan-payments.js";
+import { ListLoans } from "../application/use-cases/loans/list-loans.js";
+import { RegisterLoanForGroup } from "../application/use-cases/loans/register-loan-for-group.js";
+import { RegisterLoanPaymentForGroup } from "../application/use-cases/loans/register-loan-payment-for-group.js";
+import { RegisterLoan } from "../application/use-cases/register-loan.js";
+import { CreateSettlement } from "../application/use-cases/settlements/create-settlement.js";
+import { DeleteSettlement } from "../application/use-cases/settlements/delete-settlement.js";
+import { GetSettlement } from "../application/use-cases/settlements/get-settlement.js";
+import { ListSettlements } from "../application/use-cases/settlements/list-settlements.js";
+import { GetSettlementHistory } from "../application/use-cases/settlements/get-settlement-history.js";
+import { TransitionSettlement } from "../application/use-cases/settlements/transition-settlement.js";
+import { SettleDebt } from "../application/use-cases/settlements/settle-debt.js";
+import { UpdateSettlement } from "../application/use-cases/settlements/update-settlement.js";
+import { CreateUser } from "../application/use-cases/users/create-user.js";
+import { DeleteUser } from "../application/use-cases/users/delete-user.js";
+import { UpdateUser } from "../application/use-cases/users/update-user.js";
+
+// Mismo valor por omision que JWT_CLOCK_TOLERANCE_SECONDS en jwt-config.
+const DEFAULT_JWT_CLOCK_TOLERANCE_SECONDS = 5;
+
+export const DEFAULT_CORS_ORIGIN = "http://localhost:3000";
+
+export interface AuthDependencies {
+    userRepository: IUserRepository;
+    passwordHasher: PasswordHasher;
+    tokenService: TokenService;
+    loginThrottle?: LoginThrottle;
+    tokenRevocations?: TokenRevocationStore;
+    jwtClockToleranceSeconds?: number;
+    now?: () => Date;
+}
+
+export interface AppDependencies {
+    accountRepository: IAccountRepository;
+    movementRepository: IMovementRepository;
+    installmentPurchaseRepository: IInstallmentPurchaseRepository;
+    groupRepository: IGroupRepository;
+    groupMembershipRepository: IGroupMembershipRepository;
+    expenseCategoryRepository: IExpenseCategoryRepository;
+    expenseRepository: IExpenseRepository;
+    expenseParticipationRepository: IExpenseParticipationRepository;
+    settlementRepository: ISettlementRepository;
+    settlementHistoryRepository: ISettlementHistoryRepository;
+    notificationRepository: INotificationRepository;
+    settlementEvents?: Pick<SettlementEventPublisher, "publish">;
+    eventRepository: IEventRepository;
+    auditLogRepository: IAuditLogRepository;
+    securityAuditRepository: ISecurityAuditRepository;
+    securityAuditRecorder?: SecurityAuditRecorder;
+    // Clave ya resuelta por el arranque (AUDIT_SUBJECT_KEY o el secreto de firma); sin ella la huella es aleatoria por instancia.
+    securityAuditSubjectKey?: string | Uint8Array;
+    householdProjectionRepository: IHouseholdProjectionRepository;
+    projectionRunner?: HouseholdProjectionRunner;
+    eventBus?: DomainEventBus;
+    realtime?: { disconnectToken(tokenId: string): void };
+    eventSinks?: readonly TransactionalEventSink[];
+    budgetRepository: IBudgetRepository;
+    crossBalanceRepository: ICrossBalanceRepository;
+    loanRepository: ILoanRepository;
+    loanPaymentRepository: ILoanPaymentRepository;
+    investmentRepository: IInvestmentRepository;
+    investmentContributionRepository: IInvestmentContributionRepository;
+    investmentReturnRepository: IInvestmentReturnRepository;
+    shoppingListRepository: IShoppingListRepository;
+    contactRepository: IContactRepository;
+    personalDebtRepository: IPersonalDebtRepository;
+    debtCollectionRepository: IDebtCollectionRepository;
+    householdDebtRepository: IHouseholdDebtRepository;
+    householdDebtCollectionRepository: IHouseholdDebtCollectionRepository;
+    // Por defecto lo da el adaptador de deudas personales; una prueba puede sustituirlo.
+    contactUsage?: ContactUsage;
+    reportDataRepository: IReportDataRepository;
+    // Obligatorio: un cableado olvidado debe ser un error de compilación, no un 503 en producción. La app no lo cierra.
+    computePool: ComputePool;
+    reportCache?: ReportCache;
+    groupViewCache?: GroupViewCache;
+    trustProxy?: TrustProxySetting;
+    reportMaxFacts?: number;
+    reportExportMaxRows?: number;
+    reportExportMaxBytes?: number;
+    auth: AuthDependencies;
+    unitOfWork?: UnitOfWork;
+    health?: HealthProbes;
+    metrics?: MetricsAccess;
+    cacheOutcomes?: RequestCacheOutcomes;
+    corsOrigin?: string;
+    bodyLimitBytes?: number;
+    requestLogging?: boolean;
+    now?: () => Date;
+}
+
+const isReportDownload = (path: string): boolean =>
+    path.startsWith("/api/v1/reportes/exportar/") || path === "/api/v1/reports/export-csv";
+
+export function createApp(deps: AppDependencies): Express {
+    const unitOfWork: UnitOfWork = deps.unitOfWork ?? directUnitOfWork;
+    const requestLogging = deps.requestLogging ?? true;
+    const eventBus = deps.eventBus ?? new DomainEventBus();
+    // La app es el único sitio que suscribe el runner, así que no hay forma de olvidar la suscripción ni de duplicarla.
+    const projectionRunner =
+        deps.projectionRunner ??
+        new HouseholdProjectionRunner({
+            events: deps.eventRepository,
+            projection: deps.householdProjectionRepository,
+            unitOfWork,
+        });
+    eventBus.subscribe(projectionRunner);
+    const domainEvents = new TransactionalDomainEventRecorder({
+        events: deps.eventRepository,
+        unitOfWork,
+        bus: eventBus,
+        // Siempre primero y fuera de deps.eventSinks: un error de cableado no puede dejar operaciones sin asiento.
+        sinks: [new AuditLogSink(deps.auditLogRepository), ...(deps.eventSinks ?? [])],
+        clock: deps.now,
+    });
+
+    const securityAudit =
+        deps.securityAuditRecorder ??
+        new BestEffortSecurityAuditRecorder({
+            repository: deps.securityAuditRepository,
+            fingerprint: SubjectFingerprint.derive({ explicit: deps.securityAuditSubjectKey }),
+            clock: deps.now,
+        });
+
+    const app = express();
+    // Sin confianza por defecto: X-Forwarded-For solo se atiende si el despliegue declara qué proxy lo pone.
+    app.set("trust proxy", deps.trustProxy ?? false);
+
+    app.use(requestContext({ logging: requestLogging }));
+
+    applyHttpHardening(app);
+    // Las exportaciones de reportes fijan Content-Length exacto; comprimirlas lo quitaría (el CSV sí es comprimible).
+    app.use(compression({ filter: (req, res) => !isReportDownload(req.path) && compression.filter(req, res) }));
+
+    const allowedOrigin = deps.corsOrigin ?? process.env.CORS_ORIGIN ?? DEFAULT_CORS_ORIGIN;
+    app.use(
+        cors({
+            exposedHeaders: [REQUEST_ID_HEADER],
+            origin: (origin, callback) => {
+                if (!origin || origin === allowedOrigin) {
+                    callback(null, true);
+                } else {
+                    callback(null, false);
+                }
+            },
+        }),
+    );
+    app.use(jsonBodyParser(deps.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES));
+    app.use(rebindRequestScope());
+    if (deps.cacheOutcomes) app.use(cacheDiagnostics(deps.cacheOutcomes));
+
+    app.use(createLegacyRouter());
+
+    const accountUseCases = {
+        listAccounts: new ListAccounts(deps.accountRepository),
+        getAccount: new GetAccount(deps.accountRepository),
+        getAccountSummary: new GetAccountSummary(deps.accountRepository, deps.installmentPurchaseRepository, deps.now),
+        listCardCutoffs: new ListCardCutoffs(deps.accountRepository, deps.installmentPurchaseRepository, deps.now),
+        registerCardPayment: new RegisterCardPayment(
+            deps.movementRepository,
+            deps.accountRepository,
+            unitOfWork,
+            domainEvents,
+        ),
+        listCardPayments: new ListCardPayments(deps.movementRepository, deps.accountRepository),
+        createAccount: new CreateAccount(deps.accountRepository, unitOfWork, domainEvents),
+        updateAccount: new UpdateAccount(deps.accountRepository, unitOfWork, domainEvents),
+        deleteAccount: new DeleteAccount(
+            deps.accountRepository,
+            deps.movementRepository,
+            deps.installmentPurchaseRepository,
+            unitOfWork,
+            domainEvents,
+        ),
+        unitOfWork,
+    };
+    const registerMovement = new RegisterMovement(
+        deps.movementRepository,
+        deps.accountRepository,
+        unitOfWork,
+        domainEvents,
+    );
+    const debtSync = new SyncDebtsForPurchase(deps.personalDebtRepository, domainEvents, deps.now);
+    const debtViews = new PersonalDebtViewBuilder(deps.contactRepository, deps.accountRepository);
+    const movementMarker = new MovementMarker(
+        deps.personalDebtRepository,
+        deps.debtCollectionRepository,
+        deps.contactRepository,
+    );
+    const movementUseCases = {
+        listAccountMovements: new ListAccountMovements(deps.movementRepository, deps.accountRepository),
+        getMovement: new GetMovement(deps.movementRepository, deps.accountRepository),
+        registerMovement,
+        updateMovement: new UpdateMovement(
+            deps.movementRepository,
+            deps.accountRepository,
+            unitOfWork,
+            domainEvents,
+            deps.personalDebtRepository,
+        ),
+        deleteMovement: new DeleteMovement(
+            deps.movementRepository,
+            deps.accountRepository,
+            unitOfWork,
+            domainEvents,
+            deps.personalDebtRepository,
+        ),
+        unitOfWork,
+        marker: movementMarker,
+    };
+    const installmentPurchaseUseCases = {
+        createInstallmentPurchase: new CreateInstallmentPurchaseForOwner(
+            deps.installmentPurchaseRepository,
+            deps.accountRepository,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+        ),
+        payInstallment: new PayInstallmentForOwner(
+            deps.installmentPurchaseRepository,
+            deps.accountRepository,
+            new PayInstallment(
+                deps.installmentPurchaseRepository,
+                deps.movementRepository,
+                deps.accountRepository,
+                unitOfWork,
+                domainEvents,
+                deps.now,
+                debtSync,
+            ),
+            unitOfWork,
+        ),
+        advanceInstallments: new AdvanceInstallmentsForOwner(
+            deps.installmentPurchaseRepository,
+            deps.accountRepository,
+            new AdvanceInstallments(
+                deps.installmentPurchaseRepository,
+                deps.movementRepository,
+                deps.accountRepository,
+                unitOfWork,
+                domainEvents,
+                deps.now,
+                debtSync,
+            ),
+            unitOfWork,
+        ),
+        getInstallmentPurchase: new GetInstallmentPurchase(deps.installmentPurchaseRepository, deps.accountRepository),
+        listInstallmentPurchases: new ListInstallmentPurchases(
+            deps.installmentPurchaseRepository,
+            deps.accountRepository,
+        ),
+        cancelInstallmentPurchase: new CancelInstallmentPurchase(
+            deps.installmentPurchaseRepository,
+            deps.movementRepository,
+            deps.accountRepository,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+            debtSync,
+        ),
+        unitOfWork,
+    };
+    const { userRepository, passwordHasher, tokenService } = deps.auth;
+    const loginThrottle =
+        deps.auth.loginThrottle ?? new LoginThrottle(new MemoryLoginAttemptStore(), DEFAULT_LOGIN_RATE_LIMIT_CONFIG);
+    const publicRouter = createPublicRouter();
+    addHealthRoutes(publicRouter, deps.health);
+    if (deps.metrics) addMetricsRoutes(publicRouter, deps.metrics, deps.now);
+    addAuthRoutes(publicRouter, {
+        registerUser: new AuditedRegisterUser(new RegisterUser(userRepository, passwordHasher), securityAudit),
+        loginUser: new AuditedLogin(
+            new AttemptGuardedLogin(new LoginUser(userRepository, passwordHasher), loginThrottle),
+            securityAudit,
+        ),
+        tokenService,
+    });
+    addPublicCatalogRoutes(publicRouter, {
+        listPublicCatalog: new ListPublicCatalog(deps.expenseCategoryRepository),
+    });
+    addDocsRoutes(publicRouter, { document: buildOpenApiDocument() });
+    if (deps.realtime) addRealtimeRoutes(publicRouter);
+    app.use(publicRouter);
+
+    const now = deps.auth.now ?? (() => new Date());
+    const revocations = deps.auth.tokenRevocations ?? new MemoryTokenRevocationStore(() => now().getTime());
+    const graceMs = (deps.auth.jwtClockToleranceSeconds ?? DEFAULT_JWT_CLOCK_TOLERANCE_SECONDS) * 1000;
+    const protectedRouter = createProtectedRouter(createAuthenticate({ tokenService, userRepository, revocations }));
+    addProfileRoutes(protectedRouter, { getCurrentUser: new GetCurrentUser(userRepository) });
+    addSessionRoutes(protectedRouter, {
+        logout: new Logout(revocations, graceMs, now),
+        onLogout: deps.realtime ? (tokenId) => deps.realtime?.disconnectToken(tokenId) : undefined,
+    });
+    addAccountRoutes(protectedRouter, accountUseCases);
+    addMovementRoutes(protectedRouter, movementUseCases);
+    addInstallmentPurchaseRoutes(protectedRouter, installmentPurchaseUseCases);
+    const {
+        groupRepository: groups,
+        groupMembershipRepository: memberships,
+        expenseCategoryRepository: categories,
+        expenseRepository: expenses,
+        expenseParticipationRepository: participations,
+        settlementRepository: settlements,
+        settlementHistoryRepository: settlementHistory,
+        budgetRepository: budgets,
+        crossBalanceRepository: crossBalances,
+        loanRepository: loans,
+        loanPaymentRepository: loanPayments,
+        investmentRepository: investments,
+        investmentContributionRepository: investmentContributions,
+        investmentReturnRepository: investmentReturns,
+        shoppingListRepository: shoppingLists,
+        householdDebtRepository: householdDebts,
+        householdDebtCollectionRepository: householdDebtCollections,
+    } = deps;
+    const ledger = new CrossBalanceLedger(crossBalances);
+    addUserRoutes(protectedRouter, {
+        listUsers: new ListUsers(userRepository),
+        getUser: new GetUser(userRepository),
+        changeUserRole: new ChangeUserRole(userRepository, unitOfWork, domainEvents),
+        createUser: new CreateUser(new RegisterUser(userRepository, passwordHasher)),
+        updateUser: new UpdateUser(userRepository, unitOfWork),
+        deleteUser: new DeleteUser(
+            {
+                users: userRepository,
+                accounts: deps.accountRepository,
+                contacts: deps.contactRepository,
+                debts: deps.personalDebtRepository,
+                householdDebts,
+                groups,
+                memberships,
+                expenses,
+                participations,
+                settlements,
+            },
+            unitOfWork,
+        ),
+    });
+    addGroupRoutes(protectedRouter, {
+        listGroups: new ListGroups(groups),
+        getGroup: new GetGroup(groups, memberships),
+        createGroup: new CreateGroupForUser(groups, memberships, unitOfWork),
+        updateGroup: new UpdateGroupDetails(groups, memberships, unitOfWork),
+        deleteGroup: new DeleteGroup(groups, memberships, expenses, settlements, loans, unitOfWork, householdDebts),
+        listMembers: new ListMembers(groups, memberships),
+        addMember: new AddMember(groups, memberships, userRepository, unitOfWork),
+        updateMemberRole: new UpdateMemberRole(groups, memberships, unitOfWork),
+        removeMember: new RemoveMember(
+            groups,
+            memberships,
+            { expenses, participations, settlements, loans, debts: householdDebts },
+            unitOfWork,
+        ),
+    });
+    const loanAccess = { groups, memberships, loans };
+    addLoanRoutes(protectedRouter, {
+        listLoans: new ListLoans(groups, memberships, loans),
+        getLoan: new GetLoan(loanAccess),
+        registerLoan: new RegisterLoanForGroup(
+            groups,
+            memberships,
+            new RegisterLoan(loans),
+            ledger,
+            unitOfWork,
+            domainEvents,
+        ),
+        liquidateLoan: new LiquidateLoanForGroup(loanAccess, loanPayments, ledger, unitOfWork, domainEvents),
+        registerLoanPayment: new RegisterLoanPaymentForGroup(
+            loanAccess,
+            loanPayments,
+            ledger,
+            unitOfWork,
+            domainEvents,
+        ),
+        listLoanPayments: new ListLoanPayments(loanAccess, loanPayments),
+    });
+    const debtAccess = { groups, memberships, debts: householdDebts };
+    const debtNotifier = new HouseholdDebtNotifier(deps.notificationRepository, userRepository);
+    const debtActions = { access: debtAccess, ledger, notifier: debtNotifier, unitOfWork, domainEvents, now: deps.now };
+    const investmentAccess = { groups, memberships, investments };
+    addInvestmentRoutes(protectedRouter, {
+        listInvestments: new ListInvestments(groups, memberships, investments),
+        getInvestment: new GetInvestment(investmentAccess),
+        createInvestment: new CreateInvestmentForGroup(groups, memberships, investments, unitOfWork, domainEvents),
+        registerContribution: new RegisterContributionForGroup(
+            investmentAccess,
+            investmentContributions,
+            deps.movementRepository,
+            deps.accountRepository,
+            unitOfWork,
+            domainEvents,
+        ),
+        listContributions: new ListInvestmentContributions(investmentAccess, investmentContributions),
+        registerReturn: new RegisterInvestmentReturn(investmentAccess, investmentReturns, unitOfWork, domainEvents),
+        listReturns: new ListInvestmentReturns(investmentAccess, investmentReturns),
+    });
+    const shoppingListAccess = { groups, memberships, shoppingLists };
+    addShoppingListRoutes(protectedRouter, {
+        listShoppingLists: new ListShoppingLists(groups, memberships, shoppingLists),
+        getShoppingList: new GetShoppingList(shoppingListAccess),
+        createShoppingList: new CreateShoppingListForGroup(
+            groups,
+            memberships,
+            shoppingLists,
+            unitOfWork,
+            domainEvents,
+        ),
+        addItem: new AddShoppingListItem(shoppingListAccess, unitOfWork, domainEvents),
+        listItems: new ListShoppingListItems(shoppingListAccess),
+        purchaseItem: new PurchaseShoppingListItem(shoppingListAccess, unitOfWork, domainEvents),
+    });
+    const contactUsage = deps.contactUsage ?? new PersonalDebtContactUsage(deps.personalDebtRepository);
+    addContactRoutes(protectedRouter, {
+        listContacts: new ListContacts(deps.contactRepository),
+        getContact: new GetContact(deps.contactRepository),
+        createContact: new CreateContact(deps.contactRepository, unitOfWork, domainEvents),
+        updateContact: new UpdateContact(deps.contactRepository, unitOfWork, domainEvents, contactUsage),
+        archiveContact: new ArchiveContact(deps.contactRepository, unitOfWork, domainEvents, contactUsage),
+        restoreContact: new RestoreContact(deps.contactRepository, unitOfWork, domainEvents),
+        deleteContact: new DeleteContact(deps.contactRepository, unitOfWork, domainEvents, contactUsage),
+    });
+    addPersonalDebtRoutes(protectedRouter, {
+        createPersonalDebt: new CreatePersonalDebt(
+            deps.personalDebtRepository,
+            deps.contactRepository,
+            deps.accountRepository,
+            deps.movementRepository,
+            deps.installmentPurchaseRepository,
+            registerMovement,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+        ),
+        registerDebtCollection: new RegisterDebtCollection(
+            deps.personalDebtRepository,
+            deps.debtCollectionRepository,
+            deps.contactRepository,
+            deps.accountRepository,
+            deps.movementRepository,
+            new RecordCollectionIncome(registerMovement),
+            unitOfWork,
+            domainEvents,
+            deps.now,
+        ),
+        cancelPersonalDebt: new CancelPersonalDebt(deps.personalDebtRepository, unitOfWork, domainEvents, deps.now),
+        getPersonalDebt: new GetPersonalDebt(
+            deps.personalDebtRepository,
+            deps.contactRepository,
+            deps.accountRepository,
+        ),
+        listPersonalDebts: new ListPersonalDebts(
+            deps.personalDebtRepository,
+            deps.contactRepository,
+            deps.accountRepository,
+        ),
+        listDebtCollections: new ListDebtCollections(
+            deps.personalDebtRepository,
+            deps.debtCollectionRepository,
+            deps.movementRepository,
+        ),
+        getDebtSummary: new GetDebtSummary(deps.personalDebtRepository, deps.contactRepository, deps.accountRepository),
+        views: debtViews,
+    });
+    const groupViews = deps.groupViewCache ?? passThroughGroupViewCache;
+    addGroupBalanceRoutes(protectedRouter, {
+        getGroupBalance: new GetGroupBalance(groups, memberships, crossBalances, groupViews),
+        getGroupNetBalances: new GetGroupNetBalances(groups, memberships, crossBalances, groupViews),
+        getGroupDebts: new GetGroupDebts(groups, memberships, crossBalances, groupViews),
+        getGroupLedger: new GetGroupLedgerPage({
+            groups,
+            memberships,
+            ledger: new GetGroupLedger(expenses, participations, loans),
+            views: groupViews,
+        }),
+    });
+    const myShareSources = {
+        groups,
+        memberships,
+        crossBalances,
+        expenses,
+        participations,
+        loans,
+        loanPayments,
+        debts: householdDebts,
+        collections: householdDebtCollections,
+        settlements,
+        shoppingLists,
+    };
+    addMyShareRoutes(protectedRouter, {
+        getMyShare: new GetMyShare(myShareSources, deps.now),
+        getMyShareDetail: new GetMyShareDetail(myShareSources),
+    });
+    addCategoryRoutes(protectedRouter, {
+        listCategories: new ListCategories(categories),
+        getCategory: new GetCategory(categories),
+        createCategory: new CreateCategory(categories, unitOfWork),
+        renameCategory: new RenameCategory(categories, unitOfWork),
+        deleteCategory: new DeleteCategory(categories, expenses, budgets, unitOfWork),
+    });
+    const expenseAccess = { groups, memberships, expenses, debts: householdDebts, shoppingLists };
+    const createExpense = new CreateExpenseForGroup(
+        groups,
+        memberships,
+        categories,
+        new CreateExpense(expenses, participations, ledger, unitOfWork),
+        unitOfWork,
+        domainEvents,
+        shoppingLists,
+    );
+    addExpenseRoutes(protectedRouter, {
+        listExpenses: new ListExpenses(groups, memberships, expenses, participations, deps.now),
+        getExpense: new GetExpense(expenseAccess, participations),
+        createExpense,
+        splitExpense: new SplitExpense(createExpense),
+        updateExpense: new UpdateExpense(expenseAccess, categories, participations, ledger, unitOfWork, domainEvents),
+        deleteExpense: new DeleteExpense(expenseAccess, participations, ledger, unitOfWork, domainEvents),
+        expenseDebts: new ExpenseDebtViews(memberships, householdDebts),
+    });
+    addHouseholdDebtRoutes(protectedRouter, {
+        createHouseholdDebt: new CreateHouseholdDebt(
+            groups,
+            memberships,
+            expenses,
+            participations,
+            householdDebts,
+            createExpense,
+            ledger,
+            debtNotifier,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+        ),
+        registerCollection: new RegisterHouseholdDebtCollection(
+            debtAccess,
+            householdDebtCollections,
+            ledger,
+            debtNotifier,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+        ),
+        disputeDebt: new DisputeHouseholdDebt(debtActions),
+        withdrawDispute: new WithdrawHouseholdDebtDispute(debtActions),
+        resolveDispute: new ResolveHouseholdDebtDispute(debtActions),
+        cancelDebt: new CancelHouseholdDebt(debtActions),
+        getDebt: new GetHouseholdDebt(debtAccess),
+        listDebts: new ListHouseholdDebts(groups, memberships, householdDebts),
+        listCollections: new ListHouseholdDebtCollections(debtAccess, householdDebtCollections),
+        getSummary: new GetHouseholdDebtSummary(groups, memberships, householdDebts),
+    });
+    const participationAccess = { ...expenseAccess, participations };
+    addParticipationRoutes(protectedRouter, {
+        listParticipations: new ListParticipations(expenseAccess, participations),
+        getParticipation: new GetParticipation(participationAccess),
+        createParticipation: new CreateParticipation(participationAccess, ledger, unitOfWork, domainEvents),
+        updateParticipation: new UpdateParticipation(participationAccess, ledger, unitOfWork, domainEvents),
+        deleteParticipation: new DeleteParticipation(participationAccess, ledger, unitOfWork, domainEvents),
+    });
+    const settlementAccess = { groups, memberships, settlements };
+    addSettlementRoutes(protectedRouter, {
+        listSettlements: new ListSettlements(groups, memberships, settlements),
+        getSettlement: new GetSettlement(settlementAccess),
+        createSettlement: new CreateSettlement(
+            groups,
+            memberships,
+            settlements,
+            settlementHistory,
+            unitOfWork,
+            deps.settlementEvents,
+            domainEvents,
+        ),
+        updateSettlement: new UpdateSettlement(settlementAccess, unitOfWork, domainEvents),
+        deleteSettlement: new DeleteSettlement(settlementAccess, unitOfWork, domainEvents),
+        settleDebt: new SettleDebt(
+            groups,
+            memberships,
+            settlements,
+            settlementHistory,
+            ledger,
+            unitOfWork,
+            deps.settlementEvents,
+            domainEvents,
+        ),
+        transitionSettlement: new TransitionSettlement(
+            settlementAccess,
+            settlementHistory,
+            ledger,
+            unitOfWork,
+            undefined,
+            deps.settlementEvents,
+            domainEvents,
+        ),
+        getSettlementHistory: new GetSettlementHistory(settlementAccess, settlementHistory),
+    });
+    addNotificationRoutes(protectedRouter, {
+        listNotifications: new ListNotifications(deps.notificationRepository),
+        countUnreadNotifications: new CountUnreadNotifications(deps.notificationRepository),
+        getNotification: new GetNotification(deps.notificationRepository),
+        markNotificationRead: new MarkNotificationRead(deps.notificationRepository, deps.now),
+        markAllNotificationsRead: new MarkAllNotificationsRead(deps.notificationRepository, deps.now),
+    });
+    addEventRoutes(protectedRouter, {
+        listDomainEvents: new ListDomainEvents(deps.eventRepository, groups, memberships),
+    });
+    addHouseholdSummaryRoutes(protectedRouter, {
+        getHouseholdSummary: new GetHouseholdSummary(
+            groups,
+            memberships,
+            deps.householdProjectionRepository,
+            deps.eventRepository,
+        ),
+    });
+    addAuditLogRoutes(protectedRouter, { listAuditLogs: new ListAuditLogs(deps.auditLogRepository) });
+    addBudgetRoutes(protectedRouter, {
+        listBudgets: new ListBudgets(groups, memberships, budgets, deps.now),
+        createBudget: new CreateBudget(groups, memberships, categories, budgets, unitOfWork),
+    });
+    const reportAccess = {
+        groups,
+        memberships,
+        reportData: deps.reportDataRepository,
+        computePool: deps.computePool,
+        reportCache: deps.reportCache,
+        maxFacts: deps.reportMaxFacts,
+    };
+    const getBalanceReport = new GetBalanceReport({
+        ...reportAccess,
+        crossBalances,
+        accounts: deps.accountRepository,
+        installments: deps.installmentPurchaseRepository,
+        debts: deps.personalDebtRepository,
+        householdDebts,
+        now: deps.now,
+    });
+    const getDistributionReport = new GetDistributionReport({
+        ...reportAccess,
+        accounts: deps.accountRepository,
+        categories,
+    });
+    const getBudgetReport = new GetBudgetReport({ ...reportAccess, budgets, categories });
+    const getAnalyticsReport = new GetAnalyticsReport({ ...reportAccess, crossBalances, now: deps.now });
+    addReportRoutes(protectedRouter, {
+        getBalanceReport,
+        getDistributionReport,
+        getBudgetReport,
+        getAnalyticsReport,
+        getMonthlyReport: new GetMonthlyReport({
+            accounts: deps.accountRepository,
+            groups,
+            memberships,
+            reportData: deps.reportDataRepository,
+            installmentPurchases: deps.installmentPurchaseRepository,
+            maxFacts: deps.reportMaxFacts,
+            now: deps.now,
+        }),
+        exportExecutiveReport: new ExportExecutiveReport({
+            groups,
+            memberships,
+            users: userRepository,
+            balance: getBalanceReport,
+            distribution: getDistributionReport,
+            budget: getBudgetReport,
+            analytics: getAnalyticsReport,
+            computePool: deps.computePool,
+            maxRows: deps.reportExportMaxRows,
+            maxBytes: deps.reportExportMaxBytes,
+            now: deps.now,
+        }),
+        now: deps.now,
+    });
+    app.use(protectedRouter);
+
+    app.use(notFoundHandler);
+    app.use(createErrorHandler({ securityAudit }));
+
+    return app;
+}

@@ -1,0 +1,249 @@
+import {
+    createPersonalDebtSchema,
+    personalDebtListQuerySchema,
+    collectionListQuerySchema,
+    registerCollectionSchema,
+    cancelDebtSchema,
+    IDEMPOTENCY_KEY_PATTERN,
+} from "../schemas/personal-debt-schemas.js";
+import { toOpenApiSchema } from "./openapi.js";
+import type { DocumentedOperation } from "./openapi.js";
+
+type Json = Record<string, unknown>;
+
+const UUID = { type: "string", format: "uuid" };
+const DATE_TIME = { type: "string", format: "date-time" };
+const CENTS = { type: "integer", minimum: 0 };
+
+function object(props: Record<string, Json>, optional: readonly string[] = []): Json {
+    return {
+        type: "object",
+        required: Object.keys(props).filter((key) => !optional.includes(key)),
+        properties: props,
+    };
+}
+
+const NO_STORE: Json = {
+    "Cache-Control": {
+        description: "Siempre no-store: las deudas son personales y cambian con cada operación.",
+        schema: { type: "string", enum: ["no-store"] },
+    },
+};
+
+const REPLAY_HEADERS: Json = {
+    ...NO_STORE,
+    "Idempotent-Replayed": {
+        description: "Solo en la repetición de una petición con la misma Idempotency-Key (200): `true`.",
+        schema: { type: "string", enum: ["true"] },
+    },
+};
+
+const IDEMPOTENCY_HEADER = [
+    {
+        name: "Idempotency-Key",
+        description: `Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y \`Idempotent-Replayed: true\` sin nuevos efectos; el mismo cuerpo con otra clave crea otro recurso; la misma clave con otro cuerpo responde 409; una clave inválida, 400.`,
+        schema: { type: "string", pattern: IDEMPOTENCY_KEY_PATTERN.source, example: "deuda-2026-0001" },
+    },
+];
+
+const NOT_FOUND_NOTE =
+    "Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador global.";
+
+const BASE = "/deudas-personales";
+
+export function personalDebtOperations(): DocumentedOperation[] {
+    const common = { tag: "DeudasPersonales", public: false } as const;
+    return [
+        {
+            ...common,
+            method: "post",
+            path: BASE,
+            operationId: "createPersonalDebt",
+            summary:
+                "Registrar una deuda de un contacto: desde un gasto, una compra a plazos o un préstamo de efectivo",
+            description: `\`source.type\`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera \`spentInCents\`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). Saldo insuficiente, contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. La repetición idempotente responde 200. ${NOT_FOUND_NOTE}`,
+            success: { status: 201, schema: "PersonalDebt", description: "Deuda creada", headers: NO_STORE },
+            replay: { status: 200, description: "Repetición idempotente: la deuda ya creada", headers: REPLAY_HEADERS },
+            errors: [400, 401, 403, 404, 405, 409, 413, 415, 422],
+            body: { $ref: "#/components/schemas/CreatePersonalDebtRequest" },
+            headerParams: IDEMPOTENCY_HEADER,
+        },
+        {
+            ...common,
+            method: "get",
+            path: BASE,
+            operationId: "listPersonalDebts",
+            summary: "Listar las deudas del acreedor autenticado",
+            description:
+                "Solo las propias. Filtros: `estado`, `contactId`, `cuentaId` y `desde`/`hasta` (fecha de la deuda, AAAA-MM-DD, ambos días incluidos). `sortBy` admite createdAt (por omisión, descendente), date, amountInCents y remainingInCents, con desempate por id.",
+            success: { status: 200, schema: "PersonalDebtPage", description: "Página de deudas", headers: NO_STORE },
+            errors: [400, 401, 404, 405],
+            query: toOpenApiSchema(personalDebtListQuerySchema),
+        },
+        {
+            ...common,
+            method: "get",
+            path: `${BASE}/resumen`,
+            operationId: "getPersonalDebtSummary",
+            summary: "Resumen de quién me debe, por persona, cuenta y conceptos",
+            description:
+                "Solo deudas ACTIVE, ordenadas por saldo descendente (desempate por nombre e id). Hasta 50 conceptos por contacto; `conceptsTruncated: true` aparece solo si hay más. No admite parámetros.",
+            success: { status: 200, schema: "PersonalDebtSummary", description: "Resumen", headers: NO_STORE },
+            errors: [400, 401, 405],
+        },
+        {
+            ...common,
+            method: "get",
+            path: `${BASE}/{id}`,
+            operationId: "getPersonalDebt",
+            summary: "Consultar una deuda propia",
+            description: NOT_FOUND_NOTE,
+            success: { status: 200, schema: "PersonalDebt", description: "Deuda", headers: NO_STORE },
+            errors: [400, 401, 404, 405],
+            pathParams: ["id"],
+        },
+        {
+            ...common,
+            method: "get",
+            path: `${BASE}/{id}/cobros`,
+            operationId: "listDebtCollections",
+            summary: "Listar los cobros de una deuda propia, los más recientes primero",
+            description: NOT_FOUND_NOTE,
+            success: { status: 200, schema: "DebtCollectionPage", description: "Página de cobros", headers: NO_STORE },
+            errors: [400, 401, 404, 405],
+            pathParams: ["id"],
+            query: toOpenApiSchema(collectionListQuerySchema),
+        },
+        {
+            ...common,
+            method: "post",
+            path: `${BASE}/{id}/cobros`,
+            operationId: "registerDebtCollection",
+            summary: "Registrar un cobro: ingresa a una cuenta DEBIT o CASH propia",
+            description: `Crea el cobro y un INCOME enlazado (no cuenta como ingreso en los reportes) y liquida la deuda si el saldo llega a 0. Sin \`accountId\` el destino es la cuenta de la deuda si es DEBIT o CASH, o la única DEBIT/CASH del acreedor; con varias y sin \`accountId\` responde 400 con \`details\` por campo. Una cuenta CREDIT responde 422; si el acreedor ya no tiene ninguna DEBIT/CASH, 422 sin escribir nada. Deuda liquidada o anulada, exceso del saldo y más de 200 cobros responden 409. La repetición idempotente responde 200. ${NOT_FOUND_NOTE}`,
+            success: {
+                status: 201,
+                schema: "DebtCollectionResult",
+                description: "Cobro registrado",
+                headers: NO_STORE,
+            },
+            replay: {
+                status: 200,
+                description: "Repetición idempotente: el cobro ya registrado",
+                headers: REPLAY_HEADERS,
+            },
+            errors: [400, 401, 403, 404, 405, 409, 413, 415, 422],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/RegisterDebtCollectionRequest" },
+            headerParams: IDEMPOTENCY_HEADER,
+        },
+        {
+            ...common,
+            method: "post",
+            path: `${BASE}/{id}/anular`,
+            operationId: "cancelPersonalDebt",
+            summary: "Anular una deuda propia sin cobros",
+            description: `El gasto del acreedor no cambia; la deuda deja de contar como por cobrar. Con cobros, ya liquidada o ya anulada responde 409; un préstamo de efectivo no se anula (409): se corrige cobrando. ${NOT_FOUND_NOTE}`,
+            success: { status: 200, schema: "PersonalDebt", description: "Deuda anulada", headers: NO_STORE },
+            errors: [400, 401, 403, 404, 405, 409, 413, 415],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/CancelPersonalDebtRequest" },
+        },
+    ];
+}
+
+export function personalDebtSchemas(): Record<string, Json> {
+    const page = (item: string): Json =>
+        object({
+            data: { type: "array", items: { $ref: `#/components/schemas/${item}` } },
+            page: { type: "integer" },
+            limit: { type: "integer" },
+            total: { type: "integer" },
+            totalPages: { type: "integer" },
+        });
+    const installment = object({
+        number: { type: "integer", minimum: 1 },
+        amountInCents: CENTS,
+        collectedInCents: CENTS,
+        due: { type: "boolean" },
+    });
+    return {
+        PersonalDebt: object(
+            {
+                id: UUID,
+                status: { type: "string", enum: ["ACTIVE", "SETTLED", "CANCELLED"] },
+                concept: { type: "string" },
+                amountInCents: { type: "integer", minimum: 1 },
+                collectedInCents: CENTS,
+                remainingInCents: CENTS,
+                dueNowInCents: CENTS,
+                date: DATE_TIME,
+                contact: object({ id: UUID, name: { type: "string" } }),
+                account: object({ id: UUID, name: { type: "string" } }),
+                source: object(
+                    {
+                        type: { type: "string", enum: ["MOVEMENT", "INSTALLMENT_PURCHASE", "CASH_LOAN"] },
+                        movementId: UUID,
+                        installmentPurchaseId: UUID,
+                    },
+                    ["movementId", "installmentPurchaseId"],
+                ),
+                installments: { type: "array", items: installment },
+                cancelReason: { type: "string", enum: ["CREDITOR", "PURCHASE_CANCELLED"] },
+                collectedBeforeCancelInCents: CENTS,
+                createdAt: DATE_TIME,
+                updatedAt: DATE_TIME,
+            },
+            ["installments", "cancelReason", "collectedBeforeCancelInCents"],
+        ),
+        PersonalDebtPage: page("PersonalDebt"),
+        DebtCollection: object({
+            id: UUID,
+            debtId: UUID,
+            amountInCents: { type: "integer", minimum: 1 },
+            accountId: UUID,
+            movementId: { ...UUID, nullable: true },
+            note: { type: "string", nullable: true },
+            createdAt: DATE_TIME,
+        }),
+        DebtCollectionPage: page("DebtCollection"),
+        DebtCollectionResult: object({
+            collection: { $ref: "#/components/schemas/DebtCollection" },
+            debt: { $ref: "#/components/schemas/PersonalDebt" },
+        }),
+        PersonalDebtSummary: object({
+            totalRemainingInCents: CENTS,
+            dueNowInCents: CENTS,
+            count: { type: "integer" },
+            byContact: {
+                type: "array",
+                items: object(
+                    {
+                        contactId: UUID,
+                        contactName: { type: "string" },
+                        remainingInCents: CENTS,
+                        dueNowInCents: CENTS,
+                        count: { type: "integer" },
+                        byAccount: {
+                            type: "array",
+                            items: object({
+                                accountId: UUID,
+                                accountName: { type: "string" },
+                                remainingInCents: CENTS,
+                            }),
+                        },
+                        concepts: {
+                            type: "array",
+                            items: object({ debtId: UUID, concept: { type: "string" }, remainingInCents: CENTS }),
+                        },
+                        conceptsTruncated: { type: "boolean", enum: [true] },
+                    },
+                    ["conceptsTruncated"],
+                ),
+            },
+        }),
+        CreatePersonalDebtRequest: toOpenApiSchema(createPersonalDebtSchema),
+        RegisterDebtCollectionRequest: toOpenApiSchema(registerCollectionSchema),
+        CancelPersonalDebtRequest: toOpenApiSchema(cancelDebtSchema),
+    };
+}

@@ -1,0 +1,70 @@
+import type { Account } from "../../../domain/entities/account.js";
+import type { PersonalDebt } from "../../../domain/entities/personal-debt.js";
+import { AccountType } from "../../../domain/enums.js";
+import {
+    BusinessConflictError,
+    CollectionAccountRequiredError,
+    FieldValidationError,
+    NotFoundError,
+    UnprocessableEntityError,
+} from "../../../domain/errors.js";
+import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
+import type { IPersonalDebtRepository } from "../../../domain/repositories/personal-debt-repository.js";
+import { fingerprintOf } from "../../fingerprint.js";
+
+export { fingerprintOf };
+
+export const MAX_OPEN_DEBTS = 500;
+export const MAX_COLLECTIONS_PER_DEBT = 200;
+
+const DESCRIPTION_MAX = 200;
+
+export function describeDebtMovement(prefix: string, concept: string, contactName: string): string {
+    return `${prefix}: ${concept} (${contactName})`.slice(0, DESCRIPTION_MAX);
+}
+
+export function isCollectionAccount(account: Account): boolean {
+    return account.type === AccountType.DEBIT || account.type === AccountType.CASH;
+}
+
+export async function assertOpenCapacity(debts: IPersonalDebtRepository, creditorUserId: string): Promise<void> {
+    if ((await debts.countOpenByCreditor(creditorUserId)) >= MAX_OPEN_DEBTS) {
+        throw new BusinessConflictError("open debt limit reached");
+    }
+}
+
+export async function assertHasCollectionAccount(accounts: IAccountRepository, userId: string): Promise<void> {
+    const own = await accounts.findByUser(userId);
+    if (!own.some(isCollectionAccount)) {
+        throw new CollectionAccountRequiredError("a cash or debit account is required to collect debts");
+    }
+}
+
+// Lee sin bloqueo para decidir; el llamador bloquea después solo la cuenta elegida.
+export async function resolveCollectionAccount(
+    accounts: IAccountRepository,
+    creditorUserId: string,
+    debt: PersonalDebt,
+    accountId?: string,
+): Promise<Account> {
+    const own = await accounts.findByUser(creditorUserId);
+    const eligible = own.filter(isCollectionAccount);
+    if (accountId !== undefined) {
+        const chosen = own.find((account) => account.id === accountId);
+        if (!chosen) throw new NotFoundError("account not found");
+        if (!isCollectionAccount(chosen)) {
+            if (eligible.length === 0) {
+                throw new CollectionAccountRequiredError("a cash or debit account is required to collect debts");
+            }
+            throw new UnprocessableEntityError("collections can only enter a cash or debit account");
+        }
+        return chosen;
+    }
+    if (eligible.length === 0) {
+        throw new CollectionAccountRequiredError("a cash or debit account is required to collect debts");
+    }
+    const ofDebt = eligible.find((account) => account.id === debt.creditorAccountId);
+    if (ofDebt) return ofDebt;
+    if (eligible.length === 1) return eligible[0];
+    throw new FieldValidationError("accountId", "accountId is required when there are several cash or debit accounts");
+}

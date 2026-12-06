@@ -1,0 +1,156 @@
+import {
+    advanceByAmountSchema,
+    advanceByCountSchema,
+    createInstallmentPurchaseSchema,
+    installmentPurchaseListQuerySchema,
+} from "../schemas/installment-purchase-schemas.js";
+import { toOpenApiSchema } from "./openapi.js";
+import type { DocumentedOperation } from "./openapi.js";
+
+type Json = Record<string, unknown>;
+
+const BASE = "/compras-plazos";
+const NOT_FOUND_NOTE =
+    "Una compra de otro usuario, una inexistente y un id mal formado responden igual (404), también al administrador global.";
+const ACTION_ERRORS = [400, 401, 403, 404, 405, 409, 413, 415] as const;
+
+const NO_STORE: Json = {
+    "Cache-Control": {
+        description: "Siempre no-store: saldos y contadores cambian con cada pago y no pasan por la caché de lectura.",
+        schema: { type: "string", enum: ["no-store"] },
+    },
+};
+
+export function installmentPurchaseOperations(): DocumentedOperation[] {
+    const common = { tag: "Compras a meses", public: false } as const;
+    return [
+        {
+            ...common,
+            method: "post",
+            path: BASE,
+            operationId: "createInstallmentPurchase",
+            summary: "Registrar una compra a plazos sobre una tarjeta de crédito propia",
+            description:
+                "`monthlyPaymentInCents` debe ser igual a `ceil(totalAmountInCents / totalInstallments)` y `totalInstallments` va de 1 a 120. Registrar la compra no mueve el saldo ni crea movimientos: reserva el crédito por la deuda total (`installmentReservedInCents` de la tarjeta; si no cabe en el crédito disponible responde 409 sin escribir nada) y agenda el primer cargo automático en `nextChargeDate` según `cutOffDay` y `cutOffDayPurchaseCycle` de la tarjeta (sin `cutOffDay`, el día de la compra). Cada mensualidad se carga sola en su corte como un movimiento EXPENSE con la fecha del corte (sin tocar el crédito disponible, que ya la reservaba); `pagar` y `adelantar` son adelantos manuales. Una cuenta ajena, inexistente o que no es de crédito responde 422.",
+            success: { status: 201, schema: "InstallmentPurchase", description: "Compra activa", headers: NO_STORE },
+            errors: [400, 401, 403, 405, 409, 413, 415, 422],
+            body: { $ref: "#/components/schemas/CreateInstallmentPurchaseRequest" },
+        },
+        {
+            ...common,
+            method: "get",
+            path: BASE,
+            operationId: "listInstallmentPurchases",
+            summary: "Listar las compras a plazos de una cuenta propia, de la más nueva a la más vieja",
+            description: `\`cuenta\` es obligatoria; \`activa\` filtra por compras vigentes. La cuenta ajena o inexistente responde 404.`,
+            success: {
+                status: 200,
+                schema: "InstallmentPurchasePage",
+                description: "Página de compras",
+                headers: NO_STORE,
+            },
+            errors: [400, 401, 404, 405],
+            query: toOpenApiSchema(installmentPurchaseListQuerySchema),
+        },
+        {
+            ...common,
+            method: "get",
+            path: `${BASE}/{id}`,
+            operationId: "getInstallmentPurchase",
+            summary: "Consultar una compra a plazos con sus contadores y su deuda restante",
+            description: NOT_FOUND_NOTE,
+            success: { status: 200, schema: "InstallmentPurchase", description: "Compra", headers: NO_STORE },
+            errors: [401, 404, 405],
+            pathParams: ["id"],
+        },
+        {
+            ...common,
+            method: "post",
+            path: `${BASE}/{id}/pagar`,
+            operationId: "payInstallment",
+            summary: "Pagar la mensualidad del mes como egreso a la tarjeta",
+            description: `Cuerpo vacío. Carga la mensualidad del ciclo en curso: crea un movimiento EXPENSE con \`installmentNumber\`, pasa esa mensualidad de la reserva al saldo, sube \`paidInstallments\` y la compra se liquida al quedar sin mensualidades pendientes. Solo una vez por ciclo de corte: si la mensualidad del ciclo ya está cargada (manual o automáticamente), o la compra está cancelada o liquidada, responde 409 sin escribir nada. ${NOT_FOUND_NOTE}`,
+            success: {
+                status: 200,
+                schema: "InstallmentPaymentResult",
+                description: "Compra actualizada y movimiento creado",
+                headers: NO_STORE,
+            },
+            errors: [...ACTION_ERRORS],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/EmptyObject" },
+        },
+        {
+            ...common,
+            method: "post",
+            path: `${BASE}/{id}/adelantar`,
+            operationId: "advanceInstallments",
+            summary: "Adelantar mensualidades (por cantidad o por monto libre) quitando las últimas del plan",
+            description: `El cuerpo lleva exactamente una clave. \`{ "count": 2 }\` (1 a 120) cubre las últimas \`count\` mensualidades: crea un movimiento EXPENSE por la mensualidad multiplicada por \`count\` menos el abono parcial que ya tuviera la última, y pasa ese importe de la reserva al saldo, sin exigir crédito adicional; más mensualidades de las que faltan responde 409. \`{ "amountInCents": 2600 }\` (entero >= 1) aplica un monto libre desde el final: \`k = floor((monto + abono) / mensualidad)\` mensualidades completas se quitan del final y el resto (\`partialPaidInCents\`, menor que la mensualidad) queda como abono a la nueva última; crea un movimiento EXPENSE \`Prepayment: <descripción>\` por el monto. La mensualidad vigente nunca baja ni cambia \`nextChargeDate\`: un monto mayor que lo adelantable (todas las mensualidades restantes menos la vigente, menos el abono) o con una sola mensualidad restante responde 409 sin escribir nada; para liquidar todo se usa \`count\` igual a las restantes. Ejemplo: 3000 a 10 meses (mensualidad 300) con \`{ "amountInCents": 2600 }\` deja 8 adelantadas y un abono de 200: quedan dos mensualidades por cargar, de 300 y de 100 (\`nextChargeAmountInCents\` pasa a 100 cuando solo queda la última). Una compra inactiva responde 409. El cuerpo \`{ "count": 2 }\` sigue igual. ${NOT_FOUND_NOTE}`,
+            success: {
+                status: 200,
+                schema: "InstallmentPaymentResult",
+                description: "Compra actualizada y movimiento creado",
+                headers: NO_STORE,
+            },
+            errors: [...ACTION_ERRORS],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/AdvanceInstallmentsRequest" },
+        },
+        {
+            ...common,
+            method: "post",
+            path: `${BASE}/{id}/cancelar`,
+            operationId: "cancelInstallmentPurchaseEs",
+            summary: "Cancelar una compra a plazos propia (equivale a POST /installment-purchases/{id}/cancel)",
+            description: `Libera la reserva y abona con un movimiento INCOME "Reembolso: <descripción>" lo ya cargado o adelantado (mensualidades completas más el abono parcial de un adelanto por monto), sin borrar ni editar los cargos hechos (un reembolso mayor que la deuda deja saldo a favor). No es un ingreso real del usuario: es el abono que anula lo cargado. Una compra ya cancelada o liquidada responde 409. ${NOT_FOUND_NOTE}`,
+            success: {
+                status: 200,
+                schema: "InstallmentPurchase",
+                description: "Compra cancelada",
+                headers: NO_STORE,
+            },
+            errors: [...ACTION_ERRORS],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/EmptyObject" },
+        },
+    ];
+}
+
+export function installmentPurchaseSchemas(): Record<string, Json> {
+    return {
+        InstallmentPurchasePage: {
+            type: "object",
+            required: ["data", "page", "limit", "total", "totalPages"],
+            properties: {
+                data: { type: "array", items: { $ref: "#/components/schemas/InstallmentPurchase" } },
+                page: { type: "integer" },
+                limit: { type: "integer" },
+                total: { type: "integer" },
+                totalPages: { type: "integer" },
+            },
+        },
+        CreateInstallmentPurchaseRequest: toOpenApiSchema(createInstallmentPurchaseSchema),
+        AdvanceInstallmentsByCountRequest: { ...toOpenApiSchema(advanceByCountSchema), example: { count: 2 } },
+        AdvanceInstallmentsByAmountRequest: {
+            ...toOpenApiSchema(advanceByAmountSchema),
+            example: { amountInCents: 2600 },
+        },
+        AdvanceInstallmentsRequest: {
+            description:
+                "Exactamente una de las dos claves: `count` (mensualidades completas) o `amountInCents` (monto libre). Ambas, ninguna o claves extra responden 400.",
+            oneOf: [
+                { $ref: "#/components/schemas/AdvanceInstallmentsByCountRequest" },
+                { $ref: "#/components/schemas/AdvanceInstallmentsByAmountRequest" },
+            ],
+        },
+        InstallmentPaymentResult: {
+            type: "object",
+            required: ["purchase", "movement"],
+            properties: {
+                purchase: { $ref: "#/components/schemas/InstallmentPurchase" },
+                movement: { $ref: "#/components/schemas/Movement" },
+            },
+        },
+    };
+}

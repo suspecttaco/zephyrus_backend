@@ -1,0 +1,152 @@
+import { ExpenseCategory } from "../../domain/entities/expense-category.js";
+import { BASE_CATALOG_CREATED_AT, BASE_EXPENSE_CATEGORIES } from "../../domain/expense-category-catalog.js";
+import { InMemoryAccountRepository } from "./in-memory-account-repository.js";
+import { InMemoryAuditLogRepository } from "./in-memory-audit-log-repository.js";
+import { InMemoryBudgetRepository } from "./in-memory-budget-repository.js";
+import { InMemoryContactRepository } from "./in-memory-contact-repository.js";
+import { InMemoryDebtCollectionRepository } from "./in-memory-debt-collection-repository.js";
+import { InMemoryHouseholdDebtCollectionRepository } from "./in-memory-household-debt-collection-repository.js";
+import { InMemoryHouseholdDebtRepository } from "./in-memory-household-debt-repository.js";
+import { InMemoryPersonalDebtRepository } from "./in-memory-personal-debt-repository.js";
+import { InMemoryCrossBalanceRepository } from "./in-memory-cross-balance-repository.js";
+import { InMemoryEventRepository } from "./in-memory-event-repository.js";
+import { InMemoryExpenseCategoryRepository } from "./in-memory-expense-category-repository.js";
+import { InMemoryExpenseParticipationRepository } from "./in-memory-expense-participation-repository.js";
+import { InMemoryExpenseRepository } from "./in-memory-expense-repository.js";
+import { InMemoryGroupMembershipRepository } from "./in-memory-group-membership-repository.js";
+import { InMemoryHouseholdProjectionRepository } from "./in-memory-household-projection-repository.js";
+import { InMemoryGroupRepository } from "./in-memory-group-repository.js";
+import { InMemoryInstallmentPurchaseRepository } from "./in-memory-installment-purchase-repository.js";
+import { InMemoryInvestmentContributionRepository } from "./in-memory-investment-contribution-repository.js";
+import { InMemoryInvestmentRepository } from "./in-memory-investment-repository.js";
+import { InMemoryInvestmentReturnRepository } from "./in-memory-investment-return-repository.js";
+import { InMemoryShoppingListRepository } from "./in-memory-shopping-list-repository.js";
+import { InMemoryLoanPaymentRepository } from "./in-memory-loan-payment-repository.js";
+import { InMemoryLoanRepository } from "./in-memory-loan-repository.js";
+import { InMemoryNotificationRepository } from "./in-memory-notification-repository.js";
+import { InMemoryMovementRepository } from "./in-memory-movement-repository.js";
+import { InMemoryReportDataRepository } from "./in-memory-report-data-repository.js";
+import { InMemorySettlementHistoryRepository } from "./in-memory-settlement-history-repository.js";
+import { InMemorySettlementRepository } from "./in-memory-settlement-repository.js";
+import { InMemoryUserRepository } from "./in-memory-user-repository.js";
+import { MemoryUnitOfWork } from "./memory-unit-of-work.js";
+
+export interface MemoryRepositoriesOptions {
+    seedCatalog?: boolean;
+}
+
+export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}) {
+    const baseCategories =
+        options.seedCatalog === false
+            ? []
+            : BASE_EXPENSE_CATEGORIES.map((category) =>
+                  ExpenseCategory.restore({
+                      ...category,
+                      createdAt: BASE_CATALOG_CREATED_AT,
+                      updatedAt: BASE_CATALOG_CREATED_AT,
+                  }),
+              );
+
+    const accountRepository = new InMemoryAccountRepository();
+    const movementRepository = new InMemoryMovementRepository();
+    const installmentPurchaseRepository = new InMemoryInstallmentPurchaseRepository();
+    const userRepository = new InMemoryUserRepository();
+    const groupMembershipRepository = new InMemoryGroupMembershipRepository();
+    const groupRepository = new InMemoryGroupRepository(groupMembershipRepository);
+    const expenseCategoryRepository = new InMemoryExpenseCategoryRepository(baseCategories);
+    const expenseRepository = new InMemoryExpenseRepository();
+    const expenseParticipationRepository = new InMemoryExpenseParticipationRepository(expenseRepository);
+    expenseRepository.attachParticipations(expenseParticipationRepository);
+    const settlementRepository = new InMemorySettlementRepository();
+    const settlementHistoryRepository = new InMemorySettlementHistoryRepository();
+    const notificationRepository = new InMemoryNotificationRepository(settlementHistoryRepository);
+    const budgetRepository = new InMemoryBudgetRepository();
+    const crossBalanceRepository = new InMemoryCrossBalanceRepository();
+    const loanRepository = new InMemoryLoanRepository();
+    const loanPaymentRepository = new InMemoryLoanPaymentRepository();
+    const investmentRepository = new InMemoryInvestmentRepository();
+    const investmentContributionRepository = new InMemoryInvestmentContributionRepository();
+    const investmentReturnRepository = new InMemoryInvestmentReturnRepository();
+    const shoppingListRepository = new InMemoryShoppingListRepository();
+    const contactRepository = new InMemoryContactRepository();
+    const personalDebtRepository = new InMemoryPersonalDebtRepository();
+    const debtCollectionRepository = new InMemoryDebtCollectionRepository();
+    const householdDebtRepository = new InMemoryHouseholdDebtRepository();
+    const householdDebtCollectionRepository = new InMemoryHouseholdDebtCollectionRepository();
+    const eventRepository = new InMemoryEventRepository();
+    const auditLogRepository = new InMemoryAuditLogRepository();
+    const householdProjectionRepository = new InMemoryHouseholdProjectionRepository();
+
+    const reportDataRepository = new InMemoryReportDataRepository(
+        expenseRepository,
+        expenseParticipationRepository,
+        movementRepository,
+        personalDebtRepository,
+        debtCollectionRepository,
+    );
+
+    const unitOfWork = new MemoryUnitOfWork([
+        accountRepository,
+        movementRepository,
+        installmentPurchaseRepository,
+        userRepository,
+        groupRepository,
+        groupMembershipRepository,
+        expenseCategoryRepository,
+        expenseRepository,
+        expenseParticipationRepository,
+        settlementRepository,
+        settlementHistoryRepository,
+        notificationRepository,
+        budgetRepository,
+        crossBalanceRepository,
+        loanRepository,
+        loanPaymentRepository,
+        investmentRepository,
+        investmentContributionRepository,
+        investmentReturnRepository,
+        shoppingListRepository,
+        contactRepository,
+        personalDebtRepository,
+        debtCollectionRepository,
+        householdDebtRepository,
+        householdDebtCollectionRepository,
+        eventRepository,
+        auditLogRepository,
+        householdProjectionRepository,
+    ]);
+
+    return {
+        accountRepository,
+        movementRepository,
+        installmentPurchaseRepository,
+        userRepository,
+        groupRepository,
+        groupMembershipRepository,
+        expenseCategoryRepository,
+        expenseRepository,
+        expenseParticipationRepository,
+        settlementRepository,
+        settlementHistoryRepository,
+        notificationRepository,
+        budgetRepository,
+        crossBalanceRepository,
+        loanRepository,
+        loanPaymentRepository,
+        investmentRepository,
+        investmentContributionRepository,
+        investmentReturnRepository,
+        shoppingListRepository,
+        contactRepository,
+        personalDebtRepository,
+        debtCollectionRepository,
+        householdDebtRepository,
+        householdDebtCollectionRepository,
+        eventRepository,
+        auditLogRepository,
+        securityAuditRepository: auditLogRepository,
+        householdProjectionRepository,
+        reportDataRepository,
+        unitOfWork,
+    };
+}

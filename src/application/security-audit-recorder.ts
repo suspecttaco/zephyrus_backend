@@ -1,0 +1,175 @@
+import { randomUUID } from "node:crypto";
+import { SecurityAuditEntry } from "../domain/entities/security-audit-entry.js";
+import type { ISecurityAuditRepository } from "../domain/repositories/security-audit-repository.js";
+import { AuditReason, OUTCOME_OF, SecurityAuditAction, securityEntityOf } from "../domain/security-audit-types.js";
+import type { DenialReason, LoginFailureReason } from "../domain/security-audit-types.js";
+import { log } from "./logging/logger.js";
+import type { Logger } from "./logging/logger.js";
+import { SecurityAuditLimiter } from "./security-audit-limiter.js";
+import type { SubjectFingerprint } from "./security-subject-fingerprint.js";
+
+export const DEFAULT_SECURITY_AUDIT_WRITE_TIMEOUT_MS = 2000;
+
+export type SecurityAttempt =
+    | { action: "auth.login_succeeded"; ipAddress: string | null; actorId: string }
+    | {
+          action: "auth.login_failed";
+          ipAddress: string | null;
+          reason: LoginFailureReason;
+          identifier: string;
+          actorId: string | null;
+      }
+    | { action: "auth.login_throttled"; ipAddress: string | null; identifier: string }
+    | { action: "auth.register_succeeded"; ipAddress: string | null; actorId: string }
+    | { action: "auth.register_failed"; ipAddress: string | null; identifier: string }
+    | {
+          action: "access.denied";
+          ipAddress: string | null;
+          actorId: string | null;
+          reason: DenialReason;
+          resource: string;
+          entityId: string | null;
+      };
+
+export interface SecurityAuditRecorder {
+    // Nunca rechaza: la traza es de mejor esfuerzo y no puede cambiar la respuesta.
+    record(attempt: SecurityAttempt): Promise<void>;
+}
+
+export const noopSecurityAuditRecorder: SecurityAuditRecorder = {
+    record: () => Promise.resolve(),
+};
+
+export interface BestEffortSecurityAuditRecorderDeps {
+    repository: ISecurityAuditRepository;
+    fingerprint: SubjectFingerprint;
+    limiter?: SecurityAuditLimiter;
+    clock?: () => Date;
+    ids?: () => string;
+    writeTimeoutMs?: number;
+    logger?: Logger;
+}
+
+interface Pending {
+    entry: Parameters<typeof SecurityAuditEntry.create>[0];
+}
+
+export class BestEffortSecurityAuditRecorder implements SecurityAuditRecorder {
+    private readonly repository: ISecurityAuditRepository;
+    private readonly fingerprint: SubjectFingerprint;
+    private readonly clock: () => Date;
+    private readonly limiter: SecurityAuditLimiter;
+    private readonly ids: () => string;
+    private readonly writeTimeoutMs: number;
+    private readonly logger: Logger;
+
+    constructor(deps: BestEffortSecurityAuditRecorderDeps) {
+        this.repository = deps.repository;
+        this.fingerprint = deps.fingerprint;
+        this.clock = deps.clock ?? (() => new Date());
+        this.limiter = deps.limiter ?? new SecurityAuditLimiter(undefined, this.clock);
+        this.ids = deps.ids ?? randomUUID;
+        this.writeTimeoutMs = deps.writeTimeoutMs ?? DEFAULT_SECURITY_AUDIT_WRITE_TIMEOUT_MS;
+        this.logger = deps.logger ?? log;
+    }
+
+    async record(attempt: SecurityAttempt): Promise<void> {
+        let pending: Pending | null | undefined;
+        try {
+            pending = this.plan(attempt);
+            if (pending === null) return;
+            await this.write(SecurityAuditEntry.create(pending.entry));
+        } catch (error) {
+            this.reportFailure(pending?.entry.action ?? attempt.action, pending?.entry ?? null, error);
+        }
+    }
+
+    private plan(attempt: SecurityAttempt): Pending | null {
+        const subject = "identifier" in attempt ? this.fingerprint.of(attempt.identifier) : null;
+        const actorId = "actorId" in attempt ? attempt.actorId : null;
+        const resource = attempt.action === SecurityAuditAction.ACCESS_DENIED ? attempt.resource : null;
+        const admission = this.limiter.admit({
+            action: attempt.action,
+            ip: attempt.ipAddress,
+            principal: actorId ?? subject ?? "-",
+            resource,
+        });
+        if (admission.kind === "drop") {
+            if (admission.firstInWindow) {
+                this.logger.error("security_audit_dropped");
+            }
+            return null;
+        }
+        const base = {
+            id: this.ids(),
+            ipAddress: attempt.ipAddress,
+            occurredAt: this.clock(),
+        };
+        if (admission.kind === "suppress") {
+            if (admission.marker === null) return null;
+            const action = SecurityAuditAction.SECURITY_AUDIT_SUPPRESSED;
+            return {
+                entry: {
+                    ...base,
+                    action,
+                    entity: securityEntityOf(action),
+                    entityId: null,
+                    actorId,
+                    outcome: OUTCOME_OF[action],
+                    reason: admission.marker === "burst_key" ? AuditReason.BURST_KEY : AuditReason.BURST_IP,
+                    resource: attempt.action,
+                    subject: null,
+                },
+            };
+        }
+        const reason = "reason" in attempt ? attempt.reason : null;
+        const fixedReason =
+            attempt.action === SecurityAuditAction.AUTH_LOGIN_THROTTLED
+                ? AuditReason.RATE_LIMITED
+                : attempt.action === SecurityAuditAction.AUTH_REGISTER_FAILED
+                  ? AuditReason.EMAIL_TAKEN
+                  : reason;
+        return {
+            entry: {
+                ...base,
+                action: attempt.action,
+                entity: securityEntityOf(attempt.action),
+                entityId: attempt.action === SecurityAuditAction.ACCESS_DENIED ? attempt.entityId : actorId,
+                actorId,
+                outcome: OUTCOME_OF[attempt.action],
+                reason: fixedReason,
+                resource,
+                subject,
+            },
+        };
+    }
+
+    private async write(entry: SecurityAuditEntry): Promise<void> {
+        let timer: NodeJS.Timeout | undefined;
+        const timeout = new Promise<never>((_resolve, reject) => {
+            timer = setTimeout(() => {
+                reject(new Error("security audit write timed out"));
+            }, this.writeTimeoutMs);
+            timer.unref();
+        });
+        // Un append que falla después de expirar no debe quedar como rechazo sin manejar.
+        const append = (async () => this.repository.append(entry))();
+        append.catch(() => undefined);
+        try {
+            await Promise.race([append, timeout]);
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+
+    // Sin IP, sujeto ni correo: la consola nunca lleva datos personales (coherente con la bitácora de dominio).
+    private reportFailure(action: string, pending: Pending["entry"] | null, error: unknown): void {
+        this.logger.error("security_audit_write_failed", {
+            action,
+            outcome: pending?.outcome ?? null,
+            reason: pending?.reason ?? null,
+            actorId: pending?.actorId ?? null,
+            error: error instanceof Error ? error.name : "UnknownError",
+        });
+    }
+}

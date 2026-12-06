@@ -1,0 +1,176 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: backend_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_DB: ${DB_NAME:-backend_db}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: backend_redis
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  app:
+    build:
+      context: .
+    container_name: backend_app
+    restart: unless-stopped
+    # La salida forzada por defecto del servidor es de 11 s; con los 10 s de Docker llegaria SIGKILL antes del cierre ordenado.
+    stop_grace_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PERSISTENCE_DRIVER: postgres
+      DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/${DB_NAME:-backend_db}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-}
+      PASSWORD_HASH_COST: ${PASSWORD_HASH_COST:-}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
+      # Sin valor: la variable solo llega al contenedor si esta definida en el shell, y sin ella la ruta de metricas no existe.
+      METRICS_TOKEN:
+      # Con Redis caido el nombre "redis" deja de resolverse y cada reintento de ioredis/BullMQ bloquea un hilo del pool de libuv
+      # (4 por defecto) varios segundos; sin holgura se retrasan las conexiones nuevas a PostgreSQL y aparecen 500 por timeout.
+      UV_THREADPOOL_SIZE: "16"
+      # Sin valor la IP es la del socket; ver «TRUST_PROXY» en el README antes de activarla.
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      RUN_MIGRATIONS: ${RUN_MIGRATIONS:-1}
+      QUEUE_DRIVER: ${QUEUE_DRIVER:-}
+      QUEUE_NAME: ${QUEUE_NAME:-}
+      QUEUE_PREFIX: ${QUEUE_PREFIX:-}
+      QUEUE_MAX_ATTEMPTS: ${QUEUE_MAX_ATTEMPTS:-}
+      QUEUE_BACKOFF_BASE_MS: ${QUEUE_BACKOFF_BASE_MS:-}
+      QUEUE_BACKOFF_MAX_MS: ${QUEUE_BACKOFF_MAX_MS:-}
+      QUEUE_CONCURRENCY: ${QUEUE_CONCURRENCY:-}
+      QUEUE_LOCK_DURATION_MS: ${QUEUE_LOCK_DURATION_MS:-}
+      QUEUE_ENQUEUE_TIMEOUT_MS: ${QUEUE_ENQUEUE_TIMEOUT_MS:-}
+      QUEUE_MAX_PAYLOAD_BYTES: ${QUEUE_MAX_PAYLOAD_BYTES:-}
+      QUEUE_SHUTDOWN_TIMEOUT_MS: ${QUEUE_SHUTDOWN_TIMEOUT_MS:-}
+      QUEUE_FAILED_RETENTION_SECONDS: ${QUEUE_FAILED_RETENTION_SECONDS:-}
+      COMPUTE_DRIVER: ${COMPUTE_DRIVER:-}
+      COMPUTE_MIN_WORKERS: ${COMPUTE_MIN_WORKERS:-}
+      COMPUTE_MAX_WORKERS: ${COMPUTE_MAX_WORKERS:-}
+      COMPUTE_QUEUE_MAX: ${COMPUTE_QUEUE_MAX:-}
+      COMPUTE_TASK_TIMEOUT_MS: ${COMPUTE_TASK_TIMEOUT_MS:-}
+      COMPUTE_SHUTDOWN_TIMEOUT_MS: ${COMPUTE_SHUTDOWN_TIMEOUT_MS:-}
+      NOTIFICATIONS_RECONCILE_INTERVAL_MS: ${NOTIFICATIONS_RECONCILE_INTERVAL_MS:-}
+      NOTIFICATIONS_RECONCILE_GRACE_SECONDS: ${NOTIFICATIONS_RECONCILE_GRACE_SECONDS:-}
+      NOTIFICATIONS_RECONCILE_WINDOW_HOURS: ${NOTIFICATIONS_RECONCILE_WINDOW_HOURS:-}
+      NOTIFICATIONS_RECONCILE_BATCH: ${NOTIFICATIONS_RECONCILE_BATCH:-}
+      NOTIFICATIONS_CUTOFF_LEAD_DAYS: ${NOTIFICATIONS_CUTOFF_LEAD_DAYS:-}
+      NOTIFICATIONS_CUTOFF_SCAN_INTERVAL_MS: ${NOTIFICATIONS_CUTOFF_SCAN_INTERVAL_MS:-}
+      NOTIFICATIONS_CUTOFF_SCAN_BATCH: ${NOTIFICATIONS_CUTOFF_SCAN_BATCH:-}
+      INSTALLMENTS_CHARGE_SCAN_INTERVAL_MS: ${INSTALLMENTS_CHARGE_SCAN_INTERVAL_MS:-}
+      INSTALLMENTS_CHARGE_SCAN_BATCH: ${INSTALLMENTS_CHARGE_SCAN_BATCH:-}
+      QUEUE_EMBEDDED_WORKER: "0"
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-3000}:3000"
+
+  worker:
+    build:
+      context: .
+    restart: unless-stopped
+    command: ["node", "dist/worker.js"]
+    # app aplica las migraciones al arrancar: createPersistence rechaza un esquema desactualizado.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PERSISTENCE_DRIVER: postgres
+      DATABASE_URL: postgres://${DB_USER:-postgres}:${DB_PASSWORD:?DB_PASSWORD is required}@postgres:5432/${DB_NAME:-backend_db}
+      DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-}
+      REDIS_URL: redis://redis:6379
+      UV_THREADPOOL_SIZE: "16"
+      RUN_MIGRATIONS: "0"
+      QUEUE_DRIVER: ${QUEUE_DRIVER:-}
+      QUEUE_NAME: ${QUEUE_NAME:-}
+      QUEUE_PREFIX: ${QUEUE_PREFIX:-}
+      QUEUE_MAX_ATTEMPTS: ${QUEUE_MAX_ATTEMPTS:-}
+      QUEUE_BACKOFF_BASE_MS: ${QUEUE_BACKOFF_BASE_MS:-}
+      QUEUE_BACKOFF_MAX_MS: ${QUEUE_BACKOFF_MAX_MS:-}
+      QUEUE_CONCURRENCY: ${QUEUE_CONCURRENCY:-}
+      QUEUE_LOCK_DURATION_MS: ${QUEUE_LOCK_DURATION_MS:-}
+      QUEUE_ENQUEUE_TIMEOUT_MS: ${QUEUE_ENQUEUE_TIMEOUT_MS:-}
+      QUEUE_MAX_PAYLOAD_BYTES: ${QUEUE_MAX_PAYLOAD_BYTES:-}
+      QUEUE_SHUTDOWN_TIMEOUT_MS: ${QUEUE_SHUTDOWN_TIMEOUT_MS:-}
+      QUEUE_FAILED_RETENTION_SECONDS: ${QUEUE_FAILED_RETENTION_SECONDS:-}
+      NOTIFICATIONS_RECONCILE_INTERVAL_MS: ${NOTIFICATIONS_RECONCILE_INTERVAL_MS:-}
+      NOTIFICATIONS_RECONCILE_GRACE_SECONDS: ${NOTIFICATIONS_RECONCILE_GRACE_SECONDS:-}
+      NOTIFICATIONS_RECONCILE_WINDOW_HOURS: ${NOTIFICATIONS_RECONCILE_WINDOW_HOURS:-}
+      NOTIFICATIONS_RECONCILE_BATCH: ${NOTIFICATIONS_RECONCILE_BATCH:-}
+      NOTIFICATIONS_CUTOFF_LEAD_DAYS: ${NOTIFICATIONS_CUTOFF_LEAD_DAYS:-}
+      NOTIFICATIONS_CUTOFF_SCAN_INTERVAL_MS: ${NOTIFICATIONS_CUTOFF_SCAN_INTERVAL_MS:-}
+      NOTIFICATIONS_CUTOFF_SCAN_BATCH: ${NOTIFICATIONS_CUTOFF_SCAN_BATCH:-}
+      INSTALLMENTS_CHARGE_SCAN_INTERVAL_MS: ${INSTALLMENTS_CHARGE_SCAN_INTERVAL_MS:-}
+      INSTALLMENTS_CHARGE_SCAN_BATCH: ${INSTALLMENTS_CHARGE_SCAN_BATCH:-}
+    stop_grace_period: 15s
+    healthcheck:
+      test: ["CMD", "node", "dist/queue-healthcheck.js"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+  backup:
+    image: postgres:16-alpine
+    container_name: backend_backup
+    restart: unless-stopped
+    entrypoint: ["sh", "/opt/backup/pg-backup.sh"]
+    command: ["loop"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGUSER: ${DB_USER:-postgres}
+      PGPASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      PGDATABASE: ${DB_NAME:-backend_db}
+      BACKUP_DIR: /backups
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+      BACKUP_RETENTION_COUNT: ${BACKUP_RETENTION_COUNT:-7}
+      BACKUP_ON_START: ${BACKUP_ON_START:-1}
+    volumes:
+      - pgbackups:/backups
+      - ./scripts/backup:/opt/backup:ro
+    healthcheck:
+      test: ["CMD", "sh", "/opt/backup/pg-backup.sh", "health"]
+      interval: 60s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+
+volumes:
+  pgdata:
+    driver: local
+  redisdata:
+    driver: local
+  pgbackups:
+    driver: local

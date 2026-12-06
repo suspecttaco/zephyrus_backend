@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+docs/
+notes/
+package-lock.json
+perf/reports/
+postman/
+specs/
+progress/
+AGENTS.md
+scripts/official/

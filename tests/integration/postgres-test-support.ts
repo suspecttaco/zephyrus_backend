@@ -1,0 +1,152 @@
+import { DataSource } from "typeorm";
+import {
+    buildDataSourceOptions,
+    type PostgresDataSourceOptions,
+} from "../../src/infrastructure/postgres/data-source.js";
+import { EXPRESSION_INDEXES } from "../../src/infrastructure/postgres/expression-indexes.js";
+import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
+import { migrateToLatest } from "../../src/infrastructure/postgres/migrator.js";
+import { seedFixtures } from "../contracts/fixtures.js";
+import type { ContractBackend } from "../contracts/repository-contract.js";
+
+export const DEFAULT_TEST_DATABASE_URL = "postgres://postgres:postgrespassword@localhost:5432/backend_db_test";
+const TEST_DATABASE_NAME = /^[a-z0-9_]+_test$/;
+const PREFLIGHT_TIMEOUT_MS = 5000;
+const MIGRATIONS_TABLE = "schema_migrations";
+
+export function assertTestDatabaseName(name: string): string {
+    if (!TEST_DATABASE_NAME.test(name)) {
+        throw new Error("refusing to run: the test database name must match ^[a-z0-9_]+_test$");
+    }
+    return name;
+}
+
+export interface TestDatabaseTarget {
+    url: string;
+    database: string;
+    referenceUrl: string;
+    referenceDatabase: string;
+    maintenanceUrl: string;
+    hostPort: string;
+}
+
+export function resolveTestDatabase(env: NodeJS.ProcessEnv = process.env): TestDatabaseTarget {
+    const url = env.TEST_DATABASE_URL ?? DEFAULT_TEST_DATABASE_URL;
+    const parsed = new URL(url);
+    const database = assertTestDatabaseName(decodeURIComponent(parsed.pathname.slice(1)));
+    const referenceDatabase = assertTestDatabaseName(`${database.slice(0, -"_test".length)}_ref_test`);
+    const reference = new URL(url);
+    reference.pathname = `/${referenceDatabase}`;
+    const maintenance = new URL(url);
+    maintenance.pathname = "/postgres";
+    return {
+        url,
+        database,
+        referenceUrl: reference.toString(),
+        referenceDatabase,
+        maintenanceUrl: maintenance.toString(),
+        hostPort: parsed.host,
+    };
+}
+
+async function ensureDatabase(target: TestDatabaseTarget, database: string): Promise<void> {
+    const maintenance = new DataSource({
+        type: "postgres",
+        url: target.maintenanceUrl,
+        connectTimeoutMS: PREFLIGHT_TIMEOUT_MS,
+        poolSize: 1,
+    });
+    try {
+        await maintenance.initialize();
+    } catch {
+        throw new Error(
+            `PostgreSQL is not reachable at ${target.hostPort}; start it with: docker compose up -d --wait postgres (npm run db:up)`,
+        );
+    }
+    try {
+        const found = await maintenance.query<unknown[]>("SELECT 1 FROM pg_database WHERE datname = $1", [database]);
+        if (found.length === 0) {
+            // Los identificadores no admiten parámetros; el nombre ya pasó por assertTestDatabaseName.
+            await maintenance.query(`CREATE DATABASE "${database}"`);
+        }
+    } finally {
+        await maintenance.destroy();
+    }
+}
+
+function testConfig(url: string) {
+    return {
+        driver: "postgres",
+        databaseUrl: url,
+        poolMax: 5,
+        connectTimeoutMs: PREFLIGHT_TIMEOUT_MS,
+        applicationName: "zephyrus-api-test",
+    } as const;
+}
+
+export interface TestDataSourceOverrides {
+    migrations?: PostgresDataSourceOptions["migrations"];
+    entities?: PostgresDataSourceOptions["entities"];
+    dropSchema?: boolean;
+    logging?: PostgresDataSourceOptions["logging"];
+    logger?: PostgresDataSourceOptions["logger"];
+}
+
+export async function connectTestDataSource(overrides: TestDataSourceOverrides = {}): Promise<DataSource> {
+    const target = resolveTestDatabase();
+    await ensureDatabase(target, target.database);
+    const dataSource = new DataSource({
+        ...buildDataSourceOptions(testConfig(target.url)),
+        ...overrides,
+        dropSchema: overrides.dropSchema ?? false,
+    });
+    return dataSource.initialize();
+}
+
+export async function openTestDataSource(): Promise<DataSource> {
+    const dataSource = await connectTestDataSource({ dropSchema: true });
+    await migrateToLatest(dataSource);
+    return dataSource;
+}
+
+// Único sitio con synchronize: la base de referencia es lo que piden los EntitySchema más los índices de expresión que
+// un EntitySchema no puede declarar, para compararla con las migraciones.
+export async function openReferenceDataSource(
+    overrides: Pick<TestDataSourceOverrides, "entities"> = {},
+): Promise<DataSource> {
+    const target = resolveTestDatabase();
+    await ensureDatabase(target, target.referenceDatabase);
+    const dataSource = new DataSource({
+        ...buildDataSourceOptions(testConfig(target.referenceUrl)),
+        ...overrides,
+        migrations: [],
+        synchronize: true,
+        dropSchema: true,
+    });
+    await dataSource.initialize();
+    for (const index of EXPRESSION_INDEXES) await dataSource.query(index.createSql);
+    return dataSource;
+}
+
+export interface SchemaPlan {
+    upQueries: { query: string }[];
+}
+
+export function unexpectedChanges(plan: SchemaPlan): string[] {
+    const declared = EXPRESSION_INDEXES.map((index) => `DROP INDEX "public"."${index.name}"`);
+    return plan.upQueries.map((query) => query.query).filter((query) => !declared.includes(query));
+}
+
+export async function resetTables(dataSource: DataSource): Promise<void> {
+    const tables = dataSource.entityMetadatas
+        .filter((metadata) => metadata.tableName !== MIGRATIONS_TABLE)
+        .map((metadata) => dataSource.driver.escape(metadata.tableName));
+    await dataSource.query(`TRUNCATE TABLE ${tables.join(", ")} RESTART IDENTITY CASCADE`);
+}
+
+export async function createPostgresBackend(dataSource: DataSource): Promise<ContractBackend> {
+    await resetTables(dataSource);
+    const repos = createPostgresRepositories(dataSource);
+    await seedFixtures(repos);
+    return { repos, dispose: () => Promise.resolve() };
+}

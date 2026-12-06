@@ -1,0 +1,225 @@
+import type { Request, RequestHandler, Response } from "express";
+import {
+    BusinessConflictError,
+    ComputeError,
+    ComputeTimeoutError,
+    ComputeUnavailableError,
+    CreditLimitExceededError,
+    DataIntegrityError,
+    DomainValidationError,
+    DuplicateGroupMembershipError,
+    EmailAlreadyRegisteredError,
+    ExpenseSplitMismatchError,
+    FieldValidationError,
+    ForbiddenError,
+    ForeignKeyViolationError,
+    InvalidBudgetPeriodError,
+    InvalidCredentialsError,
+    InvalidInstallmentPurchaseError,
+    InvalidLoanError,
+    LoanAlreadySettledError,
+    InvalidMovementAmountError,
+    InvalidExpenseError,
+    InvalidTransferError,
+    NegativeBalanceError,
+    NotFoundError,
+    PersistenceUnavailableError,
+    SerializationFailureError,
+    TooManyAttemptsError,
+    UnauthenticatedError,
+    UnauthorizedGroupActionError,
+    UnprocessableEntityError,
+    UniqueConstraintViolationError,
+} from "../domain/errors.js";
+
+export const ERROR_MESSAGES = {
+    invalid_request: "The request is invalid.",
+    unauthorized: "Authentication is required or the credentials are invalid.",
+    forbidden: "You are not allowed to perform this action.",
+    not_found: "The requested resource was not found.",
+    method_not_allowed: "The HTTP method is not allowed for this resource.",
+    conflict: "The request conflicts with the current state of the resource.",
+    payload_too_large: "The request body is too large.",
+    unsupported_media_type: "The content type is not supported.",
+    unprocessable_entity: "The request parameters could not be processed.",
+    internal_server_error: "An unexpected error occurred.",
+    service_unavailable: "The service is temporarily unavailable.",
+    gateway_timeout: "The operation took too long to complete.",
+    too_many_requests: "Too many login attempts. Try again later.",
+} as const;
+
+export type ErrorCode = keyof typeof ERROR_MESSAGES;
+
+export interface ErrorDetail {
+    field: string;
+    message: string;
+}
+
+export interface ErrorBody {
+    error: {
+        code: ErrorCode;
+        message: string;
+        details?: ErrorDetail[];
+    };
+}
+
+export interface ErrorResponse {
+    status: number;
+    body: ErrorBody;
+    headers?: Record<string, string>;
+}
+
+export class HttpError extends Error {
+    constructor(
+        readonly status: number,
+        readonly code: string,
+    ) {
+        super(code);
+        this.name = "HttpError";
+    }
+}
+
+export type RequestValidationSource = "body" | "query" | "params";
+
+export class RequestValidationError extends Error {
+    constructor(
+        readonly source: RequestValidationSource,
+        readonly details: ErrorDetail[],
+        readonly asBadRequest = false,
+    ) {
+        super("request validation failed");
+        this.name = "RequestValidationError";
+    }
+}
+
+function isErrorCode(code: unknown): code is ErrorCode {
+    return typeof code === "string" && Object.hasOwn(ERROR_MESSAGES, code);
+}
+
+function build(status: number, code: ErrorCode, details?: ErrorDetail[]): ErrorResponse {
+    const error: ErrorBody["error"] = { code, message: ERROR_MESSAGES[code] };
+    if (details) error.details = details;
+    return { status, body: { error } };
+}
+
+function validationErrorToResponse(error: RequestValidationError): ErrorResponse {
+    const details =
+        error.details.length > 0 ? error.details : [{ field: error.source, message: "The value is invalid." }];
+    return error.source === "body" || error.asBadRequest
+        ? build(400, "invalid_request", details)
+        : build(422, "unprocessable_entity", details);
+}
+
+const PARSER_ERRORS: Record<string, [number, ErrorCode]> = {
+    "entity.parse.failed": [400, "invalid_request"],
+    "entity.too.large": [413, "payload_too_large"],
+    "encoding.unsupported": [415, "unsupported_media_type"],
+    "charset.unsupported": [415, "unsupported_media_type"],
+};
+
+function parserErrorToResponse(error: Error): ErrorResponse | undefined {
+    const { status, type } = error as { status?: unknown; type?: unknown };
+    if (typeof type === "string" && Object.hasOwn(PARSER_ERRORS, type)) {
+        const [mappedStatus, code] = PARSER_ERRORS[type];
+        return build(mappedStatus, code);
+    }
+    if (typeof status === "number" && status >= 400 && status < 500) {
+        return build(status, "invalid_request");
+    }
+    return undefined;
+}
+
+// Nunca se serializa cause, pila, nombre de tarea ni payload: el hilo del pool puede haber visto datos del hogar.
+function computeErrorToResponse(error: ComputeError): ErrorResponse {
+    if (error instanceof ComputeTimeoutError) return build(504, "gateway_timeout");
+    if (error instanceof ComputeUnavailableError && error.reason !== "unknown-task") {
+        const response = build(503, "service_unavailable");
+        return error.reason === "saturated" ? { ...response, headers: { "Retry-After": "1" } } : response;
+    }
+    return build(500, "internal_server_error");
+}
+
+export function errorToResponse(error: unknown): ErrorResponse {
+    if (!(error instanceof Error)) {
+        return build(500, "internal_server_error");
+    }
+
+    if (error instanceof HttpError) {
+        return isErrorCode(error.code) ? build(error.status, error.code) : build(500, "internal_server_error");
+    }
+
+    if (error instanceof RequestValidationError) return validationErrorToResponse(error);
+
+    const parserResponse = parserErrorToResponse(error);
+    if (parserResponse) return parserResponse;
+
+    if (error instanceof TooManyAttemptsError) {
+        return {
+            ...build(429, "too_many_requests"),
+            headers: { "Retry-After": String(error.retryAfterSeconds) },
+        };
+    }
+    if (error instanceof PersistenceUnavailableError) return build(503, "service_unavailable");
+    if (error instanceof ComputeError) return computeErrorToResponse(error);
+    if (
+        error instanceof UniqueConstraintViolationError ||
+        error instanceof ForeignKeyViolationError ||
+        error instanceof SerializationFailureError
+    ) {
+        return build(409, "conflict");
+    }
+    if (error instanceof DataIntegrityError) return build(400, "invalid_request");
+    if (error instanceof FieldValidationError) {
+        return build(400, "invalid_request", [{ field: error.field, message: error.message }]);
+    }
+
+    if (error instanceof UnauthenticatedError || error instanceof InvalidCredentialsError) {
+        return build(401, "unauthorized");
+    }
+    if (error instanceof ForbiddenError || error instanceof UnauthorizedGroupActionError)
+        return build(403, "forbidden");
+    if (error instanceof NotFoundError) return build(404, "not_found");
+    if (
+        error instanceof UnprocessableEntityError ||
+        error instanceof ExpenseSplitMismatchError ||
+        error instanceof InvalidExpenseError
+    ) {
+        return build(422, "unprocessable_entity");
+    }
+
+    if (
+        error instanceof BusinessConflictError ||
+        error instanceof NegativeBalanceError ||
+        error instanceof CreditLimitExceededError ||
+        error instanceof InvalidInstallmentPurchaseError ||
+        error instanceof EmailAlreadyRegisteredError ||
+        error instanceof DuplicateGroupMembershipError ||
+        error instanceof LoanAlreadySettledError
+    ) {
+        return build(409, "conflict");
+    }
+
+    if (
+        error instanceof DomainValidationError ||
+        error instanceof InvalidMovementAmountError ||
+        error instanceof InvalidTransferError ||
+        error instanceof InvalidLoanError ||
+        error instanceof InvalidBudgetPeriodError
+    ) {
+        return build(400, "invalid_request");
+    }
+
+    return build(500, "internal_server_error");
+}
+
+export function asyncHandler(handler: (req: Request, res: Response) => Promise<void>): RequestHandler {
+    return (req, res, next) => {
+        Promise.resolve(handler(req, res)).catch(next);
+    };
+}
+
+export const noStore: RequestHandler = (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Pragma", "no-cache");
+    next();
+};

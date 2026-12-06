@@ -1,0 +1,1436 @@
+import { randomUUID } from "node:crypto";
+import { MovementType } from "../../src/domain/enums.js";
+import { Money } from "../../src/domain/value-objects/money.js";
+import { call } from "./bola-world.js";
+import type { Actor, HouseholdIds, IdField, World } from "./bola-world.js";
+
+export type Family = "household" | "personal" | "user-self" | "user-admin" | "catalog" | "public" | "self";
+export type Carrier = "path" | "query" | "body";
+
+export interface BolaRow {
+    operation: string;
+    family: Family;
+    carriers: readonly Carrier[];
+    request: (ids: HouseholdIds) => { path: string; body?: unknown };
+    prepare?: (world: World) => Promise<void>;
+    expect: Readonly<Record<Actor, number>>;
+    write: boolean;
+    // Operaciones que no tocan ningun hogar (altas publicas): un solo mundo compartido basta.
+    sharedWorld?: boolean;
+    // Estado que recibe el administrador global cuando el id principal no existe; el resto siempre ve la politica
+    // de la familia.
+    adminGhost?: number;
+    // Estado de un id ajeno o inexistente en una fila personal cuya alta no responde 404 (cuenta citada en el cuerpo).
+    personalGhost?: number;
+    primary?: IdField;
+    // Estado que recibe un miembro de algun hogar (incluido el ajeno) ante un id inexistente, mal formado o de un hogar
+    // que no es el suyo: las deudas del hogar no distinguen estos casos de una deuda oculta (404 en vez de 403).
+    hiddenGhost?: number;
+}
+
+const by = (
+    owner: number,
+    member: number,
+    reader: number,
+    stranger: number,
+    admin: number,
+    anonymous: number,
+): Record<Actor, number> => ({ owner, member, reader, stranger, admin, anonymous });
+
+const EVERYONE_OK = by(200, 200, 200, 200, 200, 200);
+const AUTHENTICATED_OK = by(200, 200, 200, 200, 200, 401);
+const HOUSEHOLD_READ = by(200, 200, 200, 403, 200, 401);
+// Mi parte es personal: el administrador global que no pertenece al hogar recibe 403 igual que un extraño.
+const MEMBERS_ONLY_READ = by(200, 200, 200, 403, 403, 401);
+const MANAGER_ONLY_200 = by(200, 403, 403, 403, 200, 401);
+const MANAGER_ONLY_201 = by(201, 403, 403, 403, 201, 401);
+const MANAGER_ONLY_204 = by(204, 403, 403, 403, 204, 401);
+const MEMBER_WRITES_ADMIN_422 = by(201, 201, 403, 403, 422, 401);
+const DEBTOR_WRITES_201 = by(201, 201, 403, 403, 201, 401);
+const OWN_OR_MANAGER_200 = by(200, 200, 403, 403, 200, 401);
+const OWN_OR_MANAGER_204 = by(204, 204, 403, 403, 204, 401);
+const ONLY_ADMIN_200 = by(403, 403, 403, 403, 200, 401);
+const ONLY_ADMIN_201 = by(403, 403, 403, 403, 201, 401);
+const ONLY_ADMIN_204 = by(403, 403, 403, 403, 204, 401);
+const OWNER_OF_NOTIFICATION = by(200, 404, 404, 404, 404, 401);
+
+const PASSWORD = "Clave-Centinela-1234";
+const unique = (): string => randomUUID().slice(0, 8);
+
+const group = (ids: HouseholdIds): string => `/grupohogares/${ids.group}`;
+const withGroup = (path: string) => (ids: HouseholdIds) => ({ path: `${path}?grupo=${ids.group}` });
+const report = (path: string) => (ids: HouseholdIds) => ({ path: `${path}?grupo=${ids.group}&mes=2026-11` });
+const read = (path: (ids: HouseholdIds) => string) => (ids: HouseholdIds) => ({ path: path(ids) });
+const patch = (path: (ids: HouseholdIds) => string, body: unknown) => (ids: HouseholdIds) => ({
+    path: path(ids),
+    body,
+});
+
+const OWN_ONLY = (owner: number): Record<Actor, number> => by(owner, 404, 404, 404, 404, 401);
+const EVERYONE_CREATES = by(201, 201, 201, 201, 201, 401);
+const INSTANT = "2026-11-05T10:00:00.000Z";
+
+const installmentBody = (ids: HouseholdIds) => ({
+    accountId: ids.card,
+    description: "Televisor",
+    totalAmountInCents: 6_000,
+    totalInstallments: 6,
+    monthlyPaymentInCents: 1_000,
+});
+
+// La tarjeta sembrada no tiene deuda cargada (su reserva MSI no es pagable): un pago necesita saldo que abonar.
+async function giveCardDebt(world: World): Promise<void> {
+    const { accountRepository } = world.harness.repos;
+    const card = await accountRepository.findById(world.ids.card);
+    if (!card || card.currentBalance.amountInCents > 0) return;
+    card.applyMovement(MovementType.EXPENSE, Money.fromCents(5_000));
+    await accountRepository.save(card);
+}
+
+function personalFinanceRows(): BolaRow[] {
+    const movements = (ids: HouseholdIds): string => `/accounts/${ids.account}/movements`;
+    return [
+        {
+            operation: "GET /accounts",
+            family: "personal",
+            carriers: [],
+            request: () => ({ path: "/accounts" }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
+            operation: "POST /accounts",
+            family: "personal",
+            carriers: [],
+            request: () => ({ path: "/accounts", body: { name: "Nueva", type: "CASH" } }),
+            expect: EVERYONE_CREATES,
+            write: true,
+        },
+        {
+            operation: "GET /accounts/{id}",
+            family: "personal",
+            carriers: ["path"],
+            request: read((ids) => `/accounts/${ids.account}`),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "account",
+        },
+        {
+            operation: "PUT /accounts/{id}",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({ path: `/accounts/${ids.account}`, body: { name: "Renombrada" } }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "account",
+        },
+        {
+            operation: "DELETE /accounts/{id}",
+            family: "personal",
+            carriers: ["path"],
+            request: read((ids) => `/accounts/${ids.spareAccount}`),
+            expect: OWN_ONLY(204),
+            write: true,
+            primary: "spareAccount",
+        },
+        {
+            operation: "GET /accounts/{accountId}/movements",
+            family: "personal",
+            carriers: ["path"],
+            request: read((ids) => `${movements(ids)}?page=1&limit=1&sortBy=amountInCents&order=asc`),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "account",
+        },
+        {
+            operation: "POST /accounts/{accountId}/movements",
+            family: "personal",
+            carriers: ["path", "body"],
+            request: (ids) => ({
+                path: movements(ids),
+                body: {
+                    type: "TRANSFER",
+                    amountInCents: 100,
+                    description: "Traspaso",
+                    destinationAccountId: ids.spareAccount,
+                },
+            }),
+            expect: OWN_ONLY(201),
+            write: true,
+            primary: "account",
+        },
+        {
+            operation: "GET /accounts/{accountId}/movements/{movementId}",
+            family: "personal",
+            carriers: ["path"],
+            request: read((ids) => `${movements(ids)}/${ids.movement}`),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "movement",
+        },
+        {
+            operation: "PUT /accounts/{accountId}/movements/{movementId}",
+            family: "personal",
+            carriers: ["path", "body"],
+            request: (ids) => ({
+                path: `${movements(ids)}/${ids.movement}`,
+                body: {
+                    type: "INCOME",
+                    amountInCents: 12_000,
+                    accountId: ids.spareAccount,
+                    description: "Nomina",
+                    date: INSTANT,
+                },
+            }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "movement",
+        },
+        {
+            operation: "DELETE /accounts/{accountId}/movements/{movementId}",
+            family: "personal",
+            carriers: ["path"],
+            request: read((ids) => `${movements(ids)}/${ids.movement}`),
+            expect: OWN_ONLY(204),
+            write: true,
+            primary: "movement",
+        },
+        {
+            operation: "POST /installment-purchases/{id}/cancel",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({ path: `/installment-purchases/${ids.purchase}/cancel`, body: {} }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "purchase",
+        },
+        {
+            // La cuenta ajena o la propia vista por otro actor responde 422, no 404: el alta no revela cuentas.
+            operation: "POST /compras-plazos",
+            family: "personal",
+            carriers: ["body"],
+            request: (ids) => ({ path: "/compras-plazos", body: installmentBody(ids) }),
+            expect: by(201, 422, 422, 422, 422, 401),
+            write: true,
+            primary: "card",
+            personalGhost: 422,
+        },
+        {
+            operation: "GET /compras-plazos",
+            family: "personal",
+            carriers: [],
+            request: read((ids) => `/compras-plazos?cuenta=${ids.card}`),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "card",
+        },
+        {
+            operation: "GET /cuentas/cortes",
+            family: "personal",
+            carriers: [],
+            request: () => ({ path: "/cuentas/cortes" }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
+            operation: "GET /cuentas/{id}/resumen",
+            family: "personal",
+            carriers: ["path"],
+            request: read((ids) => `/cuentas/${ids.card}/resumen`),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "card",
+        },
+        {
+            operation: "POST /cuentas/{id}/pagos",
+            family: "personal",
+            carriers: ["path", "body"],
+            request: (ids) => ({
+                path: `/cuentas/${ids.card}/pagos`,
+                body: { sourceAccountId: ids.account, amountInCents: 500 },
+            }),
+            prepare: giveCardDebt,
+            expect: OWN_ONLY(201),
+            write: true,
+            primary: "card",
+        },
+        {
+            operation: "GET /cuentas/{id}/pagos",
+            family: "personal",
+            carriers: ["path"],
+            request: read((ids) => `/cuentas/${ids.card}/pagos?page=1&limit=1&sortBy=amountInCents&order=asc`),
+            prepare: giveCardDebt,
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "card",
+        },
+        {
+            operation: "GET /compras-plazos/{id}",
+            family: "personal",
+            carriers: ["path"],
+            request: read((ids) => `/compras-plazos/${ids.purchase}`),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "purchase",
+        },
+        {
+            operation: "POST /compras-plazos/{id}/pagar",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({ path: `/compras-plazos/${ids.purchase}/pagar`, body: {} }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "purchase",
+        },
+        {
+            operation: "POST /compras-plazos/{id}/adelantar",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({ path: `/compras-plazos/${ids.purchase}/adelantar`, body: { count: 2 } }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "purchase",
+        },
+        {
+            operation: "POST /compras-plazos/{id}/cancelar",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({ path: `/compras-plazos/${ids.purchase}/cancelar`, body: {} }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "purchase",
+        },
+    ];
+}
+
+function personalDebtRows(): BolaRow[] {
+    const one = (ids: HouseholdIds): string => `/deudas-personales/${ids.debt}`;
+    return [
+        {
+            operation: "GET /deudas-personales",
+            family: "personal",
+            carriers: ["query"],
+            request: read(
+                (ids) => `/deudas-personales?estado=ACTIVE&contactId=${ids.contact}&sortBy=amountInCents&order=asc`,
+            ),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "contact",
+        },
+        {
+            operation: "POST /deudas-personales",
+            family: "personal",
+            carriers: ["body"],
+            request: (ids) => ({
+                path: "/deudas-personales",
+                body: {
+                    contactId: ids.contact,
+                    concept: "Prestamo",
+                    amountInCents: 100,
+                    source: { type: "CASH_LOAN", accountId: ids.account },
+                },
+            }),
+            expect: OWN_ONLY(201),
+            write: true,
+            personalGhost: 404,
+            primary: "contact",
+        },
+        {
+            operation: "GET /deudas-personales/resumen",
+            family: "personal",
+            carriers: [],
+            request: read(() => "/deudas-personales/resumen"),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
+            operation: "GET /deudas-personales/{id}",
+            family: "personal",
+            carriers: ["path"],
+            request: read(one),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "debt",
+        },
+        {
+            operation: "GET /deudas-personales/{id}/cobros",
+            family: "personal",
+            carriers: ["path"],
+            request: read((ids) => `${one(ids)}/cobros`),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "debt",
+        },
+        {
+            operation: "POST /deudas-personales/{id}/cobros",
+            family: "personal",
+            carriers: ["path", "body"],
+            request: (ids) => ({ path: `${one(ids)}/cobros`, body: { amountInCents: 10 } }),
+            expect: OWN_ONLY(201),
+            write: true,
+            primary: "debt",
+        },
+        {
+            operation: "POST /deudas-personales/{id}/anular",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({ path: `${one(ids)}/anular`, body: {} }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "debt",
+        },
+    ];
+}
+
+function contactRows(): BolaRow[] {
+    const one = (ids: HouseholdIds): string => `/contactos/${ids.contact}`;
+    return [
+        {
+            operation: "GET /contactos",
+            family: "personal",
+            carriers: [],
+            request: read(() => "/contactos?buscar=lu&sortBy=createdAt&order=desc"),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
+            operation: "POST /contactos",
+            family: "personal",
+            carriers: [],
+            request: () => ({ path: "/contactos", body: { name: "Nuevo", email: "nuevo@example.com" } }),
+            expect: EVERYONE_CREATES,
+            write: true,
+        },
+        {
+            operation: "GET /contactos/{id}",
+            family: "personal",
+            carriers: ["path"],
+            request: read(one),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "contact",
+        },
+        {
+            operation: "PATCH /contactos/{id}",
+            family: "personal",
+            carriers: ["path"],
+            request: patch(one, { name: "Luis Renombrado" }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "contact",
+        },
+        {
+            operation: "DELETE /contactos/{id}",
+            family: "personal",
+            carriers: ["path"],
+            request: read(one),
+            expect: OWN_ONLY(204),
+            write: true,
+            primary: "contact",
+        },
+        {
+            operation: "POST /contactos/{id}/archivar",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({ path: `${one(ids)}/archivar`, body: {} }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "contact",
+        },
+        {
+            operation: "POST /contactos/{id}/restaurar",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({ path: `/contactos/${ids.archivedContact}/restaurar`, body: {} }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "archivedContact",
+        },
+    ];
+}
+
+const expenseBody = (ids: HouseholdIds) => ({
+    groupId: ids.group,
+    categoryId: ids.category,
+    description: "Cena",
+    amountInCents: 100,
+    split: [
+        { userId: ids.owner, amountInCents: 60 },
+        { userId: ids.member, amountInCents: 40 },
+    ],
+});
+
+const splitBody = (ids: HouseholdIds) => ({
+    groupId: ids.group,
+    categoryId: ids.category,
+    description: "Cena",
+    amountInCents: 100,
+    splitType: "equal",
+    participants: [{ userId: ids.owner }, { userId: ids.member }],
+});
+
+const settlementBody = (ids: HouseholdIds) => ({
+    groupId: ids.group,
+    fromUserId: ids.member,
+    toUserId: ids.owner,
+    amountInCents: 40,
+});
+
+const budgetBody = (ids: HouseholdIds) => ({
+    groupId: ids.group,
+    categoryId: ids.category,
+    limitAmountInCents: 5000,
+    periodStart: "2027-01-01T00:00:00Z",
+    periodEnd: "2027-01-28T00:00:00Z",
+});
+
+// Sin hueco en el gasto no se puede crear una participacion: se libera la parte del miembro con el token del pagador.
+async function freeRoomInExpense(world: World): Promise<void> {
+    const owner = world.tokens.owner;
+    const listed = await call(
+        world.harness,
+        "GET",
+        `/api/v1/participaciongastos?expenseId=${world.ids.expense}`,
+        owner,
+    );
+    const share = (listed.body.data as { id: string; userId: string }[]).find(
+        (entry) => entry.userId === world.ids.member,
+    );
+    await call(world.harness, "DELETE", `/api/v1/participaciongastos/${share?.id ?? ""}`, owner);
+}
+
+async function moveSettlement(world: World, steps: readonly ("notificada" | "pagada_en_revision")[]): Promise<void> {
+    for (const step of steps) {
+        const token = step === "notificada" ? world.tokens.owner : world.tokens.member;
+        await call(world.harness, "PATCH", `/api/v1/liquidaciones/${world.ids.settlement}/${step}`, token);
+    }
+}
+
+const toNotified = (world: World) => moveSettlement(world, ["notificada"]);
+const toUnderReview = (world: World) => moveSettlement(world, ["notificada", "pagada_en_revision"]);
+
+function settlementRows(prefix: "liquidacionpagos" | "liquidaciones"): BolaRow[] {
+    const item = (ids: HouseholdIds, suffix = ""): string => `/${prefix}/${ids.settlement}${suffix}`;
+    const transition = (
+        name: string,
+        expect: Record<Actor, number>,
+        prepare?: (world: World) => Promise<void>,
+    ): BolaRow => ({
+        operation: `PATCH /${prefix}/{id}/${name}`,
+        family: "household",
+        carriers: ["path"],
+        request: patch((ids) => item(ids, `/${name}`), {}),
+        prepare,
+        expect,
+        write: true,
+        primary: "settlement",
+    });
+    return [
+        {
+            operation: `GET /${prefix}`,
+            family: "household",
+            carriers: ["query"],
+            request: withGroup(`/${prefix}`),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "group",
+        },
+        {
+            operation: `POST /${prefix}`,
+            family: "household",
+            carriers: ["body"],
+            request: (ids) => ({ path: `/${prefix}`, body: settlementBody(ids) }),
+            expect: DEBTOR_WRITES_201,
+            write: true,
+            primary: "group",
+            adminGhost: 422,
+        },
+        {
+            operation: `GET /${prefix}/{id}`,
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => item(ids)),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "settlement",
+        },
+        {
+            operation: `PATCH /${prefix}/{id}`,
+            family: "household",
+            carriers: ["path"],
+            request: patch((ids) => item(ids), { notes: "revisada" }),
+            expect: OWN_OR_MANAGER_200,
+            write: true,
+            primary: "settlement",
+        },
+        {
+            operation: `DELETE /${prefix}/{id}`,
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => item(ids)),
+            expect: OWN_OR_MANAGER_204,
+            write: true,
+            primary: "settlement",
+        },
+        transition("calculada_pendiente", MANAGER_ONLY_200, toUnderReview),
+        transition("notificada", MANAGER_ONLY_200),
+        transition("pagada_en_revision", OWN_OR_MANAGER_200, toNotified),
+        transition("verificada_liquidada", MANAGER_ONLY_200, toUnderReview),
+        transition("anulada", MANAGER_ONLY_200),
+        {
+            operation: `PATCH /${prefix}/{id}/estado`,
+            family: "household",
+            carriers: ["path"],
+            request: patch((ids) => item(ids, "/estado"), { estado: "NOTIFIED" }),
+            expect: MANAGER_ONLY_200,
+            write: true,
+            primary: "settlement",
+        },
+        {
+            operation: `GET /${prefix}/{id}/historial`,
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => item(ids, "/historial")),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "settlement",
+        },
+    ];
+}
+
+function categoryRows(prefix: "categoriagastos" | "categories"): BolaRow[] {
+    return [
+        {
+            operation: `GET /${prefix}`,
+            family: "catalog",
+            carriers: [],
+            request: () => ({ path: `/${prefix}` }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
+            operation: `POST /${prefix}`,
+            family: "catalog",
+            carriers: [],
+            request: () => ({ path: `/${prefix}`, body: { name: `Nueva ${unique()}` } }),
+            expect: ONLY_ADMIN_201,
+            write: true,
+        },
+        {
+            operation: `GET /${prefix}/{id}`,
+            family: "catalog",
+            carriers: ["path"],
+            request: read((ids) => `/${prefix}/${ids.category}`),
+            expect: AUTHENTICATED_OK,
+            write: false,
+            primary: "category",
+        },
+        {
+            operation: `PATCH /${prefix}/{id}`,
+            family: "catalog",
+            carriers: ["path"],
+            request: (ids) => ({ path: `/${prefix}/${ids.spareCategory}`, body: { name: `Renombrada ${unique()}` } }),
+            expect: ONLY_ADMIN_200,
+            write: true,
+            primary: "spareCategory",
+        },
+        {
+            operation: `DELETE /${prefix}/{id}`,
+            family: "catalog",
+            carriers: ["path"],
+            request: read((ids) => `/${prefix}/${ids.spareCategory}`),
+            expect: ONLY_ADMIN_204,
+            write: true,
+            primary: "spareCategory",
+        },
+    ];
+}
+
+function expenseRows(prefix: "gastos" | "expenses", splitSegment: "repartir" | "split"): BolaRow[] {
+    return [
+        {
+            operation: `POST /${prefix}/${splitSegment}`,
+            family: "household",
+            carriers: ["body"],
+            request: (ids) => ({ path: `/${prefix}/${splitSegment}`, body: splitBody(ids) }),
+            expect: MEMBER_WRITES_ADMIN_422,
+            write: true,
+            primary: "group",
+            adminGhost: 422,
+        },
+        {
+            operation: `GET /${prefix}`,
+            family: "household",
+            carriers: ["query"],
+            request: withGroup(`/${prefix}`),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "group",
+        },
+        {
+            operation: `POST /${prefix}`,
+            family: "household",
+            carriers: ["body"],
+            request: (ids) => ({ path: `/${prefix}`, body: expenseBody(ids) }),
+            expect: MEMBER_WRITES_ADMIN_422,
+            write: true,
+            primary: "group",
+            adminGhost: 422,
+        },
+        {
+            operation: `GET /${prefix}/{id}`,
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => `/${prefix}/${ids.expense}`),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "expense",
+        },
+        {
+            operation: `PATCH /${prefix}/{id}`,
+            family: "household",
+            carriers: ["path", "body"],
+            request: patch((ids) => `/${prefix}/${ids.expense}`, { description: "Corregido" }),
+            expect: MANAGER_ONLY_200,
+            write: true,
+            primary: "expense",
+        },
+        {
+            operation: `DELETE /${prefix}/{id}`,
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => `/${prefix}/${ids.expense}`),
+            expect: MANAGER_ONLY_204,
+            write: true,
+            primary: "expense",
+        },
+    ];
+}
+
+function budgetRows(prefix: "presupuestos" | "budgets"): BolaRow[] {
+    return [
+        {
+            operation: `GET /${prefix}`,
+            family: "household",
+            carriers: ["query"],
+            request: withGroup(`/${prefix}`),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "group",
+        },
+        {
+            operation: `POST /${prefix}`,
+            family: "household",
+            carriers: ["body"],
+            request: (ids) => ({ path: `/${prefix}`, body: budgetBody(ids) }),
+            expect: MANAGER_ONLY_201,
+            write: true,
+            primary: "group",
+        },
+    ];
+}
+
+const loanBody = (ids: HouseholdIds) => ({
+    groupId: ids.group,
+    lenderId: ids.owner,
+    borrowerId: ids.member,
+    amountInCents: 500,
+    description: "Prestamo",
+});
+
+function loanRows(): BolaRow[] {
+    const item = (ids: HouseholdIds, suffix = ""): string => `/prestamos/${ids.loan}${suffix}`;
+    return [
+        {
+            operation: "GET /prestamos",
+            family: "household",
+            carriers: ["query"],
+            request: withGroup("/prestamos"),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "group",
+        },
+        {
+            operation: "POST /prestamos",
+            family: "household",
+            carriers: ["body"],
+            request: (ids) => ({ path: "/prestamos", body: loanBody(ids) }),
+            expect: DEBTOR_WRITES_201,
+            write: true,
+            primary: "group",
+            adminGhost: 422,
+        },
+        {
+            operation: "GET /prestamos/{id}",
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => item(ids)),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "loan",
+        },
+        {
+            operation: "POST /prestamos/{id}/liquidar",
+            family: "household",
+            carriers: ["path"],
+            request: (ids) => ({ path: item(ids, "/liquidar"), body: {} }),
+            expect: MANAGER_ONLY_200,
+            write: true,
+            primary: "loan",
+        },
+        {
+            operation: "GET /prestamos/{id}/abonos",
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => item(ids, "/abonos")),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "loan",
+        },
+        {
+            operation: "POST /prestamos/{id}/abonos",
+            family: "household",
+            carriers: ["path"],
+            request: (ids) => ({ path: item(ids, "/abonos"), body: { amountInCents: 100 } }),
+            expect: DEBTOR_WRITES_201,
+            write: true,
+            primary: "loan",
+        },
+    ];
+}
+
+const SEES_DEBT = by(200, 200, 404, 404, 200, 401);
+const CREDITOR_WRITES_200 = by(200, 403, 404, 404, 200, 401);
+const CREDITOR_WRITES_201 = by(201, 403, 404, 404, 201, 401);
+const DEBTOR_WRITES_200 = by(403, 200, 404, 404, 403, 401);
+
+const householdDebtBody = (ids: HouseholdIds) => ({
+    groupId: ids.group,
+    debtorId: ids.spare,
+    concept: "Super",
+    amountInCents: 100,
+    source: { type: "NEW_EXPENSE", categoryId: ids.category, description: "Super", spentInCents: 500 },
+});
+
+async function disputeDebt(world: World): Promise<void> {
+    const { ids, tokens, harness } = world;
+    await call(harness, "POST", `/api/v1/deudas-hogar/${ids.householdDebt}/disputar`, tokens.member, {
+        reason: "monto erroneo",
+    });
+}
+
+function householdDebtRows(): BolaRow[] {
+    const item = (ids: HouseholdIds, suffix = ""): string => `/deudas-hogar/${ids.householdDebt}${suffix}`;
+    const onDebt = {
+        family: "household",
+        carriers: ["path"],
+        primary: "householdDebt",
+        hiddenGhost: 404,
+    } as const;
+    return [
+        {
+            operation: "GET /deudas-hogar",
+            family: "household",
+            carriers: ["query"],
+            request: withGroup("/deudas-hogar"),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "group",
+        },
+        {
+            operation: "POST /deudas-hogar",
+            family: "household",
+            carriers: ["body"],
+            request: (ids) => ({ path: "/deudas-hogar", body: householdDebtBody(ids) }),
+            expect: MEMBER_WRITES_ADMIN_422,
+            write: true,
+            primary: "group",
+            adminGhost: 422,
+        },
+        {
+            operation: "GET /deudas-hogar/resumen",
+            family: "household",
+            carriers: ["query"],
+            request: withGroup("/deudas-hogar/resumen"),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "group",
+        },
+        {
+            ...onDebt,
+            operation: "GET /deudas-hogar/{id}",
+            request: read((ids) => item(ids)),
+            expect: SEES_DEBT,
+            write: false,
+        },
+        {
+            ...onDebt,
+            operation: "GET /deudas-hogar/{id}/cobros",
+            request: read((ids) => item(ids, "/cobros")),
+            expect: SEES_DEBT,
+            write: false,
+        },
+        {
+            ...onDebt,
+            operation: "POST /deudas-hogar/{id}/cobros",
+            request: (ids) => ({ path: item(ids, "/cobros"), body: { amountInCents: 100 } }),
+            expect: CREDITOR_WRITES_201,
+            write: true,
+        },
+        {
+            ...onDebt,
+            operation: "POST /deudas-hogar/{id}/anular",
+            request: (ids) => ({ path: item(ids, "/anular"), body: {} }),
+            expect: CREDITOR_WRITES_200,
+            write: true,
+        },
+        {
+            ...onDebt,
+            operation: "POST /deudas-hogar/{id}/disputar",
+            request: (ids) => ({ path: item(ids, "/disputar"), body: { reason: "monto erroneo" } }),
+            expect: DEBTOR_WRITES_200,
+            write: true,
+        },
+        {
+            ...onDebt,
+            operation: "POST /deudas-hogar/{id}/retirar-disputa",
+            request: (ids) => ({ path: item(ids, "/retirar-disputa"), body: {} }),
+            prepare: disputeDebt,
+            expect: DEBTOR_WRITES_200,
+            write: true,
+        },
+        {
+            ...onDebt,
+            operation: "POST /deudas-hogar/{id}/resolver-disputa",
+            request: (ids) => ({ path: item(ids, "/resolver-disputa"), body: { action: "KEEP" } }),
+            prepare: disputeDebt,
+            expect: CREDITOR_WRITES_200,
+            write: true,
+        },
+    ];
+}
+
+function investmentRows(): BolaRow[] {
+    const item = (ids: HouseholdIds, suffix = ""): string => `/inversiones/${ids.investment}${suffix}`;
+    return [
+        {
+            operation: "GET /inversiones",
+            family: "household",
+            carriers: ["query"],
+            request: withGroup("/inversiones"),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "group",
+        },
+        {
+            operation: "POST /inversiones",
+            family: "household",
+            carriers: ["body"],
+            request: (ids) => ({ path: "/inversiones", body: { groupId: ids.group, name: "Fondo" } }),
+            expect: MANAGER_ONLY_201,
+            write: true,
+            primary: "group",
+            adminGhost: 422,
+        },
+        {
+            operation: "GET /inversiones/{id}",
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => item(ids)),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "investment",
+        },
+        {
+            operation: "GET /inversiones/{id}/aportes",
+            family: "household",
+            carriers: ["path", "query"],
+            request: read((ids) => item(ids, "/aportes")),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "investment",
+        },
+        {
+            // La cuenta del cuerpo es la del propietario del mundo: solo aporta con ella (el resto da 422 o 403).
+            operation: "POST /inversiones/{id}/aportes",
+            family: "household",
+            carriers: ["path", "body"],
+            request: (ids) => ({ path: item(ids, "/aportes"), body: { accountId: ids.account, amountInCents: 100 } }),
+            expect: by(201, 422, 403, 403, 403, 401),
+            write: true,
+            primary: "investment",
+        },
+        {
+            operation: "GET /inversiones/{id}/rendimientos",
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => item(ids, "/rendimientos")),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "investment",
+        },
+        {
+            operation: "POST /inversiones/{id}/rendimientos",
+            family: "household",
+            carriers: ["path"],
+            request: (ids) => ({ path: item(ids, "/rendimientos"), body: { amountInCents: 10 } }),
+            expect: MANAGER_ONLY_201,
+            write: true,
+            primary: "investment",
+        },
+    ];
+}
+
+function shoppingListRows(): BolaRow[] {
+    const list = (ids: HouseholdIds, suffix = ""): string => `/listas-compras/${ids.shoppingList}${suffix}`;
+    return [
+        {
+            operation: "GET /listas-compras",
+            family: "household",
+            carriers: ["query"],
+            request: withGroup("/listas-compras"),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "group",
+        },
+        {
+            operation: "POST /listas-compras",
+            family: "household",
+            carriers: ["body"],
+            request: (ids) => ({ path: "/listas-compras", body: { groupId: ids.group, name: "Super" } }),
+            expect: DEBTOR_WRITES_201,
+            write: true,
+            primary: "group",
+            adminGhost: 422,
+        },
+        {
+            operation: "GET /listas-compras/{id}",
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => list(ids)),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "shoppingList",
+        },
+        {
+            operation: "GET /listas-compras/{id}/items",
+            family: "household",
+            carriers: ["path"],
+            request: read((ids) => list(ids, "/items")),
+            expect: HOUSEHOLD_READ,
+            write: false,
+            primary: "shoppingList",
+        },
+        {
+            operation: "POST /listas-compras/{id}/items",
+            family: "household",
+            carriers: ["path"],
+            request: (ids) => ({ path: list(ids, "/items"), body: { name: "Pan" } }),
+            expect: DEBTOR_WRITES_201,
+            write: true,
+            primary: "shoppingList",
+        },
+        {
+            // Cada celda de escritura corre en un mundo nuevo, con su propio item pendiente.
+            operation: "POST /listas-compras/{id}/items/{itemId}/comprar",
+            family: "household",
+            carriers: ["path"],
+            request: (ids) => ({
+                path: list(ids, `/items/${ids.shoppingItem}/comprar`),
+                body: { priceInCents: 250 },
+            }),
+            expect: OWN_OR_MANAGER_200,
+            write: true,
+            primary: "shoppingList",
+        },
+    ];
+}
+
+const REPORTS = [
+    "/reportes/balance",
+    "/reportes/distribucion-gastos",
+    "/reportes/gasto-vs-presupuesto",
+    "/reportes/analitica",
+    "/reportes/exportar/excel",
+    "/reportes/exportar/pdf",
+    "/reports/export-csv",
+    "/reportes/exportar/csv",
+];
+
+const groupRead = (operation: string, path: (ids: HouseholdIds) => string): BolaRow => ({
+    operation,
+    family: "household",
+    carriers: ["path"],
+    request: read(path),
+    expect: HOUSEHOLD_READ,
+    write: false,
+    primary: "group",
+});
+
+export const BOLA_ROWS: readonly BolaRow[] = [
+    {
+        operation: "GET /health",
+        family: "public",
+        carriers: [],
+        request: () => ({ path: "/health" }),
+        expect: EVERYONE_OK,
+        write: false,
+    },
+    {
+        operation: "GET /items",
+        family: "public",
+        carriers: [],
+        request: () => ({ path: "/items" }),
+        expect: EVERYONE_OK,
+        write: false,
+    },
+    {
+        operation: "POST /auth/register",
+        family: "public",
+        carriers: [],
+        request: () => ({
+            path: "/auth/register",
+            body: { email: `alta-${unique()}@example.test`, password: PASSWORD, name: "Alta" },
+        }),
+        expect: by(201, 201, 201, 201, 201, 201),
+        write: true,
+        sharedWorld: true,
+    },
+    {
+        operation: "POST /auth/login",
+        family: "public",
+        carriers: [],
+        request: () => ({
+            path: "/auth/login",
+            body: { email: `nadie-${unique()}@example.test`, password: PASSWORD },
+        }),
+        expect: by(401, 401, 401, 401, 401, 401),
+        write: false,
+        sharedWorld: true,
+    },
+    {
+        operation: "GET /auth/me",
+        family: "self",
+        carriers: [],
+        request: () => ({ path: "/auth/me" }),
+        expect: AUTHENTICATED_OK,
+        write: false,
+    },
+    {
+        operation: "POST /auth/logout",
+        family: "self",
+        carriers: [],
+        request: () => ({ path: "/auth/logout" }),
+        expect: by(204, 204, 204, 204, 204, 401),
+        write: true,
+    },
+    {
+        operation: "GET /usuarios",
+        family: "user-admin",
+        carriers: [],
+        request: () => ({ path: "/usuarios" }),
+        expect: ONLY_ADMIN_200,
+        write: false,
+    },
+    {
+        operation: "GET /usuarios/{id}",
+        family: "user-self",
+        carriers: ["path"],
+        request: read((ids) => `/usuarios/${ids.owner}`),
+        expect: by(200, 403, 403, 403, 200, 401),
+        write: false,
+        primary: "owner",
+    },
+    {
+        operation: "PATCH /usuarios/{id}/rol",
+        family: "user-admin",
+        carriers: ["path"],
+        request: patch((ids) => `/usuarios/${ids.loner}/rol`, { role: "READER" }),
+        expect: ONLY_ADMIN_200,
+        write: true,
+        primary: "loner",
+    },
+    {
+        operation: "POST /usuarios",
+        family: "user-admin",
+        carriers: [],
+        request: () => ({
+            path: "/usuarios",
+            body: { email: `creado-${unique()}@example.test`, password: PASSWORD, name: "Creado" },
+        }),
+        expect: ONLY_ADMIN_201,
+        write: true,
+    },
+    {
+        operation: "PATCH /usuarios/{id}",
+        family: "user-self",
+        carriers: ["path"],
+        request: patch((ids) => `/usuarios/${ids.owner}`, { name: "Renombrado" }),
+        expect: by(200, 403, 403, 403, 200, 401),
+        write: true,
+        primary: "owner",
+    },
+    {
+        operation: "DELETE /usuarios/{id}",
+        family: "user-admin",
+        carriers: ["path"],
+        request: read((ids) => `/usuarios/${ids.loner}`),
+        expect: ONLY_ADMIN_204,
+        write: true,
+        primary: "loner",
+    },
+    {
+        operation: "GET /grupohogares",
+        family: "self",
+        carriers: [],
+        request: () => ({ path: "/grupohogares" }),
+        expect: AUTHENTICATED_OK,
+        write: false,
+    },
+    {
+        operation: "POST /grupohogares",
+        family: "self",
+        carriers: [],
+        request: () => ({ path: "/grupohogares", body: { name: `Hogar ${unique()}` } }),
+        expect: by(201, 201, 201, 201, 201, 401),
+        write: true,
+    },
+    groupRead("GET /grupohogares/{id}", group),
+    {
+        operation: "PATCH /grupohogares/{id}",
+        family: "household",
+        carriers: ["path"],
+        request: patch(group, { name: "Renombrada" }),
+        expect: MANAGER_ONLY_200,
+        write: true,
+        primary: "group",
+    },
+    {
+        operation: "DELETE /grupohogares/{id}",
+        family: "household",
+        carriers: ["path"],
+        // Un hogar vacio: el de los gastos responde 409 a quien si puede borrar y taparia el 204.
+        request: read((ids) => `/grupohogares/${ids.emptyGroup}`),
+        expect: MANAGER_ONLY_204,
+        write: true,
+        primary: "emptyGroup",
+    },
+    groupRead("GET /grupohogares/{id}/miembros", (ids) => `${group(ids)}/miembros`),
+    {
+        operation: "POST /grupohogares/{id}/miembros",
+        family: "household",
+        carriers: ["path", "body"],
+        request: (ids) => ({ path: `${group(ids)}/miembros`, body: { userId: ids.loner, role: "MEMBER" } }),
+        expect: MANAGER_ONLY_201,
+        write: true,
+        primary: "group",
+    },
+    {
+        operation: "PATCH /grupohogares/{id}/miembros/{usuarioId}",
+        family: "household",
+        carriers: ["path"],
+        request: patch((ids) => `${group(ids)}/miembros/${ids.spare}`, { role: "READER" }),
+        expect: MANAGER_ONLY_200,
+        write: true,
+        primary: "group",
+    },
+    {
+        operation: "DELETE /grupohogares/{id}/miembros/{usuarioId}",
+        family: "household",
+        carriers: ["path"],
+        request: read((ids) => `${group(ids)}/miembros/${ids.spare}`),
+        expect: MANAGER_ONLY_204,
+        write: true,
+        primary: "group",
+    },
+    groupRead("GET /grupos/{id}/balance", (ids) => `/grupos/${ids.group}/balance`),
+    groupRead("GET /grupos/{id}/balances", (ids) => `/grupos/${ids.group}/balances`),
+    groupRead("GET /grupos/{id}/deudas", (ids) => `/grupos/${ids.group}/deudas`),
+    groupRead("GET /grupos/{id}/libreta", (ids) => `/grupos/${ids.group}/libreta`),
+    {
+        ...groupRead("GET /grupos/{id}/mi-parte", (ids) => `/grupos/${ids.group}/mi-parte`),
+        expect: MEMBERS_ONLY_READ,
+    },
+    {
+        ...groupRead("GET /grupos/{id}/mi-parte/detalle", (ids) => `/grupos/${ids.group}/mi-parte/detalle`),
+        carriers: ["path", "query"],
+        request: read((ids) => `/grupos/${ids.group}/mi-parte/detalle?counterpartyId=${ids.spare}`),
+        expect: MEMBERS_ONLY_READ,
+    },
+    groupRead("GET /grupos/{id}/resumen", (ids) => `/grupos/${ids.group}/resumen`),
+    {
+        operation: "POST /liquidaciones/saldar",
+        family: "household",
+        carriers: ["body"],
+        request: (ids) => ({ path: "/liquidaciones/saldar", body: settlementBody(ids) }),
+        expect: DEBTOR_WRITES_201,
+        write: true,
+        primary: "group",
+        adminGhost: 422,
+    },
+    ...categoryRows("categoriagastos"),
+    ...categoryRows("categories"),
+    ...expenseRows("gastos", "repartir"),
+    ...expenseRows("expenses", "split"),
+    {
+        operation: "GET /participaciongastos",
+        family: "household",
+        carriers: ["query"],
+        request: (ids) => ({ path: `/participaciongastos?expenseId=${ids.expense}` }),
+        expect: HOUSEHOLD_READ,
+        write: false,
+        primary: "expense",
+    },
+    {
+        operation: "POST /participaciongastos",
+        family: "household",
+        carriers: ["body"],
+        request: (ids) => ({
+            path: "/participaciongastos",
+            body: { expenseId: ids.expense, userId: ids.spare, amountInCents: 50 },
+        }),
+        prepare: freeRoomInExpense,
+        expect: MANAGER_ONLY_201,
+        write: true,
+        primary: "expense",
+        adminGhost: 422,
+    },
+    {
+        operation: "GET /participaciongastos/{id}",
+        family: "household",
+        carriers: ["path"],
+        request: read((ids) => `/participaciongastos/${ids.participation}`),
+        expect: HOUSEHOLD_READ,
+        write: false,
+        primary: "participation",
+    },
+    {
+        operation: "PATCH /participaciongastos/{id}",
+        family: "household",
+        carriers: ["path"],
+        request: patch((ids) => `/participaciongastos/${ids.participation}`, { amountInCents: 650 }),
+        expect: MANAGER_ONLY_200,
+        write: true,
+        primary: "participation",
+    },
+    {
+        operation: "DELETE /participaciongastos/{id}",
+        family: "household",
+        carriers: ["path"],
+        request: read((ids) => `/participaciongastos/${ids.participation}`),
+        expect: MANAGER_ONLY_204,
+        write: true,
+        primary: "participation",
+    },
+    ...settlementRows("liquidacionpagos"),
+    ...settlementRows("liquidaciones"),
+    ...budgetRows("presupuestos"),
+    ...budgetRows("budgets"),
+    ...loanRows(),
+    ...householdDebtRows(),
+    ...investmentRows(),
+    ...shoppingListRows(),
+    ...personalFinanceRows(),
+    ...contactRows(),
+    ...personalDebtRows(),
+    {
+        operation: "GET /notificaciones",
+        family: "personal",
+        carriers: [],
+        request: () => ({ path: "/notificaciones" }),
+        expect: AUTHENTICATED_OK,
+        write: false,
+    },
+    {
+        operation: "GET /notificaciones/unread-count",
+        family: "personal",
+        carriers: [],
+        request: () => ({ path: "/notificaciones/unread-count" }),
+        expect: AUTHENTICATED_OK,
+        write: false,
+    },
+    {
+        operation: "GET /notificaciones/{id}",
+        family: "personal",
+        carriers: ["path"],
+        request: read((ids) => `/notificaciones/${ids.notification}`),
+        expect: OWNER_OF_NOTIFICATION,
+        write: false,
+        primary: "notification",
+    },
+    {
+        operation: "PATCH /notificaciones/{id}/leida",
+        family: "personal",
+        carriers: ["path"],
+        request: patch((ids) => `/notificaciones/${ids.notification}/leida`, {}),
+        expect: OWNER_OF_NOTIFICATION,
+        write: true,
+        primary: "notification",
+    },
+    {
+        operation: "PATCH /notificaciones/leidas",
+        family: "personal",
+        carriers: [],
+        request: () => ({ path: "/notificaciones/leidas", body: {} }),
+        expect: AUTHENTICATED_OK,
+        write: true,
+    },
+    {
+        operation: "GET /eventos",
+        family: "household",
+        carriers: ["query"],
+        request: withGroup("/eventos"),
+        expect: HOUSEHOLD_READ,
+        write: false,
+        primary: "group",
+    },
+    {
+        operation: "GET /audit-logs",
+        family: "user-admin",
+        carriers: ["query"],
+        request: (ids) => ({ path: `/audit-logs?entidadId=${ids.group}` }),
+        expect: ONLY_ADMIN_200,
+        write: false,
+        primary: "group",
+        adminGhost: 200,
+    },
+    {
+        operation: "GET /reportes/mensual",
+        family: "household",
+        carriers: ["query"],
+        request: report("/reportes/mensual"),
+        expect: HOUSEHOLD_READ,
+        write: false,
+        primary: "group",
+    },
+    ...REPORTS.map((path): BolaRow => ({
+        operation: `GET ${path}`,
+        family: "household",
+        carriers: ["query"],
+        request: report(path),
+        expect: HOUSEHOLD_READ,
+        write: false,
+        primary: "group",
+    })),
+];
+
+// Las dos únicas rutas /api públicas que se conservan; cualquier otra ruta fuera de /api/v1 debe entrar en la matriz.
+export const LEGACY_PUBLIC_ROUTES = ["GET /api/health", "GET /api/movements/export"] as const;
+
+// Documentacion estatica servida sin sesion por diseno; no expone recursos por id de hogar o usuario.
+export const PUBLIC_DOCS_ROUTES = ["GET /api/docs", "GET /api/docs-json", "GET /api/docs/assets/:file"] as const;
+
+// Un id no existente o ajeno responde segun la politica de la familia, no segun la existencia del recurso.
+export function ghostStatus(row: BolaRow, actor: Actor): number {
+    if (actor === "anonymous") return 401;
+    if (row.family === "personal") return row.personalGhost ?? 404;
+    if (row.family === "catalog") return row.write && actor !== "admin" ? 403 : 404;
+    if (actor === "admin") return row.adminGhost ?? 404;
+    return row.hiddenGhost ?? 403;
+}
+
+export const rowOf = (operation: string): BolaRow => {
+    const row = BOLA_ROWS.find((entry) => entry.operation === operation);
+    if (!row) throw new Error(`sin fila para ${operation}`);
+    return row;
+};

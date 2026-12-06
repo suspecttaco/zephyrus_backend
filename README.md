@@ -1,0 +1,111 @@
+# Finanzas personales y compartidas
+
+[![CI](https://github.com/DesarrolloBackend-2026-402/23122722/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DesarrolloBackend-2026-402/23122722/actions/workflows/ci.yml)
+
+**Un solo lugar para tus cuentas, tus tarjetas y los gastos de la casa.** Sistema de gestión de finanzas personales y compartidas para familias y compañeros de vivienda: reemplaza la hoja de cálculo con la que hoy se llevan las cuentas, los pagos a meses y quién le debe a quién.
+
+## Qué resuelve
+
+- **Tu dinero, tuyo.** Cuentas de débito, crédito y efectivo, con ingresos, egresos y transferencias. Lo personal es privado: ningún miembro del hogar ve tus cuentas.
+- **Tus tarjetas, claras.** Fecha de corte, días para pagar, crédito disponible y aviso antes de que venza el pago.
+- **Compras a meses como en tu banco.** El total consume el límite de la tarjeta, cada mensualidad se carga sola en el corte y puedes adelantar pagos por monto libre.
+- **La casa, sin discusiones.** Gastos repartidos por partes iguales, porcentajes, partes o montos exactos, con saldos entre miembros y el plan mínimo de pagos.
+- **Deudas con nombre y apellido.** Marca una compra como deuda de una persona concreta, sin repartirla entre todos. El deudor la ve, puede disputarla y el acreedor registra los cobros.
+- **Tu parte, desglosada.** Al entrar a un hogar ves cuánto debes y cuánto te deben, por persona y por origen: gasto, lista de compras, servicios, deuda, préstamo o pago.
+- **Más allá del gasto diario.** Préstamos entre miembros, inversiones del hogar con aportes y rendimientos, listas de compras y presupuestos por categoría con aviso al excederse.
+- **Contactos y deudas personales.** Lleva lo que te deben personas que no usan la plataforma, con cobros que entran como ingreso a tu cuenta.
+- **Reportes.** Resumen mensual por categoría, cuenta y persona; balance, distribución del gasto, gasto contra presupuesto y exportación a Excel, PDF y CSV.
+- **En vivo.** Los gastos nuevos y los cambios de balance llegan por WebSocket solo a los miembros del hogar correspondiente.
+
+## Un vistazo
+
+```bash
+BASE=http://localhost:3000/api/v1
+
+# Te registras y obtienes un token
+curl -s -X POST $BASE/auth/register -H 'content-type: application/json' \
+  -d '{"email":"ana@example.com","password":"Clave1234","name":"Ana"}'
+
+# Creas un hogar y repartes una cena entre tres
+curl -s -X POST $BASE/grupohogares -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"name":"Casa"}'
+curl -s -X POST $BASE/gastos/repartir -H "authorization: Bearer $TOKEN" -H 'content-type: application/json' \
+  -d '{"groupId":"<hogar>","categoryId":"<categoria>","description":"Cena","amountInCents":9000,
+       "splitType":"equal","participants":[{"userId":"<ana>"},{"userId":"<beto>"},{"userId":"<carla>"}]}'
+
+# Ves tu parte del hogar, desglosada
+curl -s $BASE/grupos/<hogar>/mi-parte -H "authorization: Bearer $TOKEN"
+```
+
+Los montos viajan en centavos enteros, sin decimales flotantes. Los errores siempre llegan con el mismo formato `{ "error": { "code", "message", "details" } }`.
+
+## Cómo está hecho
+
+Backend en **Node.js y TypeScript estricto** con **Clean Architecture** en cuatro capas: el dominio no conoce Express ni la base de datos, los casos de uso hablan con interfaces de repositorio y las operaciones compuestas corren en transacciones atómicas.
+
+```mermaid
+flowchart LR
+    Cliente["Cliente<br/>HTTP y WebSocket"] --> API["API Express<br/>validación Zod, JWT, RBAC"]
+    API --> Casos["Casos de uso"]
+    Casos --> Repos["Repositorios<br/>memoria o PostgreSQL"]
+    Casos --> Redis[("Redis<br/>caché, cola, límites")]
+    Worker["Worker BullMQ<br/>avisos y cargos automáticos"] --> Redis
+    Worker --> Repos
+    Repos --> PG[("PostgreSQL<br/>migraciones versionadas")]
+```
+
+| Área        | Tecnología                                                                        |
+| ----------- | --------------------------------------------------------------------------------- |
+| API         | Express, Zod, OpenAPI interactivo en `/api/docs`, colección de Postman            |
+| Datos       | PostgreSQL con TypeORM y migraciones reversibles; modo en memoria para desarrollo |
+| Rendimiento | Caché de lectura en Redis (la API sigue respondiendo si Redis cae), cola BullMQ   |
+| Seguridad   | JWT, contraseñas con bcrypt, roles por hogar, límite de intentos de login, Helmet |
+| Tiempo real | WebSocket con autenticación previa al `Upgrade` y eventos aislados por hogar      |
+| Calidad     | `node:test`, cobertura con c8, pruebas ofensivas de acceso entre usuarios, k6     |
+| Operación   | Docker multietapa con usuario sin privilegios, Compose con healthchecks, CI       |
+
+La privacidad es parte del diseño: un recurso ajeno responde igual que uno inexistente, el detalle de una deuda lo ven solo sus partes y los administradores, y una matriz automática recorre cada ruta con seis actores distintos para comprobarlo.
+
+## Calidad
+
+Cifras de la versión `1.0.0`, medidas el 5 de diciembre de 2026 (detalle en la [guía de entrega](docs/entrega.md)):
+
+| Verificación                                             | Resultado                                                    |
+| -------------------------------------------------------- | ------------------------------------------------------------ |
+| Pruebas unitarias                                        | 4 492 en verde, cobertura de 87,93 % de líneas (umbral 80 %) |
+| Pruebas de integración y de extremo a extremo            | 970 y 70 en verde, con PostgreSQL y Redis reales             |
+| Smoke oficial y suite ofensiva                           | 59 de 59 endpoints y 11 de 11 vectores                       |
+| Carga sostenida con 100 usuarios virtuales y pico de 250 | p(95) de 12,34 ms, 0 peticiones fallidas, 0 errores 5xx      |
+| Pico con Redis detenido                                  | p(95) de 8,6 ms y 0 errores 5xx: la API sigue respondiendo   |
+
+## Empezar
+
+Requisitos: Node.js 26 y npm. Docker solo si quieres PostgreSQL y Redis.
+
+```bash
+npm ci
+cp .env.example .env
+npm run dev          # API en http://localhost:3000, datos en memoria
+curl http://localhost:3000/api/v1/health
+```
+
+Con PostgreSQL y Redis reales, o todo en contenedores:
+
+```bash
+npm run db:up && npm run redis:up
+# en .env: PERSISTENCE_DRIVER=postgres
+npm run db:migrate && npm run db:seed && npm run dev
+npm run worker       # en otra terminal: avisos y cargos automáticos
+
+npm run docker:up    # alternativa: API, worker, PostgreSQL y Redis en contenedores
+```
+
+La documentación interactiva queda en `http://localhost:3000/api/docs`. Para correr las pruebas: `npm test` (unitarias) y `npm run test:integration` (necesita los servicios).
+
+## Documentación
+
+- [Guía de entrega](docs/entrega.md): instalar, levantar, operar y verificar, con el criterio de éxito de cada paso.
+- [Referencia técnica completa](_old_README.md): variables de entorno, rutas con sus códigos de respuesta, reglas de negocio, eventos, bitácora de auditoría, caché, cola, tiempo real y operación.
+- [Arquitectura](docs/architecture.md) y [convenciones](docs/conventions.md).
+- [Historial de cambios](CHANGELOG.md).
+- Colección de Postman en `postman/sgfpc.postman_collection.json`.

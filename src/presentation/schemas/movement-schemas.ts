@@ -1,0 +1,47 @@
+import { z } from "zod";
+import { MovementCategory, MovementType } from "../../domain/enums.js";
+import { TEXT_MAX_LENGTH, amountField, dateField, pageShape, uuidField } from "./entity-fields.js";
+import { sortFields } from "./search-fields.js";
+
+// La descripción puede ir vacía: así la aceptaba el contrato vigente de movimientos.
+const descriptionField = z.string().max(TEXT_MAX_LENGTH);
+
+export const createMovementSchema = z.strictObject({
+    type: z.enum(MovementType),
+    amountInCents: amountField,
+    description: descriptionField,
+    category: z.enum(MovementCategory).nullable().optional(),
+    destinationAccountId: uuidField.nullable().optional(),
+    date: dateField.nullable().optional(),
+});
+
+export const updateMovementSchema = z.strictObject({
+    type: z.enum(MovementType),
+    amountInCents: amountField,
+    accountId: uuidField,
+    description: descriptionField,
+    date: dateField,
+    category: z.enum(MovementCategory).nullable().optional(),
+    destinationAccountId: uuidField.nullable().optional(),
+});
+
+export const MOVEMENT_SORTABLE = ["id", "date", "amountInCents", "createdAt"] as const;
+
+export const movementListQuerySchema = z
+    .strictObject({
+        ...pageShape,
+        type: z.enum(MovementType).optional(),
+        category: z.enum(MovementCategory).optional(),
+        from: dateField.optional(),
+        to: dateField.optional(),
+        ...sortFields(MOVEMENT_SORTABLE, { sortBy: "date", order: "desc" }),
+    })
+    .refine((query) => query.from === undefined || query.to === undefined || query.from < query.to, {
+        path: ["from"],
+        params: { reason: "range_order" },
+    });
+
+export const cancelPurchaseSchema = z.strictObject({});
+
+export type CreateMovementInput = z.output<typeof createMovementSchema>;
+export type UpdateMovementInput = z.output<typeof updateMovementSchema>;

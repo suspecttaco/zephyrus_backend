@@ -1,0 +1,9 @@
+# Solo desarrollo local: publica PostgreSQL y Redis en loopback para las pruebas, perf y k6 que corren en el host.
+# El compose base no publica puertos de base de datos ni de Redis.
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+  redis:
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"

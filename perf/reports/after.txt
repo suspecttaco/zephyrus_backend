@@ -1,0 +1,796 @@
+EXPLAIN (ANALYZE, BUFFERS, VERBOSE, FORMAT JSON) report
+label: after
+profile: standard (gastos 300000, participaciones_gasto 900000, liquidaciones 100000, users 2000, grupos_hogar 200)
+postgres: PostgreSQL 16.15; node: v26.10.0; cpu: AMD Ryzen 7 7730U with Radeon Graphics x16; memory: 29 GB
+planner: defaults (no enable_seqscan override); 1 warm-up run and 5 measured runs per statement, median reported
+
+== Q1-expenses-default-hot-p1 [data]
+execution 0.07 ms; planning 0.06 ms; shared hit 28, read 0; sort input rows 23
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 20/54197
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 23/54197
+
+== Q1-expenses-default-hot-p1 [count]
+execution 17.57 ms; planning 0.06 ms; shared hit 6123, read 0; sort input rows 0
+seq scans: gastos; indexes: none
+  Aggregate rows 1/1
+  Gather rows 3/2
+  Aggregate rows 3/1
+  Seq Scan gastos rows 54003/22582
+
+== Q6-settlements-default-hot-p1 [data]
+execution 7.40 ms; planning 0.04 ms; shared hit 1978, read 0; sort input rows 17999
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/17962
+  Bitmap Heap Scan liquidaciones rows 17999/17962
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q6-settlements-default-hot-p1 [count]
+execution 3.97 ms; planning 0.03 ms; shared hit 1978, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 17999/17962
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q1-expenses-default-hot-mid [data]
+execution 0.76 ms; planning 0.04 ms; shared hit 1120, read 0; sort input rows 1003
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 1000/54197
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 1003/54197
+
+== Q1-expenses-default-hot-mid [count]
+execution 17.55 ms; planning 0.07 ms; shared hit 6123, read 0; sort input rows 0
+seq scans: gastos; indexes: none
+  Aggregate rows 1/1
+  Gather rows 3/2
+  Aggregate rows 3/1
+  Seq Scan gastos rows 54003/22582
+
+== Q6-settlements-default-hot-mid [data]
+execution 8.70 ms; planning 0.04 ms; shared hit 1978, read 0; sort input rows 17999
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 1000/17962
+  Bitmap Heap Scan liquidaciones rows 17999/17962
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q6-settlements-default-hot-mid [count]
+execution 4.46 ms; planning 0.03 ms; shared hit 1978, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 17999/17962
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q1-expenses-default-hot-worst [data]
+execution 61.78 ms; planning 0.08 ms; shared hit 6237, read 0; sort input rows 54003
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 0/1
+  Sort [external merge] rows 54003/54197
+  Bitmap Heap Scan gastos rows 54003/54197
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 60000/60150
+
+== Q1-expenses-default-hot-worst [count]
+execution 17.07 ms; planning 0.07 ms; shared hit 6123, read 0; sort input rows 0
+seq scans: gastos; indexes: none
+  Aggregate rows 1/1
+  Gather rows 3/2
+  Aggregate rows 3/1
+  Seq Scan gastos rows 54003/22582
+
+== Q6-settlements-default-hot-worst [data]
+execution 21.15 ms; planning 0.07 ms; shared hit 1978, read 0; sort input rows 17999
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 0/1
+  Sort [external merge] rows 17999/17962
+  Bitmap Heap Scan liquidaciones rows 17999/17962
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q6-settlements-default-hot-worst [count]
+execution 4.66 ms; planning 0.03 ms; shared hit 1978, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 17999/17962
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q2-expenses-month-hot-p1 [data]
+execution 0.06 ms; planning 0.04 ms; shared hit 28, read 0; sort input rows 23
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 20/1438
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 23/1438
+
+== Q2-expenses-month-hot-p1 [count]
+execution 0.94 ms; planning 0.03 ms; shared hit 1673, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 1504/1438
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1667/1596
+
+== Q2-expenses-month-hot-mid [data]
+execution 0.09 ms; planning 0.04 ms; shared hit 74, read 0; sort input rows 64
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 60/1438
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 64/1438
+
+== Q2-expenses-month-hot-mid [count]
+execution 0.93 ms; planning 0.03 ms; shared hit 1673, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 1504/1438
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1667/1596
+
+== Q3-expenses-category-hot-p1 [data]
+execution 0.14 ms; planning 0.04 ms; shared hit 487, read 0; sort input rows 21
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 20/2793
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 21/2793
+
+== Q3-expenses-category-hot-p1 [count]
+execution 4.96 ms; planning 0.03 ms; shared hit 6127, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_categoria_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 2573/2793
+  Bitmap Index Scan idx ix_gastos_categoria_id rows 15002/15460
+
+== Q3-expenses-category-hot-mid [data]
+execution 0.56 ms; planning 0.04 ms; shared hit 2277, read 0; sort input rows 102
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 100/2793
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 102/2793
+
+== Q3-expenses-category-hot-mid [count]
+execution 5.19 ms; planning 0.04 ms; shared hit 6127, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_categoria_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 2573/2793
+  Bitmap Index Scan idx ix_gastos_categoria_id rows 15002/15460
+
+== Q4-expenses-amount-hot-p1 [data]
+execution 20.18 ms; planning 0.08 ms; shared hit 6195, read 0; sort input rows 54003
+seq scans: gastos; indexes: none
+  Limit rows 20/20
+  Gather Merge rows 20/45164
+  Sort [top-N heapsort] rows 48/22582
+  Seq Scan gastos rows 54003/22582
+
+== Q4-expenses-amount-hot-p1 [count]
+execution 16.70 ms; planning 0.06 ms; shared hit 6123, read 0; sort input rows 0
+seq scans: gastos; indexes: none
+  Aggregate rows 1/1
+  Gather rows 3/2
+  Aggregate rows 3/1
+  Seq Scan gastos rows 54003/22582
+
+== Q4-expenses-created-hot-p1 [data]
+execution 21.28 ms; planning 0.08 ms; shared hit 6213, read 0; sort input rows 54003
+seq scans: gastos; indexes: none
+  Limit rows 20/20
+  Gather Merge rows 20/45164
+  Sort [top-N heapsort] rows 51/22582
+  Seq Scan gastos rows 54003/22582
+
+== Q4-expenses-created-hot-p1 [count]
+execution 16.98 ms; planning 0.07 ms; shared hit 6123, read 0; sort input rows 0
+seq scans: gastos; indexes: none
+  Aggregate rows 1/1
+  Gather rows 3/2
+  Aggregate rows 3/1
+  Seq Scan gastos rows 54003/22582
+
+== Q5-expenses-range-hot-p1 [data]
+execution 0.07 ms; planning 0.04 ms; shared hit 38, read 0; sort input rows 31
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 20/4587
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 31/4587
+
+== Q5-expenses-range-hot-p1 [count]
+execution 3.07 ms; planning 0.04 ms; shared hit 3674, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 4507/4587
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 5000/5091
+
+== Q6-settlements-amount-hot-p1 [data]
+execution 7.32 ms; planning 0.04 ms; shared hit 1978, read 0; sort input rows 17999
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/17962
+  Bitmap Heap Scan liquidaciones rows 17999/17962
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q6-settlements-amount-hot-p1 [count]
+execution 3.86 ms; planning 0.03 ms; shared hit 1978, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 17999/17962
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q6-settlements-status-hot-p1 [data]
+execution 7.16 ms; planning 0.04 ms; shared hit 1978, read 0; sort input rows 17999
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/17962
+  Bitmap Heap Scan liquidaciones rows 17999/17962
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q6-settlements-status-hot-p1 [count]
+execution 4.29 ms; planning 0.03 ms; shared hit 1978, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 17999/17962
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q7-settlements-pending-hot-p1 [data]
+execution 6.13 ms; planning 0.04 ms; shared hit 1978, read 0; sort input rows 10729
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/10918
+  Bitmap Heap Scan liquidaciones rows 10729/10918
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q7-settlements-pending-hot-p1 [count]
+execution 4.25 ms; planning 0.03 ms; shared hit 1978, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 10729/10918
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q7-settlements-pending-hot-mid [data]
+execution 6.31 ms; planning 0.04 ms; shared hit 1978, read 0; sort input rows 10729
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 400/10918
+  Bitmap Heap Scan liquidaciones rows 10729/10918
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q7-settlements-pending-hot-mid [count]
+execution 4.22 ms; planning 0.03 ms; shared hit 1978, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 10729/10918
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q7-settlements-closed-hot-p1 [data]
+execution 5.10 ms; planning 0.04 ms; shared hit 1978, read 0; sort input rows 7270
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/7045
+  Bitmap Heap Scan liquidaciones rows 7270/7045
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q7-settlements-closed-hot-p1 [count]
+execution 3.73 ms; planning 0.03 ms; shared hit 1978, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 7270/7045
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q7-settlements-single-status-hot-p1 [data]
+execution 4.00 ms; planning 0.04 ms; shared hit 1978, read 0; sort input rows 3636
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/3591
+  Bitmap Heap Scan liquidaciones rows 3636/3591
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q7-settlements-single-status-hot-p1 [count]
+execution 3.11 ms; planning 0.03 ms; shared hit 1978, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 3636/3591
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 20000/19977
+
+== Q8-settlements-parties-hot-p1 [data]
+execution 0.20 ms; planning 0.04 ms; shared hit 226, read 0; sort input rows 180
+seq scans: none; indexes: ix_liquidaciones_de_para
+  Limit rows 20/7
+  Sort [top-N heapsort] rows 20/7
+  Bitmap Heap Scan liquidaciones rows 180/7
+  Bitmap Index Scan idx ix_liquidaciones_de_para rows 224/41
+
+== Q8-settlements-parties-hot-p1 [count]
+execution 0.14 ms; planning 0.03 ms; shared hit 226, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_de_para
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 180/7
+  Bitmap Index Scan idx ix_liquidaciones_de_para rows 224/41
+
+== Q1-expenses-default-avg-p1 [data]
+execution 0.05 ms; planning 0.03 ms; shared hit 30, read 0; sort input rows 21
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 20/1078
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 21/1078
+
+== Q1-expenses-default-avg-p1 [count]
+execution 0.72 ms; planning 0.02 ms; shared hit 1216, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 1084/1078
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+
+== Q6-settlements-default-avg-p1 [data]
+execution 0.32 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 360
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/361
+  Bitmap Heap Scan liquidaciones rows 360/361
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q6-settlements-default-avg-p1 [count]
+execution 0.23 ms; planning 0.02 ms; shared hit 404, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 360/361
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q1-expenses-default-avg-mid [data]
+execution 1.24 ms; planning 0.04 ms; shared hit 1216, read 0; sort input rows 1084
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Sort [quicksort] rows 1000/1078
+  Bitmap Heap Scan gastos rows 1084/1078
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+
+== Q1-expenses-default-avg-mid [count]
+execution 0.74 ms; planning 0.03 ms; shared hit 1216, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 1084/1078
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+
+== Q6-settlements-default-avg-mid [data]
+execution 0.42 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 360
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 0/1
+  Sort [quicksort] rows 360/361
+  Bitmap Heap Scan liquidaciones rows 360/361
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q6-settlements-default-avg-mid [count]
+execution 0.25 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 360/361
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q1-expenses-default-avg-worst [data]
+execution 1.23 ms; planning 0.04 ms; shared hit 1216, read 0; sort input rows 1084
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 0/1
+  Sort [quicksort] rows 1084/1078
+  Bitmap Heap Scan gastos rows 1084/1078
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+
+== Q1-expenses-default-avg-worst [count]
+execution 0.73 ms; planning 0.03 ms; shared hit 1216, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 1084/1078
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+
+== Q6-settlements-default-avg-worst [data]
+execution 0.42 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 360
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 0/1
+  Sort [quicksort] rows 360/361
+  Bitmap Heap Scan liquidaciones rows 360/361
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q6-settlements-default-avg-worst [count]
+execution 0.23 ms; planning 0.02 ms; shared hit 404, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 360/361
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q2-expenses-month-avg-p1 [data]
+execution 0.04 ms; planning 0.04 ms; shared hit 24, read 0; sort input rows 21
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 20/29
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 21/29
+
+== Q2-expenses-month-avg-p1 [count]
+execution 0.06 ms; planning 0.03 ms; shared hit 39, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 35/29
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 36/32
+
+== Q2-expenses-month-avg-mid [data]
+execution 0.07 ms; planning 0.04 ms; shared hit 39, read 0; sort input rows 35
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 0/1
+  Sort [quicksort] rows 35/29
+  Bitmap Heap Scan gastos rows 35/29
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 36/32
+
+== Q2-expenses-month-avg-mid [count]
+execution 0.06 ms; planning 0.03 ms; shared hit 39, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 35/29
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 36/32
+
+== Q3-expenses-category-avg-p1 [data]
+execution 1.05 ms; planning 0.04 ms; shared hit 84, read 0; sort input rows 51
+seq scans: none; indexes: ix_gastos_grupo_fecha, ix_gastos_categoria_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/56
+  Bitmap Heap Scan gastos rows 51/56
+  BitmapAnd rows 0/62
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+  Bitmap Index Scan idx ix_gastos_categoria_id rows 15002/15460
+
+== Q3-expenses-category-avg-p1 [count]
+execution 1.02 ms; planning 0.03 ms; shared hit 84, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha, ix_gastos_categoria_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 51/56
+  BitmapAnd rows 0/62
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+  Bitmap Index Scan idx ix_gastos_categoria_id rows 15002/15460
+
+== Q3-expenses-category-avg-mid [data]
+execution 1.05 ms; planning 0.04 ms; shared hit 84, read 0; sort input rows 51
+seq scans: none; indexes: ix_gastos_grupo_fecha, ix_gastos_categoria_id
+  Limit rows 0/1
+  Sort [quicksort] rows 51/56
+  Bitmap Heap Scan gastos rows 51/56
+  BitmapAnd rows 0/62
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+  Bitmap Index Scan idx ix_gastos_categoria_id rows 15002/15460
+
+== Q3-expenses-category-avg-mid [count]
+execution 1.06 ms; planning 0.03 ms; shared hit 84, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha, ix_gastos_categoria_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 51/56
+  BitmapAnd rows 0/62
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+  Bitmap Index Scan idx ix_gastos_categoria_id rows 15002/15460
+
+== Q4-expenses-amount-avg-p1 [data]
+execution 0.89 ms; planning 0.03 ms; shared hit 1216, read 0; sort input rows 1084
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/1078
+  Bitmap Heap Scan gastos rows 1084/1078
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+
+== Q4-expenses-amount-avg-p1 [count]
+execution 0.71 ms; planning 0.02 ms; shared hit 1216, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 1084/1078
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+
+== Q4-expenses-created-avg-p1 [data]
+execution 0.90 ms; planning 0.03 ms; shared hit 1216, read 0; sort input rows 1084
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/1078
+  Bitmap Heap Scan gastos rows 1084/1078
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+
+== Q4-expenses-created-avg-p1 [count]
+execution 0.72 ms; planning 0.03 ms; shared hit 1216, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 1084/1078
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+
+== Q5-expenses-range-avg-p1 [data]
+execution 0.05 ms; planning 0.04 ms; shared hit 25, read 0; sort input rows 21
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 20/91
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 21/91
+
+== Q5-expenses-range-avg-p1 [count]
+execution 0.09 ms; planning 0.03 ms; shared hit 106, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 92/91
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 102/101
+
+== Q6-settlements-amount-avg-p1 [data]
+execution 0.32 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 360
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/361
+  Bitmap Heap Scan liquidaciones rows 360/361
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q6-settlements-amount-avg-p1 [count]
+execution 0.22 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 360/361
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q6-settlements-status-avg-p1 [data]
+execution 0.32 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 360
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/361
+  Bitmap Heap Scan liquidaciones rows 360/361
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q6-settlements-status-avg-p1 [count]
+execution 0.23 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 360/361
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q7-settlements-pending-avg-p1 [data]
+execution 0.33 ms; planning 0.04 ms; shared hit 404, read 0; sort input rows 216
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/220
+  Bitmap Heap Scan liquidaciones rows 216/220
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q7-settlements-pending-avg-p1 [count]
+execution 0.26 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 216/220
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q7-settlements-pending-avg-mid [data]
+execution 0.37 ms; planning 0.04 ms; shared hit 404, read 0; sort input rows 216
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 0/1
+  Sort [quicksort] rows 216/220
+  Bitmap Heap Scan liquidaciones rows 216/220
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q7-settlements-pending-avg-mid [count]
+execution 0.22 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 216/220
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q7-settlements-closed-avg-p1 [data]
+execution 0.27 ms; planning 0.04 ms; shared hit 404, read 0; sort input rows 144
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/142
+  Bitmap Heap Scan liquidaciones rows 144/142
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q7-settlements-closed-avg-p1 [count]
+execution 0.22 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 144/142
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q7-settlements-single-status-avg-p1 [data]
+execution 0.22 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 71
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/72
+  Bitmap Heap Scan liquidaciones rows 71/72
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q7-settlements-single-status-avg-p1 [count]
+execution 0.20 ms; planning 0.03 ms; shared hit 404, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_grupo_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 71/72
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q8-settlements-parties-avg-p1 [data]
+execution 0.08 ms; planning 0.04 ms; shared hit 4, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_de_para, ix_liquidaciones_grupo_id
+  Limit rows 0/1
+  Sort [quicksort] rows 0/1
+  Bitmap Heap Scan liquidaciones rows 0/1
+  BitmapAnd rows 0/1
+  Bitmap Index Scan idx ix_liquidaciones_de_para rows 224/41
+  Bitmap Index Scan idx ix_liquidaciones_grupo_id rows 402/402
+
+== Q3-expenses-paid-by-hot-p1 [data]
+execution 0.13 ms; planning 0.04 ms; shared hit 308, read 0; sort input rows 21
+seq scans: none; indexes: ix_gastos_grupo_fecha
+  Limit rows 20/20
+  Incremental Sort rows 20/1079
+  Index Scan gastos idx ix_gastos_grupo_fecha rows 21/1079
+
+== Q3-expenses-paid-by-hot-p1 [count]
+execution 6.61 ms; planning 0.04 ms; shared hit 5049, read 0; sort input rows 0
+seq scans: none; indexes: ix_gastos_pagado_por, ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Bitmap Heap Scan gastos rows 5089/1079
+  BitmapAnd rows 0/1197
+  Bitmap Index Scan idx ix_gastos_pagado_por rows 6008/5970
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 60000/60150
+
+== Q8-settlements-user-only-p1 [data]
+execution 0.19 ms; planning 0.04 ms; shared hit 226, read 0; sort input rows 180
+seq scans: none; indexes: ix_liquidaciones_de_para
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/37
+  Bitmap Heap Scan liquidaciones rows 180/37
+  Bitmap Index Scan idx ix_liquidaciones_de_para rows 224/41
+
+== Q8-settlements-user-only-p1 [count]
+execution 0.13 ms; planning 0.03 ms; shared hit 226, read 0; sort input rows 0
+seq scans: none; indexes: ix_liquidaciones_de_para
+  Aggregate rows 1/1
+  Bitmap Heap Scan liquidaciones rows 180/37
+  Bitmap Index Scan idx ix_liquidaciones_de_para rows 224/41
+
+== Q9-participations-by-expense-p1 [data]
+execution 0.03 ms; planning 0.03 ms; shared hit 4, read 0; sort input rows 3
+seq scans: none; indexes: uq_participaciones_gasto_gasto_usuario
+  Limit rows 3/3
+  Sort [quicksort] rows 3/3
+  Index Scan participaciones_gasto idx uq_participaciones_gasto_gasto_usuario rows 3/3
+
+== Q9-participations-by-expense-batch [data]
+execution 0.18 ms; planning 0.08 ms; shared hit 322, read 0; sort input rows 0
+seq scans: none; indexes: uq_participaciones_gasto_gasto_usuario
+  Bitmap Heap Scan participaciones_gasto rows 300/265
+  Bitmap Index Scan idx uq_participaciones_gasto_gasto_usuario rows 300/265
+
+== Q9-participations-by-user-p1 [data]
+execution 8.46 ms; planning 0.04 ms; shared hit 6824, read 0; sort input rows 15450
+seq scans: none; indexes: ix_participaciones_gasto_usuario_id
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/14811
+  Bitmap Heap Scan participaciones_gasto rows 15450/14811
+  Bitmap Index Scan idx ix_participaciones_gasto_usuario_id rows 17141/16500
+
+== Q9-participations-by-user-p1 [count]
+execution 8.28 ms; planning 0.06 ms; shared hit 6824, read 0; sort input rows 0
+seq scans: none; indexes: ix_participaciones_gasto_usuario_id
+  Aggregate rows 1/1
+  Bitmap Heap Scan participaciones_gasto rows 15450/14811
+  Bitmap Index Scan idx ix_participaciones_gasto_usuario_id rows 17141/16500
+
+== Q9-participations-by-group-avg-p1 [data]
+execution 7.24 ms; planning 0.20 ms; shared hit 5964, read 0; sort input rows 3252
+seq scans: none; indexes: ix_gastos_grupo_fecha, uq_participaciones_gasto_gasto_usuario
+  Limit rows 20/20
+  Gather Merge rows 20/1895
+  Sort [top-N heapsort] rows 40/1895
+  Nested Loop rows 3252/1895
+  Bitmap Heap Scan gastos rows 1206/704
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+  Index Scan participaciones_gasto idx uq_participaciones_gasto_gasto_usuario rows 3618/3
+
+== Q9-participations-by-group-avg-p1 [count]
+execution 7.40 ms; planning 0.18 ms; shared hit 5955, read 0; sort input rows 3252
+seq scans: none; indexes: ix_gastos_grupo_fecha, uq_participaciones_gasto_gasto_usuario
+  Aggregate rows 1/1
+  Gather Merge rows 3252/3221
+  Sort [quicksort] rows 3252/1895
+  Nested Loop rows 3252/1895
+  Bitmap Heap Scan gastos rows 1206/704
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 1206/1196
+  Index Scan participaciones_gasto idx uq_participaciones_gasto_gasto_usuario rows 3618/3
+
+== Q9-participations-by-group-hot-p1 [data]
+execution 75.21 ms; planning 0.22 ms; shared hit 13967, read 3525; sort input rows 162009
+seq scans: participaciones_gasto, gastos; indexes: none
+  Limit rows 20/20
+  Gather Merge rows 20/134986
+  Sort [top-N heapsort] rows 45/67493
+  Hash Join rows 162009/67493
+  Seq Scan participaciones_gasto rows 810000/336625
+  Hash rows 60000/25062
+  Seq Scan gastos rows 60000/25062
+
+== Q9-participations-by-group-hot-p1 [count]
+execution 201.62 ms; planning 0.21 ms; shared hit 14281, read 3141; sort input rows 162009
+seq scans: participaciones_gasto; indexes: ix_gastos_grupo_fecha
+  Aggregate rows 1/1
+  Sort [external merge] rows 162009/161984
+  Hash Join rows 162009/161984
+  Seq Scan participaciones_gasto rows 810000/807900
+  Hash rows 60000/60150
+  Bitmap Heap Scan gastos rows 60000/60150
+  Bitmap Index Scan idx ix_gastos_grupo_fecha rows 60000/60150
+
+== Q10-groups-by-member-p1 [data]
+execution 0.09 ms; planning 0.17 ms; shared hit 6, read 0; sort input rows 1
+seq scans: grupos_hogar; indexes: ix_miembros_grupo_usuario_id
+  Limit rows 1/1
+  Sort [quicksort] rows 1/1
+  Hash Join rows 1/1
+  Seq Scan grupos_hogar rows 200/200
+  Hash rows 1/1
+  Index Scan miembros_grupo idx ix_miembros_grupo_usuario_id rows 1/1
+
+== Q10-groups-by-member-mid [data]
+execution 0.09 ms; planning 0.17 ms; shared hit 6, read 0; sort input rows 1
+seq scans: grupos_hogar; indexes: ix_miembros_grupo_usuario_id
+  Limit rows 0/1
+  Sort [quicksort] rows 1/1
+  Hash Join rows 1/1
+  Seq Scan grupos_hogar rows 200/200
+  Hash rows 1/1
+  Index Scan miembros_grupo idx ix_miembros_grupo_usuario_id rows 1/1
+
+== Q10-groups-by-member-mid [count]
+execution 0.09 ms; planning 0.12 ms; shared hit 6, read 0; sort input rows 1
+seq scans: grupos_hogar; indexes: ix_miembros_grupo_usuario_id
+  Aggregate rows 1/1
+  Sort [quicksort] rows 1/1
+  Hash Join rows 1/1
+  Seq Scan grupos_hogar rows 200/200
+  Hash rows 1/1
+  Index Scan miembros_grupo idx ix_miembros_grupo_usuario_id rows 1/1
+
+== Q10-groups-list-created-by-p1 [data]
+execution 0.02 ms; planning 0.03 ms; shared hit 3, read 0; sort input rows 1
+seq scans: grupos_hogar; indexes: none
+  Limit rows 1/1
+  Sort [quicksort] rows 1/1
+  Seq Scan grupos_hogar rows 1/1
+
+== Q11-categories-p1 [data]
+execution 0.02 ms; planning 0.02 ms; shared hit 1, read 0; sort input rows 20
+seq scans: categorias_gasto; indexes: none
+  Limit rows 20/20
+  Sort [quicksort] rows 20/20
+  Seq Scan categorias_gasto rows 20/20
+
+== Q11-categories-p1 [count]
+execution 0.01 ms; planning 0.02 ms; shared hit 1, read 0; sort input rows 0
+seq scans: categorias_gasto; indexes: none
+  Aggregate rows 1/1
+  Seq Scan categorias_gasto rows 20/20
+
+== Q12-users-list-p1 [data]
+execution 0.49 ms; planning 0.02 ms; shared hit 43, read 0; sort input rows 2000
+seq scans: users; indexes: none
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/2000
+  Seq Scan users rows 2000/2000
+
+== Q12-users-list-p1 [count]
+execution 0.16 ms; planning 0.02 ms; shared hit 43, read 0; sort input rows 0
+seq scans: users; indexes: none
+  Aggregate rows 1/1
+  Seq Scan users rows 2000/2000
+
+== Q12-users-list-mid [data]
+execution 1.90 ms; planning 0.02 ms; shared hit 43, read 0; sort input rows 2000
+seq scans: users; indexes: none
+  Limit rows 20/20
+  Sort [quicksort] rows 1000/2000
+  Seq Scan users rows 2000/2000
+
+== Q12-users-list-mid [count]
+execution 0.16 ms; planning 0.01 ms; shared hit 43, read 0; sort input rows 0
+seq scans: users; indexes: none
+  Aggregate rows 1/1
+  Seq Scan users rows 2000/2000
+
+== Q12-users-list-name [data]
+execution 0.54 ms; planning 0.02 ms; shared hit 43, read 0; sort input rows 2000
+seq scans: users; indexes: none
+  Limit rows 20/20
+  Sort [top-N heapsort] rows 20/2000
+  Seq Scan users rows 2000/2000
+
+== Q12-users-list-name [count]
+execution 0.16 ms; planning 0.01 ms; shared hit 43, read 0; sort input rows 0
+seq scans: users; indexes: none
+  Aggregate rows 1/1
+  Seq Scan users rows 2000/2000
+

@@ -1,0 +1,2 @@
+msg="$(realpath "$1")"
+npx commitlint --edit "$msg"

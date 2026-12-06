@@ -1,0 +1,1503 @@
+import { createRequire } from "node:module";
+import { z } from "zod";
+import { GroupRole, SettlementStatus, UserRole } from "../../domain/enums.js";
+import { ERROR_MESSAGES } from "../http.js";
+import { REQUEST_ID_PATTERN } from "../../application/logging/request-scope.js";
+import { PASSWORD_MAX_BYTES, PASSWORD_MIN_BYTES, loginSchema, registerSchema } from "../schemas/auth-schemas.js";
+import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT, MAX_PAGE } from "../schemas/query-schemas.js";
+import { categoryBodySchema, categoryListQuerySchema } from "../schemas/category-schemas.js";
+import {
+    createExpenseSchema,
+    expenseListQuerySchema,
+    splitExpenseSchema,
+    updateExpenseSchema,
+} from "../schemas/expense-schemas.js";
+import {
+    addMemberSchema,
+    createGroupSchema,
+    groupListQuerySchema,
+    ledgerQuerySchema,
+    updateGroupSchema,
+    updateMemberSchema,
+} from "../schemas/group-schemas.js";
+import {
+    createParticipationSchema,
+    participationListQuerySchema,
+    updateParticipationSchema,
+} from "../schemas/participation-schemas.js";
+import {
+    createSettlementSchema,
+    settleDebtSchema,
+    settlementListQuerySchema,
+    settlementStatusChangeSchema,
+    settlementTransitionSchema,
+    updateSettlementSchema,
+} from "../schemas/settlement-schemas.js";
+import { auditOperations, auditSchemas } from "./audit.js";
+import { eventOperations, eventSchemas } from "./events.js";
+import { investmentOperations, investmentSchemas } from "./investments.js";
+import { loanOperations, loanSchemas } from "./loans.js";
+import { notificationOperations, notificationSchemas } from "./notifications.js";
+import { installmentPurchaseOperations, installmentPurchaseSchemas } from "./installment-purchases.js";
+import { personalFinanceOperations, personalFinanceSchemas } from "./personal-finance.js";
+import { contactOperations, contactSchemas } from "./contacts.js";
+import { householdDebtOperations, householdDebtSchemas } from "./household-debts.js";
+import { myShareOperations, myShareSchemas } from "./my-share.js";
+import { personalDebtOperations, personalDebtSchemas } from "./personal-debts.js";
+import { shoppingListOperations, shoppingListSchemas } from "./shopping-lists.js";
+import { projectionOperations, projectionSchemas } from "./projections.js";
+import { reportOperations, reportSchemas } from "./reports.js";
+import { SETTLEMENT_TRANSITION_ROUTES } from "../routes/settlement-routes.js";
+import { budgetListQuerySchema, createBudgetSchema } from "../schemas/budget-schemas.js";
+import { createUserSchema, updateUserSchema } from "../schemas/user-crud-schemas.js";
+import { changeUserRoleSchema, userListQuerySchema } from "../schemas/user-schemas.js";
+
+type Json = Record<string, unknown>;
+
+export interface OpenApiDocument {
+    openapi: "3.0.3";
+    info: { title: string; version: string; description: string };
+    servers: { url: string }[];
+    tags: { name: string; description: string }[];
+    paths: Record<string, Json>;
+    components: {
+        securitySchemes: Json;
+        schemas: Record<string, Json>;
+        responses: Record<string, Json>;
+        headers: Record<string, Json>;
+    };
+}
+
+export type OperationTag =
+    | "Salud"
+    | "Autenticación"
+    | "Usuarios"
+    | "Hogares"
+    | "Miembros"
+    | "Categorías"
+    | "Cuentas"
+    | "Movimientos"
+    | "Compras a meses"
+    | "Gastos"
+    | "Participaciones"
+    | "Liquidaciones"
+    | "Prestamos"
+    | "Inversiones"
+    | "Listas de compras"
+    | "Contactos"
+    | "DeudasPersonales"
+    | "DeudasHogar"
+    | "Presupuestos"
+    | "Notificaciones"
+    | "Eventos"
+    | "Auditoría"
+    | "Reportes"
+    | "Tiempo real";
+
+export interface DocumentedOperation {
+    method: "get" | "post" | "put" | "patch" | "delete";
+    path: string;
+    operationId: string;
+    tag: OperationTag;
+    summary: string;
+    description?: string;
+    public: boolean;
+    // Ruta publica con credencial propia (METRICS_TOKEN): no acepta el JWT de usuario.
+    metricsToken?: boolean;
+    success: {
+        status: 101 | 200 | 201 | 204;
+        schema?: string;
+        binary?: { contentType: string };
+        text?: { contentType: string };
+        description: string;
+        headers?: Json;
+    };
+    // Segundo éxito con el mismo esquema (p. ej. la repetición idempotente, 200 junto al 201 original).
+    replay?: { status: 200; description: string; headers?: Json };
+    errors: readonly number[];
+    pathParams?: readonly string[];
+    // Cabeceras de petición opcionales documentadas (p. ej. Idempotency-Key).
+    headerParams?: readonly { name: string; description: string; schema: Json }[];
+    query?: Json;
+    body?: Json;
+}
+
+const require = createRequire(import.meta.url);
+
+export function toOpenApiSchema(schema: z.ZodType): Json {
+    const { $schema: _ignored, ...rest } = z.toJSONSchema(schema, {
+        target: "openapi-3.0",
+        io: "input",
+        unrepresentable: "any",
+    }) as Json;
+    return rest;
+}
+
+function properties(schema: Json): Record<string, Json> {
+    return schema.properties as Record<string, Json>;
+}
+
+function buildRegisterBody(): Json {
+    const schema = toOpenApiSchema(registerSchema);
+    const props = properties(schema);
+    props.email = { ...props.email, format: "email", example: "ana@example.com" };
+    props.password = {
+        ...props.password,
+        type: "string",
+        minLength: PASSWORD_MIN_BYTES,
+        maxLength: PASSWORD_MAX_BYTES,
+        description: `Entre ${String(PASSWORD_MIN_BYTES)} y ${String(PASSWORD_MAX_BYTES)} bytes (no caracteres), con al menos una letra y un dígito.`,
+        example: "ejemplo-1234",
+    };
+    return schema;
+}
+
+function buildLoginBody(): Json {
+    const schema = toOpenApiSchema(loginSchema);
+    const props = properties(schema);
+    props.email = { ...props.email, format: "email", example: "ana@example.com" };
+    props.password = {
+        ...props.password,
+        type: "string",
+        minLength: 1,
+        maxLength: PASSWORD_MAX_BYTES,
+        description: `Hasta ${String(PASSWORD_MAX_BYTES)} bytes.`,
+        example: "ejemplo-1234",
+    };
+    return schema;
+}
+
+const QUERY_DESCRIPTIONS: Record<string, string> = {
+    grupo: "Identificador (UUID) del hogar.",
+    categoria: "Identificador (UUID) de la categoría de gasto.",
+    mes: "Mes en la zona America/Mexico_City: AAAA-MM, o 1 a 12 (año en curso). Incompatible con from y to.",
+    pendiente:
+        "true: liquidaciones sin verificar ni cancelar; false: verificadas o canceladas. Incompatible con status.",
+    sortBy: "Campo de ordenamiento.",
+    order: "Dirección del ordenamiento: ASC o DESC.",
+    from: "Inicio del rango de fechas (incluido), ISO 8601 con zona.",
+    to: "Fin del rango de fechas (excluido), ISO 8601 con zona.",
+    type: "Tipo de movimiento: INCOME, EXPENSE o TRANSFER.",
+    category: "Categoría del movimiento.",
+    leida: "true: solo las leídas; false: solo las no leídas.",
+    tipo: "Tipo (del catálogo del recurso).",
+    agregado: "Agregado al que pertenece el evento.",
+    agregadoId: "Identificador (UUID) del agregado del evento.",
+    actor: "Identificador (UUID) del usuario responsable.",
+    entidad: "Entidad afectada (uno de los diez agregados o auth, access y security).",
+    entidadId: "Identificador (UUID) de la entidad afectada.",
+    accion: "Acción auditada (uno de los 31 tipos de dominio o de las 7 acciones de seguridad).",
+    resultado: "Resultado del asiento: success, failure, denied, throttled o suppressed (success en los de dominio).",
+};
+
+function buildListParameters(query: Json): Json[] {
+    const props = properties(query);
+    const required = (query.required as string[] | undefined) ?? [];
+    if (Object.hasOwn(props, "page"))
+        props.page = { type: "integer", minimum: 1, maximum: MAX_PAGE, default: DEFAULT_PAGE };
+    if (Object.hasOwn(props, "limit"))
+        props.limit = { type: "integer", minimum: 1, maximum: MAX_LIMIT, default: DEFAULT_LIMIT };
+    return Object.entries(props).map(([name, schema]) => ({
+        name,
+        in: "query",
+        required: required.includes(name),
+        ...(QUERY_DESCRIPTIONS[name] && { description: QUERY_DESCRIPTIONS[name] }),
+        schema,
+    }));
+}
+
+const REF_BY_STATUS: Record<number, string> = {
+    400: "BadRequest",
+    401: "Unauthorized",
+    403: "Forbidden",
+    404: "NotFound",
+    405: "MethodNotAllowed",
+    409: "Conflict",
+    413: "PayloadTooLarge",
+    415: "UnsupportedMediaType",
+    422: "UnprocessableEntity",
+    426: "UpgradeRequired",
+    429: "TooManyRequests",
+    503: "ServiceUnavailable",
+    504: "GatewayTimeout",
+};
+
+const X_CACHE_HEADERS: Json = {
+    "X-Cache": {
+        description:
+            "Resultado de la caché de lectura (HIT, MISS o BYPASS). Solo se emite con CACHE_DEBUG_HEADER=true.",
+        schema: { type: "string", enum: ["HIT", "MISS", "BYPASS"] },
+    },
+};
+
+const jsonBody = (schema: Json): Json => ({ required: true, content: { "application/json": { schema } } });
+
+function buildRegisterBodyWithRole(): Json {
+    const schema = buildRegisterBody();
+    const props = properties(toOpenApiSchema(createUserSchema));
+    properties(schema).role = props.role;
+    return schema;
+}
+
+interface ResourceSpec {
+    tag: OperationTag;
+    path: string;
+    singular: string;
+    plural: string;
+    label: string;
+    listQuery: z.ZodType;
+    alias?: { operationSuffix: string; summarySuffix: string };
+    cached?: boolean;
+    createBody: z.ZodType;
+    updateBody: z.ZodType;
+    updateBodyDoc?: Json;
+    updateSummary?: string;
+    listErrors: readonly number[];
+    createErrors: readonly number[];
+    getErrors: readonly number[];
+    updateErrors: readonly number[];
+    deleteErrors: readonly number[];
+}
+
+function resourceOperations(spec: ResourceSpec): DocumentedOperation[] {
+    const base = { tag: spec.tag, public: false } as const;
+    const suffix = spec.alias?.operationSuffix ?? "";
+    const note = spec.alias?.summarySuffix ?? "";
+    const item = `${spec.path}/{id}`;
+    return [
+        {
+            ...base,
+            method: "get",
+            path: spec.path,
+            operationId: `list${spec.plural}${suffix}`,
+            summary: `Listar ${spec.label} con paginación${note}`,
+            success: {
+                status: 200,
+                schema: `${spec.singular}Page`,
+                description: "Página de resultados",
+                ...(spec.cached && { headers: X_CACHE_HEADERS }),
+            },
+            errors: spec.listErrors,
+            query: toOpenApiSchema(spec.listQuery),
+        },
+        {
+            ...base,
+            method: "post",
+            path: spec.path,
+            operationId: `create${spec.singular}${suffix}`,
+            summary: `Crear ${spec.label}${note}`,
+            success: { status: 201, schema: spec.singular, description: "Recurso creado" },
+            errors: spec.createErrors,
+            body: toOpenApiSchema(spec.createBody),
+        },
+        {
+            ...base,
+            method: "get",
+            path: item,
+            operationId: `get${spec.singular}${suffix}`,
+            summary: `Obtener ${spec.label} por id${note}`,
+            success: { status: 200, schema: spec.singular, description: "Recurso" },
+            errors: spec.getErrors,
+            pathParams: ["id"],
+        },
+        {
+            ...base,
+            method: "patch",
+            path: item,
+            operationId: `update${spec.singular}${suffix}`,
+            summary: `${spec.updateSummary ?? `Editar ${spec.label}`}${note}`,
+            success: { status: 200, schema: spec.singular, description: "Recurso actualizado" },
+            errors: spec.updateErrors,
+            pathParams: ["id"],
+            body: spec.updateBodyDoc ?? toOpenApiSchema(spec.updateBody),
+        },
+        {
+            ...base,
+            method: "delete",
+            path: item,
+            operationId: `delete${spec.singular}${suffix}`,
+            summary: `Eliminar ${spec.label}${note}`,
+            success: { status: 204, description: "Recurso eliminado" },
+            errors: spec.deleteErrors,
+            pathParams: ["id"],
+        },
+    ];
+}
+
+const SETTLEMENT_RESOURCE: ResourceSpec = {
+    tag: "Liquidaciones",
+    path: "/liquidacionpagos",
+    singular: "Settlement",
+    plural: "Settlements",
+    label: "liquidación de pago",
+    cached: true,
+    listQuery: settlementListQuerySchema,
+    createBody: createSettlementSchema,
+    updateBody: updateSettlementSchema,
+    // La edición y el cambio de estado comparten método y ruta: se distinguen por la clave `estado`, y como la edición
+    // es estricta (additionalProperties: false) un cuerpo solo encaja en una de las dos ramas.
+    updateBodyDoc: {
+        oneOf: [
+            { $ref: "#/components/schemas/SettlementUpdateRequest" },
+            { $ref: "#/components/schemas/SettlementStatusChangeRequest" },
+        ],
+    },
+    updateSummary: "Editar una liquidación de pago pendiente o cambiar su estado (cuerpo con `estado`)",
+    listErrors: [400, 401, 403, 404, 405],
+    createErrors: [400, 401, 403, 405, 409, 413, 415, 422],
+    getErrors: [401, 403, 404, 405],
+    updateErrors: [400, 401, 403, 404, 405, 409, 413, 415],
+    deleteErrors: [401, 403, 404, 405, 409],
+};
+
+const EXPENSE_RESOURCE: ResourceSpec = {
+    tag: "Gastos",
+    path: "/gastos",
+    singular: "Expense",
+    plural: "Expenses",
+    label: "gasto",
+    cached: true,
+    listQuery: expenseListQuerySchema,
+    createBody: createExpenseSchema,
+    updateBody: updateExpenseSchema,
+    listErrors: [400, 401, 403, 404, 405],
+    createErrors: [400, 401, 403, 405, 409, 413, 415, 422],
+    getErrors: [401, 403, 404, 405],
+    updateErrors: [400, 401, 403, 404, 405, 409, 413, 415, 422],
+    deleteErrors: [401, 403, 404, 405, 409],
+};
+
+const SPLIT_EXPENSE_OPERATION: DocumentedOperation = {
+    method: "post",
+    path: "/gastos/repartir",
+    operationId: "splitExpense",
+    tag: "Gastos",
+    summary: "Registrar un gasto calculando el reparto exacto entre los participantes",
+    description:
+        "Reparte amountInCents con el método del mayor resto (equal, percentage en puntos base que suman 10000, shares o exact que suma el monto) y registra el gasto y sus participaciones de forma atómica, igual que POST /gastos. La suma de las partes es siempre el monto exacto.",
+    public: false,
+    success: { status: 201, schema: "Expense", description: "Gasto creado con las participaciones calculadas" },
+    errors: [400, 401, 403, 405, 409, 413, 415, 422],
+    body: { $ref: "#/components/schemas/SplitExpenseRequest" },
+};
+
+const CATEGORY_RESOURCE: ResourceSpec = {
+    tag: "Categorías",
+    path: "/categoriagastos",
+    singular: "Category",
+    plural: "Categories",
+    label: "categoría de gasto",
+    cached: true,
+    listQuery: categoryListQuerySchema,
+    createBody: categoryBodySchema,
+    updateBody: categoryBodySchema,
+    listErrors: [400, 401, 405],
+    createErrors: [400, 401, 403, 405, 409, 413, 415],
+    getErrors: [401, 404, 405],
+    updateErrors: [400, 401, 403, 404, 405, 409, 413, 415],
+    deleteErrors: [401, 403, 404, 405, 409],
+};
+
+function budgetOperations(
+    path: string,
+    alias?: { operationSuffix: string; summarySuffix: string },
+): DocumentedOperation[] {
+    const suffix = alias?.operationSuffix ?? "";
+    const note = alias?.summarySuffix ?? "";
+    return [
+        {
+            method: "get",
+            path,
+            operationId: `listBudgets${suffix}`,
+            tag: "Presupuestos",
+            summary: `Listar presupuestos de un hogar con filtros y paginación${note}`,
+            public: false,
+            success: { status: 200, schema: "BudgetPage", description: "Página de presupuestos" },
+            errors: [400, 401, 403, 404, 405],
+            query: toOpenApiSchema(budgetListQuerySchema),
+        },
+        {
+            method: "post",
+            path,
+            operationId: `createBudget${suffix}`,
+            tag: "Presupuestos",
+            summary: `Crear un presupuesto de categoría para un hogar${note}`,
+            public: false,
+            success: { status: 201, schema: "Budget", description: "Presupuesto creado" },
+            errors: [400, 401, 403, 404, 405, 409, 413, 415, 422],
+            body: { $ref: "#/components/schemas/CreateBudgetRequest" },
+        },
+    ];
+}
+
+const TRANSITION_DOCS: Readonly<Record<SettlementStatus, { operationId: string; summary: string }>> = {
+    [SettlementStatus.CALCULATED_PENDING]: {
+        operationId: "markSettlementCalculatedPending",
+        summary: "Rechazar el pago declarado y devolver la liquidación a CALCULATED_PENDING",
+    },
+    [SettlementStatus.NOTIFIED]: {
+        operationId: "markSettlementNotified",
+        summary: "Notificar la liquidación (CALCULATED_PENDING a NOTIFIED)",
+    },
+    [SettlementStatus.PAID_UNDER_REVIEW]: {
+        operationId: "markSettlementPaidUnderReview",
+        summary: "Declarar el pago (NOTIFIED a PAID_UNDER_REVIEW)",
+    },
+    [SettlementStatus.VERIFIED_SETTLED]: {
+        operationId: "markSettlementVerifiedSettled",
+        summary: "Verificar el pago y reducir el saldo cruzado (PAID_UNDER_REVIEW a VERIFIED_SETTLED)",
+    },
+    [SettlementStatus.CANCELLED]: {
+        operationId: "markSettlementCancelled",
+        summary: "Anular la liquidación (a CANCELLED desde cualquier estado no terminal)",
+    },
+};
+
+function settlementStateOperations(
+    path: string,
+    alias?: { operationSuffix: string; summarySuffix: string },
+): DocumentedOperation[] {
+    const suffix = alias?.operationSuffix ?? "";
+    const note = alias?.summarySuffix ?? "";
+    const transitions = SETTLEMENT_TRANSITION_ROUTES.map(([route, target]): DocumentedOperation => {
+        const docs = TRANSITION_DOCS[target];
+        return {
+            method: "patch",
+            path: `${path}/{id}/${route}`,
+            operationId: `${docs.operationId}${suffix}`,
+            tag: "Liquidaciones",
+            summary: `${docs.summary}${note}`,
+            public: false,
+            success: { status: 200, schema: "Settlement", description: "Liquidación en el nuevo estado" },
+            errors: [400, 401, 403, 404, 405, 409, 413, 415],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/SettlementTransitionRequest" },
+        };
+    });
+    return [
+        ...transitions,
+        {
+            method: "patch",
+            path: `${path}/{id}/estado`,
+            operationId: `changeSettlementStatus${suffix}`,
+            tag: "Liquidaciones",
+            summary: `Cambiar el estado de una liquidación indicando el destino en el cuerpo${note}`,
+            public: false,
+            success: { status: 200, schema: "Settlement", description: "Liquidación en el nuevo estado" },
+            errors: [400, 401, 403, 404, 405, 409, 413, 415],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/SettlementStatusChangeRequest" },
+        },
+        {
+            method: "get",
+            path: `${path}/{id}/historial`,
+            operationId: `getSettlementHistory${suffix}`,
+            tag: "Liquidaciones",
+            summary: `Consultar el historial de cambios de estado de una liquidación${note}`,
+            public: false,
+            success: { status: 200, schema: "SettlementHistoryPage", description: "Historial en orden cronológico" },
+            errors: [401, 403, 404, 405],
+            pathParams: ["id"],
+        },
+    ];
+}
+
+// Fuera de OPENAPI_OPERATIONS: solo existe con WS_ENABLED y no es una operación REST que las pruebas de rutas puedan ejercitar.
+export const REALTIME_OPERATION: DocumentedOperation = {
+    method: "get",
+    path: "/ws",
+    operationId: "connectRealtime",
+    tag: "Tiempo real",
+    summary: "Abrir el canal WebSocket de eventos en tiempo real",
+    description:
+        'Canal WebSocket de solo servidor a cliente (OpenAPI 3 no modela WebSockets: esta operacion documenta el handshake y el catalogo de mensajes). Solo existe con WS_ENABLED distinto de false; sin el, un Upgrade recibe 404. Conexion: new WebSocket("wss://host/api/v1/ws", ["bearer", "<jwt>"]) en el navegador, o la cabecera Authorization: Bearer <jwt> desde Node, k6 o curl. El token nunca se acepta en la query string. El servidor negocia solo el subprotocolo bearer (nunca devuelve el token). Una peticion HTTP normal sin Upgrade responde 426; sin credencial valida, 401 sin motivo; con WS_ALLOWED_ORIGINS configurada y un Origin ausente o no listado, 403; al superar WS_MAX_CONNECTIONS_PER_USER (defecto 5), 429. Al abrir, el servidor envia {"type":"connection.ready","data":{"userId","heartbeatIntervalMs"}}. Cada evento llega como un mensaje de texto JSON {"id","type","occurredAt","groupId","data"}: expense.created {expenseId, categoryId, amountInCents, paidBy, participantCount} y balance.changed {cause} a los miembros actuales del hogar (la pertenencia se consulta al emitir; el administrador global recibe solo lo de sus hogares); budget.exceeded {budgetId, categoryId, limitAmountInCents, spentAmountInCents} a los miembros cuando el gasto acumulado de una categoria pasa de no superar a superar el limite de un presupuesto del periodo; installment.created|paid|advanced|cancelled {purchaseId, accountId, paidInstallments, totalInstallments} solo al dueno de la cuenta. Los mensajes no se persisten ni se reenvian: tras una desconexion el cliente se pone al dia con GET /eventos. Latidos: ping del servidor cada WS_HEARTBEAT_INTERVAL_MS (defecto 30000); la conexion que no responde pong se termina en el ciclo siguiente. Codigos de cierre: 1001 apagado del servidor, 1003 mensaje binario, 1009 mensaje del cliente mayor de 1 KiB, 1013 cliente lento, 4401 token expirado o revocado con POST /auth/logout. Los mensajes del cliente se ignoran. Con varias replicas o con npm run cluster solo recibe el cliente conectado al proceso que atendio la escritura.',
+    public: false,
+    success: {
+        status: 101,
+        description: "Switching Protocols: canal abierto con el subprotocolo bearer",
+    },
+    errors: [401, 403, 404, 405, 426, 429],
+};
+
+const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
+    {
+        method: "get",
+        path: "/health",
+        operationId: "getHealth",
+        tag: "Salud",
+        summary: "Estado del servicio y de sus dependencias",
+        public: true,
+        success: { status: 200, schema: "Health", description: "Servicio operativo" },
+        errors: [405],
+    },
+    {
+        method: "get",
+        path: "/metricas/rendimiento",
+        operationId: "getPerformanceMetrics",
+        tag: "Salud",
+        summary: "Contadores de cache (Cache Hit Ratio por origen) y estado del pool de PostgreSQL del proceso",
+        description:
+            "Solo existe si la API arranco con METRICS_TOKEN (minimo 16 caracteres); sin esa variable responde 404 igual que una ruta inexistente. Exige Authorization: Bearer <METRICS_TOKEN>; un JWT de usuario no sirve. Los contadores son por proceso y acumulados desde el arranque; hitRatio es hits/(hits+misses) a 4 decimales, null sin lecturas, y excluye bypass y errors. pool es null con PERSISTENCE_DRIVER=memory. La lectura no consulta PostgreSQL ni Redis.",
+        public: true,
+        metricsToken: true,
+        success: {
+            status: 200,
+            schema: "PerformanceMetrics",
+            description: "Estadisticas del proceso",
+            headers: {
+                "Cache-Control": {
+                    description: "Siempre no-store: los contadores cambian con cada lectura.",
+                    schema: { type: "string", enum: ["no-store"] },
+                },
+            },
+        },
+        errors: [401, 404, 405],
+    },
+    {
+        method: "get",
+        path: "/items",
+        operationId: "listPublicCatalog",
+        tag: "Categorías",
+        summary: "Catálogo público de solo lectura (categorías de gasto) con paginación",
+        public: true,
+        success: { status: 200, schema: "CategoryPage", description: "Página del catálogo" },
+        errors: [400, 405],
+        query: toOpenApiSchema(categoryListQuerySchema),
+    },
+    {
+        method: "post",
+        path: "/auth/register",
+        operationId: "registerUser",
+        tag: "Autenticación",
+        summary: "Registrar un usuario y emitir un token",
+        public: true,
+        success: { status: 201, schema: "AuthSession", description: "Usuario creado" },
+        errors: [400, 405, 409, 413, 415],
+        body: buildRegisterBody(),
+    },
+    {
+        method: "post",
+        path: "/auth/login",
+        operationId: "loginUser",
+        tag: "Autenticación",
+        summary: "Iniciar sesión y emitir un token",
+        public: true,
+        success: { status: 200, schema: "AuthSession", description: "Sesión iniciada" },
+        errors: [400, 401, 405, 413, 415, 429],
+        body: buildLoginBody(),
+    },
+    {
+        method: "get",
+        path: "/auth/me",
+        operationId: "getCurrentUser",
+        tag: "Autenticación",
+        summary: "Obtener el usuario autenticado",
+        public: false,
+        success: { status: 200, schema: "User", description: "Usuario autenticado" },
+        errors: [401, 403, 405],
+    },
+    {
+        method: "post",
+        path: "/auth/logout",
+        operationId: "logoutUser",
+        tag: "Autenticación",
+        summary: "Cerrar la sesión: revoca el token presentado (idempotente)",
+        description:
+            "Revoca solo el token con el que se llama (nunca otras sesiones del usuario). Repetir la llamada con un token ya revocado también responde 204. El cuerpo, si se envía, debe ser {}.",
+        public: false,
+        success: {
+            status: 204,
+            description: "Sesión cerrada; el token deja de valer en toda ruta protegida",
+            headers: {
+                "Cache-Control": {
+                    description: "Siempre no-store.",
+                    schema: { type: "string", enum: ["no-store"] },
+                },
+            },
+        },
+        errors: [400, 401, 405, 413, 415],
+        body: { $ref: "#/components/schemas/EmptyObject" },
+    },
+    {
+        method: "get",
+        path: "/usuarios",
+        operationId: "listUsers",
+        tag: "Usuarios",
+        summary: "Listar usuarios con paginación",
+        public: false,
+        success: { status: 200, schema: "UserPage", description: "Página de usuarios" },
+        errors: [400, 401, 403, 405],
+        query: toOpenApiSchema(userListQuerySchema),
+    },
+    {
+        method: "get",
+        path: "/usuarios/{id}",
+        operationId: "getUser",
+        tag: "Usuarios",
+        summary: "Obtener un usuario por id",
+        public: false,
+        success: { status: 200, schema: "User", description: "Usuario" },
+        errors: [401, 403, 404, 405],
+        pathParams: ["id"],
+    },
+    {
+        method: "patch",
+        path: "/usuarios/{id}/rol",
+        operationId: "changeUserRole",
+        tag: "Usuarios",
+        summary: "Cambiar el rol global de un usuario",
+        public: false,
+        success: { status: 200, schema: "User", description: "Usuario con el rol actualizado" },
+        errors: [400, 401, 403, 404, 405, 409, 413, 415],
+        pathParams: ["id"],
+        body: toOpenApiSchema(changeUserRoleSchema),
+    },
+    {
+        method: "post",
+        path: "/usuarios",
+        operationId: "createUser",
+        tag: "Usuarios",
+        summary: "Crear un usuario con rol (administrador)",
+        public: false,
+        success: { status: 201, schema: "User", description: "Usuario creado" },
+        errors: [400, 401, 403, 405, 409, 413, 415],
+        body: buildRegisterBodyWithRole(),
+    },
+    {
+        method: "patch",
+        path: "/usuarios/{id}",
+        operationId: "updateUser",
+        tag: "Usuarios",
+        summary: "Editar nombre o correo de un usuario (él mismo o un administrador)",
+        public: false,
+        success: { status: 200, schema: "User", description: "Usuario actualizado" },
+        errors: [400, 401, 403, 404, 405, 409, 413, 415],
+        pathParams: ["id"],
+        body: toOpenApiSchema(updateUserSchema),
+    },
+    {
+        method: "delete",
+        path: "/usuarios/{id}",
+        operationId: "deleteUser",
+        tag: "Usuarios",
+        summary: "Borrar físicamente un usuario sin referencias (administrador)",
+        public: false,
+        success: { status: 204, description: "Usuario eliminado" },
+        errors: [401, 403, 404, 405, 409],
+        pathParams: ["id"],
+    },
+    ...resourceOperations({
+        tag: "Hogares",
+        path: "/grupohogares",
+        singular: "Group",
+        plural: "Groups",
+        label: "hogar",
+        listQuery: groupListQuerySchema,
+        createBody: createGroupSchema,
+        updateBody: updateGroupSchema,
+        listErrors: [400, 401, 405],
+        createErrors: [400, 401, 403, 405, 409, 413, 415],
+        getErrors: [401, 403, 404, 405],
+        updateErrors: [400, 401, 403, 404, 405, 409, 413, 415],
+        deleteErrors: [401, 403, 404, 405, 409],
+    }),
+    {
+        method: "get",
+        path: "/grupohogares/{id}/miembros",
+        operationId: "listMembers",
+        tag: "Miembros",
+        summary: "Listar los miembros de un hogar",
+        public: false,
+        success: { status: 200, schema: "MemberList", description: "Miembros del hogar" },
+        errors: [401, 403, 404, 405],
+        pathParams: ["id"],
+    },
+    {
+        method: "post",
+        path: "/grupohogares/{id}/miembros",
+        operationId: "addMember",
+        tag: "Miembros",
+        summary: "Agregar un miembro al hogar",
+        public: false,
+        success: { status: 201, schema: "Member", description: "Miembro agregado" },
+        errors: [400, 401, 403, 404, 405, 409, 413, 415, 422],
+        pathParams: ["id"],
+        body: toOpenApiSchema(addMemberSchema),
+    },
+    {
+        method: "patch",
+        path: "/grupohogares/{id}/miembros/{usuarioId}",
+        operationId: "updateMember",
+        tag: "Miembros",
+        summary: "Cambiar el rol de un miembro en el hogar",
+        public: false,
+        success: { status: 200, schema: "Member", description: "Miembro actualizado" },
+        errors: [400, 401, 403, 404, 405, 409, 413, 415],
+        pathParams: ["id", "usuarioId"],
+        body: toOpenApiSchema(updateMemberSchema),
+    },
+    {
+        method: "delete",
+        path: "/grupohogares/{id}/miembros/{usuarioId}",
+        operationId: "removeMember",
+        tag: "Miembros",
+        summary: "Quitar a un miembro del hogar o abandonarlo",
+        public: false,
+        success: { status: 204, description: "Miembro eliminado" },
+        errors: [401, 403, 404, 405, 409],
+        pathParams: ["id", "usuarioId"],
+    },
+    {
+        method: "get",
+        path: "/grupos/{id}/balance",
+        operationId: "getGroupBalance",
+        tag: "Hogares",
+        summary: "Consultar los saldos cruzados netos por par de usuarios del hogar",
+        public: false,
+        description:
+            "Se almacena en caché con TTL y se invalida con cualquier escritura del hogar (gastos, participaciones, liquidaciones, préstamos, abonos y membresías); la autorización se comprueba antes de la caché.",
+        success: {
+            status: 200,
+            schema: "GroupBalance",
+            description: "Deudas netas distintas de cero",
+            headers: X_CACHE_HEADERS,
+        },
+        errors: [401, 403, 404, 405],
+        pathParams: ["id"],
+    },
+    {
+        method: "get",
+        path: "/grupos/{id}/balances",
+        operationId: "getGroupNetBalances",
+        tag: "Hogares",
+        summary: "Consultar el neto de cada persona del hogar",
+        description:
+            "Neto en centavos por persona calculado desde los saldos cruzados: positivo si le deben, negativo si debe. Incluye a todos los miembros (con 0 si no tienen saldo) y a quien tenga saldos aunque ya no sea miembro; la suma es siempre 0. Orden: neto descendente y userId ascendente. Se almacena en caché con TTL y se invalida con cualquier escritura del hogar.",
+        public: false,
+        success: {
+            status: 200,
+            schema: "GroupNetBalances",
+            description: "Neto por persona",
+            headers: X_CACHE_HEADERS,
+        },
+        errors: [401, 403, 404, 405],
+        pathParams: ["id"],
+    },
+    {
+        method: "get",
+        path: "/grupos/{id}/deudas",
+        operationId: "getGroupDebts",
+        tag: "Hogares",
+        summary: "Consultar el plan mínimo de pagos que salda los netos del hogar",
+        description:
+            "Plan informativo: reduce los netos a a lo sumo n - 1 pagos entre personas. Es una consulta, no crea liquidaciones. Un pago del plan puede unir a dos personas que no tienen una deuda directa en los saldos cruzados; POST /liquidaciones/saldar solo acepta pagos entre un deudor y un acreedor con saldo directo y responde 409 en otro caso. Se almacena en caché con TTL y se invalida con cualquier escritura del hogar.",
+        public: false,
+        success: {
+            status: 200,
+            schema: "GroupDebts",
+            description: "Pagos simplificados, de mayor a menor monto",
+            headers: X_CACHE_HEADERS,
+        },
+        errors: [401, 403, 404, 405],
+        pathParams: ["id"],
+    },
+    {
+        method: "get",
+        path: "/grupos/{id}/libreta",
+        operationId: "getGroupLedger",
+        tag: "Hogares",
+        summary: "Consultar la libreta del hogar: gastos vigentes y préstamos, del más nuevo al más viejo",
+        description:
+            "Lista unificada y paginada de los gastos vigentes (sin borrados) y los préstamos del hogar, por fecha descendente y id ascendente al empatar. Nunca incluye cuentas, saldos, movimientos ni compras a plazos de los miembros. Se almacena en caché con TTL y se invalida con cualquier escritura del hogar; la autorización se comprueba antes de la caché y la paginación se aplica después. Solo acepta page y limit.",
+        public: false,
+        success: {
+            status: 200,
+            schema: "GroupLedgerPage",
+            description: "Página de la libreta",
+            headers: X_CACHE_HEADERS,
+        },
+        errors: [400, 401, 403, 404, 405],
+        pathParams: ["id"],
+        query: toOpenApiSchema(ledgerQuerySchema),
+    },
+    SPLIT_EXPENSE_OPERATION,
+    {
+        method: "post",
+        path: "/liquidaciones/saldar",
+        operationId: "settleDebt",
+        tag: "Liquidaciones",
+        summary: "Saldar total o parcialmente una deuda cruzada y registrar el pago",
+        public: false,
+        success: {
+            status: 201,
+            schema: "SettleDebtResult",
+            description: "Pago registrado como verificado y deuda restante",
+        },
+        errors: [400, 401, 403, 405, 409, 413, 415, 422],
+        body: { $ref: "#/components/schemas/SettleDebtRequest" },
+    },
+    ...resourceOperations(CATEGORY_RESOURCE),
+    ...resourceOperations({
+        ...CATEGORY_RESOURCE,
+        path: "/categories",
+        alias: { operationSuffix: "Alias", summarySuffix: " (alias de /categoriagastos)" },
+    }),
+    ...resourceOperations(EXPENSE_RESOURCE),
+    ...resourceOperations({
+        ...EXPENSE_RESOURCE,
+        path: "/expenses",
+        alias: { operationSuffix: "Alias", summarySuffix: " (alias de /gastos)" },
+    }),
+    {
+        ...SPLIT_EXPENSE_OPERATION,
+        path: "/expenses/split",
+        operationId: "splitExpenseAlias",
+        summary: `${SPLIT_EXPENSE_OPERATION.summary} (alias de /gastos/repartir)`,
+    },
+    ...resourceOperations({
+        tag: "Participaciones",
+        path: "/participaciongastos",
+        singular: "Participation",
+        plural: "Participations",
+        label: "participación en un gasto",
+        listQuery: participationListQuerySchema,
+        createBody: createParticipationSchema,
+        updateBody: updateParticipationSchema,
+        listErrors: [400, 401, 403, 404, 405],
+        createErrors: [400, 401, 403, 405, 409, 413, 415, 422],
+        getErrors: [401, 403, 404, 405],
+        updateErrors: [400, 401, 403, 404, 405, 409, 413, 415],
+        deleteErrors: [401, 403, 404, 405, 409],
+    }),
+    ...resourceOperations(SETTLEMENT_RESOURCE),
+    ...resourceOperations({
+        ...SETTLEMENT_RESOURCE,
+        path: "/liquidaciones",
+        alias: { operationSuffix: "Alias", summarySuffix: " (alias de /liquidacionpagos)" },
+    }),
+    ...settlementStateOperations("/liquidacionpagos"),
+    ...settlementStateOperations("/liquidaciones", {
+        operationSuffix: "Alias",
+        summarySuffix: " (alias de /liquidacionpagos)",
+    }),
+    ...budgetOperations("/presupuestos"),
+    ...budgetOperations("/budgets", { operationSuffix: "Alias", summarySuffix: " (alias de /presupuestos)" }),
+    ...loanOperations(),
+    ...investmentOperations(),
+    ...shoppingListOperations(),
+    ...contactOperations(),
+    ...personalDebtOperations(),
+    ...householdDebtOperations(),
+    ...myShareOperations(),
+    ...personalFinanceOperations(),
+    ...installmentPurchaseOperations(),
+    ...notificationOperations(),
+    ...eventOperations(),
+    ...auditOperations(),
+    ...projectionOperations(),
+    ...reportOperations(),
+];
+
+// Toda operación salvo la sonda de salud valida su entrada de forma estricta, así que declara 400 aunque su literal no lo liste.
+export const OPENAPI_OPERATIONS: readonly DocumentedOperation[] = DECLARED_OPERATIONS.map((operation) =>
+    operation.operationId === "getHealth" ||
+    operation.operationId === "getPerformanceMetrics" ||
+    operation.errors.includes(400)
+        ? operation
+        : { ...operation, errors: [400, ...operation.errors] },
+);
+
+function buildOperation(op: DocumentedOperation): Json {
+    const responses: Record<string, Json> = {
+        [String(op.success.status)]: {
+            description: op.success.description,
+            ...(op.success.schema && {
+                content: { "application/json": { schema: { $ref: `#/components/schemas/${op.success.schema}` } } },
+            }),
+            ...(op.success.binary && {
+                content: { [op.success.binary.contentType]: { schema: { type: "string", format: "binary" } } },
+            }),
+            ...(op.success.text && {
+                content: { [op.success.text.contentType]: { schema: { type: "string" } } },
+            }),
+            headers: { ...op.success.headers, ...REQUEST_ID_HEADER_REF },
+        },
+    };
+    if (op.replay && op.success.schema) {
+        responses[String(op.replay.status)] = {
+            description: op.replay.description,
+            content: { "application/json": { schema: { $ref: `#/components/schemas/${op.success.schema}` } } },
+            headers: { ...op.replay.headers, ...REQUEST_ID_HEADER_REF },
+        };
+    }
+    for (const status of op.errors) {
+        responses[String(status)] = { $ref: `#/components/responses/${REF_BY_STATUS[status] ?? "Error"}` };
+    }
+    responses.default = { $ref: "#/components/responses/UnexpectedError" };
+
+    const parameters: Json[] = [];
+    for (const name of op.pathParams ?? []) {
+        parameters.push({ name, in: "path", required: true, schema: { type: "string", format: "uuid" } });
+    }
+    if (op.query) parameters.push(...buildListParameters(op.query));
+    for (const header of op.headerParams ?? []) parameters.push({ ...header, in: "header", required: false });
+
+    return {
+        operationId: op.operationId,
+        tags: [op.tag],
+        summary: op.summary,
+        ...(op.description && { description: op.description }),
+        security: op.metricsToken ? [{ metricsToken: [] }] : op.public ? [] : [{ bearerAuth: [] }],
+        ...(parameters.length > 0 && { parameters }),
+        ...(op.body && { requestBody: jsonBody(op.body) }),
+        responses,
+    };
+}
+
+const REQUEST_ID_HEADER_REF: Json = { "X-Request-Id": { $ref: "#/components/headers/RequestId" } };
+
+function errorResponse(description: string, extra: Json = {}): Json {
+    return {
+        description,
+        ...extra,
+        headers: { ...(extra.headers as Json | undefined), ...REQUEST_ID_HEADER_REF },
+        content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } },
+    };
+}
+
+const UUID_SCHEMA = { type: "string", format: "uuid" };
+const DATE_TIME = { type: "string", format: "date-time" };
+const NULLABLE_TEXT = { type: "string", nullable: true };
+const CENTS = { type: "integer", minimum: 1, description: "Monto en centavos." };
+
+function object(props: Record<string, Json>): Json {
+    return { type: "object", required: Object.keys(props), properties: props };
+}
+
+export function pageOf(item: string): Json {
+    return object({
+        data: { type: "array", items: { $ref: `#/components/schemas/${item}` } },
+        page: { type: "integer" },
+        limit: { type: "integer" },
+        total: { type: "integer" },
+        totalPages: { type: "integer" },
+    });
+}
+
+function buildEntitySchemas(): Record<string, Json> {
+    const participation = object({
+        id: UUID_SCHEMA,
+        expenseId: UUID_SCHEMA,
+        userId: UUID_SCHEMA,
+        amountInCents: { type: "integer", minimum: 0 },
+        createdAt: DATE_TIME,
+    });
+    const member = object({
+        userId: UUID_SCHEMA,
+        role: { type: "string", enum: Object.values(GroupRole) },
+        joinedAt: DATE_TIME,
+    });
+    return {
+        Group: object({
+            id: UUID_SCHEMA,
+            name: { type: "string" },
+            description: NULLABLE_TEXT,
+            createdBy: UUID_SCHEMA,
+            createdAt: DATE_TIME,
+            updatedAt: DATE_TIME,
+        }),
+        GroupPage: pageOf("Group"),
+        Member: member,
+        GroupBalance: object({
+            data: {
+                type: "array",
+                items: object({
+                    debtorId: UUID_SCHEMA,
+                    creditorId: UUID_SCHEMA,
+                    amountInCents: { type: "integer", minimum: 1 },
+                }),
+            },
+        }),
+        GroupNetBalances: object({
+            data: {
+                type: "array",
+                items: object({
+                    userId: UUID_SCHEMA,
+                    netInCents: {
+                        type: "integer",
+                        description: "Positivo: le deben. Negativo: debe. La suma de la lista es 0.",
+                    },
+                }),
+            },
+        }),
+        GroupLedgerEntry: object({
+            type: { type: "string", enum: ["expense", "loan"] },
+            id: UUID_SCHEMA,
+            description: { type: "string" },
+            amountInCents: { type: "integer", minimum: 0 },
+            date: { type: "string", format: "date-time" },
+            involvedUserIds: { type: "array", items: UUID_SCHEMA },
+            implicitPayerShareInCents: { type: "integer", minimum: 0 },
+        }),
+        GroupLedgerPage: pageOf("GroupLedgerEntry"),
+        GroupDebts: object({
+            data: {
+                type: "array",
+                items: object({
+                    debtorId: UUID_SCHEMA,
+                    creditorId: UUID_SCHEMA,
+                    amountInCents: { type: "integer", minimum: 1 },
+                }),
+            },
+        }),
+        SplitExpenseRequest: { ...toOpenApiSchema(splitExpenseSchema), discriminator: { propertyName: "splitType" } },
+        MemberList: object({ data: { type: "array", items: { $ref: "#/components/schemas/Member" } } }),
+        Category: object({ id: UUID_SCHEMA, name: { type: "string" }, createdAt: DATE_TIME, updatedAt: DATE_TIME }),
+        CategoryPage: pageOf("Category"),
+        Participation: participation,
+        ParticipationPage: pageOf("Participation"),
+        Expense: object({
+            id: UUID_SCHEMA,
+            folio: { type: "string", pattern: "^GAS-\\d{6,}$", example: "GAS-000001" },
+            groupId: UUID_SCHEMA,
+            paidBy: UUID_SCHEMA,
+            categoryId: UUID_SCHEMA,
+            shoppingListId: {
+                ...UUID_SCHEMA,
+                nullable: true,
+                description:
+                    "Lista de compras de la que viene el gasto (origen SHOPPING_LIST en mi parte); null si no está vinculado.",
+            },
+            description: { type: "string" },
+            notes: NULLABLE_TEXT,
+            amountInCents: CENTS,
+            date: DATE_TIME,
+            createdAt: DATE_TIME,
+            updatedAt: DATE_TIME,
+            participations: { type: "array", items: { $ref: "#/components/schemas/Participation" } },
+            debts: {
+                type: "array",
+                description:
+                    "Deudas del hogar ligadas al gasto, solo para su acreedor, su deudor y los gestores; vacío para el resto. Sin concepto ni notas.",
+                items: object({
+                    id: UUID_SCHEMA,
+                    debtorUserId: UUID_SCHEMA,
+                    amountInCents: CENTS,
+                    status: { type: "string", enum: ["ACTIVE", "DISPUTED", "SETTLED", "CANCELLED"] },
+                }),
+            },
+        }),
+        ExpensePage: pageOf("Expense"),
+        Settlement: object({
+            id: UUID_SCHEMA,
+            groupId: UUID_SCHEMA,
+            fromUserId: UUID_SCHEMA,
+            toUserId: UUID_SCHEMA,
+            amountInCents: CENTS,
+            status: { type: "string", enum: Object.values(SettlementStatus) },
+            notes: NULLABLE_TEXT,
+            paidAt: { ...DATE_TIME, nullable: true },
+            verifiedAt: { ...DATE_TIME, nullable: true },
+            createdAt: DATE_TIME,
+            updatedAt: DATE_TIME,
+        }),
+        SettlementPage: pageOf("Settlement"),
+        SettlementUpdateRequest: toOpenApiSchema(updateSettlementSchema),
+        SettlementTransitionRequest: toOpenApiSchema(settlementTransitionSchema),
+        SettlementStatusChangeRequest: toOpenApiSchema(settlementStatusChangeSchema),
+        SettlementHistoryEntry: object({
+            id: UUID_SCHEMA,
+            settlementId: UUID_SCHEMA,
+            fromStatus: {
+                type: "string",
+                enum: [...Object.values(SettlementStatus), null],
+                nullable: true,
+                description: "null solo en la entrada de creación.",
+            },
+            toStatus: { type: "string", enum: Object.values(SettlementStatus) },
+            actorUserId: UUID_SCHEMA,
+            notes: NULLABLE_TEXT,
+            createdAt: DATE_TIME,
+        }),
+        SettlementHistoryPage: object({
+            data: { type: "array", items: { $ref: "#/components/schemas/SettlementHistoryEntry" } },
+        }),
+        SettleDebtRequest: toOpenApiSchema(settleDebtSchema),
+        SettleDebtResult: {
+            allOf: [
+                { $ref: "#/components/schemas/Settlement" },
+                object({
+                    remainingInCents: {
+                        type: "integer",
+                        minimum: 0,
+                        description: "Deuda que queda del pagador hacia el acreedor, 0 si quedó saldada.",
+                    },
+                }),
+            ],
+        },
+        Budget: object({
+            id: UUID_SCHEMA,
+            groupId: UUID_SCHEMA,
+            categoryId: UUID_SCHEMA,
+            limitAmountInCents: CENTS,
+            periodStart: DATE_TIME,
+            periodEnd: DATE_TIME,
+            createdBy: UUID_SCHEMA,
+            createdAt: DATE_TIME,
+        }),
+        BudgetPage: pageOf("Budget"),
+        CreateBudgetRequest: toOpenApiSchema(createBudgetSchema),
+        ...loanSchemas(),
+        ...investmentSchemas(),
+        ...shoppingListSchemas(),
+        ...contactSchemas(),
+        ...personalDebtSchemas(),
+        ...householdDebtSchemas(),
+        ...myShareSchemas(),
+        ...notificationSchemas(),
+        ...personalFinanceSchemas(),
+        ...installmentPurchaseSchemas(),
+        ...eventSchemas(),
+        ...auditSchemas(),
+        ...projectionSchemas(),
+        ...reportSchemas(),
+    };
+}
+
+function buildComponents(): OpenApiDocument["components"] {
+    const userProperties = {
+        id: { type: "string", format: "uuid" },
+        email: { type: "string", format: "email" },
+        name: { type: "string" },
+        role: { type: "string", enum: Object.values(UserRole) },
+        createdAt: { type: "string", format: "date-time" },
+    };
+    const serviceState = { type: "string", enum: ["up", "down", "disabled"] };
+    return {
+        securitySchemes: {
+            bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+            metricsToken: {
+                type: "http",
+                scheme: "bearer",
+                description: "Valor de la variable METRICS_TOKEN de la API; no es un JWT de usuario.",
+            },
+        },
+        schemas: {
+            ...buildEntitySchemas(),
+            User: {
+                type: "object",
+                required: Object.keys(userProperties),
+                properties: userProperties,
+            },
+            UserPage: {
+                type: "object",
+                required: ["data", "page", "limit", "total", "totalPages"],
+                properties: {
+                    data: { type: "array", items: { $ref: "#/components/schemas/User" } },
+                    page: { type: "integer" },
+                    limit: { type: "integer" },
+                    total: { type: "integer" },
+                    totalPages: { type: "integer" },
+                },
+            },
+            AuthSession: {
+                type: "object",
+                required: ["user", "accessToken", "tokenType", "expiresIn"],
+                properties: {
+                    user: { $ref: "#/components/schemas/User" },
+                    accessToken: { type: "string", description: "JWT para la cabecera Authorization: Bearer." },
+                    tokenType: { type: "string", enum: ["Bearer"] },
+                    expiresIn: { type: "integer", description: "Vigencia del token en segundos." },
+                },
+            },
+            CacheOriginStats: {
+                type: "object",
+                required: ["hits", "misses", "hitRatio"],
+                properties: {
+                    hits: { type: "integer", minimum: 0 },
+                    misses: { type: "integer", minimum: 0 },
+                    hitRatio: {
+                        type: "number",
+                        nullable: true,
+                        minimum: 0,
+                        maximum: 1,
+                        description: "hits/(hits+misses) a 4 decimales; null si no hubo lecturas.",
+                    },
+                },
+            },
+            PerformanceMetrics: {
+                type: "object",
+                required: ["timestamp", "cache", "pool"],
+                properties: {
+                    timestamp: { type: "string", format: "date-time" },
+                    cache: {
+                        type: "object",
+                        required: [
+                            "enabled",
+                            "mode",
+                            "health",
+                            "hits",
+                            "misses",
+                            "bypass",
+                            "errors",
+                            "evictions",
+                            "hitRatio",
+                            "redis",
+                            "memory",
+                        ],
+                        properties: {
+                            enabled: { type: "boolean" },
+                            mode: { type: "string", enum: ["redis", "memory"] },
+                            health: { type: "string", enum: ["up", "degraded", "disabled"] },
+                            hits: { type: "integer", minimum: 0 },
+                            misses: { type: "integer", minimum: 0 },
+                            bypass: { type: "integer", minimum: 0 },
+                            errors: { type: "integer", minimum: 0 },
+                            evictions: { type: "integer", minimum: 0 },
+                            hitRatio: { type: "number", nullable: true, minimum: 0, maximum: 1 },
+                            redis: { $ref: "#/components/schemas/CacheOriginStats" },
+                            memory: { $ref: "#/components/schemas/CacheOriginStats" },
+                        },
+                    },
+                    pool: {
+                        type: "object",
+                        nullable: true,
+                        required: ["driver", "max", "total", "idle", "waiting", "errors"],
+                        properties: {
+                            driver: { type: "string", enum: ["postgres"] },
+                            max: { type: "integer", minimum: 1 },
+                            total: { type: "integer", minimum: 0 },
+                            idle: { type: "integer", minimum: 0 },
+                            waiting: { type: "integer", minimum: 0 },
+                            errors: { type: "integer", minimum: 0 },
+                        },
+                    },
+                },
+            },
+            Health: {
+                type: "object",
+                required: ["status", "timestamp", "services", "queue", "compute"],
+                properties: {
+                    status: {
+                        type: "string",
+                        enum: ["ok", "degraded"],
+                        description:
+                            "ok: el proceso atiende y la base responde o no hay base configurada; degraded: el proceso atiende y la base no responde (services.database = down). Redis, caché, cola y cómputo caídos no cambian status. El código HTTP es 200 en ambos casos.",
+                    },
+                    timestamp: { type: "string", format: "date-time" },
+                    services: {
+                        type: "object",
+                        required: ["database", "redis", "cache", "queue", "compute"],
+                        properties: {
+                            database: serviceState,
+                            redis: serviceState,
+                            cache: {
+                                type: "string",
+                                enum: ["up", "degraded", "disabled"],
+                                description:
+                                    "up: caché respaldada por Redis; degraded: solo LRU en memoria; disabled: CACHE_ENABLED=false.",
+                            },
+                            queue: {
+                                type: "string",
+                                enum: ["up", "degraded", "down", "disabled"],
+                                description:
+                                    "up: cola BullMQ sobre Redis que responde; degraded: doble en memoria (no persistente ni compartido); down: Redis sin respuesta a tiempo; disabled: sin cola configurada.",
+                            },
+                            compute: {
+                                type: "string",
+                                enum: ["up", "degraded", "disabled"],
+                                description:
+                                    "up: pool de hilos (workerpool); degraded: COMPUTE_DRIVER=inline (hilo principal, sin aislamiento) o sondeo fallido; disabled: sin pool configurado. No altera status.",
+                            },
+                        },
+                    },
+                    queue: {
+                        type: "object",
+                        nullable: true,
+                        description:
+                            "Contadores de la cola; null cuando services.queue es down o disabled. Nunca incluye URL, nombres de trabajo ni datos.",
+                        required: ["driver", "waiting", "active", "delayed", "failed", "deadLettered", "workers"],
+                        properties: {
+                            driver: { type: "string", enum: ["redis", "memory"] },
+                            waiting: { type: "integer", minimum: 0 },
+                            active: { type: "integer", minimum: 0 },
+                            delayed: { type: "integer", minimum: 0 },
+                            failed: { type: "integer", minimum: 0 },
+                            deadLettered: { type: "integer", minimum: 0 },
+                            workers: { type: "integer", minimum: 0 },
+                        },
+                    },
+                    compute: {
+                        type: "object",
+                        nullable: true,
+                        description:
+                            "Contadores del pool de cómputo; null cuando services.compute es disabled o el sondeo falló. Nunca incluye nombres de tarea, payloads ni errores.",
+                        required: [
+                            "driver",
+                            "totalWorkers",
+                            "busyWorkers",
+                            "idleWorkers",
+                            "pendingTasks",
+                            "activeTasks",
+                        ],
+                        properties: {
+                            driver: { type: "string", enum: ["workerpool", "inline"] },
+                            totalWorkers: { type: "integer", minimum: 0 },
+                            busyWorkers: { type: "integer", minimum: 0 },
+                            idleWorkers: { type: "integer", minimum: 0 },
+                            pendingTasks: { type: "integer", minimum: 0 },
+                            activeTasks: { type: "integer", minimum: 0 },
+                        },
+                    },
+                },
+            },
+            Error: {
+                type: "object",
+                required: ["error"],
+                properties: {
+                    error: {
+                        type: "object",
+                        required: ["code", "message"],
+                        properties: {
+                            code: { type: "string", enum: Object.keys(ERROR_MESSAGES) },
+                            message: { type: "string" },
+                            details: {
+                                type: "array",
+                                items: {
+                                    type: "object",
+                                    required: ["field", "message"],
+                                    properties: { field: { type: "string" }, message: { type: "string" } },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        responses: {
+            BadRequest: errorResponse(
+                "Petición inválida: campo desconocido, tipo incompatible, campo omitido o parámetro de consulta desconocido",
+            ),
+            Unauthorized: errorResponse(
+                "Falta el token, es inválido, está expirado o fue revocado con POST /auth/logout",
+                {
+                    headers: { "WWW-Authenticate": { schema: { type: "string" } } },
+                },
+            ),
+            Forbidden: errorResponse(
+                "El rol no permite la operación o no se pertenece al hogar; la respuesta es idéntica exista o no el recurso",
+            ),
+            NotFound: errorResponse(
+                "Recurso no encontrado; en las notificaciones también es la respuesta para las de otro usuario",
+            ),
+            MethodNotAllowed: errorResponse("Método no permitido", {
+                headers: { Allow: { schema: { type: "string" } } },
+            }),
+            Conflict: errorResponse(
+                "Conflicto con el estado actual: estado ya cambiado, duplicado o petición concurrente que perdió; vuelve a leer el recurso y reintenta si procede",
+            ),
+            PayloadTooLarge: errorResponse("Cuerpo demasiado grande"),
+            UnsupportedMediaType: errorResponse("Tipo de contenido no soportado"),
+            UpgradeRequired: errorResponse(
+                "La ruta solo atiende conexiones WebSocket: la petición HTTP no trae Upgrade",
+                {
+                    headers: {
+                        Upgrade: { schema: { type: "string", enum: ["websocket"] } },
+                    },
+                },
+            ),
+            TooManyRequests: errorResponse("Demasiados intentos fallidos de inicio de sesión", {
+                headers: {
+                    "Retry-After": {
+                        schema: { type: "integer", minimum: 1 },
+                        description: "Segundos hasta poder reintentar",
+                    },
+                },
+            }),
+            UnprocessableEntity: errorResponse("Parámetros de consulta inválidos o regla semántica incumplida"),
+            ServiceUnavailable: errorResponse(
+                "Servicio no disponible temporalmente (por ejemplo, pool de cómputo saturado)",
+                {
+                    headers: {
+                        "Retry-After": {
+                            schema: { type: "integer", minimum: 1 },
+                            description: "Segundos hasta poder reintentar; solo con el pool saturado.",
+                        },
+                    },
+                },
+            ),
+            GatewayTimeout: errorResponse("La operación excedió su tiempo límite"),
+            UnexpectedError: errorResponse("Error inesperado"),
+        },
+        headers: {
+            RequestId: {
+                description:
+                    "Identificador de correlación de la petición: el X-Request-Id entrante si cumple el patrón, o un UUID v4 nuevo. Aparece en todas las líneas de log de la petición.",
+                schema: { type: "string", pattern: REQUEST_ID_PATTERN.source },
+            },
+        },
+    };
+}
+
+export function buildOpenApiDocument(): OpenApiDocument {
+    const { version } = require("../../../package.json") as { version: string };
+    const paths: Record<string, Json> = {};
+    for (const op of [...OPENAPI_OPERATIONS, REALTIME_OPERATION]) {
+        paths[op.path] = { ...paths[op.path], [op.method]: buildOperation(op) };
+    }
+    return {
+        openapi: "3.0.3",
+        info: {
+            title: "Finanzas personales compartidas API",
+            version,
+            description:
+                "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones); el administrador global opera sobre todos los hogares y recibe 404 si el recurso no existe. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). /expenses es un alias completo de /gastos (mismos manejadores, esquemas y códigos; /expenses/split equivale a /gastos/repartir). Cuentas, movimientos y compras a meses (/accounts, /cuentas/cortes, /cuentas/{id}/resumen, /accounts/{accountId}/movements, /compras-plazos, /installment-purchases/{id}/cancel) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador global. Las rutas heredadas bajo /api/* (sin /v1) no están documentadas: solo se conservan GET /api/health y GET /api/movements/export, y /api/accounts e /api/installment-purchases ya no existen (404).  Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
+        },
+        servers: [{ url: "/api/v1" }],
+        tags: [
+            { name: "Salud", description: "Estado del servicio" },
+            { name: "Autenticación", description: "Registro, inicio de sesión y perfil" },
+            { name: "Usuarios", description: "Consulta y gestión de usuarios" },
+            { name: "Hogares", description: "Hogares compartidos (GrupoHogar)" },
+            { name: "Miembros", description: "Membresía y rol de cada usuario en un hogar" },
+            { name: "Categorías", description: "Catálogo de categorías de gasto" },
+            { name: "Cuentas", description: "Cuentas personales del usuario autenticado" },
+            { name: "Movimientos", description: "Ingresos, gastos y transferencias de una cuenta propia" },
+            { name: "Compras a meses", description: "Compras a meses sin intereses de una cuenta propia" },
+            { name: "Gastos", description: "Gastos del hogar y su reparto" },
+            { name: "Participaciones", description: "Parte de cada usuario en un gasto" },
+            { name: "Liquidaciones", description: "Pagos entre miembros para saldar deudas" },
+            { name: "Prestamos", description: "Préstamos entre miembros de un hogar y sus abonos" },
+            {
+                name: "Inversiones",
+                description: "Inversiones del hogar, aportes de cada miembro y rendimiento registrado",
+            },
+            { name: "Listas de compras", description: "Listas de compras del hogar, sus ítems y el precio de compra" },
+            { name: "Contactos", description: "Agenda privada de contactos del usuario autenticado" },
+            {
+                name: "DeudasPersonales",
+                description: "Deudas de contactos hacia el usuario autenticado (acreedor), conectadas a sus cuentas",
+            },
+            {
+                name: "DeudasHogar",
+                description:
+                    "Deudas de un miembro con quien pagó un gasto del hogar: cobros, disputa y anulación, reflejadas en el saldo cruzado",
+            },
+            { name: "Presupuestos", description: "Límites de gasto por categoría y periodo de un hogar" },
+            { name: "Notificaciones", description: "Bandeja personal de avisos sobre liquidaciones" },
+            { name: "Eventos", description: "Registro de eventos de dominio de las operaciones críticas" },
+            { name: "Auditoría", description: "Bitácora de auditoría inmutable de las operaciones críticas" },
+            {
+                name: "Tiempo real",
+                description:
+                    "Canal WebSocket de solo servidor a cliente con gastos nuevos, cambios de balance, parcialidades y presupuestos superados",
+            },
+            {
+                name: "Reportes",
+                description: "Reportes de solo lectura: balance, distribución de gastos y gasto contra presupuesto",
+            },
+        ],
+        paths,
+        components: buildComponents(),
+    };
+}

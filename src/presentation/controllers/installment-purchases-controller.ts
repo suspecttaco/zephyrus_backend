@@ -1,0 +1,98 @@
+import type { Request, Response } from "express";
+import type { InstallmentPurchase } from "../../domain/entities/installment-purchase.js";
+import type { Movement } from "../../domain/entities/movement.js";
+import type { UnitOfWork } from "../../application/unit-of-work.js";
+import type { CancelInstallmentPurchase } from "../../application/use-cases/cancel-installment-purchase.js";
+import type { AdvanceInstallmentsForOwner } from "../../application/use-cases/installment-purchases/advance-installments-for-owner.js";
+import type { CreateInstallmentPurchaseForOwner } from "../../application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
+import type { GetInstallmentPurchase } from "../../application/use-cases/installment-purchases/get-installment-purchase.js";
+import type { ListInstallmentPurchases } from "../../application/use-cases/installment-purchases/list-installment-purchases.js";
+import type { PayInstallmentForOwner } from "../../application/use-cases/installment-purchases/pay-installment-for-owner.js";
+import { getAuthenticatedContext } from "../authenticate.js";
+import { asyncHandler } from "../http.js";
+import { parseBody, parseSearchQuery } from "../request-validation.js";
+import {
+    advanceInstallmentsSchema,
+    createInstallmentPurchaseSchema,
+    installmentPurchaseListQuerySchema,
+} from "../schemas/installment-purchase-schemas.js";
+import { cancelPurchaseSchema } from "../schemas/movement-schemas.js";
+import { serializeInstallmentPurchase, serializeMovement, serializePage } from "../serializers.js";
+import type { InstallmentPaymentResultDto } from "../serializers.js";
+import { routeParams } from "../route-params.js";
+import { idParams } from "../schemas/param-schemas.js";
+
+export interface InstallmentPurchasesControllerDependencies {
+    createInstallmentPurchase: CreateInstallmentPurchaseForOwner;
+    payInstallment: PayInstallmentForOwner;
+    advanceInstallments: AdvanceInstallmentsForOwner;
+    getInstallmentPurchase: GetInstallmentPurchase;
+    listInstallmentPurchases: ListInstallmentPurchases;
+    cancelInstallmentPurchase: CancelInstallmentPurchase;
+    unitOfWork: UnitOfWork;
+}
+
+function paymentResult(result: { purchase: InstallmentPurchase; movement: Movement }): InstallmentPaymentResultDto {
+    return {
+        purchase: serializeInstallmentPurchase(result.purchase),
+        movement: serializeMovement(result.movement),
+    };
+}
+
+export class InstallmentPurchasesController {
+    constructor(private readonly deps: InstallmentPurchasesControllerDependencies) {}
+
+    create = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const body = parseBody(createInstallmentPurchaseSchema, req.body);
+        const purchase = await this.deps.createInstallmentPurchase.execute({ context, ...body });
+        res.status(201).json(serializeInstallmentPurchase(purchase));
+    });
+
+    list = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const { cuenta, activa, ...query } = parseSearchQuery(installmentPurchaseListQuerySchema, req.query);
+        const result = await this.deps.listInstallmentPurchases.execute({
+            context,
+            accountId: cuenta,
+            active: activa,
+            query,
+        });
+        res.status(200).json(serializePage(result, query, serializeInstallmentPurchase));
+    });
+
+    get = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const purchase = await this.deps.getInstallmentPurchase.execute({
+            context,
+            purchaseId: routeParams(idParams, req).id,
+        });
+        res.status(200).json(serializeInstallmentPurchase(purchase));
+    });
+
+    pay = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        parseBody(cancelPurchaseSchema, req.body ?? {});
+        const result = await this.deps.payInstallment.execute({ context, purchaseId: routeParams(idParams, req).id });
+        res.status(200).json(paymentResult(result));
+    });
+
+    advance = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const body = parseBody(advanceInstallmentsSchema, req.body);
+        const purchaseId = routeParams(idParams, req).id;
+        const result = await this.deps.advanceInstallments.execute(
+            "count" in body ? { context, purchaseId, count: body.count } : { context, purchaseId, ...body },
+        );
+        res.status(200).json(paymentResult(result));
+    });
+
+    cancel = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        parseBody(cancelPurchaseSchema, req.body ?? {});
+        const purchase = await this.deps.unitOfWork.run(() =>
+            this.deps.cancelInstallmentPurchase.execute({ purchaseId: routeParams(idParams, req).id, context }),
+        );
+        res.status(200).json(serializeInstallmentPurchase(purchase));
+    });
+}

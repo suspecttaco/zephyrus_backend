@@ -1,0 +1,116 @@
+import type { Notification } from "../../domain/entities/notification.js";
+import { isUuid } from "../../domain/identifiers.js";
+import type {
+    INotificationRepository,
+    NotificationSearchQuery,
+    UnnotifiedWindow,
+} from "../../domain/repositories/notification-repository.js";
+import type { ISettlementHistoryRepository } from "../../domain/repositories/settlement-history-repository.js";
+import type { Page } from "../../domain/repositories/pagination.js";
+import type { SnapshotCapable } from "./memory-store.js";
+import { paginate, sortedBy } from "./paginate.js";
+
+// Liquidación: (historial, usuario); corte: (cuenta, fecha, usuario); deuda del hogar: (deuda, hecho, usuario).
+// Los nulos nunca se igualan entre sí.
+function sameNaturalKey(stored: Notification, candidate: Notification): boolean {
+    if (stored.userId !== candidate.userId) return false;
+    if (candidate.householdDebtId !== null) {
+        return stored.householdDebtId === candidate.householdDebtId && stored.originKey === candidate.originKey;
+    }
+    if (candidate.accountId !== null) {
+        return stored.accountId === candidate.accountId && stored.cutOffDate === candidate.cutOffDate;
+    }
+    return stored.historyEntryId !== null && stored.historyEntryId === candidate.historyEntryId;
+}
+
+export class InMemoryNotificationRepository implements INotificationRepository, SnapshotCapable {
+    private notifications: Notification[] = [];
+    private saved: Notification[] | null = null;
+
+    constructor(private readonly history: Pick<ISettlementHistoryRepository, "findCreatedBetween">) {}
+
+    createMany(notifications: Notification[]): Promise<number> {
+        let inserted = 0;
+        for (const notification of notifications) {
+            const taken = this.notifications.some((stored) => sameNaturalKey(stored, notification));
+            if (taken) continue;
+            this.notifications.push(notification);
+            inserted += 1;
+        }
+        return Promise.resolve(inserted);
+    }
+
+    search(query: NotificationSearchQuery): Promise<Page<Notification>> {
+        const matching = this.notifications.filter(
+            (notification) =>
+                notification.userId === query.userId &&
+                (query.read === undefined || notification.isRead() === query.read) &&
+                (query.type === undefined || notification.type === query.type),
+        );
+        return Promise.resolve(
+            paginate(
+                sortedBy(matching, (notification) => notification.createdAt.getTime(), "desc"),
+                query,
+            ),
+        );
+    }
+
+    countUnread(userId: string): Promise<number> {
+        return Promise.resolve(
+            this.notifications.filter((notification) => notification.userId === userId && !notification.isRead())
+                .length,
+        );
+    }
+
+    findOwned(id: string, userId: string): Promise<Notification | null> {
+        const index = this.indexOwned(id, userId);
+        return Promise.resolve(index === -1 ? null : this.notifications[index]);
+    }
+
+    markRead(id: string, userId: string, at: Date): Promise<Notification | null> {
+        const index = this.indexOwned(id, userId);
+        if (index === -1) return Promise.resolve(null);
+        const read = this.notifications[index].markRead(at);
+        this.notifications[index] = read;
+        return Promise.resolve(read);
+    }
+
+    markAllRead(userId: string, at: Date): Promise<number> {
+        let updated = 0;
+        this.notifications = this.notifications.map((notification) => {
+            if (notification.userId !== userId || notification.isRead()) return notification;
+            updated += 1;
+            return notification.markRead(at);
+        });
+        return Promise.resolve(updated);
+    }
+
+    async findUnnotifiedEntryIds(window: UnnotifiedWindow): Promise<string[]> {
+        const notified = new Set(this.notifications.map((notification) => notification.historyEntryId));
+        const entries = await this.history.findCreatedBetween(window.after, window.before);
+        return entries
+            .filter((entry) => !notified.has(entry.id))
+            .slice(0, window.limit)
+            .map((entry) => entry.id);
+    }
+
+    snapshot(): void {
+        this.saved = [...this.notifications];
+    }
+
+    rollback(): void {
+        if (this.saved) {
+            this.notifications = this.saved;
+            this.saved = null;
+        }
+    }
+
+    // Un id mal formado nunca coincide: el repositorio de Postgres lo resuelve igual, sin consultar.
+    private indexOwned(id: string, userId: string): number {
+        if (!isUuid(id)) return -1;
+        const wanted = id.toLowerCase();
+        return this.notifications.findIndex(
+            (notification) => notification.id.toLowerCase() === wanted && notification.userId === userId,
+        );
+    }
+}

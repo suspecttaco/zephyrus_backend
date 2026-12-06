@@ -1,0 +1,73 @@
+import { randomUUID } from "node:crypto";
+import { cutOffInfo } from "../../../domain/card-cutoff.js";
+import { addDays, civilToIso, parseCivilIso } from "../../../domain/civil-date.js";
+import { Notification } from "../../../domain/entities/notification.js";
+import { AccountType } from "../../../domain/enums.js";
+import { isUuid } from "../../../domain/identifiers.js";
+import { cardCutOffMessage } from "../../../domain/notification-message.js";
+import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
+import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
+import type { INotificationRepository } from "../../../domain/repositories/notification-repository.js";
+import { todayIn } from "../../business-date.js";
+import { installmentsDueAtCutOff } from "../../installments-due.js";
+import { ack, nack } from "../../job-queue.js";
+import type { JobHandler } from "../../job-queue.js";
+
+export interface CardCutoffReminderDeps {
+    accounts: IAccountRepository;
+    notifications: INotificationRepository;
+    purchases: IInstallmentPurchaseRepository;
+    now?: () => Date;
+    ids?: () => string;
+}
+
+// El job es una intención y la cuenta es la verdad: se relee y se descarta (ack, sin aviso) lo que ya no aplica. Es
+// idempotente por la unicidad (cuenta, fecha, usuario); un fallo de persistencia se propaga y lo reintenta la cola.
+export function createCardCutoffReminderHandler(deps: CardCutoffReminderDeps): JobHandler {
+    const now = deps.now ?? (() => new Date());
+    const ids = deps.ids ?? randomUUID;
+    return async (job) => {
+        const { accountId, cutOffDate } = job.data;
+        if (
+            typeof accountId !== "string" ||
+            !isUuid(accountId) ||
+            typeof cutOffDate !== "string" ||
+            parseCivilIso(cutOffDate) === null
+        ) {
+            return nack("invalid payload", { retry: false });
+        }
+        const account = await deps.accounts.findById(accountId);
+        if (account?.type !== AccountType.CREDIT || account.cutOffDay === null) return ack();
+        const instant = now();
+        const info = cutOffInfo(account.cutOffDay, todayIn(instant));
+        if (info.nextCutOffDate !== cutOffDate) return ack();
+        const cutOff = parseCivilIso(cutOffDate);
+        const due = installmentsDueAtCutOff(account, await deps.purchases.findByAccount(account.id), todayIn(instant));
+        const statement = account.currentBalance.amountInCents + due;
+        if (statement <= 0) return ack();
+        const paymentDueDate =
+            cutOff !== null && account.paymentDueDays !== null
+                ? civilToIso(addDays(cutOff, account.paymentDueDays))
+                : null;
+        await deps.notifications.createMany([
+            Notification.createCardCutOffReminder({
+                id: ids(),
+                userId: account.userId,
+                accountId: account.id,
+                cutOffDate,
+                amountInCents: statement,
+                message: cardCutOffMessage({
+                    accountName: account.name,
+                    cutOffDate,
+                    daysUntilCutOff: info.daysUntilCutOff,
+                    balanceInCents: account.currentBalance.amountInCents,
+                    installmentsInCents: due,
+                    paymentDueDays: account.paymentDueDays,
+                    paymentDueDate,
+                }),
+                createdAt: instant,
+            }),
+        ]);
+        return ack();
+    };
+}

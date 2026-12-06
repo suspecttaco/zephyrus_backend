@@ -1,0 +1,106 @@
+import { randomUUID } from "node:crypto";
+import type { Account } from "../../domain/entities/account.js";
+import { Movement } from "../../domain/entities/movement.js";
+import { InvalidTransferError, NotFoundError } from "../../domain/errors.js";
+import { MovementType } from "../../domain/enums.js";
+import type { MovementCategory } from "../../domain/enums.js";
+import type { IMovementRepository } from "../../domain/repositories/movement-repository.js";
+import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
+import { DomainEventType } from "../../domain/domain-event-types.js";
+import { lockAccounts } from "../guards/lock-accounts.js";
+import { noopDomainEventRecorder } from "../domain-event-recorder.js";
+import type { DomainEventRecorder } from "../domain-event-recorder.js";
+import { movementEventPayload, movementSnapshot } from "../event-snapshots.js";
+import type { RequestContext } from "../request-context.js";
+import { directUnitOfWork } from "../unit-of-work.js";
+import type { UnitOfWork } from "../unit-of-work.js";
+
+export class RegisterMovement {
+    constructor(
+        private readonly movementRepository: IMovementRepository,
+        private readonly accountRepository: IAccountRepository,
+        private readonly unitOfWork: UnitOfWork = directUnitOfWork,
+        private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
+    ) {}
+
+    async execute(input: {
+        accountId: string;
+        type: MovementType;
+        amountInCents: number;
+        category?: MovementCategory;
+        description: string;
+        destinationAccountId?: string; // obligatorio solo si type = TRANSFER
+        date?: Date;
+        context?: RequestContext;
+        // Solo los casos de uso de deudas personales los usan; el esquema HTTP de movimientos nunca los expone.
+        isCashLoan?: boolean;
+        debtCollectionId?: string;
+    }): Promise<Movement> {
+        return this.unitOfWork.run(async () => {
+            const seen = await this.accountRepository.findById(input.accountId);
+            if (!seen) throw new NotFoundError("account not found");
+            if (input.context && seen.userId !== input.context.ownerUserId) {
+                throw new NotFoundError("account not found");
+            }
+
+            const movement = Movement.create({ id: randomUUID(), ...input });
+            const isTransfer = movement.type === MovementType.TRANSFER && movement.destinationAccountId !== null;
+
+            if (isTransfer) {
+                const destination = await this.accountRepository.findById(movement.destinationAccountId);
+                if (!destination) throw new NotFoundError("destination account not found");
+                if (destination.userId !== seen.userId) {
+                    if (input.context) {
+                        throw new NotFoundError("destination account not found");
+                    }
+                    throw new InvalidTransferError("transfers are only allowed between accounts of the same user");
+                }
+            }
+
+            // Bloquear antes de insertar el movimiento: su clave foránea toma un bloqueo débil sobre la cuenta que
+            // luego habría que escalar, y de ahí salen los interbloqueos entre ingresos concurrentes.
+            const locked = await lockAccounts(this.accountRepository, [seen.id, movement.destinationAccountId]);
+            const account = this.requireLocked(locked, seen.id);
+
+            if (!isTransfer) {
+                account.applyMovement(movement.type, movement.amount);
+
+                await this.movementRepository.save(movement);
+                await this.accountRepository.save(account);
+                await this.recordCreated(movement, account.userId, input.context);
+
+                return movement;
+            }
+
+            const destination = this.requireLocked(locked, movement.destinationAccountId);
+
+            // Primero el origen: es el único lado que puede fallar (saldo insuficiente o límite excedido)
+            account.transferOut(movement.amount);
+            destination.transferIn(movement.amount);
+
+            await this.movementRepository.save(movement);
+            await this.accountRepository.save(account);
+            await this.accountRepository.save(destination);
+            await this.recordCreated(movement, account.userId, input.context);
+
+            return movement;
+        });
+    }
+
+    private requireLocked(locked: Map<string, Account>, id: string): Account {
+        const account = locked.get(id);
+        if (!account) throw new NotFoundError("account not found");
+        return account;
+    }
+
+    private async recordCreated(movement: Movement, ownerUserId: string, context?: RequestContext): Promise<void> {
+        await this.domainEvents.record({
+            type: DomainEventType.MOVEMENT_CREATED,
+            aggregateId: movement.id,
+            groupId: null,
+            context: context ?? { ownerUserId },
+            payload: movementEventPayload(movement),
+            after: movementSnapshot(movement),
+        });
+    }
+}

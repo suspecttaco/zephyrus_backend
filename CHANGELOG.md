@@ -1,0 +1,207 @@
+# Changelog
+
+Todos los cambios relevantes de este proyecto se documentan en este archivo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y cada sección corresponde a un entregable del plan, identificado por su tag (`v<versión>`).
+
+## [Sin publicar]
+
+## [1.0.0-final] - 2026-12-05
+
+### Añadido
+
+- Carga sostenida con k6 (`scripts/k6_load_test.js`, escenario `sustained`): 100 VUs con rampa de 30 s, meseta de 3 min y bajada de 15 s sobre el compose completo con el dataset `standard` de `perf:seed`; umbrales `http_req_duration` `p(95)<200` y `http_req_failed` `rate<0.01`, con reporte JSON y Markdown versionado en `perf/reports/k6/`.
+- Prueba de pico (escenario `spike`): 250 VUs alcanzados en 5 s, meseta de 10 s y bajada de 5 s, solo con lecturas, sin 5xx y con el Cache Hit Ratio de Redis de 80 % o más, además de un sondeo del pool de PostgreSQL cada segundo (sin errores, sin esperas 5 s después del pico y dentro del máximo configurado).
+- `GET /api/v1/metricas/rendimiento`, protegido con `METRICS_TOKEN` (`404` si no está definido, `401` sin credencial válida): contadores de caché por origen (`redis` y `memory`), `hitRatio` y estado del pool de conexiones (`max`, `total`, `idle`, `waiting`, `errors`), sin consultar PostgreSQL ni Redis.
+- Canal de tiempo real `GET /api/v1/ws` (WebSocket de servidor a cliente sobre el mismo puerto): autenticación del JWT antes del `Upgrade` por el subprotocolo `bearer` o por `Authorization`, heartbeat `ping`/`pong` cada 30 s, eventos `expense.created`, `balance.changed`, `budget.exceeded` y `installment.*` aislados por hogar (la pertenencia se comprueba al emitir) y cierres `1001`, `1003`, `1009`, `1013` y `4401`; `npm run smoke:realtime` lo verifica de punta a punta.
+- Guía de entrega `docs/entrega.md`: instalar, levantar, operar y verificar, con el criterio de éxito de cada comando.
+- Cobertura mínima de 80 % en líneas, sentencias, funciones y ramas, aplicada a `npm run test:coverage` y comprobada también con `npm run test:coverage:full`.
+- Versión `1.0.0` fijada en `package.json` y `package-lock.json`, protegida con una prueba.
+- Reporte final de k6 de la versión `1.0.0` en `perf/reports/k6/final.json` y `final.md`, con la carga sostenida y el pico en una sola ejecución: 122 603 peticiones, `http_req_duration` p(95) de 12,34 ms y p(99) de 21,1 ms, 0 peticiones fallidas, 0 respuestas 5xx, Cache Hit Ratio de 85,05 % y todos los umbrales aprobados; el pico con Redis detenido (`spike-redis-down`) también aprueba todos sus umbrales con 19 126 peticiones y 0 respuestas 5xx.
+- Verificación de la versión: 4 492 pruebas unitarias (14 de ellas de la guardia de capas), 11 de tiempos, 970 de integración y 70 de extremo a extremo (sin omitidas), cobertura de 87,93 % de líneas en la capa unitaria, smoke oficial `e5.2` 59/59 y completo 59/59, suite ofensiva 11/11 y smoke de tiempo real 14/14.
+- Manejadores de `uncaughtException` y `unhandledRejection` en el servidor y el worker: registran `process_uncaught_exception` o `process_unhandled_rejection` sin pila y arrancan el cierre ordenado con código de salida 1 para que Docker reinicie el proceso.
+- Eventos de log `health_database_down` y `health_database_recovered`, una vez por cambio de estado de la base.
+- Pruebas de ids en mayúsculas para toda operación con parámetros (memoria y PostgreSQL), de claves de caché, de los manejadores de proceso (con base real), de logs operativos sin secretos, de la configuración de `typecheck:tests` y prueba de humo del flujo.
+
+- Cargo automático de mensualidades de compras a plazos: cada compra guarda `chargeDay` y `nextChargeDate`, el worker barre las vencidas (`INSTALLMENTS_CHARGE_SCAN_INTERVAL_MS`, `INSTALLMENTS_CHARGE_SCAN_BATCH`, `npm run installments:charge`) y carga cada mensualidad como `EXPENSE` con la fecha del corte y `installmentNumber`; nuevo evento `installment_purchase.charged` (WebSocket `installment.charged`).
+- Reserva de crédito: `installmentReservedInCents` en la cuenta, `availableCreditInCents = límite - max(saldo, 0) - reserva`, alta de compras con `409` si no cabe, `balanceInFavorInCents` en el resumen y `creditBalanceInFavorInCents` en el balance, `installmentsDueAtCutOffInCents` en los cortes y mensualidades en el aviso de corte.
+- `cutOffDayPurchaseCycle` (`NEXT` o `CLOSING`) en el alta y la edición de cuentas, y `status` y `nextChargeDate` en la compra.
+- Migración reversible `installments-auto-charge` (reserva, ciclo, calendario, `installment_number` e índices parciales). Su `down` falla si tras el `up` hay una tarjeta con saldo mayor que el límite (caso D9): salda o ajusta esas tarjetas antes de revertir.
+
+- Días para pagar tras el corte de la tarjeta: `paymentDueDays` (entero de 1 a 28, opcional) en `POST /accounts`, `PUT /accounts/:id` y el recurso de cuenta, solo en tarjetas `CREDIT` con `cutOffDay` (`400` en el alta y `409` en la edición si no aplica).
+- `GET /cuentas/cortes` y `GET /cuentas/:id/resumen` devuelven `paymentDueDays`, `nextPaymentDueDate`, `currentPaymentDueDate` y `daysUntilPaymentDue` (nulables); el aviso `CARD_CUTOFF_REMINDER` indica los días para pagar y la fecha límite en su mensaje.
+- Migración reversible `card-payment-due-days` (`accounts.payment_due_days` con sus `CHECK` de rango y de coherencia), esquemas OpenAPI y colección Postman actualizados.
+
+- Adelanto por monto libre en compras a plazos: `POST /compras-plazos/:id/adelantar` acepta `{ "amountInCents": X }` además de `{ "count": n }` (exactamente una clave). El monto cubre mensualidades completas desde el final y el resto queda como abono a la última (`partialPaidInCents`); la mensualidad vigente nunca baja y un monto sobre el máximo adelantable responde `409`. La compra y `pendingInstallments` ganan `partialPaidInCents` y `nextChargeAmountInCents`, y el evento `installment_purchase.advanced` añade `amountInCents` y `partialPaidInCents`.
+- Migración reversible `installment-partial-credit` (`installment_purchases.partial_paid_cents` con `CHECK` de rango), esquemas OpenAPI y colección Postman actualizados.
+
+- Abonos a tarjeta: `POST /cuentas/:id/pagos` abona parcial o totalmente a una tarjeta propia desde una cuenta propia `DEBIT` o `CASH` (`201 { payment, card, sourceAccount }`), con tope a la deuda cargada (`409` si la excede, sin deuda, con origen tarjeta o sin saldo) y sin tocar la reserva ni las mensualidades de compras a plazos; `GET /cuentas/:id/pagos` lista los pagos recibidos con paginación, `from`/`to` y orden. El pago es un `TRANSFER` ya soportado (sin migración), cuenta en `cardPayments` del reporte mensual y emite `movement.created`. Esquemas OpenAPI y colección Postman actualizados.
+
+- Agenda de contactos privada: `POST, GET /contactos`, `GET, PATCH, DELETE /contactos/:id`, `POST /contactos/:id/archivar` y `POST /contactos/:id/restaurar` (`404` uniforme para ajenos, inexistentes o mal formados; `409` por correo o nombre activo duplicado, límite de 200 activos y 1000 totales, edición de archivados y repetir archivar o restaurar). El correo es opcional y no se vincula con usuarios; el puerto `ContactUsage` impide archivar con deudas abiertas o borrar con deudas en el historial, y `DELETE /usuarios/:id` responde `409` con contactos. Nuevos eventos `contact.created`, `contact.updated`, `contact.archived`, `contact.restored` y `contact.deleted` (agregado `contact`, personal, sin correo en la instantánea).
+- Migración reversible `create-contacts` (tabla `contactos`, índices únicos parciales y `CHECK` ampliados de `eventos_dominio` y `audit_logs`), esquemas OpenAPI y colección Postman actualizados.
+
+- Deudas personales: `POST, GET /deudas-personales`, `GET /deudas-personales/:id`, `POST /deudas-personales/:id/cobros`, `GET /deudas-personales/:id/cobros`, `POST /deudas-personales/:id/anular` y `GET /deudas-personales/resumen`. Una deuda con un contacto nace de un movimiento propio (`MOVEMENT`), de un gasto nuevo (`NEW_EXPENSE`), de una parte de una compra a plazos (`INSTALLMENT_PURCHASE`, con cuotas exigibles que se sincronizan con `pagar`, `adelantar`, el cargo automatico y `cancelar`) o de un prestamo de efectivo (`CASH_LOAN`: salida `EXPENSE` sin categoria desde una cuenta `DEBIT` o `CASH`, no anulable). Cada cobro es un `INCOME` enlazado; `Idempotency-Key` opcional en alta y cobro (`200` al repetir, `409` con otro cuerpo), serializacion por acreedor y cuenta, limites de 500 abiertas y 200 cobros.
+- Reportes: el mensual suma `reimbursementsInCents`, `cashLoansInCents`, `loanRepaymentsInCents`, `netAfterReimbursementsInCents` y `netCashInCents` (tambien por cuenta); el balance personal suma `receivableInCents`, `receivableDueNowInCents` y `cashLoanReceivableInCents`; los movimientos exponen `receivable`, `reimbursement` y `cashLoan`. Los reembolsos y devoluciones no alteran gastos ni neto.
+- Integridad: no se borra ni se edita (tipo, cuenta, monto por debajo de lo adeudado) un movimiento enlazado, no se tocan los `INCOME` de cobros ni la salida de un prestamo, y el puerto `ContactUsage` ya consulta las deudas reales; `DELETE /usuarios/:id` responde `409` para un acreedor.
+- Eventos `personal_debt.created`, `personal_debt.collected`, `personal_debt.settled`, `personal_debt.cancelled` y `personal_debt.installments_synced` (agregado `personal_debt`, personal, sin concepto en la instantanea). Migracion reversible `create-personal-debts` (tablas `deudas_personales` y `cobros_deuda_personal`, dos columnas en `movements`, `CHECK` e indices unicos parciales); OpenAPI y Postman actualizados.
+
+- Deudas del hogar: `POST, GET /deudas-hogar`, `GET /deudas-hogar/resumen`, `GET /deudas-hogar/:id`, `GET, POST /deudas-hogar/:id/cobros`, `POST /deudas-hogar/:id/disputar`, `POST /deudas-hogar/:id/retirar-disputa`, `POST /deudas-hogar/:id/resolver-disputa` y `POST /deudas-hogar/:id/anular`. Un miembro marca un gasto del hogar como deuda de otro miembro (`NEW_EXPENSE` crea el gasto, `EXPENSE` usa uno existente con tope de capacidad) sin repartirlo entre todos; la deuda suma al saldo cruzado y cada cobro o anulacion lo revierte. Estados `ACTIVE`, `DISPUTED`, `SETTLED` y `CANCELLED`; la disputa es del deudor y la resuelve el acreedor o un gestor. Privacidad: solo acreedor, deudor y gestores la ven (`404` uniforme para el resto de los miembros). `Idempotency-Key` en alta y cobro, limites de 200 abiertas por hogar, 100 por acreedor y 100 cobros por deuda.
+- Aditivos: `ExpenseDto.debts` (solo para acreedor, deudor y gestores), `household.openDebtsInCents` y `household.disputedDebtsInCents` en el reporte de balance, y `householdDebtId` en las notificaciones. Guardas `409` al borrar un gasto con deudas, bajar su monto o repartirlo sin respaldo, quitar a un miembro con deudas abiertas, borrar un hogar con deudas abiertas y borrar un usuario con deudas.
+- Eventos `household_debt.created`, `household_debt.collected`, `household_debt.settled`, `household_debt.cancelled`, `household_debt.disputed`, `household_debt.dispute_withdrawn` y `household_debt.dispute_resolved` (agregado `household_debt`, personal: solo los ve quien los realizo, sin concepto, notas ni motivo) y avisos `HOUSEHOLD_DEBT_*` para la contraparte. Migracion reversible `create-household-debts` (tablas `deudas_hogar` y `cobros_deuda_hogar`, columnas `deuda_hogar_id` y `clave_origen` en `notificaciones`, `CHECK` ampliados); OpenAPI y Postman actualizados.
+
+- Mi parte del hogar: `GET /grupos/:id/mi-parte` (neto del solicitante, por persona, por origen y a quién pagar, con `reconciled`) y `GET /grupos/:id/mi-parte/detalle` (líneas paginadas con filtros `origin`, `type`, `counterpartyId`, `direction`, `from` y `to`). Es una vista personal de solo lectura derivada de los gastos, las deudas del hogar, los préstamos y las liquidaciones verificadas; su neto por persona coincide siempre con `/grupos/:id/balances` y `/balance`, y si una escritura concurrente impide el cuadre tras tres lecturas responde `200` con `reconciled: false` y el aviso `my_share_not_reconciled`. Exige pertenecer al hogar (`403` incluso para el administrador global) y nunca expone notas ni motivos de disputa.
+- Aditivos: `shoppingListId` opcional (UUID o `null` al editar) en `POST` y `PATCH /gastos` y en el gasto `NEW_EXPENSE` de `POST /deudas-hogar`, `ExpenseDto.shoppingListId`, vínculo con listas del mismo hogar (`422` en otro caso), origen `SHOPPING_LIST` para esos gastos y origen `UTILITY` para la categoría Servicios. Migración reversible `add-expense-shopping-list` (columna `gastos.lista_compras_id`, llave foránea `RESTRICT` e índice parcial); OpenAPI y Postman actualizados.
+
+### Cambiado
+
+- El umbral de cobertura sube de 70 % a 80 % en las cuatro métricas.
+- El compose fija `UV_THREADPOOL_SIZE=16` en `app` y `worker`: con Redis detenido, cada reintento de resolución de nombre ocupaba un hilo del pool de libuv y retrasaba las conexiones a PostgreSQL hasta dar `500` por tiempo de espera; con el valor ajustado la prueba de pico con Redis detenido da 0 respuestas 5xx.
+- El escenario por defecto de k6 (`K6_SCENARIO=all`) ejecuta la carga sostenida y después el pico, sin solaparse.
+- Los parámetros de ruta (`:id`, `:accountId`, `:movementId`, `:usuarioId`, `:itemId`) se leen con esquemas Zod estrictos (`param-schemas.ts`, `routeParams`) y se normalizan a minúsculas; un id mal formado, inexistente o ajeno sigue dando el mismo 404/403 de siempre, sin eco del valor.
+- `GET /api/v1/health` responde `status: "degraded"` (siempre con `200`) cuando `services.database` es `down` y `"ok"` en los demás casos; el esquema `Health.status` de OpenAPI pasa a `ok | degraded`. `GET /api/health` no cambia.
+- Las líneas operativas de arranque y apagado, el bus de eventos, `unit-of-work`, la proyección, el tiempo real, las notificaciones, Redis, la cola y los respaldos de caché y de login salen como JSON con eventos nuevos (`server_started`, `server_stopping`, `redis_unavailable`, `cache_fallback`, `queue_runtime_warning`, etc.) en lugar de texto `[modulo]`; la lista cerrada de `console` queda en los CLI, el cluster, la demostración del Event Loop, `queue-healthcheck` y el sink del logger.
+- `docker-compose.yml`: `app` fija `stop_grace_period: 15s`, mayor que su salida forzada por defecto de 11 s.
+- `npm run typecheck:tests` (`tsconfig.check.json`) comprueba tipos de `src`, `tests` y `scripts` en `init.sh` y en el job `check` de CI; ESLint cubre `scripts/` y `smoke-week-05.ts` ya no usa `any`.
+- Se retiran código muerto sin consumidores (`RegisterContribution`, `CreateShoppingList`, `MarkItemPurchased`, `loadGroupNets`, `domain/types.ts`, `SplitType`, `toCrossBalanceRow`, `toStoredSecurityAuditEntry`) y los helpers `requireParam`, `requireUuidParam` y `unprocessableEntity` de `presentation/validation.ts`.
+
+- **Ruptura intencional:** `GET /accounts/:accountId/movements` responde la página `{ data, page, limit, total, totalPages }` en lugar de un arreglo plano. Acepta `page`, `limit`, `sortBy` (`id`, `date`, `amountInCents`, `createdAt`), `order` y los filtros `type`, `category`, `from` y `to`; el orden por defecto es `date` descendente y una consulta inválida da `400`. Los clientes que leían el arreglo deben leer `data` y paginar con `limit` (máximo 100). Sin migración; OpenAPI y Postman actualizados.
+- `pagar` carga la mensualidad del ciclo en curso una sola vez por ciclo (`409` si ya está cargada), `adelantar` ya no exige crédito adicional (pasa de reserva a saldo) y cancelar libera la reserva y abona lo cargado con un movimiento `INCOME` «Reembolso: …» en lugar de borrar los movimientos de la compra.
+- Con un abono parcial, `adelantar` por `count` cuesta `m * count - p`, la última mensualidad se carga por `m - p`, `remainingDebtInCents` descuenta el abono y cancelar reembolsa lo cargado más el abono. Sin abono nada cambia. Los errores de validación de una unión de cuerpos nombran los campos en `details` en lugar de `body`.
+- Se retira el `CHECK` `ck_accounts_credit_used`: el límite se aplica en la aplicación y un saldo a favor puede ser negativo en tarjetas.
+
+### Corregido
+
+- El dueño que pide su recurso con el id en mayúsculas o mixto recibe el mismo resultado en memoria y en PostgreSQL (antes 404 en memoria y 200 en PostgreSQL).
+- `PUT /accounts/:accountId/movements/:movementId` ya no responde `409` al editar un ingreso que financia gastos posteriores: los abonos se aplican antes que los cargos y solo se rechaza la edición si el saldo final queda negativo o la tarjeta excede su límite.
+
+## [0.5.0-e5.1] - 2026-12-01
+
+### Añadido
+
+- Validación estricta de entradas: todo cuerpo y consulta de `/api/v1` rechaza claves desconocidas con `400` `invalid_request` y detalle por campo.
+- Cierre de sesión con `POST /api/v1/auth/logout` (`204`, idempotente): revoca el `jti` en Redis con TTL igual a la expiración restante; `authenticate` rechaza con `401` tokens revocados, alterados, expirados o con `alg` `none`, y con Redis caído sigue disponible con respaldo en memoria.
+- Gastos con folio consecutivo por hogar (`GAS-000001`, sin huecos) en `POST /api/v1/expenses` (`201`), `GET /api/v1/expenses` y `GET /api/v1/expenses/{id}`, con `409` ante colisión.
+- Cuentas, movimientos y cancelación de compras a meses bajo `/api/v1` (`/accounts`, `/accounts/:accountId/movements`, `/installment-purchases/:id/cancel`) con autenticación y esquemas estrictos; las rutas `/api/accounts` retiradas responden `404`.
+- Límite de cuerpo de 102 400 bytes configurable con `HTTP_BODY_LIMIT_BYTES` (`413` uniforme), `X-Frame-Options: DENY` con CSP `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, sin `X-Powered-By`, y `POST /api/v1/auth/login` con `429` y `Retry-After` tras 5 fallos consecutivos por correo e IP, con desbloqueo temporal.
+- Registro JSON estructurado (`at`, `level`, `event`, `requestId`) con `LOG_LEVEL`, redacción de secretos, tokens, contraseñas y correos, y cabecera `X-Request-Id` en toda respuesta.
+- Auditoría BOLA/IDOR con una matriz de 107 operaciones por 6 actores (642 celdas) en memoria y en PostgreSQL, y escenarios de carrera sobre ambos almacenes.
+- Verificación del entregable: 2 989 pruebas unitarias, 715 de integración y 10 de extremo a extremo en verde con PostgreSQL y Redis reales, cobertura de 87,1 % en líneas, smoke oficial `e5.1` 59/59 y completo 59/59, y suite ofensiva 11/11.
+
+### Cambiado
+
+- El recurso ajeno responde `404` uniforme, sin revelar su existencia; el método PUT sobre `/api/v1/grupohogares/{id}` responde `405` con `Allow` a quien no gestiona el hogar, y `403` solo a no administradores en usuarios y audit-logs.
+- Bloqueo pesimista `FOR UPDATE` con orden único (cuentas, compra a cuenta, hogar con relectura) y `409` declarado en escrituras concurrentes.
+
+### Corregido
+
+- Diez carreras reales en PostgreSQL detectadas por los escenarios de concurrencia quedan resueltas con el bloqueo anterior.
+
+## [0.4.0-e4.2] - 2026-11-29
+
+### Añadido
+
+- Exportación del reporte ejecutivo del hogar en CSV: `GET /api/v1/reports/export-csv` y su alias `GET /api/v1/reportes/exportar/csv` (misma operación, mismos filtros, autorización, tope y errores que Excel y PDF). UTF-8 con marca BOM, filas `\r\n` (RFC 4180), importes en pesos sin símbolo, escapado de comillas, comas y saltos de línea y guarda contra inyección de fórmulas (apóstrofo delante de textos que empiezan por `=`, `+`, `-` o `@`). Se genera en el pool de hilos con la tarea `reports.export-csv`; responde `422` por exceso de filas o de tamaño, `503` y `504` ante un pool saturado o lento, y no se cachea.
+- Contrato de `GET /api/v1/health` fijado con pruebas: `status: "ok"`, `timestamp` ISO 8601 y `services.database` (`up`, `down` o `disabled`) con `200` aunque la base caiga, sin filtrar el motivo del fallo; comprobado también contra PostgreSQL real.
+- `npm run verify:final`: verificación de cierre reproducible que encadena `./init.sh` con integración y servicios obligatorios, `format:check`, cobertura con umbral de 70 %, el smoke oficial `--deliverable=e4.2` y `--deliverable=all` contra el servidor construido y `docker compose config -q`; sale con 0 solo si todo pasa.
+- Auditoría de rutas y pruebas de contrato de respuestas contra el documento OpenAPI (ajv), que exigen documentar toda ruta montada bajo `/api/v1`; colección Postman generada desde ese documento con `npm run postman:export` (`postman/sgfpc.postman_collection.json` y entorno).
+- Respaldo y restauración de PostgreSQL: script `pg-backup` con retención, verificación y restauración, servicio `backup` en el compose y los comandos `npm run docker:backup` y `npm run docker:backup:list`.
+- Suite por capas con sufijos propios (`*.test.ts` unitarias, `*.itest.ts` de integración, `*.e2e.ts` de extremo a extremo y `*.timing.ts` de tiempos), inventario y guardia automática de capas, `REQUIRE_SERVICES=1` para que la ausencia de PostgreSQL o Redis sea un fallo, prueba E2E del flujo clave contra el servidor real y capa de tiempos con reintentos acotados.
+- Cobertura con c8 (`npm run test:coverage`, umbral de 70 % en líneas, sentencias, funciones y ramas), variante que fusiona unitarias, integración y E2E (`npm run test:coverage:full`) y job de CI que publica el informe.
+
+- Verificación del entregable con `npm run verify:final` en verde: 2634 pruebas unitarias, 14 de la guardia de capas, 11 de tiempos, 644 de integración y 10 de extremo a extremo (sin omitidas), cobertura de 86,9 % en líneas y sentencias, 96,03 % en ramas y 90,36 % en funciones (umbral 70 %), y smoke oficial `e4.2` 59/59 y completo 59/59.
+
+### Cambiado
+
+- Las exportaciones de reportes (`/reportes/exportar/*`) se excluyen de la compresión HTTP para conservar un `Content-Length` exacto; el CSV es comprimible y de otro modo lo perdería.
+- Los pasos de CI ejecutan también integración, E2E y tiempos.
+
+### Corregido
+
+- El esquema OpenAPI del historial de liquidaciones admite `null` en `fromStatus`, como ocurre con la primera transición.
+
+## [0.4.0-e4.1] - 2026-11-25
+
+### Añadido
+
+- Reportes del hogar y personales bajo `/api/v1/reportes`: `GET /api/v1/reportes/balance`, `GET /api/v1/reportes/distribucion-gastos`, `GET /api/v1/reportes/gasto-vs-presupuesto` y `GET /api/v1/reportes/analitica` (serie mensual, tendencia, comparativa por miembro y deudas netas simplificadas), con filtros por mes o rango, importes en centavos enteros y `403` a quien no pertenece al hogar.
+- Exportación a Excel y PDF: `GET /api/v1/reportes/exportar/excel` y `GET /api/v1/reportes/exportar/pdf`, con la ventana por defecto de los últimos 6 meses, nombre de descarga con fechas, tope de filas y de tamaño (`422`) y sin datos personales.
+- Pool de cómputo en hilos (`workerpool`, con modo `inline`) que ejecuta las agregaciones y la generación de archivos fuera del Event Loop, con cola acotada (`503` con `Retry-After`), tiempo límite (`504`) y estado en `GET /api/v1/health`.
+
+## [0.3.0-e3.2] - 2026-11-22
+
+### Añadido
+
+- Eventos de dominio con bandeja de salida transaccional y consulta `GET /api/v1/eventos`.
+- Bitácora de auditoría inmutable de escrituras y de eventos de seguridad (accesos denegados), consultable en `GET /api/v1/audit-logs`.
+- Proyección CQRS del resumen del hogar, consultable en `GET /api/v1/grupos/{id}/resumen` con consistencia eventual.
+
+## [0.3.0-e3.1] - 2026-11-17
+
+### Añadido
+
+- Máquina de estados de las liquidaciones con historial: `PATCH /api/v1/liquidaciones/{id}/estado`, transiciones con nombre y `GET /api/v1/liquidaciones/{id}/historial`.
+- Cola de trabajos BullMQ con reintentos y cola de mensajes fallidos, y notificaciones a las partes de una liquidación: `GET /api/v1/notificaciones`, `GET /api/v1/notificaciones/unread-count` y `PATCH /api/v1/notificaciones/{id}/leida`; el worker se ejecuta junto al compose.
+- Reparto de gastos entre participantes (`POST /api/v1/gastos/repartir`), balances del hogar y plan de deudas simplificado en `GET /api/v1/grupos/{id}/deudas`.
+
+## [0.2.0-e2.2] - 2026-11-15
+
+### Añadido
+
+- Saldos cruzados por hogar y `GET /api/v1/grupos/{id}/balances`, con migración y pruebas de retroceso.
+- Transacciones atómicas: bloqueo del hogar, reintento ante conflictos y pruebas de concurrencia e interbloqueo.
+- Liquidación atómica de deudas: `POST /api/v1/liquidaciones/saldar`.
+- Integración continua en GitHub Actions con el smoke oficial escalonado por entregable.
+
+### Corregido
+
+- `v0.2.0-e2.2-fix` (2026-11-19): reintento del entregable con las suites estrictas, que incorpora el catálogo público `GET /api/v1/items`, el script de carga con k6 y el arnés de pruebas ampliado.
+
+## [0.2.0-e2.1] - 2026-11-12
+
+### Añadido
+
+- Filtros, orden y paginación en los listados, con `400` ante consultas inválidas y el alias `/api/v1/liquidaciones`.
+- Caché de lectura con Redis y LRU en memoria, con invalidación por escritura, estado en `GET /api/v1/health` y cabecera opcional `X-Cache`.
+- Presupuestos por categoría con control de solapamiento y bloqueo consultivo (`GET /api/v1/presupuestos` y `POST /api/v1/presupuestos`) y el alias `/api/v1/categories` de las categorías de gasto.
+- Análisis de rendimiento de consultas: datos sintéticos, planes de ejecución, experimento de índices y script de carga.
+
+### Cambiado
+
+- El costo mínimo de bcrypt sube y el valor por defecto es 12.
+- La paginación omite la consulta de conteo en páginas parciales.
+
+### Seguridad
+
+- Tras fallos repetidos de inicio de sesión, `POST /api/v1/auth/login` responde `429` con `Retry-After`; el control usa Redis con respaldo en memoria.
+
+## [0.1.0-e1.2] - 2026-11-08
+
+### Añadido
+
+- Modelo de datos del hogar: categorías de gasto, gastos, participaciones y liquidaciones, con adaptadores en memoria y en PostgreSQL.
+- Recursos bajo `/api/v1`: `GET /api/v1/categoriagastos`, `GET /api/v1/gastos`, `GET /api/v1/participaciongastos`, `GET /api/v1/liquidacionpagos` y `GET /api/v1/grupohogares`, autorizados por el rol del usuario en el hogar.
+
+## [0.1.0-e1.1] - 2026-11-05
+
+### Añadido
+
+- Arquitectura limpia (dominio, aplicación, infraestructura y presentación) con persistencia en PostgreSQL, migraciones y datos de semilla.
+- Autenticación con JWT y contraseñas con bcrypt: `POST /api/v1/auth/register`, `POST /api/v1/auth/login` y `GET /api/v1/auth/me`, con errores tipados y validación de entradas.
+- Roles de usuario y de hogar con matriz de permisos y gestión de roles (`GET /api/v1/usuarios` y `PATCH /api/v1/usuarios/{id}/rol`).
+- Cliente de Redis tolerante a caídas, patrón Singleton para las conexiones y `GET /api/v1/health` con el estado de cada servicio.
+- Imagen de Docker de la aplicación y servicio en el compose.
+- Documentación OpenAPI con Swagger UI en `/api/docs` y el documento en `/api/docs-json`.
+
+### Seguridad
+
+- Secreto JWT de desarrollo solo fuera de producción.
+
+[Sin publicar]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v1.0.0-final...HEAD
+[1.0.0-final]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.5.0-e5.1...v1.0.0-final
+[0.5.0-e5.1]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.4.0-e4.2...v0.5.0-e5.1
+[0.4.0-e4.2]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.4.0-e4.1...v0.4.0-e4.2
+[0.4.0-e4.1]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.3.0-e3.2...v0.4.0-e4.1
+[0.3.0-e3.2]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.3.0-e3.1...v0.3.0-e3.2
+[0.3.0-e3.1]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.2.0-e2.2...v0.3.0-e3.1
+[0.2.0-e2.2]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.2.0-e2.1...v0.2.0-e2.2
+[0.2.0-e2.1]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.1.0-e1.2...v0.2.0-e2.1
+[0.1.0-e1.2]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.1.0-e1.1...v0.1.0-e1.2
+[0.1.0-e1.1]: https://github.com/DesarrolloBackend-2026-402/23122722/releases/tag/v0.1.0-e1.1
