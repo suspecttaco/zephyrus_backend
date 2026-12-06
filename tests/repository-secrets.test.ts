@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 const ROOT = new URL("..", import.meta.url).pathname;
-const REPO = join(ROOT, "..");
+const REPO = ROOT;
 const COMPOSE = join(REPO, "docker-compose.yml");
 const COMPOSE_DEV = join(REPO, "docker-compose.dev.yml");
 
