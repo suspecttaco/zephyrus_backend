@@ -58,6 +58,8 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/auth/login",
         "/api/v1/auth/logout",
         "/api/v1/auth/me",
+        "/api/v1/auth/refresh-token",
+        "/api/v1/auth/refresh-token/revoke",
         "/api/v1/auth/register",
         "/api/v1/budgets",
         "/api/v1/categoriagastos",
@@ -212,9 +214,11 @@ void test("una ruta pública fuera de la lista permitida se detecta, y una públ
     assert.ok(violations.some((message) => message.startsWith("/api/v1/fantasma")));
 });
 
-void test("las rutas públicas permitidas son exactamente health, items, register y login", () => {
+void test("las rutas públicas permitidas son exactamente health, items, register, login y las dos rutas de renovación", () => {
     assert.deepEqual([...PUBLIC_V1_PATHS].sort(), [
         "/api/v1/auth/login",
+        "/api/v1/auth/refresh-token",
+        "/api/v1/auth/refresh-token/revoke",
         "/api/v1/auth/register",
         "/api/v1/health",
         "/api/v1/items",

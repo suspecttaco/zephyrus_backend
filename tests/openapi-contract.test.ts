@@ -63,7 +63,11 @@ async function identityFlow(): Promise<void> {
         const registered = await app.send("POST", "/api/v1/auth/register", {
             body: { email: "nuevo@example.com", password: "ejemplo-1234", name: "Nuevo" },
         });
-        const session = (await registered.json()) as { accessToken: string; user: { id: string } };
+        const session = (await registered.json()) as {
+            accessToken: string;
+            refreshToken: string;
+            user: { id: string };
+        };
         await app.send("POST", "/api/v1/auth/register", { body: {} });
         await app.send("POST", "/api/v1/auth/register", {
             body: { email: "nuevo@example.com", password: "ejemplo-1234", name: "Nuevo" },
@@ -84,6 +88,14 @@ async function identityFlow(): Promise<void> {
         await app.send("GET", "/api/v1/auth/me", { token: closing.accessToken });
         await app.send("POST", "/api/v1/auth/logout", { token: session.accessToken, body: { jti: "x" } });
         await app.send("POST", "/api/v1/auth/logout");
+        await app.send("POST", "/api/v1/auth/refresh-token", { body: { refreshToken: session.refreshToken } });
+        await app.send("POST", "/api/v1/auth/refresh-token", { body: { refreshToken: session.refreshToken } });
+        await app.send("POST", "/api/v1/auth/refresh-token", { body: { refreshToken: "z".repeat(43) } });
+        await app.send("POST", "/api/v1/auth/refresh-token", { body: { refreshToken: "corto" } });
+        await app.send("PUT", "/api/v1/auth/refresh-token");
+        await app.send("POST", "/api/v1/auth/refresh-token/revoke", { body: { refreshToken: "y".repeat(43) } });
+        await app.send("POST", "/api/v1/auth/refresh-token/revoke", { body: { refreshToken: 7 } });
+        await app.send("PUT", "/api/v1/auth/refresh-token/revoke");
         await app.send("GET", "/api/v1/usuarios", { token: adminToken });
         await app.send("GET", "/api/v1/usuarios?page=0", { token: adminToken });
         await app.send("GET", "/api/v1/usuarios", { token: session.accessToken });

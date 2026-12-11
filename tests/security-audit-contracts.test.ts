@@ -21,6 +21,7 @@ async function snapshot(response: Response): Promise<Snapshot> {
     const body = (await response.text())
         .replace(UUID, "<uuid>")
         .replace(JWT, "<jwt>")
+        .replace(/"refreshToken":"[A-Za-z0-9_-]{43}"/g, '"refreshToken":"<refresh>"')
         .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "<ts>");
     const headers = [...response.headers.entries()]
         .filter(([name]) => !VOLATILE.has(name))

@@ -221,6 +221,7 @@ void test("los clientes de conexión se crean solo en la raíz de composición y
             "infrastructure/notifications/cli/reconcile-cli.ts",
             "infrastructure/projections/cli/rebuild-cli.ts",
             "infrastructure/queue/worker-process.ts",
+            "infrastructure/sessions/cli/purge-cli.ts",
             "server.ts",
         ],
     );

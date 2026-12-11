@@ -130,7 +130,7 @@ void test("users.role es text NOT NULL DEFAULT 'MEMBER' con ck_users_role que ad
     assert.match(check.definition, /role = ANY \(ARRAY\['HOUSEHOLD_ADMIN'::text, 'MEMBER'::text, 'READER'::text\]\)/);
 });
 
-void test("el esquema migrado contiene exactamente las treinta y dos tablas esperadas y ninguna de metadatos", async () => {
+void test("el esquema migrado contiene exactamente las treinta y tres tablas esperadas y ninguna de metadatos", async () => {
     const tables = await dataSource.query<{ table_name: string }[]>(
         `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name`,
     );
@@ -169,6 +169,7 @@ void test("el esquema migrado contiene exactamente las treinta y dos tablas espe
             "rendimientos_inversion",
             "saldos_cruzados",
             "schema_migrations",
+            "sesiones_refresco",
             "users",
         ],
     );
@@ -241,6 +242,9 @@ void test("los índices secundarios de clave foránea existen como B-Tree sobre 
         ["deudas_hogar", "ix_deudas_hogar_gasto", "gasto_id"],
         ["pagos_recurrentes", "ix_pagos_recurrentes_user_id", "user_id"],
         ["pagos_recurrentes", "ix_pagos_recurrentes_account_id", "account_id"],
+        ["sesiones_refresco", "ix_sesiones_refresco_user", "user_id"],
+        ["sesiones_refresco", "ix_sesiones_refresco_family", "family_id"],
+        ["sesiones_refresco", "ix_sesiones_refresco_expires", "expires_at"],
     ];
     for (const [table, name, column] of wanted) {
         assert.equal(

@@ -27,6 +27,7 @@ import { recordEntitiesTranscript } from "./contracts/entities-http-parity.js";
 import { seedFixtures } from "./contracts/fixtures.js";
 import { seedInstallmentPurchase } from "./helpers.js";
 import { metricsFlow } from "./support/metrics-flow.js";
+import { refreshFlow } from "./support/refresh-flow.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
 import { RECURRING, paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
 import { RecurringPayment } from "../src/domain/entities/recurring-payment.js";
@@ -143,6 +144,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
     }
 
     for (const step of await metricsFlow()) observed.record(step.method, step.path, step.status);
+    for (const step of await refreshFlow()) observed.record(step.method, step.path, step.status);
 
     let exhaustRetries = false;
     let exhaustTransactions = false;

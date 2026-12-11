@@ -13,7 +13,7 @@ import {
     securityEntityOf,
 } from "../src/domain/security-audit-types.js";
 
-void test("R1: el catalogo de seguridad son exactamente siete acciones", () => {
+void test("R1: el catalogo de seguridad son exactamente nueve acciones", () => {
     assert.deepEqual(Object.values(SecurityAuditAction), [
         "auth.login_succeeded",
         "auth.login_failed",
@@ -22,6 +22,8 @@ void test("R1: el catalogo de seguridad son exactamente siete acciones", () => {
         "auth.register_failed",
         "access.denied",
         "security.audit_suppressed",
+        "auth.refresh_reuse_detected",
+        "auth.refresh_throttled",
     ]);
     assert.deepEqual(Object.values(SecurityAuditEntity), ["auth", "access", "security"]);
     assert.deepEqual(Object.values(AuditOutcome), ["success", "failure", "denied", "throttled", "suppressed"]);
@@ -43,6 +45,8 @@ void test("R1: correspondencia fija accion -> resultado", () => {
         "auth.login_throttled": "throttled",
         "access.denied": "denied",
         "security.audit_suppressed": "suppressed",
+        "auth.refresh_reuse_detected": "failure",
+        "auth.refresh_throttled": "throttled",
     });
 });
 
@@ -52,15 +56,17 @@ void test("R1: motivos cerrados por accion", () => {
     assert.deepEqual(REASONS_OF["auth.register_failed"], ["email_taken"]);
     assert.deepEqual(REASONS_OF["access.denied"], ["insufficient_role", "not_owner_or_member", "policy_rule"]);
     assert.deepEqual(REASONS_OF["security.audit_suppressed"], ["burst_key", "burst_ip"]);
+    assert.deepEqual(REASONS_OF["auth.refresh_throttled"], ["rate_limited"]);
+    assert.deepEqual(REASONS_OF["auth.refresh_reuse_detected"], []);
     assert.deepEqual(REASONS_OF["auth.login_succeeded"], []);
     assert.deepEqual(REASONS_OF["auth.register_succeeded"], []);
 });
 
-void test("R1: el catalogo de N6a son 52 tipos, 14 agregados y la union 59 acciones y 17 entidades", () => {
+void test("R1: el catalogo de N6a son 52 tipos, 14 agregados y la union 61 acciones y 17 entidades", () => {
     assert.equal(Object.values(DomainEventType).length, 52);
     assert.equal(Object.values(DomainAggregate).length, 14);
-    assert.equal(ALL_AUDIT_ACTIONS.length, 59);
-    assert.equal(new Set(ALL_AUDIT_ACTIONS).size, 59);
+    assert.equal(ALL_AUDIT_ACTIONS.length, 61);
+    assert.equal(new Set(ALL_AUDIT_ACTIONS).size, 61);
     assert.equal(ALL_AUDIT_ENTITIES.length, 17);
     assert.equal(isSecurityAuditAction("access.denied"), true);
     assert.equal(isSecurityAuditAction("expense.created"), false);

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { MovementType } from "../../src/domain/enums.js";
 import { Money } from "../../src/domain/value-objects/money.js";
 import { call } from "./bola-world.js";
@@ -1186,6 +1186,30 @@ export const BOLA_ROWS: readonly BolaRow[] = [
             body: { email: `nadie-${unique()}@example.test`, password: PASSWORD },
         }),
         expect: by(401, 401, 401, 401, 401, 401),
+        write: false,
+        sharedWorld: true,
+    },
+    {
+        operation: "POST /auth/refresh-token",
+        family: "public",
+        carriers: [],
+        request: () => ({
+            path: "/auth/refresh-token",
+            body: { refreshToken: randomBytes(32).toString("base64url") },
+        }),
+        expect: by(401, 401, 401, 401, 401, 401),
+        write: false,
+        sharedWorld: true,
+    },
+    {
+        operation: "POST /auth/refresh-token/revoke",
+        family: "public",
+        carriers: [],
+        request: () => ({
+            path: "/auth/refresh-token/revoke",
+            body: { refreshToken: randomBytes(32).toString("base64url") },
+        }),
+        expect: by(204, 204, 204, 204, 204, 204),
         write: false,
         sharedWorld: true,
     },

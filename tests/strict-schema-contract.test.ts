@@ -90,6 +90,7 @@ const MASS_KEYS = [
 
 const EMPTY_BODY_OK = [
     "POST /auth/logout",
+    "POST /auth/refresh-token/revoke",
     "POST /installment-purchases/{id}/cancel",
     "POST /compras-plazos/{id}/pagar",
     "POST /compras-plazos/{id}/cancelar",
@@ -121,6 +122,7 @@ const AT_LEAST_ONE = [
     "PATCH /liquidaciones/{id}",
     "PATCH /liquidacionpagos/{id}",
     "PATCH /contactos/{id}",
+    "POST /auth/refresh-token",
 ];
 
 const WITH_QUERY_SCHEMA = [
@@ -232,7 +234,7 @@ function expectRejected(outcome: Outcome, field: string, context: string): void 
 }
 
 void test("el documento declara cada cuerpo y variante sin propiedades adicionales y 400 en toda operación salvo la sonda", () => {
-    assert.equal(WITH_BODY.length, 78);
+    assert.equal(WITH_BODY.length, 80);
     for (const operation of WITH_BODY) {
         for (const variant of variantsOf(operation)) {
             assert.equal(variant.additionalProperties, false, label(operation));

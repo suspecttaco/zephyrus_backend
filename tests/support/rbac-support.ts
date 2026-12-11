@@ -29,6 +29,8 @@ export const PUBLIC_V1_PATHS = [
     "/api/v1/items",
     "/api/v1/auth/register",
     "/api/v1/auth/login",
+    "/api/v1/auth/refresh-token",
+    "/api/v1/auth/refresh-token/revoke",
 ] as const;
 
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;

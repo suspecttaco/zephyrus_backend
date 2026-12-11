@@ -73,6 +73,10 @@
       "files": ["tests/integration/contacts-postgres.itest.ts", "tests/contact-repository-memory.test.ts"],
       "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
     },
+    "refresh-session-repository-contract": {
+      "files": ["tests/integration/refresh-sessions.itest.ts", "tests/refresh-session-repository-memory.test.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
     "recurring-payment-repository-contract": {
       "files": [
         "tests/integration/recurring-payments-postgres.itest.ts",

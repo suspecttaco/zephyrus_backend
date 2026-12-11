@@ -482,6 +482,7 @@ void test("register y login emiten un token que abre la ruta protegida con el ro
 void test("serializeIssuedToken devuelve solo accessToken, tokenType y expiresIn", () => {
     const serialized = serializeIssuedToken({
         accessToken: "a.b.c",
+        tokenId: randomUUID(),
         tokenType: "Bearer",
         expiresIn: 60,
         expiresAt: new Date(),

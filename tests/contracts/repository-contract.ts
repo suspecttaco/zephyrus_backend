@@ -12,6 +12,7 @@ import { UniqueConstraintViolationError } from "../../src/domain/errors.js";
 import type { ISecurityAuditRepository } from "../../src/domain/repositories/security-audit-repository.js";
 import type { IAuditLogRepository } from "../../src/domain/repositories/audit-log-repository.js";
 import type { IContactRepository } from "../../src/domain/repositories/contact-repository.js";
+import type { IRefreshSessionRepository } from "../../src/domain/repositories/refresh-session-repository.js";
 import type { IRecurringPaymentRepository } from "../../src/domain/repositories/recurring-payment-repository.js";
 import type { IDebtCollectionRepository } from "../../src/domain/repositories/debt-collection-repository.js";
 import type { IHouseholdDebtCollectionRepository } from "../../src/domain/repositories/household-debt-collection-repository.js";
@@ -68,6 +69,7 @@ export interface ContractRepositories {
     shoppingListRepository: IShoppingListRepository;
     contactRepository: IContactRepository;
     recurringPaymentRepository: IRecurringPaymentRepository;
+    refreshSessionRepository: IRefreshSessionRepository;
     personalDebtRepository: IPersonalDebtRepository;
     debtCollectionRepository: IDebtCollectionRepository;
     householdDebtRepository: IHouseholdDebtRepository;

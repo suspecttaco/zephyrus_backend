@@ -19,6 +19,9 @@ const SENSITIVE_KEYS = [
     "token",
     "accessToken",
     "refresh-token",
+    "refreshToken",
+    "zx_refresh",
+    "previousRefreshToken",
     "idToken",
     "jwt",
     "JWT",
@@ -152,4 +155,12 @@ void test("serializeError devuelve nombre y mensaje de un Error y solo el nombre
     });
     assert.deepEqual(serializeError("texto"), { name: "UnknownError" });
     assert.deepEqual(serializeError(null), { name: "UnknownError" });
+});
+
+void test("la cookie zx_refresh dentro de un texto se redacta sin tocar el resto de la cabecera", () => {
+    const token = "A".repeat(43);
+    const result = String(redact(`GET /x cookie: a=1; zx_refresh=${token}; b=2`));
+    assert.ok(!result.includes(token));
+    assert.match(result, /a=1; .*; b=2/);
+    assert.deepEqual(redact({ note: `zx_refresh=${token}` }), { note: "[REDACTED]" });
 });

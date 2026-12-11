@@ -31,6 +31,9 @@ import { Expense } from "../../src/domain/entities/expense.js";
 import { Account } from "../../src/domain/entities/account.js";
 import { Movement } from "../../src/domain/entities/movement.js";
 import { RecurringPayment } from "../../src/domain/entities/recurring-payment.js";
+import { RefreshSession } from "../../src/domain/entities/refresh-session.js";
+import { hashRefreshToken } from "../../src/domain/refresh-token.js";
+import { makeSecurityEntry } from "../support/security-audit.js";
 import { AccountType, MovementCategory, MovementType, RecurringFrequency } from "../../src/domain/enums.js";
 import { ShoppingList } from "../../src/domain/entities/shopping-list.js";
 import { seedDebtWorld } from "../contracts/household-debt-repository-contract.js";
@@ -66,6 +69,7 @@ const ALL_NAMES = [
     "CreateHouseholdDebts1793788080000",
     "AddExpenseShoppingList1793788140000",
     "RecurringPayments1793788200000",
+    "SessionRefresh1793788260000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -99,6 +103,7 @@ const DOMAIN_TABLES = [
     "proyecciones_checkpoint",
     "rendimientos_inversion",
     "saldos_cruzados",
+    "sesiones_refresco",
     "users",
 ];
 
@@ -1837,4 +1842,52 @@ void test("R15: la migracion de pagos recurrentes crea la tabla, las columnas y 
         [movement.id],
     );
     assert.equal(survivor[0].recurring_payment_id, null);
+});
+
+void test("R10: la migracion de sesiones renovables crea la tabla, amplia los CHECK de la bitacora y su down con datos restaura el esquema previo", async () => {
+    const last = 31;
+    const previous = await connect({ dropSchema: true, migrations: migrations.slice(0, last - 1) });
+    await migrateToLatest(previous);
+    const expected = await schemaSnapshot(previous);
+    await previous.destroy();
+
+    const dataSource = await connect({ migrations: migrations.slice(0, last) });
+    assert.deepEqual(await migrateToLatest(dataSource), [ALL_NAMES[last - 1]]);
+    assert.ok((await tablesOf(dataSource)).includes("sesiones_refresco"));
+
+    const repos = createPostgresRepositories(dataSource);
+    await seedFixtures(repos);
+    const root = RefreshSession.open(
+        {
+            id: crypto.randomUUID(),
+            familyId: crypto.randomUUID(),
+            userId: DEMO_USER_ID,
+            tokenHash: hashRefreshToken("m".repeat(43)),
+            accessTokenId: crypto.randomUUID(),
+            accessExpiresAt: new Date("2026-03-03T10:00:00.000Z"),
+        },
+        { idleTtlMs: 86_400_000, absoluteTtlMs: 5 * 86_400_000 },
+        new Date("2026-03-03T09:00:00.000Z"),
+    );
+    await repos.refreshSessionRepository.insert(root);
+    await repos.securityAuditRepository.append(
+        makeSecurityEntry({ action: "auth.refresh_throttled", outcome: "throttled", reason: "rate_limited" }),
+    );
+    await repos.securityAuditRepository.append(makeSecurityEntry({ action: "auth.login_failed" }));
+    await assert.rejects(
+        dataSource.query(
+            `INSERT INTO audit_logs (id, accion, entidad, ocurrido_en, resultado) VALUES ($1, 'auth.refresh_reuse_detected', 'auth', now(), 'success')`,
+            [crypto.randomUUID()],
+        ),
+        /ck_audit_logs_accion_resultado/,
+    );
+
+    assert.equal(await revertLastMigration(dataSource), ALL_NAMES[last - 1]);
+    assert.deepEqual(await schemaSnapshot(dataSource), expected);
+    const left = await dataSource.query<{ accion: string }[]>(`SELECT accion FROM audit_logs ORDER BY seq`);
+    assert.deepEqual(
+        left.map((row) => row.accion),
+        ["auth.login_failed"],
+    );
+    assert.deepEqual(await migrateToLatest(dataSource), [ALL_NAMES[last - 1]]);
 });

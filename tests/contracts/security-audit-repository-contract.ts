@@ -31,6 +31,8 @@ function every(actor: string, entity: string): SecurityAuditEntry[] {
             resource: "DELETE /api/v1/gastos/:id",
             subject: null,
         }),
+        securityProps({ action: SecurityAuditAction.AUTH_REFRESH_REUSE_DETECTED, actorId: actor, entityId: actor }),
+        securityProps({ action: SecurityAuditAction.AUTH_REFRESH_THROTTLED, reason: "rate_limited" }),
         securityProps({
             action: SecurityAuditAction.SECURITY_AUDIT_SUPPRESSED,
             reason: "burst_ip",
@@ -66,12 +68,12 @@ export function defineSecurityAuditRepositoryContract(
                 assert.ok(storedSecond.sequence > storedFirst.sequence);
             }));
 
-        void test("R2/R11: cada una de las siete acciones hace ida y vuelta con todos sus campos, incluidos los nulos", () =>
+        void test("R2/R11: cada una de las nueve acciones hace ida y vuelta con todos sus campos, incluidos los nulos", () =>
             withRepos(async (repos) => {
                 const entries = every(randomUUID(), randomUUID());
                 for (const entry of entries) await repos.securityAuditRepository.append(entry);
                 const page = await repos.auditLogRepository.search({ ...PAGE, sortBy: "sequence", order: "asc" });
-                assert.equal(page.total, 7);
+                assert.equal(page.total, 9);
                 page.items.forEach((record, index) => {
                     assert.equal(record.kind, "security");
                     assert.deepEqual(record.entry.toProps(), entries[index].toProps(), entries[index].action);

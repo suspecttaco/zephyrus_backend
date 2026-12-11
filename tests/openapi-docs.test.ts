@@ -195,6 +195,7 @@ void test("matches real response bodies and documents every observed status", as
     const adminToken = await app.tokenOf(admin);
     const readerToken = await app.tokenOf(reader);
     const required = (name: string): string[] => [...(doc.components.schemas[name].required as string[])].sort();
+    const withRefresh = (name: string): string[] => [...required(name), "refreshExpiresIn", "refreshToken"].sort();
     const documented = (method: string, path: string): string[] => Object.keys(doc.paths[path][method].responses);
     const observe = (method: string, path: string, status: number, docPath: string): void => {
         assert.ok(documented(method, docPath).includes(String(status)), `${method} ${docPath} ${String(status)}`);
@@ -205,7 +206,7 @@ void test("matches real response bodies and documents every observed status", as
     });
     assert.equal(registered.status, 201);
     const session = (await registered.json()) as Json;
-    assert.deepEqual(sortedKeys(session), required("AuthSession"));
+    assert.deepEqual(sortedKeys(session), withRefresh("AuthSession"));
     assert.deepEqual(sortedKeys(session.user), required("User"));
     observe("post", "/api/v1/auth/register", 201, "/auth/register");
 
@@ -213,7 +214,7 @@ void test("matches real response bodies and documents every observed status", as
         body: { email: "nuevo@example.com", password: "ejemplo-1234" },
     });
     assert.equal(login.status, 200);
-    assert.deepEqual(sortedKeys(await login.json()), required("AuthSession"));
+    assert.deepEqual(sortedKeys(await login.json()), withRefresh("AuthSession"));
 
     const list = await app.send("GET", "/api/v1/usuarios", { token: adminToken });
     assert.equal(list.status, 200);

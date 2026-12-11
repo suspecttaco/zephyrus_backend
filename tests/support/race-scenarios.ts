@@ -1294,6 +1294,46 @@ const SCENARIOS: Scenario[] = [
             assert.equal((await api.send("GET", `${RECURRING}/${gone}`)).status, 404);
         },
     },
+    {
+        id: "S35",
+        title: "renovaciones simultaneas con el mismo refresh token rotan una sola vez (el resto 409) y, frente a su revocacion, ningun token sobrevive",
+        rounds: 3,
+        run: async (h) => {
+            const REFRESH = `${API}/auth/refresh-token`;
+            const unique = randomUUID().slice(0, 8);
+            const open = async () => {
+                const reply = await h.send("POST", `${API}/auth/register`, {
+                    body: {
+                        email: `sesion-${unique}-${randomUUID().slice(0, 6)}@example.test`,
+                        password: PASSWORD,
+                        name: "Uno",
+                    },
+                });
+                assert.equal(reply.status, 201);
+                return reply.body.refreshToken as string;
+            };
+            const renew = (refreshToken: string) => h.send("POST", REFRESH, { body: { refreshToken } });
+
+            const first = await open();
+            const burst = await many(6, () => renew(first));
+            assert.deepEqual(statuses(burst), [200, 409, 409, 409, 409, 409]);
+            const winner = burst.find((reply) => reply.status === 200);
+            assert.ok(winner);
+            const next = winner.body.refreshToken as string;
+            assert.notEqual(next, first);
+            assert.equal((await renew(next)).status, 200);
+
+            const contested = await open();
+            const [renewed, revoked] = await Promise.all([
+                renew(contested),
+                h.send("POST", `${REFRESH}/revoke`, { body: { refreshToken: contested } }),
+            ]);
+            assert.equal(revoked.status, 204);
+            assert.ok([200, 401].includes(renewed.status), String(renewed.status));
+            assert.equal((await renew(contested)).status, 401);
+            if (renewed.status === 200) assert.equal((await renew(renewed.body.refreshToken as string)).status, 401);
+        },
+    },
 ];
 
 export const CONTROL_SCENARIOS = ["S1", "S6", "S8", "S20"] as const;

@@ -137,7 +137,14 @@ void test("register responde 201 con la forma exacta, cabeceras no-store y un to
         assert.equal(response.headers.get("cache-control"), "no-store");
         assert.equal(response.headers.get("pragma"), "no-cache");
         const body = await readJson(response);
-        assert.deepEqual(Object.keys(body).sort(), ["accessToken", "expiresIn", "tokenType", "user"]);
+        assert.deepEqual(Object.keys(body).sort(), [
+            "accessToken",
+            "expiresIn",
+            "refreshExpiresIn",
+            "refreshToken",
+            "tokenType",
+            "user",
+        ]);
         assert.equal(body.tokenType, "Bearer");
         assert.equal(body.expiresIn, 900);
         const user = body.user as Record<string, unknown>;
@@ -173,7 +180,14 @@ void test("login responde 200 con la misma forma, tokens distintos por sesión y
         assert.equal(first.headers.get("cache-control"), "no-store");
         const a = await readJson(first);
         const b = await readJson(second);
-        assert.deepEqual(Object.keys(a).sort(), ["accessToken", "expiresIn", "tokenType", "user"]);
+        assert.deepEqual(Object.keys(a).sort(), [
+            "accessToken",
+            "expiresIn",
+            "refreshExpiresIn",
+            "refreshToken",
+            "tokenType",
+            "user",
+        ]);
         assert.deepEqual(a.user, user);
         assert.notEqual(a.accessToken, b.accessToken);
 
@@ -525,7 +539,6 @@ void test("denegación por defecto en /api/v1 y 404/405 con token", async () => 
                 "/api/v1/inexistente",
                 "/api/v1/users/me",
                 "/api/v1/usuarios/me",
-                "/api/v1/auth/refresh-token",
                 "/api/v1/auth/login/x",
                 "/api/v1/auth/otro",
                 "/api/v1/auth/me",
@@ -547,11 +560,14 @@ void test("denegación por defecto en /api/v1 y 404/405 con token", async () => 
     });
 });
 
-void test("refresh-token anónimo con cuerpo da 401 con WWW-Authenticate", async () => {
+void test("refresh-token es publica: forma invalida da 400 y un token de forma valida pero inexistente da 401 con WWW-Authenticate", async () => {
     await withApp(async (app) => {
-        const response = await app.post("/api/v1/auth/refresh-token", { refreshToken: "x" });
-        assert.equal(response.status, 401);
-        assert.equal(response.headers.get("www-authenticate"), "Bearer");
+        const invalid = await app.post("/api/v1/auth/refresh-token", { refreshToken: "x" });
+        assert.equal(invalid.status, 400);
+        assert.equal(invalid.headers.get("www-authenticate"), null);
+        const unknown = await app.post("/api/v1/auth/refresh-token", { refreshToken: "x".repeat(43) });
+        assert.equal(unknown.status, 401);
+        assert.equal(unknown.headers.get("www-authenticate"), "Bearer");
     });
 });
 

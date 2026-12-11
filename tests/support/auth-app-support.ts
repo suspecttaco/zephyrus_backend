@@ -6,7 +6,7 @@ import type { SpyHasher } from "./hasher-support.js";
 import { createMemoryRepositories, startTestAppWith } from "../helpers.js";
 import type { MemoryRepositories, TestApp } from "../helpers.js";
 import type { LoginThrottle } from "../../src/application/login-throttle.js";
-import type { AppDependencies } from "../../src/presentation/app.js";
+import type { AppDependencies, SessionDependencies } from "../../src/presentation/app.js";
 import type { TokenRevocationStore } from "../../src/application/token-revocation-store.js";
 import type { PasswordHasher } from "../../src/application/password-hasher.js";
 
@@ -28,11 +28,13 @@ export async function startAuthTestApp(
         loginThrottle?: LoginThrottle;
         tokenRevocations?: TokenRevocationStore;
         jwtClockToleranceSeconds?: number;
+        sessions?: SessionDependencies;
+        clock?: FakeClock;
         overrides?: Partial<AppDependencies>;
     } = {},
 ): Promise<AuthTestApp> {
     const repos = options.repos ?? createMemoryRepositories();
-    const clock = fakeClock();
+    const clock = options.clock ?? fakeClock();
     const hasher = spyHasher(options.hasher ?? fastPasswordHasher());
     const app = await startTestAppWith(repos, {
         requestLogging: false,
@@ -46,6 +48,7 @@ export async function startAuthTestApp(
                 jwtClockToleranceSeconds: options.jwtClockToleranceSeconds,
             }),
             now: clock.now,
+            ...(options.sessions && { sessions: options.sessions }),
         },
         ...options.overrides,
     });

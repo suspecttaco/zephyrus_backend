@@ -28,18 +28,20 @@ function requestKey(item: PostmanItem): string {
     return `${item.request.method} /${path}`;
 }
 
+const REUSE_FOLDER = "Ejemplo: reuso de refresh token";
+
 void test("R9: one request per OpenAPI operation, grouped by tag", async () => {
     const collection = await generated;
-    const all = requests(collection.item);
+    const all = requests(collection.item.filter((folder) => folder.name !== REUSE_FOLDER));
     assert.equal(all.length, OPENAPI_OPERATIONS.length);
     const keys = all.map(requestKey);
     assert.equal(new Set(keys).size, keys.length);
     assert.deepEqual(keys.sort(), OPENAPI_OPERATIONS.map((op) => `${op.method.toUpperCase()} ${op.path}`).sort());
     assert.deepEqual(
         collection.item.map((folder) => folder.name),
-        doc.tags.map((tag) => tag.name).filter((name) => name !== REALTIME_OPERATION.tag),
+        [...doc.tags.map((tag) => tag.name).filter((name) => name !== REALTIME_OPERATION.tag), REUSE_FOLDER],
     );
-    for (const folder of collection.item) {
+    for (const folder of collection.item.filter((entry) => entry.name !== REUSE_FOLDER)) {
         const expected = OPENAPI_OPERATIONS.filter((op) => op.tag === folder.name).length;
         assert.equal(requests([folder]).length, expected, folder.name);
     }
@@ -120,7 +122,14 @@ void test("R10: bearer auth at collection level, noauth on public operations, to
     const publicKeys = OPENAPI_OPERATIONS.filter((op) => op.public && !op.metricsToken).map(
         (op) => `${op.method.toUpperCase()} ${op.path}`,
     );
-    assert.deepEqual(publicKeys.sort(), ["GET /health", "GET /items", "POST /auth/login", "POST /auth/register"]);
+    assert.deepEqual(publicKeys.sort(), [
+        "GET /health",
+        "GET /items",
+        "POST /auth/login",
+        "POST /auth/refresh-token",
+        "POST /auth/refresh-token/revoke",
+        "POST /auth/register",
+    ]);
     const metricsKey = "GET /metricas/rendimiento";
     for (const item of all) {
         const isPublic = publicKeys.includes(requestKey(item));
@@ -133,15 +142,19 @@ void test("R10: bearer auth at collection level, noauth on public operations, to
         }
         assert.deepEqual(item.request.auth, isPublic ? { type: "noauth" } : undefined, requestKey(item));
     }
-    for (const key of ["POST /auth/login", "POST /auth/register"]) {
+    for (const key of ["POST /auth/login", "POST /auth/register", "POST /auth/refresh-token"]) {
         const item = all.find((entry) => requestKey(entry) === key);
         const script = item?.event?.find((event) => event.listen === "test");
         assert.match(
             (script?.script.exec ?? []).join("\n"),
             /collectionVariables\.set\("accessToken", session\.accessToken\)/,
         );
+        assert.match(
+            (script?.script.exec ?? []).join("\n"),
+            /collectionVariables\.set\("refreshToken", session\.refreshToken\)/,
+        );
     }
-    assert.equal(all.filter((item) => item.event).length, 2);
+    assert.equal(all.filter((item) => item.event).length, 3);
 });
 
 void test("R8: generation is deterministic and the document is valid Postman v2.1", async () => {
@@ -153,13 +166,15 @@ void test("R8: generation is deterministic and the document is valid Postman v2.
     assert.match(info._postman_id, /^[0-9a-f-]{36}$/);
 });
 
-void test("R10: the environment sets baseUrl and empty accessToken and metricsToken without secrets", () => {
+void test("R10: the environment sets baseUrl and empty accessToken, refreshToken and metricsToken without secrets", () => {
     const environment = buildPostmanEnvironment();
     assert.deepEqual(
         environment.values.map((value) => [value.key, value.value]),
         [
             ["baseUrl", "http://localhost:3000"],
             ["accessToken", ""],
+            ["refreshToken", ""],
+            ["previousRefreshToken", ""],
             ["metricsToken", ""],
         ],
     );
