@@ -8,6 +8,8 @@ export const SecurityAuditAction = {
     AUTH_REGISTER_FAILED: "auth.register_failed",
     ACCESS_DENIED: "access.denied",
     SECURITY_AUDIT_SUPPRESSED: "security.audit_suppressed",
+    AUTH_REFRESH_REUSE_DETECTED: "auth.refresh_reuse_detected",
+    AUTH_REFRESH_THROTTLED: "auth.refresh_throttled",
 } as const;
 
 export type SecurityAuditAction = (typeof SecurityAuditAction)[keyof typeof SecurityAuditAction];
@@ -58,6 +60,8 @@ export const OUTCOME_OF: Readonly<Record<SecurityAuditAction, AuditOutcome>> = {
     "auth.login_throttled": AuditOutcome.THROTTLED,
     "access.denied": AuditOutcome.DENIED,
     "security.audit_suppressed": AuditOutcome.SUPPRESSED,
+    "auth.refresh_reuse_detected": AuditOutcome.FAILURE,
+    "auth.refresh_throttled": AuditOutcome.THROTTLED,
 };
 
 export const REASONS_OF: Readonly<Record<SecurityAuditAction, readonly AuditReason[]>> = {
@@ -68,6 +72,8 @@ export const REASONS_OF: Readonly<Record<SecurityAuditAction, readonly AuditReas
     "auth.register_failed": [AuditReason.EMAIL_TAKEN],
     "access.denied": [AuditReason.INSUFFICIENT_ROLE, AuditReason.NOT_OWNER_OR_MEMBER, AuditReason.POLICY_RULE],
     "security.audit_suppressed": [AuditReason.BURST_KEY, AuditReason.BURST_IP],
+    "auth.refresh_reuse_detected": [],
+    "auth.refresh_throttled": [AuditReason.RATE_LIMITED],
 };
 
 export const ALL_AUDIT_ACTIONS: readonly AuditAction[] = [
