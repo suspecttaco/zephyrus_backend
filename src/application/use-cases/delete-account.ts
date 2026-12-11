@@ -2,6 +2,7 @@ import { BusinessConflictError, NotFoundError } from "../../domain/errors.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import type { IMovementRepository } from "../../domain/repositories/movement-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../domain/repositories/installment-purchase-repository.js";
+import type { IRecurringPaymentRepository } from "../../domain/repositories/recurring-payment-repository.js";
 import { DomainEventType } from "../../domain/domain-event-types.js";
 import { lockAccounts } from "../guards/lock-accounts.js";
 import { noopDomainEventRecorder } from "../domain-event-recorder.js";
@@ -18,6 +19,9 @@ export class DeleteAccount {
         private readonly installmentPurchaseRepository: IInstallmentPurchaseRepository,
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
+        private readonly recurringPayments: Pick<IRecurringPaymentRepository, "existsByAccount"> = {
+            existsByAccount: () => Promise.resolve(false),
+        },
     ) {}
 
     async execute(input: { accountId: string; context: RequestContext }): Promise<void> {
@@ -40,6 +44,10 @@ export class DeleteAccount {
             const purchases = await this.installmentPurchaseRepository.findByAccount(account.id);
             if (purchases.length > 0) {
                 throw new BusinessConflictError("account has linked installment purchases");
+            }
+
+            if (await this.recurringPayments.existsByAccount(account.id)) {
+                throw new BusinessConflictError("account has recurring payments");
             }
 
             if (!account.currentBalance.isZero()) {

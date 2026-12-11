@@ -10,6 +10,7 @@ import type { InstallmentPurchase } from "../domain/entities/installment-purchas
 import type { Investment } from "../domain/entities/investment.js";
 import type { Loan } from "../domain/entities/loan.js";
 import type { Movement } from "../domain/entities/movement.js";
+import type { RecurringPayment } from "../domain/entities/recurring-payment.js";
 import type { ShoppingList } from "../domain/entities/shopping-list.js";
 import type { SettlementPayment } from "../domain/entities/settlement-payment.js";
 import type { UserRole } from "../domain/enums.js";
@@ -139,6 +140,24 @@ export function movementSnapshot(movement: Movement): JsonObject {
         date: iso(movement.date),
         createdAt: iso(movement.createdAt),
         installmentPurchaseId: movement.installmentPurchaseId,
+        postedDate: movement.postedDate === null ? null : civilToIso(movement.postedDate),
+        recurringPaymentId: movement.recurringPaymentId,
+        occurrenceDate: movement.occurrenceDate === null ? null : civilToIso(movement.occurrenceDate),
+    };
+}
+
+export function recurringPaymentSnapshot(payment: RecurringPayment): JsonObject {
+    return {
+        id: payment.id,
+        name: payment.name,
+        amountInCents: payment.amount.amountInCents,
+        frequency: payment.frequency,
+        payDay: payment.payDay,
+        payMonth: payment.payMonth,
+        startDate: civilToIso(payment.startDate),
+        accountId: payment.accountId,
+        category: payment.category,
+        processingDays: payment.processingDays,
     };
 }
 

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { CivilDate } from "../../domain/civil-date.js";
 import type { Account } from "../../domain/entities/account.js";
 import { Movement } from "../../domain/entities/movement.js";
 import { InvalidTransferError, NotFoundError } from "../../domain/errors.js";
@@ -12,6 +13,7 @@ import { noopDomainEventRecorder } from "../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../domain-event-recorder.js";
 import { movementEventPayload, movementSnapshot } from "../event-snapshots.js";
 import type { RequestContext } from "../request-context.js";
+import { assertPostedDateRange } from "../posting-info.js";
 import { directUnitOfWork } from "../unit-of-work.js";
 import type { UnitOfWork } from "../unit-of-work.js";
 
@@ -31,11 +33,16 @@ export class RegisterMovement {
         description: string;
         destinationAccountId?: string; // obligatorio solo si type = TRANSFER
         date?: Date;
+        postedDate?: CivilDate | null;
         context?: RequestContext;
         // Solo los casos de uso de deudas personales los usan; el esquema HTTP de movimientos nunca los expone.
         isCashLoan?: boolean;
         debtCollectionId?: string;
+        // Solo ConfirmRecurringPayment lo usa: el cuerpo HTTP de movimientos no admite el vínculo.
+        recurring?: { paymentId: string; occurrenceDate: CivilDate };
     }): Promise<Movement> {
+        const date = input.date ?? new Date();
+        assertPostedDateRange(date, input.postedDate);
         return this.unitOfWork.run(async () => {
             const seen = await this.accountRepository.findById(input.accountId);
             if (!seen) throw new NotFoundError("account not found");
@@ -43,7 +50,14 @@ export class RegisterMovement {
                 throw new NotFoundError("account not found");
             }
 
-            const movement = Movement.create({ id: randomUUID(), ...input });
+            const { recurring, ...fields } = input;
+            const movement = Movement.create({
+                id: randomUUID(),
+                ...fields,
+                date,
+                recurringPaymentId: recurring?.paymentId ?? null,
+                occurrenceDate: recurring?.occurrenceDate ?? null,
+            });
             const isTransfer = movement.type === MovementType.TRANSFER && movement.destinationAccountId !== null;
 
             if (isTransfer) {
