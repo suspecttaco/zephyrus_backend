@@ -12,6 +12,7 @@ export const DomainAggregate = {
     CONTACT: "contact",
     PERSONAL_DEBT: "personal_debt",
     HOUSEHOLD_DEBT: "household_debt",
+    RECURRING_PAYMENT: "recurring_payment",
 } as const;
 
 export type DomainAggregate = (typeof DomainAggregate)[keyof typeof DomainAggregate];
@@ -66,6 +67,9 @@ export const DomainEventType = {
     HOUSEHOLD_DEBT_DISPUTED: "household_debt.disputed",
     HOUSEHOLD_DEBT_DISPUTE_WITHDRAWN: "household_debt.dispute_withdrawn",
     HOUSEHOLD_DEBT_DISPUTE_RESOLVED: "household_debt.dispute_resolved",
+    RECURRING_PAYMENT_CREATED: "recurring_payment.created",
+    RECURRING_PAYMENT_UPDATED: "recurring_payment.updated",
+    RECURRING_PAYMENT_DELETED: "recurring_payment.deleted",
 } as const;
 
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];

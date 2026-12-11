@@ -23,6 +23,8 @@ export interface IMovementRepository {
     searchIncomingTransfers(accountId: string, query: IncomingTransferSearchQuery): Promise<Page<Movement>>;
     // INCOME de cada cobro de deuda personal, por id de cobro.
     findIdsByCollectionIds(collectionIds: readonly string[]): Promise<Map<string, string>>;
+    // Movimientos que confirman ocurrencias de un pago recurrente.
+    findByRecurringPayment(paymentId: string): Promise<Movement[]>;
     save(movement: Movement): Promise<void>;
     delete(id: string): Promise<void>;
 }

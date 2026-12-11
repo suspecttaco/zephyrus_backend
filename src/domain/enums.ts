@@ -113,3 +113,9 @@ export enum DisputeResolution {
     WITHDRAWN = "WITHDRAWN",
     KEPT = "KEPT",
 }
+
+export enum RecurringFrequency {
+    WEEKLY = "WEEKLY",
+    MONTHLY = "MONTHLY",
+    YEARLY = "YEARLY",
+}

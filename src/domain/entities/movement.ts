@@ -1,3 +1,4 @@
+import type { CivilDate } from "../civil-date.js";
 import { Money } from "../value-objects/money.js";
 import { MovementCategory, MovementType } from "../enums.js";
 import { DomainValidationError, InvalidMovementAmountError, InvalidTransferError } from "../errors.js";
@@ -18,6 +19,11 @@ export class Movement {
     readonly isCashLoan: boolean;
     // Solo INCOME: el cobro de deuda personal que lo originó.
     readonly debtCollectionId: string | null;
+    // Día civil en que el banco asienta el cargo; nulo = el mismo día de `date`.
+    readonly postedDate: CivilDate | null;
+    // Solo EXPENSE: el pago recurrente confirmado y la ocurrencia del calendario que cubre.
+    readonly recurringPaymentId: string | null;
+    readonly occurrenceDate: CivilDate | null;
 
     private constructor(props: {
         id: string;
@@ -33,6 +39,9 @@ export class Movement {
         installmentNumber: number | null;
         isCashLoan: boolean;
         debtCollectionId: string | null;
+        postedDate: CivilDate | null;
+        recurringPaymentId: string | null;
+        occurrenceDate: CivilDate | null;
     }) {
         this.id = props.id;
         this.accountId = props.accountId;
@@ -47,6 +56,9 @@ export class Movement {
         this.installmentNumber = props.installmentNumber;
         this.isCashLoan = props.isCashLoan;
         this.debtCollectionId = props.debtCollectionId;
+        this.postedDate = props.postedDate;
+        this.recurringPaymentId = props.recurringPaymentId;
+        this.occurrenceDate = props.occurrenceDate;
     }
 
     static create(props: {
@@ -63,6 +75,9 @@ export class Movement {
         installmentNumber?: number | null;
         isCashLoan?: boolean;
         debtCollectionId?: string | null;
+        postedDate?: CivilDate | null;
+        recurringPaymentId?: string | null;
+        occurrenceDate?: CivilDate | null;
     }): Movement {
         if (props.amountInCents <= 0) {
             throw new InvalidMovementAmountError("movement amount must be greater than zero");
@@ -90,6 +105,19 @@ export class Movement {
         const debtCollectionId = props.debtCollectionId ?? null;
         if (debtCollectionId !== null && (props.type !== MovementType.INCOME || isCashLoan)) {
             throw new DomainValidationError("only an income can come from a debt collection");
+        }
+
+        const postedDate = props.postedDate ?? null;
+        if (postedDate !== null && props.type === MovementType.TRANSFER) {
+            throw new DomainValidationError("a transfer cannot have a posted date");
+        }
+        const recurringPaymentId = props.recurringPaymentId ?? null;
+        const occurrenceDate = props.occurrenceDate ?? null;
+        if ((recurringPaymentId === null) !== (occurrenceDate === null)) {
+            throw new DomainValidationError("recurringPaymentId and occurrenceDate must come together");
+        }
+        if (recurringPaymentId !== null && props.type !== MovementType.EXPENSE) {
+            throw new DomainValidationError("only an expense can come from a recurring payment");
         }
 
         const destinationAccountId = props.destinationAccountId ?? null;
@@ -121,6 +149,9 @@ export class Movement {
             installmentNumber,
             isCashLoan,
             debtCollectionId,
+            postedDate,
+            recurringPaymentId,
+            occurrenceDate,
         });
     }
 
@@ -138,12 +169,39 @@ export class Movement {
         installmentNumber?: number | null;
         isCashLoan?: boolean;
         debtCollectionId?: string | null;
+        postedDate?: CivilDate | null;
+        recurringPaymentId?: string | null;
+        occurrenceDate?: CivilDate | null;
     }): Movement {
         return new Movement({
             ...props,
+            postedDate: props.postedDate ?? null,
+            recurringPaymentId: props.recurringPaymentId ?? null,
+            occurrenceDate: props.occurrenceDate ?? null,
             installmentNumber: props.installmentNumber ?? null,
             isCashLoan: props.isCashLoan ?? false,
             debtCollectionId: props.debtCollectionId ?? null,
+        });
+    }
+
+    withoutRecurringLink(): Movement {
+        return new Movement({
+            id: this.id,
+            accountId: this.accountId,
+            destinationAccountId: this.destinationAccountId,
+            type: this.type,
+            amount: this.amount,
+            category: this.category,
+            description: this.description,
+            date: this.date,
+            createdAt: this.createdAt,
+            installmentPurchaseId: this.installmentPurchaseId,
+            installmentNumber: this.installmentNumber,
+            isCashLoan: this.isCashLoan,
+            debtCollectionId: this.debtCollectionId,
+            postedDate: this.postedDate,
+            recurringPaymentId: null,
+            occurrenceDate: null,
         });
     }
 
