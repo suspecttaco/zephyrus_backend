@@ -196,6 +196,8 @@ export async function fingerprint(world: World): Promise<string> {
         [tokens.owner, `/pagos-recurrentes/${ids.recurringPayment}`],
         [tokens.owner, `/accounts/${ids.account}/movements`],
         [tokens.stranger, `/pagos-recurrentes?limit=100`],
+        [tokens.owner, `/usuarios/${ids.owner}/preferencias`],
+        [tokens.stranger, `/usuarios/${foreign.owner}/preferencias`],
         [tokens.member, `/contactos`],
         [tokens.stranger, `/contactos?limit=100`],
         [tokens.stranger, `/contactos?estado=ARCHIVED&limit=100`],

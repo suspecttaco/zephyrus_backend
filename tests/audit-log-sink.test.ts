@@ -53,12 +53,12 @@ void test("R4: la entrada nunca lleva el payload del evento", async () => {
     assert.doesNotMatch(JSON.stringify(stored), /noVaAlaBitacora|payload/);
 });
 
-void test("R4: el sink no distingue tipos: los 52 del catalogo producen entrada sin tocar el sink", async () => {
+void test("R4: el sink no distingue tipos: los 53 del catalogo producen entrada sin tocar el sink", async () => {
     const { repos, recorder } = setup();
     for (const type of Object.values(DomainEventType)) {
         await repos.unitOfWork.run(() => recorder.record(draft({ type })));
     }
-    assert.equal(await assertReconciled(repos), 52);
+    assert.equal(await assertReconciled(repos), 53);
     const actions = (await allEntries(repos.auditLogRepository)).map((stored) => stored.entry.action);
     assert.deepEqual(actions.sort(), Object.values(DomainEventType).sort());
 });

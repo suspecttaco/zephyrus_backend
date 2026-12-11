@@ -116,6 +116,7 @@ const EMPTY_BODY_OK = [
 
 const AT_LEAST_ONE = [
     "PATCH /usuarios/{id}",
+    "PATCH /usuarios/{id}/preferencias",
     "PATCH /grupohogares/{id}",
     "PATCH /gastos/{id}",
     "PATCH /expenses/{id}",
@@ -234,7 +235,7 @@ function expectRejected(outcome: Outcome, field: string, context: string): void 
 }
 
 void test("el documento declara cada cuerpo y variante sin propiedades adicionales y 400 en toda operación salvo la sonda", () => {
-    assert.equal(WITH_BODY.length, 80);
+    assert.equal(WITH_BODY.length, 81);
     for (const operation of WITH_BODY) {
         for (const variant of variantsOf(operation)) {
             assert.equal(variant.additionalProperties, false, label(operation));

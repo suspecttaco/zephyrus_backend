@@ -384,6 +384,46 @@ function recurringPaymentRows(): BolaRow[] {
     ];
 }
 
+function userPreferencesRows(): BolaRow[] {
+    const one = (ids: HouseholdIds): string => `/usuarios/${ids.owner}/preferencias`;
+    return [
+        {
+            operation: "GET /usuarios/{id}/preferencias",
+            family: "personal",
+            carriers: ["path"],
+            request: read(one),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "owner",
+        },
+        {
+            operation: "PATCH /usuarios/{id}/preferencias",
+            family: "personal",
+            carriers: ["path"],
+            request: patch(one, { currency: "USD", theme: "DARK", locale: "en-US" }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "owner",
+        },
+        {
+            operation: "GET /monedas",
+            family: "catalog",
+            carriers: [],
+            request: () => ({ path: "/monedas" }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
+            operation: "GET /locales",
+            family: "catalog",
+            carriers: [],
+            request: () => ({ path: "/locales" }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+    ];
+}
+
 function personalDebtRows(): BolaRow[] {
     const one = (ids: HouseholdIds): string => `/deudas-personales/${ids.debt}`;
     return [
@@ -1438,6 +1478,7 @@ export const BOLA_ROWS: readonly BolaRow[] = [
     ...personalFinanceRows(),
     ...contactRows(),
     ...recurringPaymentRows(),
+    ...userPreferencesRows(),
     ...personalDebtRows(),
     {
         operation: "GET /notificaciones",

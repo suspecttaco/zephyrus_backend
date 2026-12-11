@@ -79,6 +79,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "AddExpenseShoppingList1793788140000",
             "RecurringPayments1793788200000",
             "SessionRefresh1793788260000",
+            "UserPreferences1793788320000",
         ],
     );
 });

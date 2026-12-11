@@ -56,9 +56,9 @@ const SETTLEMENT_EFFECT: Partial<Record<DomainEventType, boolean>> = {
     [DomainEventType.SETTLEMENT_DELETED]: true,
 };
 
-void test("R2: de los 52 tipos del catalogo proyectan 3 de gasto y 5 de liquidacion, y los otros 44 no tocan nada", async () => {
+void test("R2: de los 53 tipos del catalogo proyectan 3 de gasto y 5 de liquidacion, y los otros 45 no tocan nada", async () => {
     const types = Object.values(DomainEventType);
-    assert.equal(types.length, 52);
+    assert.equal(types.length, 53);
     let projected = 0;
     let ignored = 0;
     for (const type of types) {
@@ -94,7 +94,7 @@ void test("R2: de los 52 tipos del catalogo proyectan 3 de gasto y 5 de liquidac
         }
     }
     assert.equal(projected, 8);
-    assert.equal(ignored, 44);
+    assert.equal(ignored, 45);
 });
 
 void test("R2: un gasto creado proyecta solo id, hogar, categoria, pagador, monto, fecha y borrado, sin texto libre", async () => {

@@ -20,6 +20,7 @@ import { withInvestmentWorld } from "./support/investment-http.js";
 import { withLoanWorld } from "./support/loan-http.js";
 import { withContactWorld } from "./support/contact-http.js";
 import { paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
+import { withPreferencesWorld } from "./support/user-preferences-http.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
 import { DEBT_LIFECYCLE_TYPES, debtLifecycle } from "./support/personal-debt-lifecycle.js";
 import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
@@ -587,8 +588,32 @@ void test("R12: el ciclo de vida de un pago recurrente escribe una entrada de au
     });
 });
 
+void test("R12: guardar preferencias escribe una entrada de auditoria personal, sin grupo y solo con valores efectivos", async () => {
+    await withPreferencesWorld(async (world, app) => {
+        const entries = await audited(app, "user_preferences", async () => {
+            await world.set(world.ana, { currency: "USD", theme: "DARK" });
+        });
+        assert.deepEqual(actions(entries), ["user_preferences.updated"]);
+        const [entry] = entries;
+        assert.equal(entry.entity, "user_preferences");
+        assert.equal(entry.entityId, world.ana.user.id);
+        assert.equal(entry.groupId, null);
+        assert.equal(entry.actorId, world.ana.user.id);
+        assert.deepEqual(entry.after, {
+            userId: world.ana.user.id,
+            currency: "USD",
+            theme: "DARK",
+            locale: "es-MX",
+        });
+        assert.deepEqual(
+            keysDeep([entry.before, entry.after]).filter((key) => SENSITIVE.test(key)),
+            [],
+        );
+    });
+});
+
 // Va al final: los tests de un archivo corren en orden y acumulan las acciones observadas.
-void test("R2/R6: las 52 acciones del catalogo quedaron auditadas y ninguna clave de ninguna entrada es sensible", () => {
+void test("R2/R6: las 53 acciones del catalogo quedaron auditadas y ninguna clave de ninguna entrada es sensible", () => {
     assert.deepEqual([...observed].sort(), Object.values(DomainEventType).sort());
     assert.equal(SENSITIVE.test("passwordHash"), true);
     assert.deepEqual(

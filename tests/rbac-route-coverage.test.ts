@@ -139,6 +139,8 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/listas-compras/:id",
         "/api/v1/listas-compras/:id/items",
         "/api/v1/listas-compras/:id/items/:itemId/comprar",
+        "/api/v1/locales",
+        "/api/v1/monedas",
         "/api/v1/notificaciones",
         "/api/v1/notificaciones/:id",
         "/api/v1/notificaciones/:id/leida",
@@ -166,6 +168,7 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/reports/export-csv",
         "/api/v1/usuarios",
         "/api/v1/usuarios/:id",
+        "/api/v1/usuarios/:id/preferencias",
         "/api/v1/usuarios/:id/rol",
     ]);
 });

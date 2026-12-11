@@ -26,11 +26,19 @@ import { HouseholdDebtCollection } from "../../src/domain/entities/household-deb
 import { Notification } from "../../src/domain/entities/notification.js";
 import { NotificationType } from "../../src/domain/enums.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
-import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, seedFixtures } from "../contracts/fixtures.js";
+import {
+    DEMO_GROUP_ID,
+    DEMO_USER_ID,
+    FIXTURE_CATEGORY_ID,
+    OTHER_USER_ID,
+    seedFixtures,
+} from "../contracts/fixtures.js";
 import { Expense } from "../../src/domain/entities/expense.js";
 import { Account } from "../../src/domain/entities/account.js";
 import { Movement } from "../../src/domain/entities/movement.js";
 import { RecurringPayment } from "../../src/domain/entities/recurring-payment.js";
+import { DomainAggregate, DomainEventType } from "../../src/domain/domain-event-types.js";
+import { DomainEvent } from "../../src/domain/entities/domain-event.js";
 import { RefreshSession } from "../../src/domain/entities/refresh-session.js";
 import { hashRefreshToken } from "../../src/domain/refresh-token.js";
 import { makeSecurityEntry } from "../support/security-audit.js";
@@ -70,6 +78,7 @@ const ALL_NAMES = [
     "AddExpenseShoppingList1793788140000",
     "RecurringPayments1793788200000",
     "SessionRefresh1793788260000",
+    "UserPreferences1793788320000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -96,6 +105,7 @@ const DOMAIN_TABLES = [
     "notificaciones",
     "pagos_recurrentes",
     "participaciones_gasto",
+    "preferencias_usuario",
     "prestamos",
     "presupuestos",
     "proy_gastos",
@@ -1888,6 +1898,64 @@ void test("R10: la migracion de sesiones renovables crea la tabla, amplia los CH
     assert.deepEqual(
         left.map((row) => row.accion),
         ["auth.login_failed"],
+    );
+    assert.deepEqual(await migrateToLatest(dataSource), [ALL_NAMES[last - 1]]);
+});
+
+void test("R9: la migracion de preferencias crea la tabla con su FK en cascada y sus CHECK, amplia los CHECK de eventos y bitacora y su down con datos restaura el esquema previo", async () => {
+    const last = 32;
+    const previous = await connect({ dropSchema: true, migrations: migrations.slice(0, last - 1) });
+    await migrateToLatest(previous);
+    const expected = await schemaSnapshot(previous);
+    const usersBefore = await previous.query<unknown[]>(`SELECT * FROM users`);
+    await previous.destroy();
+
+    const dataSource = await connect({ migrations: migrations.slice(0, last) });
+    assert.deepEqual(await migrateToLatest(dataSource), [ALL_NAMES[last - 1]]);
+    assert.ok((await tablesOf(dataSource)).includes("preferencias_usuario"));
+    assert.deepEqual(await dataSource.query<unknown[]>(`SELECT * FROM preferencias_usuario`), []);
+    assert.deepEqual(await dataSource.query<unknown[]>(`SELECT * FROM users`), usersBefore);
+
+    const repos = createPostgresRepositories(dataSource);
+    await seedFixtures(repos);
+    await dataSource.query(
+        `INSERT INTO preferencias_usuario (user_id, preferences, updated_at) VALUES ($1, '{"currency":"USD"}', now())`,
+        [DEMO_USER_ID],
+    );
+    await assert.rejects(
+        dataSource.query(
+            `INSERT INTO preferencias_usuario (user_id, preferences, updated_at) VALUES ($1, '[]', now())`,
+            [OTHER_USER_ID],
+        ),
+        /ck_preferencias_usuario_objeto/,
+    );
+    await repos.eventRepository.append(
+        DomainEvent.create({
+            id: crypto.randomUUID(),
+            type: DomainEventType.USER_PREFERENCES_UPDATED,
+            aggregate: DomainAggregate.USER_PREFERENCES,
+            aggregateId: DEMO_USER_ID,
+            groupId: null,
+            actorId: DEMO_USER_ID,
+            ipAddress: null,
+            occurredAt: new Date("2026-12-10T18:00:00.000Z"),
+            payload: { changed: ["currency"] },
+            before: null,
+            after: { currency: "USD" },
+        }),
+    );
+    await dataSource.query(
+        `INSERT INTO audit_logs (id, evento_id, accion, entidad, entidad_id, actor_id, ocurrido_en, resultado)
+         VALUES ($1, $2, 'user_preferences.updated', 'user_preferences', $3, $3, now(), 'success')`,
+        [crypto.randomUUID(), crypto.randomUUID(), DEMO_USER_ID],
+    );
+
+    assert.equal(await revertLastMigration(dataSource), ALL_NAMES[last - 1]);
+    assert.deepEqual(await schemaSnapshot(dataSource), expected);
+    assert.equal((await dataSource.query<unknown[]>(`SELECT 1 FROM eventos_dominio`)).length, 0);
+    assert.equal(
+        (await dataSource.query<unknown[]>(`SELECT 1 FROM audit_logs WHERE entidad = 'user_preferences'`)).length,
+        0,
     );
     assert.deepEqual(await migrateToLatest(dataSource), [ALL_NAMES[last - 1]]);
 });

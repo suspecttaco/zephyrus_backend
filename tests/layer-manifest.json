@@ -106,6 +106,20 @@
       "files": ["tests/integration/contacts-concurrency.itest.ts", "tests/contacts-concurrency.test.ts"],
       "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
     },
+    "user-preferences-repository-contract": {
+      "files": [
+        "tests/integration/user-preferences-postgres.itest.ts",
+        "tests/user-preferences-repository-memory.test.ts"
+      ],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
+    "user-preferences-concurrency-contract": {
+      "files": [
+        "tests/integration/user-preferences-concurrency.itest.ts",
+        "tests/user-preferences-concurrency.test.ts"
+      ],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
     "recurring-payment-concurrency-contract": {
       "files": [
         "tests/integration/recurring-payments-concurrency.itest.ts",

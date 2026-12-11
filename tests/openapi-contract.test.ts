@@ -18,6 +18,7 @@ import { seedCard, seedDebit } from "./support/card-payment-support.js";
 import { INSTALLMENT_PURCHASES, withInstallmentWorld } from "./support/installment-http.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
 import { RECURRING, paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
+import { CURRENCIES, LOCALES, preferencesPath, withPreferencesWorld } from "./support/user-preferences-http.js";
 import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
 import { withMyShareWorld } from "./support/my-share-http.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
@@ -573,6 +574,25 @@ async function recurringPaymentsFlow(): Promise<void> {
     });
 }
 
+async function userPreferencesFlow(): Promise<void> {
+    await withPreferencesWorld(async (world, app) => {
+        const id = world.ana.user.id;
+        await world.mine(world.ana);
+        await world.patch(world.ana, id, { currency: "USD", theme: "DARK", locale: "en-US" });
+        await world.patch(world.ana, id, { currency: null });
+        await world.patch(world.ana, id, {});
+        await world.patch(world.ana, id, { currency: "JPY" });
+        await world.get(world.beto, id);
+        await world.patch(world.beto, id, { theme: "DARK" });
+        await world.get(world.ana, "not-a-uuid");
+        await world.get(world.ana, id, "?x=1");
+        await app.call("GET", CURRENCIES, world.ana);
+        await app.call("GET", LOCALES, world.ana);
+        await app.call("GET", CURRENCIES);
+        await app.call("GET", preferencesPath(id));
+    });
+}
+
 async function investmentsFlow(): Promise<void> {
     await withInvestmentWorld(async (world, app) => {
         const id = String((await world.investment({ expectedReturn: 4.5 })).id);
@@ -624,6 +644,7 @@ before(async () => {
     await shoppingListsFlow();
     await contactsFlow();
     await recurringPaymentsFlow();
+    await userPreferencesFlow();
     await personalDebtsFlow();
     await householdDebtsFlow();
     await myShareFlow();

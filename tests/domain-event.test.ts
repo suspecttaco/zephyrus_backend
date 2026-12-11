@@ -59,9 +59,10 @@ const EXPECTED_TYPES = [
     "recurring_payment.created",
     "recurring_payment.updated",
     "recurring_payment.deleted",
+    "user_preferences.updated",
 ];
 
-void test("R2: el catalogo contiene exactamente los 52 tipos y catorce agregados", () => {
+void test("R2: el catalogo contiene exactamente los 53 tipos y quince agregados", () => {
     assert.deepEqual(Object.values(DomainEventType), EXPECTED_TYPES);
     assert.deepEqual(Object.values(DomainAggregate), [
         "expense",
@@ -78,6 +79,7 @@ void test("R2: el catalogo contiene exactamente los 52 tipos y catorce agregados
         "personal_debt",
         "household_debt",
         "recurring_payment",
+        "user_preferences",
     ]);
 });
 

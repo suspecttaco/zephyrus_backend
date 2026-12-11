@@ -57,6 +57,7 @@ void test("R16: ningun archivo de src crea jobs de purga ni sentencias de borrad
         "1793788080000-create-household-debts.ts",
         "1793788200000-recurring-payments.ts",
         "1793788260000-session-refresh.ts",
+        "1793788320000-user-preferences.ts",
     ];
     for (const file of walk(join(root, "src")).filter((candidate) => /\.(ts|js)$/.test(candidate))) {
         if (reversibleCatalogMigrations.some((name) => file.endsWith(name))) continue;

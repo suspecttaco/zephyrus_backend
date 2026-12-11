@@ -30,6 +30,7 @@ import { metricsFlow } from "./support/metrics-flow.js";
 import { refreshFlow } from "./support/refresh-flow.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
 import { RECURRING, paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
+import { CURRENCIES, LOCALES, preferencesPath, withPreferencesWorld } from "./support/user-preferences-http.js";
 import { RecurringPayment } from "../src/domain/entities/recurring-payment.js";
 import { RecurringFrequency } from "../src/domain/enums.js";
 import { HOUSEHOLD_DEBTS, withHouseholdDebtWorld } from "./support/household-debt-http.js";
@@ -801,6 +802,19 @@ void test("cada código que declara una operación nueva se observa en las prueb
             );
         }
         await record("POST", RECURRING, world.beto, paymentBody(betoAccount));
+    });
+
+    await withPreferencesWorld(async (world, app) => {
+        const record = async (method: string, path: string, who: Actor, body?: unknown): Promise<void> => {
+            const reply = await app.call(method, path, who, body);
+            observed.record(method, path, reply.status);
+        };
+        const own = preferencesPath(world.ana.user.id);
+        await record("GET", own, world.ana);
+        await record("PATCH", own, world.ana, { currency: "USD" });
+        await record("PATCH", own, world.beto, { currency: "USD" });
+        await record("GET", CURRENCIES, world.ana);
+        await record("GET", LOCALES, world.ana);
     });
 
     await withDebtWorld(async (w) => {

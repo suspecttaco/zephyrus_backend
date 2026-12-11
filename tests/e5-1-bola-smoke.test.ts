@@ -99,6 +99,13 @@ void test(
             const profile = await call("GET", `/api/v1/usuarios/${owner.id}`, owner.token);
             assert.equal(profile.status, 200);
             assert.equal(profile.body.name, "Persona");
+
+            const preferences = `/api/v1/usuarios/${owner.id}/preferencias`;
+            assert.equal((await call("GET", preferences, owner.token)).status, 200);
+            assert.equal((await call("GET", preferences, stranger.token)).status, 404);
+            assert.equal((await call("PATCH", preferences, stranger.token, { currency: "USD" })).status, 404);
+            assert.equal((await call("PATCH", preferences, undefined, { currency: "USD" })).status, 401);
+            assert.equal((await call("GET", preferences, owner.token)).body.currency, "MXN");
         } finally {
             await app.close();
         }

@@ -26,6 +26,7 @@ import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
 import { HOUSEHOLD_DEBT_LIFECYCLE_TYPES, householdDebtLifecycle } from "./support/household-debt-lifecycle.js";
 import { withShoppingListWorld } from "./support/shopping-list-http.js";
 import { settlementWorld } from "./support/settlement-http.js";
+import { withPreferencesWorld } from "./support/user-preferences-http.js";
 
 const observedTypes = new Set<string>();
 const LOCAL_IPS = ["127.0.0.1", "::1"];
@@ -1024,6 +1025,40 @@ void test("R12: alta, edicion, archivado, restauracion y borrado de un contacto 
             await world.restore(world.ana, other);
             await world.remove(world.lectorGlobal, other);
             await world.create(world.lectorGlobal, { name: "X" });
+        });
+        assert.deepEqual(rejected, []);
+    });
+});
+
+void test("R12: guardar preferencias emite un evento user_preferences.updated personal con valores efectivos; un no-op o un rechazo no emiten", async () => {
+    await withPreferencesWorld(async (world, app) => {
+        const saved = await emitted(app, async () => {
+            await world.set(world.ana, { currency: "USD" });
+        });
+        assert.deepEqual(typesOf(saved), ["user_preferences.updated"]);
+        const [event] = saved;
+        assert.equal(event.aggregate, "user_preferences");
+        assert.equal(event.aggregateId, world.ana.user.id);
+        assert.equal(event.groupId, null);
+        assert.equal(event.actorId, world.ana.user.id);
+        assert.deepEqual(event.payload, { changed: ["currency"] });
+        assert.deepEqual(event.before, {
+            userId: world.ana.user.id,
+            currency: "MXN",
+            theme: "LIGHT",
+            locale: "es-MX",
+        });
+        assert.deepEqual(event.after, {
+            userId: world.ana.user.id,
+            currency: "USD",
+            theme: "LIGHT",
+            locale: "es-MX",
+        });
+
+        const rejected = await emitted(app, async () => {
+            await world.patch(world.ana, world.ana.user.id, { currency: "USD" });
+            await world.patch(world.ana, world.ana.user.id, { currency: "JPY" });
+            await world.patch(world.beto, world.ana.user.id, { currency: "EUR" });
         });
         assert.deepEqual(rejected, []);
     });
