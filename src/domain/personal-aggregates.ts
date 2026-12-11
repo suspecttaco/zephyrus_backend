@@ -9,6 +9,8 @@ export const AGGREGATE_SCOPE: Readonly<Record<DomainAggregate, "personal" | "sha
     [DomainAggregate.PERSONAL_DEBT]: "personal",
     [DomainAggregate.HOUSEHOLD_DEBT]: "personal",
     [DomainAggregate.RECURRING_PAYMENT]: "personal",
+    // Privacidad: ningún administrador audita las preferencias de otro usuario.
+    [DomainAggregate.USER_PREFERENCES]: "personal",
     [DomainAggregate.EXPENSE]: "shared",
     [DomainAggregate.PARTICIPATION]: "shared",
     [DomainAggregate.SETTLEMENT]: "shared",

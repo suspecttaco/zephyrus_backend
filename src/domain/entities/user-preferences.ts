@@ -1,0 +1,81 @@
+import { DEFAULT_CURRENCY, isSupportedCurrency } from "../currency-catalog.js";
+import { DomainValidationError } from "../errors.js";
+import { DEFAULT_LOCALE, isSupportedLocale } from "../locale-catalog.js";
+
+export const Theme = { LIGHT: "LIGHT", DARK: "DARK", SYSTEM: "SYSTEM" } as const;
+export type Theme = (typeof Theme)[keyof typeof Theme];
+
+export interface PreferenceValues {
+    currency: string;
+    theme: Theme;
+    locale: string;
+}
+
+export type PreferenceKey = keyof PreferenceValues;
+export type ExplicitPreferences = Partial<PreferenceValues>;
+export type PreferencePatch = { [K in PreferenceKey]?: PreferenceValues[K] | null };
+
+export const DEFAULT_PREFERENCES: Readonly<PreferenceValues> = {
+    currency: DEFAULT_CURRENCY,
+    theme: Theme.LIGHT,
+    locale: DEFAULT_LOCALE,
+};
+
+// Orden fijo: `changed` y el objeto guardado salen siempre en el mismo orden.
+const KEYS: readonly PreferenceKey[] = ["currency", "locale", "theme"];
+
+const VALIDATORS: { readonly [K in PreferenceKey]: (value: unknown) => value is PreferenceValues[K] } = {
+    currency: isSupportedCurrency,
+    theme: (value): value is Theme => typeof value === "string" && (Object.values(Theme) as string[]).includes(value),
+    locale: isSupportedLocale,
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function sanitize(raw: unknown): ExplicitPreferences {
+    const explicit: ExplicitPreferences = {};
+    if (!isRecord(raw)) return explicit;
+    if (VALIDATORS.currency(raw.currency)) explicit.currency = raw.currency;
+    if (VALIDATORS.locale(raw.locale)) explicit.locale = raw.locale;
+    if (VALIDATORS.theme(raw.theme)) explicit.theme = raw.theme;
+    return explicit;
+}
+
+export class UserPreferences {
+    private constructor(
+        readonly userId: string,
+        readonly explicit: Readonly<ExplicitPreferences>,
+        readonly updatedAt: Date | null,
+    ) {}
+
+    static empty(userId: string): UserPreferences {
+        return new UserPreferences(userId.toLowerCase(), {}, null);
+    }
+
+    // Tolerante: un valor retirado del catálogo o una clave ajena no pueden romper la lectura.
+    static restore(props: { userId: string; raw: unknown; updatedAt: Date | null }): UserPreferences {
+        return new UserPreferences(props.userId.toLowerCase(), sanitize(props.raw), props.updatedAt);
+    }
+
+    effective(): PreferenceValues {
+        return { ...DEFAULT_PREFERENCES, ...this.explicit };
+    }
+
+    apply(patch: PreferencePatch, now: Date): { preferences: UserPreferences; changed: PreferenceKey[] } {
+        const resolved: Record<string, unknown> = {};
+        for (const key of KEYS) {
+            const requested = patch[key];
+            if (requested !== undefined && requested !== null && !VALIDATORS[key](requested)) {
+                throw new DomainValidationError(`${key} is not a supported value`);
+            }
+            const kept = requested === undefined ? this.explicit[key] : requested;
+            if (kept !== null && kept !== undefined) resolved[key] = kept;
+        }
+        const next = sanitize(resolved);
+        const changed = KEYS.filter((key) => this.explicit[key] !== next[key]);
+        if (changed.length === 0) return { preferences: this, changed };
+        return { preferences: new UserPreferences(this.userId, next, now), changed };
+    }
+}
