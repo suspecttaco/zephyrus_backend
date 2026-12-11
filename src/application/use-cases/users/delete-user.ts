@@ -11,6 +11,7 @@ import type { IGroupRepository } from "../../../domain/repositories/group-reposi
 import type { IHouseholdDebtRepository } from "../../../domain/repositories/household-debt-repository.js";
 import type { IPersonalDebtRepository } from "../../../domain/repositories/personal-debt-repository.js";
 import type { ISettlementRepository } from "../../../domain/repositories/settlement-repository.js";
+import type { IUserPreferencesRepository } from "../../../domain/repositories/user-preferences-repository.js";
 import type { IRefreshSessionRepository } from "../../../domain/repositories/refresh-session-repository.js";
 import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
 import type { AuthenticatedContext } from "../../request-context.js";
@@ -28,6 +29,7 @@ export interface DeleteUserRepositories {
     participations: IExpenseParticipationRepository;
     settlements: ISettlementRepository;
     sessions?: Pick<IRefreshSessionRepository, "deleteByUser">;
+    preferences?: Pick<IUserPreferencesRepository, "deleteByUser">;
 }
 
 export class DeleteUser {
@@ -57,6 +59,7 @@ export class DeleteUser {
                 throw new BusinessConflictError("the user is still referenced by other records");
             }
             await this.repositories.sessions?.deleteByUser(target.id);
+            await this.repositories.preferences?.deleteByUser(target.id);
             await users.delete(target.id);
         });
     }

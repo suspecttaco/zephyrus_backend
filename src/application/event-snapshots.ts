@@ -11,6 +11,7 @@ import type { Investment } from "../domain/entities/investment.js";
 import type { Loan } from "../domain/entities/loan.js";
 import type { Movement } from "../domain/entities/movement.js";
 import type { RecurringPayment } from "../domain/entities/recurring-payment.js";
+import type { UserPreferences } from "../domain/entities/user-preferences.js";
 import type { ShoppingList } from "../domain/entities/shopping-list.js";
 import type { SettlementPayment } from "../domain/entities/settlement-payment.js";
 import type { UserRole } from "../domain/enums.js";
@@ -236,4 +237,9 @@ export function householdDebtSnapshot(debt: HouseholdDebt): JsonObject {
         createdAt: iso(debt.createdAt),
         updatedAt: iso(debt.updatedAt),
     };
+}
+
+// Valores efectivos: auditar «de MXN a USD» no depende de si el valor anterior era explícito.
+export function userPreferencesSnapshot(preferences: UserPreferences): JsonObject {
+    return { userId: preferences.userId, ...preferences.effective() };
 }
