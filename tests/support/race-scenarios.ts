@@ -1245,6 +1245,55 @@ const SCENARIOS: Scenario[] = [
             if (removed.status === 204) assert.equal(await api.accountExists(doomed), false);
         },
     },
+    {
+        id: "S34",
+        title: "confirmaciones simultaneas de pagos recurrentes cobran una sola vez cada ocurrencia, nunca dejan saldo negativo y, frente a la baja del pago, conservan el dinero",
+        rounds: 3,
+        run: async (h) => {
+            const api = await accountApi(h);
+            const RECURRING = `${API}/pagos-recurrentes`;
+            // Todas las ocurrencias de 2026 son anteriores o iguales a la proxima, sea cual sea la fecha de la corrida.
+            const monthly = async (accountId: string) => {
+                const reply = await api.send("POST", RECURRING, {
+                    name: "Internet",
+                    amountInCents: 1_000,
+                    frequency: "MONTHLY",
+                    payDay: 12,
+                    startDate: "2026-01-01",
+                    accountId,
+                });
+                assert.equal(reply.status, 201);
+                return idOf(reply);
+            };
+            const confirm = (paymentId: string, occurrenceDate: string) =>
+                api.send("POST", `${RECURRING}/${paymentId}/confirmaciones`, { occurrenceDate });
+
+            const funds = await api.debit(100_000);
+            const payment = await monthly(funds);
+            const burst = await many(5, () => confirm(payment, "2026-01-12"));
+            assert.deepEqual(statuses(burst), [201, 409, 409, 409, 409]);
+            assert.equal(await api.balance(funds), 99_000);
+            assert.equal(await api.movementCount(funds), 2);
+
+            const short = await api.debit(2_500);
+            const limited = await monthly(short);
+            const months = ["2026-01-12", "2026-02-12", "2026-03-12", "2026-04-12"];
+            const spread = await Promise.all(months.map((date) => confirm(limited, date)));
+            assert.deepEqual(statuses(spread), [201, 201, 409, 409]);
+            assert.equal(await api.balance(short), 500);
+
+            const doomed = await api.debit(10_000);
+            const gone = await monthly(doomed);
+            const [confirmed, removed] = await Promise.all([
+                confirm(gone, "2026-01-12"),
+                api.send("DELETE", `${RECURRING}/${gone}`),
+            ]);
+            assert.ok([201, 404].includes(confirmed.status), String(confirmed.status));
+            assert.equal(removed.status, 204);
+            assert.equal(await api.balance(doomed), confirmed.status === 201 ? 9_000 : 10_000);
+            assert.equal((await api.send("GET", `${RECURRING}/${gone}`)).status, 404);
+        },
+    },
 ];
 
 export const CONTROL_SCENARIOS = ["S1", "S6", "S8", "S20"] as const;

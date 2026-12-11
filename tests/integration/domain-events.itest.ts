@@ -159,7 +159,11 @@ void test("R18: la base rechaza tipos y agregados fuera del catalogo y estados q
         await insert(`contact.${tipo}`, "contact");
     await assert.rejects(insert("contact.created", "account"), /ck_eventos_dominio_agregado/);
     await assert.rejects(insert("contact.linked", "contact"), /ck_eventos_dominio_tipo/);
-    assert.equal(await eventCount(), 15);
+    for (const tipo of ["created", "updated", "deleted"])
+        await insert(`recurring_payment.${tipo}`, "recurring_payment");
+    await assert.rejects(insert("recurring_payment.created", "contact"), /ck_eventos_dominio_agregado/);
+    await assert.rejects(insert("recurring_payment.confirmed", "recurring_payment"), /ck_eventos_dominio_tipo/);
+    assert.equal(await eventCount(), 18);
 });
 
 void test("R18: sin claves foraneas, el evento sobrevive al borrado del usuario y de un actor inexistente", async () => {

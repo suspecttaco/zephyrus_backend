@@ -157,6 +157,9 @@ void test("R3: snapshots de cuenta, movimiento y compra MSI", () => {
         "destinationAccountId",
         "id",
         "installmentPurchaseId",
+        "occurrenceDate",
+        "postedDate",
+        "recurringPaymentId",
         "type",
     ]);
     assert.deepEqual(movementEventPayload(movement), {

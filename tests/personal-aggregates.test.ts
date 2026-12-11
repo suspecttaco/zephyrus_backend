@@ -8,7 +8,7 @@ void test("R3: cada DomainAggregate esta clasificado como personal o compartido"
     for (const scope of Object.values<string>(AGGREGATE_SCOPE)) assert.match(scope, /^(personal|shared)$/);
 });
 
-void test("R3: exactamente account, contact, movement, installment_purchase, personal_debt y household_debt son personales", () => {
+void test("R3: exactamente account, contact, movement, installment_purchase, personal_debt, household_debt y recurring_payment son personales", () => {
     assert.deepEqual([...PERSONAL_AGGREGATES].sort(), [
         "account",
         "contact",
@@ -16,6 +16,7 @@ void test("R3: exactamente account, contact, movement, installment_purchase, per
         "installment_purchase",
         "movement",
         "personal_debt",
+        "recurring_payment",
     ]);
     for (const aggregate of Object.values(DomainAggregate)) {
         assert.equal(isPersonalAggregate(aggregate), PERSONAL_AGGREGATES.includes(aggregate));

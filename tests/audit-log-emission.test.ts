@@ -19,6 +19,7 @@ import { allEntries, allEvents, assertReconciled, keysDeep } from "./support/aud
 import { withInvestmentWorld } from "./support/investment-http.js";
 import { withLoanWorld } from "./support/loan-http.js";
 import { withContactWorld } from "./support/contact-http.js";
+import { paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
 import { DEBT_LIFECYCLE_TYPES, debtLifecycle } from "./support/personal-debt-lifecycle.js";
 import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
@@ -563,8 +564,31 @@ void test("R12: el ciclo de vida de un contacto escribe una entrada de auditoria
     });
 });
 
+void test("R12: el ciclo de vida de un pago recurrente escribe una entrada de auditoria por evento, personal y sin grupo", async () => {
+    await withRecurringWorld(async (world, app) => {
+        const accountId = await world.account(world.ana);
+        const entries = await audited(app, "recurring_payment", async () => {
+            const id = String((await world.payment(world.ana, paymentBody(accountId))).id);
+            assert.equal((await world.put(world.ana, id, paymentBody(accountId, { name: "Fibra" }))).status, 200);
+            assert.equal((await world.remove(world.ana, id)).status, 204);
+        });
+        assert.deepEqual(actions(entries), [
+            "recurring_payment.created",
+            "recurring_payment.updated",
+            "recurring_payment.deleted",
+        ]);
+        for (const entry of entries) {
+            assert.equal(entry.entity, "recurring_payment");
+            assert.equal(entry.groupId, null);
+            assert.equal(entry.actorId, world.ana.user.id);
+        }
+        assert.equal(entries[0].before, null);
+        assert.equal(entries[2].after, null);
+    });
+});
+
 // Va al final: los tests de un archivo corren en orden y acumulan las acciones observadas.
-void test("R2/R6: las 49 acciones del catalogo quedaron auditadas y ninguna clave de ninguna entrada es sensible", () => {
+void test("R2/R6: las 52 acciones del catalogo quedaron auditadas y ninguna clave de ninguna entrada es sensible", () => {
     assert.deepEqual([...observed].sort(), Object.values(DomainEventType).sort());
     assert.equal(SENSITIVE.test("passwordHash"), true);
     assert.deepEqual(

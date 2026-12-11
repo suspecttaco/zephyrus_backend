@@ -28,6 +28,10 @@ import { NotificationType } from "../../src/domain/enums.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, seedFixtures } from "../contracts/fixtures.js";
 import { Expense } from "../../src/domain/entities/expense.js";
+import { Account } from "../../src/domain/entities/account.js";
+import { Movement } from "../../src/domain/entities/movement.js";
+import { RecurringPayment } from "../../src/domain/entities/recurring-payment.js";
+import { AccountType, MovementCategory, MovementType, RecurringFrequency } from "../../src/domain/enums.js";
 import { ShoppingList } from "../../src/domain/entities/shopping-list.js";
 import { seedDebtWorld } from "../contracts/household-debt-repository-contract.js";
 
@@ -61,6 +65,7 @@ const ALL_NAMES = [
     "CreatePersonalDebts1793787960000",
     "CreateHouseholdDebts1793788080000",
     "AddExpenseShoppingList1793788140000",
+    "RecurringPayments1793788200000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -85,6 +90,7 @@ const DOMAIN_TABLES = [
     "miembros_grupo",
     "movements",
     "notificaciones",
+    "pagos_recurrentes",
     "participaciones_gasto",
     "prestamos",
     "presupuestos",
@@ -1758,4 +1764,77 @@ void test("R19: la migracion del vinculo gasto-lista agrega la columna, la FK RE
     );
     assert.deepEqual(await migrateToLatest(dataSource), [ALL_NAMES[last - 1]]);
     assert.equal((await dataSource.query<unknown[]>(`SELECT 1 FROM gastos WHERE lista_compras_id IS NULL`)).length, 1);
+});
+
+void test("R15: la migracion de pagos recurrentes crea la tabla, las columnas y el unico parcial, amplia catalogos y su down con datos conserva los movimientos", async () => {
+    const last = 30;
+    const previous = await connect({ dropSchema: true, migrations: migrations.slice(0, last - 1) });
+    await migrateToLatest(previous);
+    const expected = await schemaSnapshot(previous);
+    await previous.destroy();
+
+    const dataSource = await connect({ migrations: migrations.slice(0, last) });
+    assert.deepEqual(await migrateToLatest(dataSource), [ALL_NAMES[last - 1]]);
+    assert.ok((await tablesOf(dataSource)).includes("pagos_recurrentes"));
+    const columns = await dataSource.query<{ column_name: string; data_type: string; is_nullable: string }[]>(
+        `SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = 'movements' AND column_name IN ('posted_date', 'recurring_payment_id', 'occurrence_date') ORDER BY column_name`,
+    );
+    assert.deepEqual(columns, [
+        { column_name: "occurrence_date", data_type: "date", is_nullable: "YES" },
+        { column_name: "posted_date", data_type: "date", is_nullable: "YES" },
+        { column_name: "recurring_payment_id", data_type: "uuid", is_nullable: "YES" },
+    ]);
+    const unique = await dataSource.query<{ indexdef: string }[]>(
+        `SELECT indexdef FROM pg_indexes WHERE indexname = 'uq_movements_recurring_occurrence'`,
+    );
+    assert.match(unique[0].indexdef, /WHERE \(recurring_payment_id IS NOT NULL\)/);
+
+    const repos = createPostgresRepositories(dataSource);
+    await seedFixtures(repos);
+    const account = Account.create({
+        id: crypto.randomUUID(),
+        userId: DEMO_USER_ID,
+        name: "Cuenta",
+        type: AccountType.DEBIT,
+    });
+    await repos.accountRepository.save(account);
+    const payment = RecurringPayment.create({
+        id: crypto.randomUUID(),
+        userId: DEMO_USER_ID,
+        name: "Internet",
+        amountInCents: 59900,
+        frequency: RecurringFrequency.MONTHLY,
+        payDay: 12,
+        payMonth: null,
+        startDate: { year: 2026, month: 12, day: 1 },
+        accountId: account.id,
+        category: MovementCategory.UTILITIES,
+        processingDays: 0,
+    });
+    await repos.recurringPaymentRepository.save(payment);
+    const movement = Movement.create({
+        id: crypto.randomUUID(),
+        accountId: account.id,
+        type: MovementType.EXPENSE,
+        amountInCents: 59900,
+        description: "Internet",
+        postedDate: { year: 2026, month: 12, day: 16 },
+        recurringPaymentId: payment.id,
+        occurrenceDate: { year: 2026, month: 12, day: 12 },
+    });
+    await repos.movementRepository.save(movement);
+    await assert.rejects(
+        dataSource.query(`DELETE FROM pagos_recurrentes WHERE id = $1`, [payment.id]),
+        /fk_movements_recurring_payment/,
+    );
+
+    assert.equal(await revertLastMigration(dataSource), ALL_NAMES[last - 1]);
+    assert.deepEqual(await schemaSnapshot(dataSource), expected);
+    assert.equal((await dataSource.query<unknown[]>(`SELECT 1 FROM movements WHERE id = $1`, [movement.id])).length, 1);
+    assert.deepEqual(await migrateToLatest(dataSource), [ALL_NAMES[last - 1]]);
+    const survivor = await dataSource.query<{ recurring_payment_id: string | null }[]>(
+        `SELECT recurring_payment_id FROM movements WHERE id = $1`,
+        [movement.id],
+    );
+    assert.equal(survivor[0].recurring_payment_id, null);
 });

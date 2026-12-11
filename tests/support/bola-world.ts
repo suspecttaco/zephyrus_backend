@@ -57,6 +57,7 @@ export interface HouseholdIds {
     archivedContact: string;
     debt: string;
     householdDebt: string;
+    recurringPayment: string;
 }
 
 export const HOUSEHOLD_ID_FIELDS = [
@@ -85,6 +86,7 @@ export const HOUSEHOLD_ID_FIELDS = [
     "archivedContact",
     "debt",
     "householdDebt",
+    "recurringPayment",
 ] as const satisfies readonly (keyof HouseholdIds)[];
 
 export type IdField = keyof HouseholdIds;
@@ -324,6 +326,18 @@ async function seedHousehold(
             })
         ).id,
     );
+    const recurringPayment = text(
+        (
+            await ok(harness, 201, "POST", "/api/v1/pagos-recurrentes", token, {
+                name: "Internet",
+                amountInCents: 1,
+                frequency: "MONTHLY",
+                payDay: 12,
+                startDate: "2026-01-01",
+                accountId: account,
+            })
+        ).id,
+    );
     return {
         group,
         emptyGroup,
@@ -350,6 +364,7 @@ async function seedHousehold(
         contact,
         archivedContact,
         debt,
+        recurringPayment,
     };
 }
 

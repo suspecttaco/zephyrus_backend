@@ -28,6 +28,9 @@ import { seedFixtures } from "./contracts/fixtures.js";
 import { seedInstallmentPurchase } from "./helpers.js";
 import { metricsFlow } from "./support/metrics-flow.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
+import { RECURRING, paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
+import { RecurringPayment } from "../src/domain/entities/recurring-payment.js";
+import { RecurringFrequency } from "../src/domain/enums.js";
 import { HOUSEHOLD_DEBTS, withHouseholdDebtWorld } from "./support/household-debt-http.js";
 import { withMyShareWorld } from "./support/my-share-http.js";
 import { DEBTS, withDebtWorld } from "./support/personal-debt-http.js";
@@ -746,6 +749,57 @@ void test("cada código que declara una operación nueva se observa en las prueb
         },
         { contactUsage: { hasOpenDebts: () => Promise.resolve(true), hasAnyDebt: () => Promise.resolve(true) } },
     );
+
+    await withRecurringWorld(async (world, app) => {
+        const accountId = await world.account(world.ana);
+        await world.fund(world.ana, accountId);
+        const record = async (method: string, path: string, who: Actor, body?: unknown): Promise<void> => {
+            const reply = await app.call(method, path, who, body);
+            observed.record(method, path, reply.status);
+        };
+        const created = await app.call(
+            "POST",
+            RECURRING,
+            world.ana,
+            paymentBody(accountId, { startDate: "2026-10-01" }),
+        );
+        observed.record("POST", RECURRING, created.status);
+        const one = `${RECURRING}/${String(created.body.id)}`;
+        await record("POST", RECURRING, world.ana, paymentBody(crypto.randomUUID()));
+        await record("GET", one, world.ana);
+        await record("GET", `${RECURRING}?accountId=${crypto.randomUUID()}`, world.ana);
+        await record(
+            "GET",
+            `${RECURRING}/ocurrencias?from=2026-12-01&to=2027-01-01&paymentId=${crypto.randomUUID()}`,
+            world.ana,
+        );
+        await record("GET", `${RECURRING}/ocurrencias?from=2026-12-01&to=2027-01-01`, world.ana);
+        await record("PUT", one, world.ana, paymentBody(accountId, { name: "Fibra", startDate: "2026-10-01" }));
+        await record("PUT", one, world.beto, paymentBody(accountId));
+        await record("POST", `${one}/confirmaciones`, world.beto, { occurrenceDate: "2026-12-12" });
+        await record("POST", `${one}/confirmaciones`, world.ana, { occurrenceDate: "2026-12-12" });
+        await record("POST", `${one}/confirmaciones`, world.ana, { occurrenceDate: "2026-12-12" });
+        await record("DELETE", one, world.ana);
+        const betoAccount = await world.account(world.beto);
+        for (let index = 0; index < 100; index += 1) {
+            await app.repos.recurringPaymentRepository.save(
+                RecurringPayment.create({
+                    id: crypto.randomUUID(),
+                    userId: world.beto.user.id,
+                    name: `Seed ${String(index)}`,
+                    amountInCents: 100,
+                    frequency: RecurringFrequency.MONTHLY,
+                    payDay: 5,
+                    payMonth: null,
+                    startDate: { year: 2026, month: 9, day: 1 },
+                    accountId: betoAccount,
+                    category: null,
+                    processingDays: 0,
+                }),
+            );
+        }
+        await record("POST", RECURRING, world.beto, paymentBody(betoAccount));
+    });
 
     await withDebtWorld(async (w) => {
         const record = async (

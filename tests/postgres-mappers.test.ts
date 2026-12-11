@@ -10,6 +10,7 @@ import { Group } from "../src/domain/entities/group.js";
 import { SettlementPayment } from "../src/domain/entities/settlement-payment.js";
 import { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
 import { Movement } from "../src/domain/entities/movement.js";
+import { RecurringPayment } from "../src/domain/entities/recurring-payment.js";
 import { User } from "../src/domain/entities/user.js";
 import {
     AccountType,
@@ -17,6 +18,7 @@ import {
     MovementCategory,
     MovementType,
     PurchaseCycle,
+    RecurringFrequency,
     SettlementStatus,
     UserRole,
 } from "../src/domain/enums.js";
@@ -43,6 +45,8 @@ import {
     toMovementRow,
     toPurchase,
     toPurchaseRow,
+    toRecurringPayment,
+    toRecurringPaymentRow,
     toUser,
     toUserRow,
 } from "../src/infrastructure/postgres/row-mappers.js";
@@ -304,6 +308,63 @@ void test("filas corruptas lanzan PersistenceError y no filtran valores", () => 
     );
     assertCorrupt(() => toMovement({ ...movement, category: "UNKNOWN" }));
     assertCorrupt(() => toMovement({ ...movement, type: "WEIRD" }));
+    assertCorrupt(() => toMovement({ ...movement, posted_date: "2026-02-30" }));
+    assertCorrupt(() =>
+        toRecurringPayment({ ...toRecurringPaymentRow(RECURRING_SAMPLE), frequency: `WEEKLYISH-${SENTINEL}` }),
+    );
+});
+
+const RECURRING_SAMPLE = RecurringPayment.create({
+    id: "p",
+    userId: "u",
+    name: "Internet",
+    amountInCents: 59900,
+    frequency: RecurringFrequency.YEARLY,
+    payDay: 29,
+    payMonth: 2,
+    startDate: { year: 2026, month: 12, day: 1 },
+    accountId: "a",
+    category: MovementCategory.UTILITIES,
+    processingDays: 3,
+    now: new Date("2026-12-01T10:00:00.000Z"),
+});
+
+void test("R15: el movimiento guarda fechas civiles como YYYY-MM-DD y las recupera iguales", () => {
+    const linked = Movement.create({
+        id: "m",
+        accountId: "a",
+        type: MovementType.EXPENSE,
+        amountInCents: 5,
+        description: "x",
+        postedDate: { year: 2026, month: 12, day: 16 },
+        recurringPaymentId: "p",
+        occurrenceDate: { year: 2026, month: 12, day: 12 },
+    });
+    const row = toMovementRow(linked);
+    assert.equal(row.posted_date, "2026-12-16");
+    assert.equal(row.recurring_payment_id, "p");
+    assert.equal(row.occurrence_date, "2026-12-12");
+    const back = toMovement(row);
+    assert.deepEqual(back.postedDate, { year: 2026, month: 12, day: 16 });
+    assert.deepEqual(back.occurrenceDate, { year: 2026, month: 12, day: 12 });
+    const plain = toMovementRow(
+        Movement.create({ id: "n", accountId: "a", type: MovementType.EXPENSE, amountInCents: 5, description: "x" }),
+    );
+    assert.equal(plain.posted_date, null);
+    assert.equal(plain.occurrence_date, null);
+});
+
+void test("R15: el pago recurrente ida y vuelta conserva calendario, categoria y centavos", () => {
+    const row = toRecurringPaymentRow(RECURRING_SAMPLE);
+    assert.equal(row.start_date, "2026-12-01");
+    assert.equal(row.amount_cents, 59900);
+    assert.equal(row.pay_month, 2);
+    const back = toRecurringPayment(row);
+    assert.deepEqual(back.startDate, { year: 2026, month: 12, day: 1 });
+    assert.equal(back.frequency, RecurringFrequency.YEARLY);
+    assert.equal(back.category, MovementCategory.UTILITIES);
+    assert.equal(back.processingDays, 3);
+    assert.equal(back.amount.amountInCents, 59900);
 });
 
 void test("la causa de una fila corrupta solo identifica la tabla", () => {

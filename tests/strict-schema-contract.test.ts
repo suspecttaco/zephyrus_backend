@@ -61,6 +61,7 @@ function sample(schema: Json): unknown {
             if (resolved.format === "uuid") return randomUUID();
             if (resolved.format === "email") return "sample@example.com";
             if (resolved.format === "date-time") return new Date().toISOString();
+            if (resolved.format === "date") return "2026-01-15";
             return resolved.minLength === 8 ? "abcdefg1" : "x";
     }
 }
@@ -144,6 +145,8 @@ const WITH_QUERY_SCHEMA = [
     "GET /listas-compras",
     "GET /listas-compras/{id}/items",
     "GET /contactos",
+    "GET /pagos-recurrentes",
+    "GET /pagos-recurrentes/ocurrencias",
     "GET /deudas-personales",
     "GET /deudas-personales/{id}/cobros",
     "GET /deudas-hogar",
@@ -229,7 +232,7 @@ function expectRejected(outcome: Outcome, field: string, context: string): void 
 }
 
 void test("el documento declara cada cuerpo y variante sin propiedades adicionales y 400 en toda operación salvo la sonda", () => {
-    assert.equal(WITH_BODY.length, 75);
+    assert.equal(WITH_BODY.length, 78);
     for (const operation of WITH_BODY) {
         for (const variant of variantsOf(operation)) {
             assert.equal(variant.additionalProperties, false, label(operation));

@@ -303,6 +303,87 @@ function personalFinanceRows(): BolaRow[] {
     ];
 }
 
+function recurringPaymentRows(): BolaRow[] {
+    const one = (ids: HouseholdIds): string => `/pagos-recurrentes/${ids.recurringPayment}`;
+    const body = (ids: HouseholdIds) => ({
+        name: "Internet",
+        amountInCents: 1,
+        frequency: "MONTHLY",
+        payDay: 12,
+        startDate: "2026-01-01",
+        accountId: ids.account,
+    });
+    return [
+        {
+            operation: "GET /pagos-recurrentes",
+            family: "personal",
+            carriers: ["query"],
+            request: read((ids) => `/pagos-recurrentes?accountId=${ids.account}&sortBy=amountInCents&order=desc`),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "account",
+        },
+        {
+            operation: "POST /pagos-recurrentes",
+            family: "personal",
+            carriers: ["body"],
+            request: (ids) => ({ path: "/pagos-recurrentes", body: body(ids) }),
+            expect: OWN_ONLY(201),
+            write: true,
+            personalGhost: 404,
+            primary: "account",
+        },
+        {
+            operation: "GET /pagos-recurrentes/ocurrencias",
+            family: "personal",
+            carriers: ["query"],
+            request: read(
+                (ids) =>
+                    `/pagos-recurrentes/ocurrencias?from=2026-01-01&to=2026-06-01&paymentId=${ids.recurringPayment}`,
+            ),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "recurringPayment",
+        },
+        {
+            operation: "GET /pagos-recurrentes/{id}",
+            family: "personal",
+            carriers: ["path"],
+            request: read(one),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "recurringPayment",
+        },
+        {
+            operation: "PUT /pagos-recurrentes/{id}",
+            family: "personal",
+            carriers: ["path", "body"],
+            request: (ids) => ({ path: one(ids), body: { ...body(ids), name: "Fibra" } }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "recurringPayment",
+        },
+        {
+            operation: "DELETE /pagos-recurrentes/{id}",
+            family: "personal",
+            carriers: ["path"],
+            request: read(one),
+            expect: OWN_ONLY(204),
+            write: true,
+            primary: "recurringPayment",
+        },
+        {
+            operation: "POST /pagos-recurrentes/{id}/confirmaciones",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({ path: `${one(ids)}/confirmaciones`, body: { occurrenceDate: "2026-01-12" } }),
+            expect: OWN_ONLY(201),
+            write: true,
+            primary: "recurringPayment",
+        },
+    ];
+}
+
 function personalDebtRows(): BolaRow[] {
     const one = (ids: HouseholdIds): string => `/deudas-personales/${ids.debt}`;
     return [
@@ -1332,6 +1413,7 @@ export const BOLA_ROWS: readonly BolaRow[] = [
     ...shoppingListRows(),
     ...personalFinanceRows(),
     ...contactRows(),
+    ...recurringPaymentRows(),
     ...personalDebtRows(),
     {
         operation: "GET /notificaciones",

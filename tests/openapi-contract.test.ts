@@ -17,6 +17,7 @@ import { LOANS, withLoanWorld } from "./support/loan-http.js";
 import { seedCard, seedDebit } from "./support/card-payment-support.js";
 import { INSTALLMENT_PURCHASES, withInstallmentWorld } from "./support/installment-http.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
+import { RECURRING, paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
 import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
 import { withMyShareWorld } from "./support/my-share-http.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
@@ -521,6 +522,45 @@ async function contactsFlow(): Promise<void> {
     });
 }
 
+async function recurringPaymentsFlow(): Promise<void> {
+    await withRecurringWorld(async (world, app) => {
+        const accountId = await world.account(world.ana);
+        const card = await world.card(world.ana);
+        await world.fund(world.ana, accountId);
+        const created = await world.payment(world.ana, paymentBody(accountId, { startDate: "2026-10-01" }));
+        const id = String(created.id);
+        const onCard = String(
+            (
+                await world.payment(
+                    world.ana,
+                    paymentBody(card, { name: "Tarjeta", startDate: "2026-10-01", processingDays: 4 }),
+                )
+            ).id,
+        );
+        await world.create(world.ana, {});
+        await world.create(world.ana, paymentBody(crypto.randomUUID()));
+        await world.list(world.ana, "sortBy=amountInCents&order=desc");
+        await world.list(world.ana, "page=0");
+        await world.get(world.ana, id);
+        await world.get(world.beto, id);
+        await world.put(world.ana, id, paymentBody(accountId, { name: "Fibra", startDate: "2026-10-01" }));
+        await world.put(world.ana, id, {});
+        await world.occurrences(world.ana, "from=2026-12-01&to=2027-01-01");
+        await world.occurrences(world.ana, "from=2026-12-01");
+        await world.confirm(world.ana, onCard, { occurrenceDate: "2026-12-12" });
+        await world.confirm(world.ana, id, { occurrenceDate: "2026-12-12", amountInCents: 1_000_000_000 });
+        await world.confirm(world.ana, id, { occurrenceDate: "2026-12-12" });
+        await world.confirm(world.ana, id, { occurrenceDate: "2026-12-12" });
+        await world.confirm(world.ana, id, {});
+        await world.confirm(world.beto, id, { occurrenceDate: "2026-12-12" });
+        await world.occurrences(world.ana, "from=2026-12-01&to=2027-01-01");
+        await world.remove(world.ana, id);
+        await world.remove(world.ana, id);
+        await app.call("GET", RECURRING);
+        await app.call("GET", `${RECURRING}/not-a-uuid`, world.ana);
+    });
+}
+
 async function investmentsFlow(): Promise<void> {
     await withInvestmentWorld(async (world, app) => {
         const id = String((await world.investment({ expectedReturn: 4.5 })).id);
@@ -571,6 +611,7 @@ before(async () => {
     await investmentsFlow();
     await shoppingListsFlow();
     await contactsFlow();
+    await recurringPaymentsFlow();
     await personalDebtsFlow();
     await householdDebtsFlow();
     await myShareFlow();

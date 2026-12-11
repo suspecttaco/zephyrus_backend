@@ -77,6 +77,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "CreatePersonalDebts1793787960000",
             "CreateHouseholdDebts1793788080000",
             "AddExpenseShoppingList1793788140000",
+            "RecurringPayments1793788200000",
         ],
     );
 });
@@ -193,6 +194,8 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
         "ix_movements_reporte",
         "ix_notificaciones_usuario",
         "ix_notificaciones_usuario_no_leidas",
+        "ix_pagos_recurrentes_account_id",
+        "ix_pagos_recurrentes_user_id",
         "ix_participaciones_gasto_usuario_id",
         "ix_prestamos_creado_por",
         "ix_prestamos_grupo",
@@ -212,7 +215,7 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
     ]);
 });
 
-void test("los índices únicos de las migraciones son los dieciseis del contrato", () => {
+void test("los índices únicos de las migraciones son los diecisiete del contrato", () => {
     const created = files
         .flatMap((file) =>
             [
@@ -235,6 +238,7 @@ void test("los índices únicos de las migraciones son los dieciseis del contrat
         "uq_deudas_personales_prestamo deudas_personales",
         "uq_movements_cobro_deuda_personal movements",
         "uq_movements_installment_number movements",
+        "uq_movements_recurring_occurrence movements",
         "uq_notificaciones_corte_usuario notificaciones",
         "uq_notificaciones_deuda_hogar_origen notificaciones",
         "uq_participaciones_gasto_gasto_usuario participaciones_gasto",

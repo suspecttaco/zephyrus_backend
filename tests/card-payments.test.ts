@@ -16,7 +16,10 @@ const PAYMENT_KEYS = [
     "description",
     "destinationAccountId",
     "id",
+    "occurrenceDate",
+    "postedDate",
     "receivable",
+    "recurringPaymentId",
     "reimbursement",
     "type",
 ];

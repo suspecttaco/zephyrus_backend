@@ -91,6 +91,7 @@ void test("R4: la migración rellena los folios previos por hogar en orden de cr
         "CreatePersonalDebts1793787960000",
         "CreateHouseholdDebts1793788080000",
         "AddExpenseShoppingList1793788140000",
+        "RecurringPayments1793788200000",
     ]);
     assert.deepEqual(await foliosOf(dataSource, GROUP_A), [1, 2, 3, 4]);
     assert.deepEqual(await foliosOf(dataSource, GROUP_B), [1]);
@@ -120,6 +121,7 @@ void test("R4: la migración rellena los folios previos por hogar en orden de cr
         /folio/,
     );
 
+    assert.equal(await revertLastMigration(dataSource), "RecurringPayments1793788200000");
     assert.equal(await revertLastMigration(dataSource), "AddExpenseShoppingList1793788140000");
     assert.equal(await revertLastMigration(dataSource), "CreateHouseholdDebts1793788080000");
     assert.equal(await revertLastMigration(dataSource), "CreatePersonalDebts1793787960000");
@@ -149,6 +151,7 @@ void test("R4: la migración rellena los folios previos por hogar en orden de cr
         "CreatePersonalDebts1793787960000",
         "CreateHouseholdDebts1793788080000",
         "AddExpenseShoppingList1793788140000",
+        "RecurringPayments1793788200000",
     ]);
     assert.deepEqual(await foliosOf(dataSource, GROUP_A), [1, 2, 3, 4]);
 });

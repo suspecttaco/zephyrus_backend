@@ -14,8 +14,15 @@ after(async () => {
     await app.close();
 });
 
-void test("R3/R5: toda operacion con parametros de ruta da lo mismo con el id en mayusculas para dueno, ajeno, administrador y fantasma", async () => {
-    const rows = rowsWithPathIds();
-    assert.ok(rows.length >= 60, `solo ${String(rows.length)} filas con ids en la ruta`);
-    assert.ok((await assertUuidCaseParams(app, rows)) > rows.length * 3);
-});
+// Siembra un mundo por celda: sola tarda ~220 s y bajo la suite completa supera el limite global de 300 s.
+const CELLS_TIMEOUT_MS = 900_000;
+
+void test(
+    "R3/R5: toda operacion con parametros de ruta da lo mismo con el id en mayusculas para dueno, ajeno, administrador y fantasma",
+    { timeout: CELLS_TIMEOUT_MS },
+    async () => {
+        const rows = rowsWithPathIds();
+        assert.ok(rows.length >= 60, `solo ${String(rows.length)} filas con ids en la ruta`);
+        assert.ok((await assertUuidCaseParams(app, rows)) > rows.length * 3);
+    },
+);

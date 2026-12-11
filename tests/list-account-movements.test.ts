@@ -20,6 +20,7 @@ function recordingRepository(inner: IMovementRepository): { repository: IMovemen
         },
         searchIncomingTransfers: (id, incoming) => inner.searchIncomingTransfers(id, incoming),
         findIdsByCollectionIds: (ids) => inner.findIdsByCollectionIds(ids),
+        findByRecurringPayment: (id) => inner.findByRecurringPayment(id),
         save: (movement) => inner.save(movement),
         delete: (id) => inner.delete(id),
     };

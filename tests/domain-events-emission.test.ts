@@ -19,6 +19,7 @@ import type { TestApp } from "./helpers.js";
 import { withInvestmentWorld } from "./support/investment-http.js";
 import { withLoanWorld } from "./support/loan-http.js";
 import { withContactWorld } from "./support/contact-http.js";
+import { paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
 import { DEBT_LIFECYCLE_TYPES, debtLifecycle } from "./support/personal-debt-lifecycle.js";
 import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
@@ -922,6 +923,51 @@ void test("R18: crear, disputar, resolver, cobrar, liquidar y anular deudas del 
             await w.collect(w.carla, debtEvents[0].aggregateId, 1);
             await w.cancel(w.ajeno, debtEvents[0].aggregateId);
             await w.dispute(w.lector, debtEvents[0].aggregateId);
+        });
+        assert.deepEqual(rejected, []);
+    });
+});
+
+void test("R12: alta, edicion y borrado de un pago recurrente emiten un evento recurring_payment.* cada uno, personal y sin grupo; ninguno si se rechaza", async () => {
+    await withRecurringWorld(async (world, app) => {
+        const accountId = await world.account(world.ana);
+        let id = "";
+        const created = await emitted(app, async () => {
+            id = String((await world.payment(world.ana, paymentBody(accountId))).id);
+        });
+        assert.deepEqual(typesOf(created), ["recurring_payment.created"]);
+        assert.equal(created[0].aggregate, "recurring_payment");
+        assert.equal(created[0].aggregateId, id);
+        assert.equal(created[0].groupId, null);
+        assert.equal(created[0].actorId, world.ana.user.id);
+        assert.ok(LOCAL_IPS.includes(created[0].ipAddress ?? ""), String(created[0].ipAddress));
+        assert.equal(created[0].before, null);
+        assert.equal(created[0].after?.id, id);
+        assert.equal(created[0].after.amountInCents, 59900);
+
+        const updated = await emitted(app, async () => {
+            await world.put(world.ana, id, paymentBody(accountId, { name: "Fibra", amountInCents: 70000 }));
+        });
+        assert.deepEqual(typesOf(updated), ["recurring_payment.updated"]);
+        assert.equal(updated[0].before?.amountInCents, 59900);
+        assert.equal(updated[0].after?.amountInCents, 70000);
+        assert.equal(updated[0].after.name, "Fibra");
+
+        const deleted = await emitted(app, async () => {
+            await world.remove(world.ana, id);
+        });
+        assert.deepEqual(typesOf(deleted), ["recurring_payment.deleted"]);
+        assert.equal(deleted[0].before?.id, id);
+        assert.equal(deleted[0].after, null);
+
+        const other = String((await world.payment(world.ana, paymentBody(accountId))).id);
+        const rejected = await emitted(app, async () => {
+            await world.create(world.ana, paymentBody(accountId, { amountInCents: 0 }));
+            await world.create(world.ana, paymentBody(crypto.randomUUID()));
+            await world.put(world.beto, other, paymentBody(accountId));
+            await world.remove(world.beto, other);
+            await world.remove(world.lectorGlobal, other);
+            await world.create(world.lectorGlobal, paymentBody(accountId));
         });
         assert.deepEqual(rejected, []);
     });

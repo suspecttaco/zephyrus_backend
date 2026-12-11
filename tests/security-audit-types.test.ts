@@ -56,12 +56,12 @@ void test("R1: motivos cerrados por accion", () => {
     assert.deepEqual(REASONS_OF["auth.register_succeeded"], []);
 });
 
-void test("R1: el catalogo de N6a son 49 tipos, 13 agregados y la union 56 acciones y 16 entidades", () => {
-    assert.equal(Object.values(DomainEventType).length, 49);
-    assert.equal(Object.values(DomainAggregate).length, 13);
-    assert.equal(ALL_AUDIT_ACTIONS.length, 56);
-    assert.equal(new Set(ALL_AUDIT_ACTIONS).size, 56);
-    assert.equal(ALL_AUDIT_ENTITIES.length, 16);
+void test("R1: el catalogo de N6a son 52 tipos, 14 agregados y la union 59 acciones y 17 entidades", () => {
+    assert.equal(Object.values(DomainEventType).length, 52);
+    assert.equal(Object.values(DomainAggregate).length, 14);
+    assert.equal(ALL_AUDIT_ACTIONS.length, 59);
+    assert.equal(new Set(ALL_AUDIT_ACTIONS).size, 59);
+    assert.equal(ALL_AUDIT_ENTITIES.length, 17);
     assert.equal(isSecurityAuditAction("access.denied"), true);
     assert.equal(isSecurityAuditAction("expense.created"), false);
     assert.equal(isSecurityAuditAction(7), false);
