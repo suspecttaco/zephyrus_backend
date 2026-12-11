@@ -32,6 +32,7 @@ import { PostgresSettlementHistoryRepository } from "./postgres-settlement-histo
 import { PostgresSettlementRepository } from "./postgres-settlement-repository.js";
 import { PostgresUnitOfWork } from "./postgres-unit-of-work.js";
 import type { PostgresUnitOfWorkOptions } from "./postgres-unit-of-work.js";
+import { PostgresUserPreferencesRepository } from "./postgres-user-preferences-repository.js";
 import { PostgresUserRepository } from "./postgres-user-repository.js";
 import { TransactionContext } from "./transaction-context.js";
 
@@ -65,6 +66,7 @@ export function createPostgresRepositories(
         contactRepository: new PostgresContactRepository(context),
         recurringPaymentRepository: new PostgresRecurringPaymentRepository(context),
         refreshSessionRepository: new PostgresRefreshSessionRepository(context),
+        userPreferencesRepository: new PostgresUserPreferencesRepository(context),
         personalDebtRepository: new PostgresPersonalDebtRepository(context),
         debtCollectionRepository: new PostgresDebtCollectionRepository(context),
         householdDebtRepository: new PostgresHouseholdDebtRepository(context),

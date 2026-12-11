@@ -11,6 +11,7 @@ import {
 import { Budget } from "../../domain/entities/budget.js";
 import { Contact } from "../../domain/entities/contact.js";
 import { RecurringPayment } from "../../domain/entities/recurring-payment.js";
+import { UserPreferences } from "../../domain/entities/user-preferences.js";
 import { RefreshRevocationReason, RefreshSession } from "../../domain/entities/refresh-session.js";
 import { DebtCollection } from "../../domain/entities/debt-collection.js";
 import { HouseholdDebt } from "../../domain/entities/household-debt.js";
@@ -90,6 +91,7 @@ import type {
     NotificationRow,
     SettlementHistoryRow,
     SettlementRow,
+    UserPreferencesRow,
     UserRow,
 } from "./schemas/index.js";
 
@@ -1177,5 +1179,17 @@ export function toRefreshSession(row: RefreshSessionRow): RefreshSession {
             accessTokenId: row.access_token_id,
             accessExpiresAt: validDate(row.access_expires_at),
         }),
+    );
+}
+
+export function toUserPreferencesRow(preferences: UserPreferences): UserPreferencesRow {
+    if (preferences.updatedAt === null) throw new PersistenceError("preferences without updatedAt cannot be stored");
+    return { user_id: preferences.userId, preferences: preferences.explicit, updated_at: preferences.updatedAt };
+}
+
+// Lectura tolerante: `restore` descarta lo que ya no es válido en lugar de fallar.
+export function toUserPreferences(row: UserPreferencesRow): UserPreferences {
+    return rehydrate("preferencias_usuario", () =>
+        UserPreferences.restore({ userId: row.user_id, raw: row.preferences, updatedAt: validDate(row.updated_at) }),
     );
 }

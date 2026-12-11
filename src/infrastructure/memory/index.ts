@@ -30,6 +30,7 @@ import { InMemoryMovementRepository } from "./in-memory-movement-repository.js";
 import { InMemoryReportDataRepository } from "./in-memory-report-data-repository.js";
 import { InMemorySettlementHistoryRepository } from "./in-memory-settlement-history-repository.js";
 import { InMemorySettlementRepository } from "./in-memory-settlement-repository.js";
+import { InMemoryUserPreferencesRepository } from "./in-memory-user-preferences-repository.js";
 import { InMemoryUserRepository } from "./in-memory-user-repository.js";
 import { MemoryUnitOfWork } from "./memory-unit-of-work.js";
 
@@ -73,6 +74,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     const contactRepository = new InMemoryContactRepository();
     const recurringPaymentRepository = new InMemoryRecurringPaymentRepository(movementRepository);
     const refreshSessionRepository = new InMemoryRefreshSessionRepository();
+    const userPreferencesRepository = new InMemoryUserPreferencesRepository(userRepository);
     const personalDebtRepository = new InMemoryPersonalDebtRepository();
     const debtCollectionRepository = new InMemoryDebtCollectionRepository();
     const householdDebtRepository = new InMemoryHouseholdDebtRepository();
@@ -113,6 +115,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         contactRepository,
         recurringPaymentRepository,
         refreshSessionRepository,
+        userPreferencesRepository,
         personalDebtRepository,
         debtCollectionRepository,
         householdDebtRepository,
@@ -146,6 +149,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         contactRepository,
         recurringPaymentRepository,
         refreshSessionRepository,
+        userPreferencesRepository,
         personalDebtRepository,
         debtCollectionRepository,
         householdDebtRepository,
