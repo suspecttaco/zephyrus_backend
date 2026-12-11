@@ -194,7 +194,8 @@ Las rutas HTTP bajo `/api/v1` usan los nombres en español del contrato del plan
 | Ruta                                           | Módulo interno                                                  |
 | ---------------------------------------------- | --------------------------------------------------------------- |
 | `/auth`, `/health`                             | ya implementadas                                                |
-| `/usuarios`                                    | `User`                                                          |
+| `/usuarios`                                    | `User` y sus preferencias (`/usuarios/:id/preferencias`)        |
+| `/monedas`, `/locales`                         | catálogos de las preferencias de presentación (solo lectura)    |
 | `/grupohogares`                                | `Household` (hoy `Group`)                                       |
 | `/grupos`                                      | contratos de negocio por grupo                                  |
 | `/categoriagastos`, `/categories`              | `ExpenseCategory`                                               |
@@ -427,6 +428,37 @@ Recordatorios de pagos periódicos de cada usuario bajo `/api/v1/pagos-recurrent
 - **Concurrencia:** confirmar bloquea primero el pago y después la cuenta; confirmaciones simultáneas de la misma ocurrencia terminan en un solo `201`, y un índice único parcial por `(recurring_payment_id, occurrence_date)` es la última defensa.
 - **Eventos y bitácora:** alta, edición y baja emiten `recurring_payment.created`, `recurring_payment.updated` y `recurring_payment.deleted` en la misma transacción (agregado `recurring_payment`, personal: solo lo ve su autor, nunca el administrador); la confirmación emite solo `movement.created`.
 - **Persistencia:** la migración reversible `recurring-payments` crea `pagos_recurrentes` (`ck_pagos_recurrentes_*`), añade `posted_date`, `recurring_payment_id` y `occurrence_date` a `movements` con su índice único parcial y amplía los `CHECK` de `eventos_dominio` y `audit_logs`; su `down` borra los eventos y las entradas de pagos recurrentes antes de restaurarlos.
+
+### Preferencias de usuario
+
+Preferencias de presentación de cada usuario bajo `/api/v1/usuarios/:id/preferencias`, más los catálogos `GET /api/v1/monedas` y `GET /api/v1/locales` (sin alias en inglés). **Son solo de presentación: la moneda preferida no convierte montos ni cambia ningún cálculo.** Los montos del servidor siguen siendo centavos enteros sin moneda; pasar de `MXN` a `USD` hace que el cliente formatee los mismos centavos con otro símbolo, la cifra no cambia (no hay tipos de cambio ni multimoneda por cuenta). El `locale` tampoco traduce nada: los mensajes de error, los `code`, los nombres de categorías y los textos de notificación siguen como hoy; solo informa al cliente cómo formatear fechas, números e importes con `Intl`.
+
+| Ruta                               | Qué hace                                                                                 | Éxito |
+| ---------------------------------- | ---------------------------------------------------------------------------------------- | ----- |
+| `GET /usuarios/:id/preferencias`   | Preferencias efectivas `{ userId, currency, theme, locale, updatedAt }`                  | `200` |
+| `PATCH /usuarios/:id/preferencias` | Fusiona solo las claves enviadas; `null` reinicia una preferencia a su valor por defecto | `200` |
+| `GET /monedas`                     | Catálogo cerrado de 15 monedas ISO 4217 de 2 decimales (`code`, `name`, `minorUnits`)    | `200` |
+| `GET /locales`                     | Catálogo cerrado de 7 etiquetas `idioma-REGIÓN` (`code`, `name`)                         | `200` |
+
+```bash
+# Guardas moneda, tema e idioma regional; lo no enviado no se toca
+curl -s -X PATCH $BASE/usuarios/<tu-id>/preferencias -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"currency":"USD","theme":"DARK","locale":"en-US"}'
+# {"userId":"<tu-id>","currency":"USD","theme":"DARK","locale":"en-US","updatedAt":"2026-12-11T15:01:00.000Z"}
+
+# null reinicia a su valor por defecto (locale vuelve a es-MX)
+curl -s -X PATCH $BASE/usuarios/<tu-id>/preferencias -H "authorization: Bearer $TOKEN" \
+  -H 'content-type: application/json' -d '{"locale":null}'
+```
+
+- **Valores:** `currency` (código del catálogo, en mayúsculas exactas; defecto `MXN`), `theme` (`LIGHT`, `DARK` o `SYSTEM`; defecto `LIGHT`) y `locale` (etiqueta del catálogo con la grafía exacta `ll-RR`; defecto `es-MX`). Un valor fuera del catálogo, minúsculas, una clave desconocida, un cuerpo vacío `{}` o un parámetro de consulta responden `400` con `details`. No se normaliza nada.
+- **Sin fila, valores por defecto:** nadie tiene fila hasta su primer `PATCH` que cambia algo; cambiar un valor por defecto en el futuro afecta a quien no lo haya fijado. Una fila con un valor retirado del catálogo se lee con el valor por defecto de esa clave y el siguiente cambio la depura.
+- **Idempotencia:** un `PATCH` que no cambia ninguna preferencia efectiva responde `200` sin escribir, sin mover `updatedAt` y sin evento.
+- **Privacidad:** son rutas personales: todo rol autenticado (incluido el lector global) lee y edita las propias; las de otro usuario, de un usuario inexistente o con id mal formado responden el mismo `404 not_found`, también al administrador global, sin consultar la fila ajena. Ninguna respuesta se cachea (`Cache-Control: no-store`); `PUT`, `POST` y `DELETE` responden `405` con `Allow: GET, HEAD, PATCH`.
+- **Catálogos:** `GET /monedas` y `GET /locales` están disponibles para cualquier rol autenticado, sin paginación ni parámetros. Las monedas excluyen las de 0 o 3 decimales (p. ej. `JPY`, `KWD`) porque el backend solo maneja centavos; no existe moneda por grupo y dos miembros con monedas distintas ven el mismo importe compartido con símbolos distintos.
+- **Eventos y bitácora:** un `PATCH` con cambios emite `user_preferences.updated` en la misma transacción (agregado `user_preferences`, personal: solo lo ve su autor, nunca el administrador) con `before`/`after` efectivos y `payload.changed` (claves cuya preferencia explícita cambió; fijar el valor que ya era el defecto cuenta como cambio).
+- **Persistencia y baja:** la tabla `preferencias_usuario` guarda un objeto JSON disperso por usuario (solo claves explícitas; `ck_preferencias_usuario_*`) y se borra con el usuario (`ON DELETE CASCADE`); no bloquea la baja. Añadir una preferencia nueva es un cambio de código, no de migración. La migración reversible `user-preferences` crea la tabla y amplía los `CHECK` de `eventos_dominio` y `audit_logs`; su `down` borra antes los eventos y las entradas del agregado nuevo.
+- **Concurrencia:** el `PATCH` bloquea la fila del usuario (`users`, `FOR UPDATE`), también cuando aún no hay fila de preferencias: dos `PATCH` simultáneos de claves distintas conservan ambos cambios y un `PATCH` concurrente con la baja termina en `200` seguido de borrado completo o en `404`.
 
 ### Deudas personales
 
@@ -1506,7 +1538,7 @@ Las operaciones críticas registran un evento inmutable en la misma transacción
 
 ### Catálogo
 
-Cada tipo es `<agregado>.<acción>` y el agregado es el prefijo. El catálogo es cerrado: un tipo nuevo exige tocar `src/domain/domain-event-types.ts` y una migración, porque la tabla lo verifica con un `CHECK`. Una operación registra exactamente los eventos de su fila (uno por operación). Los agregados son `expense`, `participation`, `settlement`, `account`, `movement`, `installment_purchase`, `user`, `loan`, `investment`, `shopping_list`, `contact`, `personal_debt`, `household_debt` y `recurring_payment`.
+Cada tipo es `<agregado>.<acción>` y el agregado es el prefijo. El catálogo es cerrado: un tipo nuevo exige tocar `src/domain/domain-event-types.ts` y una migración, porque la tabla lo verifica con un `CHECK`. Una operación registra exactamente los eventos de su fila (uno por operación). Los agregados son `expense`, `participation`, `settlement`, `account`, `movement`, `installment_purchase`, `user`, `loan`, `investment`, `shopping_list`, `contact`, `personal_debt`, `household_debt`, `recurring_payment` y `user_preferences`.
 
 | Tipo                                 | Operación                                                                                                  | `groupId` |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- | --------- |
@@ -1562,6 +1594,7 @@ Cada tipo es `<agregado>.<acción>` y el agregado es el prefijo. El catálogo es
 | `recurring_payment.created`          | `POST /pagos-recurrentes`                                                                                  | `null`    |
 | `recurring_payment.updated`          | `PUT /pagos-recurrentes/:id`                                                                               | `null`    |
 | `recurring_payment.deleted`          | `DELETE /pagos-recurrentes/:id`                                                                            | `null`    |
+| `user_preferences.updated`           | `PATCH /usuarios/:id/preferencias` (solo si cambia algo; `payload.changed`)                                | `null`    |
 
 Fuera del catálogo, por decisión explícita: grupos, miembros, categorías, presupuestos, el CRUD de usuarios y el registro o inicio de sesión. Las lecturas, los intentos denegados o inválidos (`4xx`) y los cambios de rol sin efecto (mismo rol, auto-modificación, último administrador) no registran nada.
 
