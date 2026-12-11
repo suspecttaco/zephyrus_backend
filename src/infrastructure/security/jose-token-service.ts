@@ -81,6 +81,7 @@ export function createJwtTokenService(config: JwtConfig, options: { now?: () => 
             if (!isUuid(subject)) throw new DomainValidationError("invalid subject");
             const issuedAt = Math.floor(now().getTime() / 1000);
             const expiresAt = issuedAt + config.expiresInSeconds;
+            const tokenId = randomUUID();
             const accessToken = await new SignJWT({})
                 .setProtectedHeader({ alg: ALGORITHM, typ: TOKEN_TYPE })
                 .setSubject(subject)
@@ -88,10 +89,11 @@ export function createJwtTokenService(config: JwtConfig, options: { now?: () => 
                 .setAudience(AUDIENCE)
                 .setIssuedAt(issuedAt)
                 .setExpirationTime(expiresAt)
-                .setJti(randomUUID())
+                .setJti(tokenId)
                 .sign(config.secret.bytes());
             return {
                 accessToken,
+                tokenId,
                 tokenType: "Bearer",
                 expiresIn: config.expiresInSeconds,
                 expiresAt: new Date(expiresAt * 1000),

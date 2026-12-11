@@ -11,6 +11,7 @@ import {
 import { Budget } from "../../domain/entities/budget.js";
 import { Contact } from "../../domain/entities/contact.js";
 import { RecurringPayment } from "../../domain/entities/recurring-payment.js";
+import { RefreshRevocationReason, RefreshSession } from "../../domain/entities/refresh-session.js";
 import { DebtCollection } from "../../domain/entities/debt-collection.js";
 import { HouseholdDebt } from "../../domain/entities/household-debt.js";
 import { HouseholdDebtCollection } from "../../domain/entities/household-debt-collection.js";
@@ -65,6 +66,7 @@ import type {
     BudgetRow,
     ContactRow,
     RecurringPaymentRow,
+    RefreshSessionRow,
     DebtCollectionRow,
     HouseholdDebtCollectionRow,
     HouseholdDebtRow,
@@ -1133,6 +1135,47 @@ export function toRecurringPayment(row: RecurringPaymentRow): RecurringPayment {
             processingDays: row.processing_days,
             createdAt: validDate(row.created_at),
             updatedAt: validDate(row.updated_at),
+        }),
+    );
+}
+
+export function toRefreshSessionRow(session: RefreshSession): RefreshSessionRow {
+    return {
+        id: session.id,
+        family_id: session.familyId,
+        user_id: session.userId,
+        token_hash: session.tokenHash,
+        created_at: session.createdAt,
+        expires_at: session.expiresAt,
+        family_started_at: session.familyStartedAt,
+        used_at: session.usedAt,
+        parent_id: session.parentId,
+        revoked_at: session.revokedAt,
+        revoked_reason: session.revokedReason,
+        access_token_id: session.accessTokenId,
+        access_expires_at: session.accessExpiresAt,
+    };
+}
+
+export function toRefreshSession(row: RefreshSessionRow): RefreshSession {
+    return rehydrate("sesiones_refresco", () =>
+        RefreshSession.restore({
+            id: row.id,
+            familyId: row.family_id,
+            userId: row.user_id,
+            tokenHash: row.token_hash,
+            createdAt: validDate(row.created_at),
+            expiresAt: validDate(row.expires_at),
+            familyStartedAt: validDate(row.family_started_at),
+            usedAt: optionalDate(row.used_at),
+            parentId: row.parent_id,
+            revokedAt: optionalDate(row.revoked_at),
+            revokedReason:
+                row.revoked_reason === null
+                    ? null
+                    : enumValue(Object.values(RefreshRevocationReason), row.revoked_reason),
+            accessTokenId: row.access_token_id,
+            accessExpiresAt: validDate(row.access_expires_at),
         }),
     );
 }

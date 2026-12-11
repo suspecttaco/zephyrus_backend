@@ -5,6 +5,7 @@ import { InMemoryAuditLogRepository } from "./in-memory-audit-log-repository.js"
 import { InMemoryBudgetRepository } from "./in-memory-budget-repository.js";
 import { InMemoryContactRepository } from "./in-memory-contact-repository.js";
 import { InMemoryRecurringPaymentRepository } from "./in-memory-recurring-payment-repository.js";
+import { InMemoryRefreshSessionRepository } from "./in-memory-refresh-session-repository.js";
 import { InMemoryDebtCollectionRepository } from "./in-memory-debt-collection-repository.js";
 import { InMemoryHouseholdDebtCollectionRepository } from "./in-memory-household-debt-collection-repository.js";
 import { InMemoryHouseholdDebtRepository } from "./in-memory-household-debt-repository.js";
@@ -71,6 +72,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     const shoppingListRepository = new InMemoryShoppingListRepository();
     const contactRepository = new InMemoryContactRepository();
     const recurringPaymentRepository = new InMemoryRecurringPaymentRepository(movementRepository);
+    const refreshSessionRepository = new InMemoryRefreshSessionRepository();
     const personalDebtRepository = new InMemoryPersonalDebtRepository();
     const debtCollectionRepository = new InMemoryDebtCollectionRepository();
     const householdDebtRepository = new InMemoryHouseholdDebtRepository();
@@ -110,6 +112,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         shoppingListRepository,
         contactRepository,
         recurringPaymentRepository,
+        refreshSessionRepository,
         personalDebtRepository,
         debtCollectionRepository,
         householdDebtRepository,
@@ -142,6 +145,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         shoppingListRepository,
         contactRepository,
         recurringPaymentRepository,
+        refreshSessionRepository,
         personalDebtRepository,
         debtCollectionRepository,
         householdDebtRepository,

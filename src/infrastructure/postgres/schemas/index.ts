@@ -3,6 +3,7 @@ import { auditLogSchema } from "./audit-log-schema.js";
 import { budgetSchema } from "./budget-schema.js";
 import { contactSchema } from "./contact-schema.js";
 import { recurringPaymentSchema } from "./recurring-payment-schema.js";
+import { refreshSessionSchema } from "./refresh-session-schema.js";
 import { debtCollectionSchema } from "./debt-collection-schema.js";
 import { householdDebtCollectionSchema } from "./household-debt-collection-schema.js";
 import { householdDebtSchema } from "./household-debt-schema.js";
@@ -35,6 +36,7 @@ export {
     budgetSchema,
     contactSchema,
     recurringPaymentSchema,
+    refreshSessionSchema,
     debtCollectionSchema,
     householdDebtCollectionSchema,
     householdDebtSchema,
@@ -92,6 +94,7 @@ export type { SettlementHistoryRow } from "./settlement-history-schema.js";
 export type { SettlementRow } from "./settlement-schema.js";
 export type { ShoppingListItemRow } from "./shopping-list-item-schema.js";
 export type { ShoppingListRow } from "./shopping-list-schema.js";
+export type { RefreshSessionRow } from "./refresh-session-schema.js";
 export type { UserRow } from "./user-schema.js";
 
 export const entitySchemas = [
@@ -116,6 +119,7 @@ export const entitySchemas = [
     shoppingListItemSchema,
     contactSchema,
     recurringPaymentSchema,
+    refreshSessionSchema,
     debtCollectionSchema,
     personalDebtSchema,
     householdDebtSchema,
