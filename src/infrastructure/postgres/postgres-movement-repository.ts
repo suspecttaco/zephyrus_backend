@@ -107,6 +107,19 @@ export class PostgresMovementRepository extends PostgresRepository implements IM
         });
     }
 
+    findByRecurringPayment(paymentId: string): Promise<Movement[]> {
+        if (!isUuid(paymentId)) return Promise.resolve([]);
+        return this.guard(async () => {
+            const rows = await this.manager
+                .getRepository(movementSchema)
+                .createQueryBuilder("movement")
+                .where("movement.recurring_payment_id = :paymentId", { paymentId: paymentId.toLowerCase() })
+                .orderBy("movement.seq", "ASC")
+                .getMany();
+            return rows.map(toMovement);
+        });
+    }
+
     save(movement: Movement): Promise<void> {
         return this.guard(async () => {
             await this.manager.getRepository(movementSchema).upsert(toMovementRow(movement), ["id"]);

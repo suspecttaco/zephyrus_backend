@@ -27,6 +27,7 @@ import { CreateContacts1793787900000 } from "./1793787900000-create-contacts.js"
 import { CreatePersonalDebts1793787960000 } from "./1793787960000-create-personal-debts.js";
 import { CreateHouseholdDebts1793788080000 } from "./1793788080000-create-household-debts.js";
 import { AddExpenseShoppingList1793788140000 } from "./1793788140000-add-expense-shopping-list.js";
+import { RecurringPayments1793788200000 } from "./1793788200000-recurring-payments.js";
 
 export const migrations = [
     CreateUsers1793786400000,
@@ -58,4 +59,5 @@ export const migrations = [
     CreatePersonalDebts1793787960000,
     CreateHouseholdDebts1793788080000,
     AddExpenseShoppingList1793788140000,
+    RecurringPayments1793788200000,
 ];

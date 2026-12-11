@@ -68,12 +68,33 @@ export class InMemoryMovementRepository implements IMovementRepository, Snapshot
         return Promise.resolve(found);
     }
 
+    findByRecurringPayment(paymentId: string): Promise<Movement[]> {
+        return Promise.resolve(this.store.values().filter((movement) => movement.recurringPaymentId === paymentId));
+    }
+
     save(movement: Movement): Promise<void> {
+        if (movement.recurringPaymentId !== null && this.hasOccurrence(movement)) {
+            return Promise.reject(new UniqueConstraintViolationError("recurring occurrence already confirmed"));
+        }
         if (movement.installmentNumber !== null && this.hasInstallmentNumber(movement)) {
             return Promise.reject(new UniqueConstraintViolationError("installment number already charged"));
         }
         this.store.set(movement.id, movement);
         return Promise.resolve();
+    }
+
+    private hasOccurrence(movement: Movement): boolean {
+        const occurrence = movement.occurrenceDate;
+        return this.store
+            .values()
+            .some(
+                (other) =>
+                    other.id !== movement.id &&
+                    other.recurringPaymentId === movement.recurringPaymentId &&
+                    other.occurrenceDate?.year === occurrence?.year &&
+                    other.occurrenceDate?.month === occurrence?.month &&
+                    other.occurrenceDate?.day === occurrence?.day,
+            );
     }
 
     private hasInstallmentNumber(movement: Movement): boolean {

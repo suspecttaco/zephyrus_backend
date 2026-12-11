@@ -4,6 +4,7 @@ import { PostgresAuditLogRepository } from "./postgres-audit-log-repository.js";
 import { PostgresSecurityAuditRepository } from "./postgres-security-audit-repository.js";
 import { PostgresBudgetRepository } from "./postgres-budget-repository.js";
 import { PostgresContactRepository } from "./postgres-contact-repository.js";
+import { PostgresRecurringPaymentRepository } from "./postgres-recurring-payment-repository.js";
 import { PostgresDebtCollectionRepository } from "./postgres-debt-collection-repository.js";
 import { PostgresHouseholdDebtCollectionRepository } from "./postgres-household-debt-collection-repository.js";
 import { PostgresHouseholdDebtRepository } from "./postgres-household-debt-repository.js";
@@ -61,6 +62,7 @@ export function createPostgresRepositories(
         investmentReturnRepository: new PostgresInvestmentReturnRepository(context),
         shoppingListRepository: new PostgresShoppingListRepository(context),
         contactRepository: new PostgresContactRepository(context),
+        recurringPaymentRepository: new PostgresRecurringPaymentRepository(context),
         personalDebtRepository: new PostgresPersonalDebtRepository(context),
         debtCollectionRepository: new PostgresDebtCollectionRepository(context),
         householdDebtRepository: new PostgresHouseholdDebtRepository(context),

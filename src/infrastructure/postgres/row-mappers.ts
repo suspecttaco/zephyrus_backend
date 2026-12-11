@@ -10,6 +10,7 @@ import {
 } from "../../domain/security-audit-types.js";
 import { Budget } from "../../domain/entities/budget.js";
 import { Contact } from "../../domain/entities/contact.js";
+import { RecurringPayment } from "../../domain/entities/recurring-payment.js";
 import { DebtCollection } from "../../domain/entities/debt-collection.js";
 import { HouseholdDebt } from "../../domain/entities/household-debt.js";
 import { HouseholdDebtCollection } from "../../domain/entities/household-debt-collection.js";
@@ -49,6 +50,7 @@ import {
     HouseholdDebtStatus,
     DisputeResolution,
     PurchaseCycle,
+    RecurringFrequency,
     SettlementStatus,
     UserRole,
 } from "../../domain/enums.js";
@@ -62,6 +64,7 @@ import type {
     AuditLogRow,
     BudgetRow,
     ContactRow,
+    RecurringPaymentRow,
     DebtCollectionRow,
     HouseholdDebtCollectionRow,
     HouseholdDebtRow,
@@ -200,6 +203,9 @@ export function toMovementRow(movement: Movement): MovementRow {
         installment_number: movement.installmentNumber,
         es_prestamo_efectivo: movement.isCashLoan,
         cobro_deuda_personal_id: movement.debtCollectionId,
+        posted_date: movement.postedDate === null ? null : civilToIso(movement.postedDate),
+        recurring_payment_id: movement.recurringPaymentId,
+        occurrence_date: movement.occurrenceDate === null ? null : civilToIso(movement.occurrenceDate),
     };
 }
 
@@ -219,6 +225,9 @@ export function toMovement(row: MovementRow): Movement {
             installmentNumber: row.installment_number,
             isCashLoan: row.es_prestamo_efectivo,
             debtCollectionId: row.cobro_deuda_personal_id,
+            postedDate: row.posted_date === null ? null : civilDate(row.posted_date),
+            recurringPaymentId: row.recurring_payment_id,
+            occurrenceDate: row.occurrence_date === null ? null : civilDate(row.occurrence_date),
         }),
     );
 }
@@ -1086,6 +1095,44 @@ export function toHouseholdDebtCollection(row: HouseholdDebtCollectionRow): Hous
             idempotencyKey: row.clave_idempotencia,
             fingerprint: row.huella,
             createdAt: validDate(row.creado_en),
+        }),
+    );
+}
+
+export function toRecurringPaymentRow(payment: RecurringPayment): RecurringPaymentRow {
+    return {
+        id: payment.id,
+        user_id: payment.userId,
+        account_id: payment.accountId,
+        name: payment.name,
+        amount_cents: payment.amount.amountInCents,
+        frequency: payment.frequency,
+        pay_day: payment.payDay,
+        pay_month: payment.payMonth,
+        start_date: civilToIso(payment.startDate),
+        category: payment.category,
+        processing_days: payment.processingDays,
+        created_at: payment.createdAt,
+        updated_at: payment.updatedAt,
+    };
+}
+
+export function toRecurringPayment(row: RecurringPaymentRow): RecurringPayment {
+    return rehydrate("pagos_recurrentes", () =>
+        RecurringPayment.restore({
+            id: row.id,
+            userId: row.user_id,
+            accountId: row.account_id,
+            name: row.name,
+            amount: cents(row.amount_cents),
+            frequency: enumValue(Object.values(RecurringFrequency), row.frequency),
+            payDay: row.pay_day,
+            payMonth: row.pay_month,
+            startDate: civilDate(row.start_date),
+            category: row.category === null ? null : enumValue(Object.values(MovementCategory), row.category),
+            processingDays: row.processing_days,
+            createdAt: validDate(row.created_at),
+            updatedAt: validDate(row.updated_at),
         }),
     );
 }

@@ -18,6 +18,9 @@ export interface MovementRow {
     installment_number: number | null;
     es_prestamo_efectivo: boolean;
     cobro_deuda_personal_id: string | null;
+    posted_date: string | null;
+    recurring_payment_id: string | null;
+    occurrence_date: string | null;
 }
 
 export const movementSchema = new EntitySchema<MovementRow>({
@@ -38,6 +41,9 @@ export const movementSchema = new EntitySchema<MovementRow>({
         installment_number: { type: "integer", nullable: true },
         es_prestamo_efectivo: { type: "boolean", default: false },
         cobro_deuda_personal_id: { type: "uuid", nullable: true },
+        posted_date: { type: "date", nullable: true },
+        recurring_payment_id: { type: "uuid", nullable: true },
+        occurrence_date: { type: "date", nullable: true },
     },
     foreignKeys: [
         {
@@ -72,6 +78,14 @@ export const movementSchema = new EntitySchema<MovementRow>({
             onDelete: "RESTRICT",
             onUpdate: "NO ACTION",
         },
+        {
+            name: "fk_movements_recurring_payment",
+            target: "pagos_recurrentes",
+            columnNames: ["recurring_payment_id"],
+            referencedColumnNames: ["id"],
+            onDelete: "RESTRICT",
+            onUpdate: "NO ACTION",
+        },
     ],
     indices: [
         { name: "ix_movements_account_id", columns: ["account_id"] },
@@ -83,6 +97,12 @@ export const movementSchema = new EntitySchema<MovementRow>({
             columns: ["cobro_deuda_personal_id"],
             unique: true,
             where: `"cobro_deuda_personal_id" IS NOT NULL`,
+        },
+        {
+            name: "uq_movements_recurring_occurrence",
+            columns: ["recurring_payment_id", "occurrence_date"],
+            unique: true,
+            where: `"recurring_payment_id" IS NOT NULL`,
         },
     ],
     checks: [
@@ -113,5 +133,14 @@ export const movementSchema = new EntitySchema<MovementRow>({
             expression: `"cobro_deuda_personal_id" IS NULL OR ("type" = 'INCOME' AND NOT "es_prestamo_efectivo")`,
         },
         { name: "ck_movements_transfer_category", expression: `"type" <> 'TRANSFER' OR "category" IS NULL` },
+        {
+            name: "ck_movements_recurring_link",
+            expression: `("recurring_payment_id" IS NULL) = ("occurrence_date" IS NULL)`,
+        },
+        { name: "ck_movements_posted_date", expression: `"posted_date" IS NULL OR "type" <> 'TRANSFER'` },
+        {
+            name: "ck_movements_recurring_expense",
+            expression: `"recurring_payment_id" IS NULL OR "type" = 'EXPENSE'`,
+        },
     ],
 });
