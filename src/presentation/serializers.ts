@@ -1,6 +1,10 @@
 import type { MyShareLine } from "../domain/my-share.js";
 import type { MyShareSummary } from "../application/use-cases/my-share/get-my-share.js";
 import { civilToIso } from "../domain/civil-date.js";
+import type { RecurringOccurrence } from "../application/use-cases/recurring-payments/list-recurring-payment-occurrences.js";
+import type { RecurringPaymentConfirmation } from "../application/use-cases/recurring-payments/confirm-recurring-payment.js";
+import type { RecurringPaymentView } from "../application/use-cases/recurring-payments/recurring-payment-rules.js";
+import type { Posting } from "../application/posting-info.js";
 import { formatFolio } from "../domain/expense-folio.js";
 import type { StoredAuditRecord } from "../domain/repositories/audit-log-repository.js";
 import type { JsonObject, StoredDomainEvent } from "../domain/entities/domain-event.js";
@@ -129,6 +133,9 @@ export interface MovementDto {
     description: string;
     date: string;
     createdAt: string;
+    postedDate: string | null;
+    recurringPaymentId: string | null;
+    occurrenceDate: string | null;
     receivable: MovementMarks["receivable"];
     reimbursement: MovementMarks["reimbursement"];
     cashLoan: MovementMarks["cashLoan"];
@@ -324,6 +331,9 @@ export function serializeMovement(movement: Movement, marks: MovementMarks = NO_
         description: movement.description,
         date: movement.date.toISOString(),
         createdAt: movement.createdAt.toISOString(),
+        postedDate: movement.postedDate === null ? null : civilToIso(movement.postedDate),
+        recurringPaymentId: movement.recurringPaymentId,
+        occurrenceDate: movement.occurrenceDate === null ? null : civilToIso(movement.occurrenceDate),
         receivable: marks.receivable,
         reimbursement: marks.reimbursement,
         cashLoan: marks.cashLoan,
@@ -1337,5 +1347,85 @@ export function serializeMyShareSummary(summary: MyShareSummary): MyShareSummary
         })),
         reconciled: summary.reconciled,
         generatedAt: summary.generatedAt.toISOString(),
+    };
+}
+
+export interface RecurringPaymentDto {
+    id: string;
+    name: string;
+    amountInCents: number;
+    frequency: string;
+    payDay: number;
+    payMonth: number | null;
+    startDate: string;
+    accountId: string;
+    category: string | null;
+    processingDays: number;
+    nextDueDate: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export function serializeRecurringPayment(view: RecurringPaymentView): RecurringPaymentDto {
+    const { payment } = view;
+    return {
+        id: payment.id,
+        name: payment.name,
+        amountInCents: payment.amount.amountInCents,
+        frequency: payment.frequency,
+        payDay: payment.payDay,
+        payMonth: payment.payMonth,
+        startDate: civilToIso(payment.startDate),
+        accountId: payment.accountId,
+        category: payment.category,
+        processingDays: payment.processingDays,
+        nextDueDate: civilToIso(view.nextDueDate),
+        createdAt: payment.createdAt.toISOString(),
+        updatedAt: payment.updatedAt.toISOString(),
+    };
+}
+
+export interface RecurringOccurrenceDto {
+    paymentId: string;
+    name: string;
+    date: string;
+    amountInCents: number;
+    accountId: string;
+    category: string | null;
+    status: string;
+    movementId: string | null;
+    posting: Posting | null;
+}
+
+export function serializeOccurrence(occurrence: RecurringOccurrence): RecurringOccurrenceDto {
+    return {
+        paymentId: occurrence.paymentId,
+        name: occurrence.name,
+        date: civilToIso(occurrence.date),
+        amountInCents: occurrence.amountInCents,
+        accountId: occurrence.accountId,
+        category: occurrence.category,
+        status: occurrence.status,
+        movementId: occurrence.movementId,
+        posting: occurrence.posting,
+    };
+}
+
+export interface RecurringConfirmationDto {
+    movement: MovementDto;
+    posting: Posting;
+    account: { accountId: string; balanceInCents: number; availableCreditInCents: number | null };
+}
+
+export function serializeRecurringConfirmation(confirmation: RecurringPaymentConfirmation): RecurringConfirmationDto {
+    const { account } = confirmation;
+    return {
+        movement: serializeMovement(confirmation.movement),
+        posting: confirmation.posting,
+        account: {
+            accountId: account.id,
+            balanceInCents: account.currentBalance.amountInCents,
+            availableCreditInCents: account.availableCredit ? account.availableCredit.amountInCents : null,
+        },
     };
 }

@@ -7109,6 +7109,359 @@
       "event": []
     },
     {
+      "id": "4caa6dcd-bed8-420e-84f3-0ea07ea42c1f",
+      "name": "PagosRecurrentes",
+      "description": {
+        "content": "Recordatorios de pagos periódicos con calendario derivado; la confirmación crea el egreso, sin cargo automático",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "67bb0bf1-88ff-4667-8d73-9d2532590b29",
+          "name": "Listar los pagos recurrentes del usuario autenticado",
+          "request": {
+            "description": "El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento. Solo los propios. Filtros: `accountId`, `frequency` y `category`; `sortBy` admite name (por omisión), amountInCents, createdAt e id, con desempate por id. `nextDueDate` es la primera ocurrencia sin confirmar desde hoy.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pagos-recurrentes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pagos-recurrentes"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "accountId",
+                  "value": "string",
+                  "disabled": true
+                },
+                {
+                  "key": "frequency",
+                  "value": "WEEKLY",
+                  "disabled": true
+                },
+                {
+                  "key": "category",
+                  "value": "GROCERIES",
+                  "disabled": true
+                },
+                {
+                  "key": "sortBy",
+                  "value": "name",
+                  "disabled": true
+                },
+                {
+                  "key": "order",
+                  "value": "ASC",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "a604c6c7-7daa-429c-876c-0c3e99f3c1dd",
+          "name": "Dar de alta un pago recurrente",
+          "request": {
+            "description": "El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento. `WEEKLY` usa `payDay` 1 (lunes) a 7 (domingo); `MONTHLY` el día 1 a 31 de cada mes, ajustado al último día en meses cortos; `YEARLY` exige `payMonth` y un día válido para ese mes (29 de febrero cae el 28 en años no bisiestos). `startDate` es hoy por omisión. `processingDays` (0 a 10) es la demora entre el pago y el asiento en el banco. Superar 100 pagos por usuario responde 409. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pagos-recurrentes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pagos-recurrentes"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Internet\",\n  \"amountInCents\": 59900,\n  \"frequency\": \"MONTHLY\",\n  \"payDay\": 12,\n  \"startDate\": \"2026-12-01\",\n  \"accountId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"category\": \"UTILITIES\",\n  \"processingDays\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "9b80db1f-4f4d-43d8-8fe4-e1f040798c60",
+          "name": "Calendario de ocurrencias de un rango",
+          "request": {
+            "description": "Rango `[from, to)` con `from < to` y a lo sumo 366 días; filtros `accountId` y `paymentId`. Ordena por fecha, con el pago como desempate. `status` es CONFIRMED (con `movementId`, el monto real del movimiento y `posting`), OVERDUE (anterior a hoy, sin confirmar) o UPCOMING; las dos últimas llevan `movementId` y `posting` nulos y el monto del pago. Solo lectura. Contrato para el resumen de próximos pagos y la vista por ciclo: los próximos pagos salen de este listado (UPCOMING y OVERDUE; `date` es la fecha límite funcional); la vista por ciclo asigna una ocurrencia proyectada (sin confirmar) al corte que da `statementCutOffFor(cuenta, date + processingDays)` y un movimiento real al corte de `postedDate` (o de la fecha de pago si no hay), marcando `shiftedToNextCycle` cuando difieren. El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pagos-recurrentes/ocurrencias?from=2026-01-01&to=2026-01-01",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pagos-recurrentes",
+                "ocurrencias"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "2026-01-01",
+                  "disabled": false
+                },
+                {
+                  "key": "to",
+                  "value": "2026-01-01",
+                  "disabled": false
+                },
+                {
+                  "key": "accountId",
+                  "value": "string",
+                  "disabled": true
+                },
+                {
+                  "key": "paymentId",
+                  "value": "string",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "d4117238-8b01-4396-8c44-9fd71aa047e4",
+          "name": "Consultar un pago recurrente propio",
+          "request": {
+            "description": "Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pagos-recurrentes/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pagos-recurrentes",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "acdaef50-2ce9-4b78-8e22-b0ecedcf35ec",
+          "name": "Reemplazar un pago recurrente propio",
+          "request": {
+            "description": "Reemplazo completo: `category` y `processingDays` omitidos quedan en null y 0; `startDate` omitida conserva la actual. Los movimientos ya confirmados no cambian. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pagos-recurrentes/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pagos-recurrentes",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Internet\",\n  \"amountInCents\": 59900,\n  \"frequency\": \"MONTHLY\",\n  \"payDay\": 12,\n  \"startDate\": \"2026-12-01\",\n  \"accountId\": \"3fa85f64-5717-4562-b3fc-2c963f66afa6\",\n  \"category\": \"UTILITIES\",\n  \"processingDays\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "28f05249-b627-4f69-807d-e9d9469d6254",
+          "name": "Dar de baja un pago recurrente propio",
+          "request": {
+            "description": "Los movimientos ya confirmados se conservan y quedan desvinculados. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pagos-recurrentes/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pagos-recurrentes",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "09f08683-26b4-449e-813b-b1778be1a4f0",
+          "name": "Confirmar una ocurrencia: crea el egreso y aplica el saldo",
+          "request": {
+            "description": "Crea en una transacción un EXPENSE en la cuenta de cargo, vinculado a la ocurrencia, y responde el movimiento, su `posting` y el saldo de la cuenta. La ocurrencia debe estar en el calendario y no pasar de la primera `>= hoy`; si no, 409. Confirmar dos veces la misma ocurrencia, o sin saldo o crédito suficiente, responde 409 sin cambios. `paidAt` es la fecha de pago (ahora por omisión); `postedDate` es la fecha de asiento (por omisión, el pago más `processingDays`) y debe estar entre el día del pago y 30 días después. En una tarjeta con corte, `posting.statement` indica el corte al que cuenta el cargo y si `shiftedToNextCycle` lo pasó al ciclo siguiente. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/pagos-recurrentes/:id/confirmaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pagos-recurrentes",
+                ":id",
+                "confirmaciones"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"occurrenceDate\": \"2026-12-12\",\n  \"postedDate\": \"2026-12-16\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
       "id": "67a36a55-ffe7-4a7e-8add-6c42d3ad2ead",
       "name": "Presupuestos",
       "description": {

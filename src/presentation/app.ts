@@ -120,6 +120,14 @@ import { SyncDebtsForPurchase } from "../application/use-cases/personal-debts/sy
 import type { IDebtCollectionRepository } from "../domain/repositories/debt-collection-repository.js";
 import type { IPersonalDebtRepository } from "../domain/repositories/personal-debt-repository.js";
 import { addContactRoutes } from "./routes/contact-routes.js";
+import { addRecurringPaymentRoutes } from "./routes/recurring-payment-routes.js";
+import { ConfirmRecurringPayment } from "../application/use-cases/recurring-payments/confirm-recurring-payment.js";
+import { CreateRecurringPayment } from "../application/use-cases/recurring-payments/create-recurring-payment.js";
+import { DeleteRecurringPayment } from "../application/use-cases/recurring-payments/delete-recurring-payment.js";
+import { GetRecurringPayment } from "../application/use-cases/recurring-payments/get-recurring-payment.js";
+import { ListRecurringPaymentOccurrences } from "../application/use-cases/recurring-payments/list-recurring-payment-occurrences.js";
+import { ListRecurringPayments } from "../application/use-cases/recurring-payments/list-recurring-payments.js";
+import { UpdateRecurringPayment } from "../application/use-cases/recurring-payments/update-recurring-payment.js";
 import type { ContactUsage } from "../application/contact-usage.js";
 import { ArchiveContact } from "../application/use-cases/contacts/archive-contact.js";
 import { CreateContact } from "../application/use-cases/contacts/create-contact.js";
@@ -129,6 +137,7 @@ import { ListContacts } from "../application/use-cases/contacts/list-contacts.js
 import { RestoreContact } from "../application/use-cases/contacts/restore-contact.js";
 import { UpdateContact } from "../application/use-cases/contacts/update-contact.js";
 import type { IContactRepository } from "../domain/repositories/contact-repository.js";
+import type { IRecurringPaymentRepository } from "../domain/repositories/recurring-payment-repository.js";
 import { addLoanRoutes } from "./routes/loan-routes.js";
 import { addHouseholdDebtRoutes } from "./routes/household-debt-routes.js";
 import { addSettlementRoutes } from "./routes/settlement-routes.js";
@@ -296,6 +305,7 @@ export interface AppDependencies {
     investmentReturnRepository: IInvestmentReturnRepository;
     shoppingListRepository: IShoppingListRepository;
     contactRepository: IContactRepository;
+    recurringPaymentRepository: IRecurringPaymentRepository;
     personalDebtRepository: IPersonalDebtRepository;
     debtCollectionRepository: IDebtCollectionRepository;
     householdDebtRepository: IHouseholdDebtRepository;
@@ -404,6 +414,7 @@ export function createApp(deps: AppDependencies): Express {
             deps.installmentPurchaseRepository,
             unitOfWork,
             domainEvents,
+            deps.recurringPaymentRepository,
         ),
         unitOfWork,
     };
@@ -430,6 +441,7 @@ export function createApp(deps: AppDependencies): Express {
             unitOfWork,
             domainEvents,
             deps.personalDebtRepository,
+            deps.recurringPaymentRepository,
         ),
         deleteMovement: new DeleteMovement(
             deps.movementRepository,
@@ -642,6 +654,41 @@ export function createApp(deps: AppDependencies): Express {
         purchaseItem: new PurchaseShoppingListItem(shoppingListAccess, unitOfWork, domainEvents),
     });
     const contactUsage = deps.contactUsage ?? new PersonalDebtContactUsage(deps.personalDebtRepository);
+    addRecurringPaymentRoutes(protectedRouter, {
+        listRecurringPayments: new ListRecurringPayments(
+            deps.recurringPaymentRepository,
+            deps.accountRepository,
+            deps.now,
+        ),
+        getRecurringPayment: new GetRecurringPayment(deps.recurringPaymentRepository, deps.now),
+        createRecurringPayment: new CreateRecurringPayment(
+            deps.recurringPaymentRepository,
+            deps.accountRepository,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+        ),
+        updateRecurringPayment: new UpdateRecurringPayment(
+            deps.recurringPaymentRepository,
+            deps.accountRepository,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+        ),
+        deleteRecurringPayment: new DeleteRecurringPayment(deps.recurringPaymentRepository, unitOfWork, domainEvents),
+        listOccurrences: new ListRecurringPaymentOccurrences(
+            deps.recurringPaymentRepository,
+            deps.accountRepository,
+            deps.now,
+        ),
+        confirmRecurringPayment: new ConfirmRecurringPayment(
+            deps.recurringPaymentRepository,
+            deps.accountRepository,
+            registerMovement,
+            unitOfWork,
+            deps.now,
+        ),
+    });
     addContactRoutes(protectedRouter, {
         listContacts: new ListContacts(deps.contactRepository),
         getContact: new GetContact(deps.contactRepository),

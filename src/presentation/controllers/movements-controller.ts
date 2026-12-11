@@ -64,6 +64,7 @@ export class MovementsController {
                 description: body.description,
                 destinationAccountId: body.destinationAccountId ?? undefined,
                 date: body.date ?? undefined,
+                postedDate: body.postedDate ?? null,
                 context,
             }),
         );
@@ -83,6 +84,7 @@ export class MovementsController {
                     accountId: body.accountId,
                     destinationAccountId: body.destinationAccountId ?? undefined,
                     date: body.date,
+                    postedDate: body.postedDate ?? null,
                     category: body.category ?? undefined,
                     description: body.description,
                 },

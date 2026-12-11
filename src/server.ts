@@ -170,6 +170,7 @@ async function main(): Promise<void> {
         investmentReturnRepository: persistence.investmentReturnRepository,
         shoppingListRepository: persistence.shoppingListRepository,
         contactRepository: persistence.contactRepository,
+        recurringPaymentRepository: persistence.recurringPaymentRepository,
         personalDebtRepository: persistence.personalDebtRepository,
         debtCollectionRepository: persistence.debtCollectionRepository,
         householdDebtRepository: cache.repositories.householdDebtRepository,

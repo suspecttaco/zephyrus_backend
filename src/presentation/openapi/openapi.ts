@@ -41,6 +41,7 @@ import { notificationOperations, notificationSchemas } from "./notifications.js"
 import { installmentPurchaseOperations, installmentPurchaseSchemas } from "./installment-purchases.js";
 import { personalFinanceOperations, personalFinanceSchemas } from "./personal-finance.js";
 import { contactOperations, contactSchemas } from "./contacts.js";
+import { recurringPaymentOperations, recurringPaymentSchemas } from "./recurring-payments.js";
 import { householdDebtOperations, householdDebtSchemas } from "./household-debts.js";
 import { myShareOperations, myShareSchemas } from "./my-share.js";
 import { personalDebtOperations, personalDebtSchemas } from "./personal-debts.js";
@@ -87,6 +88,7 @@ export type OperationTag =
     | "Contactos"
     | "DeudasPersonales"
     | "DeudasHogar"
+    | "PagosRecurrentes"
     | "Presupuestos"
     | "Notificaciones"
     | "Eventos"
@@ -886,6 +888,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     ...investmentOperations(),
     ...shoppingListOperations(),
     ...contactOperations(),
+    ...recurringPaymentOperations(),
     ...personalDebtOperations(),
     ...householdDebtOperations(),
     ...myShareOperations(),
@@ -1151,6 +1154,7 @@ function buildEntitySchemas(): Record<string, Json> {
         ...investmentSchemas(),
         ...shoppingListSchemas(),
         ...contactSchemas(),
+        ...recurringPaymentSchemas(),
         ...personalDebtSchemas(),
         ...householdDebtSchemas(),
         ...myShareSchemas(),
@@ -1482,6 +1486,11 @@ export function buildOpenApiDocument(): OpenApiDocument {
                 name: "DeudasHogar",
                 description:
                     "Deudas de un miembro con quien pagó un gasto del hogar: cobros, disputa y anulación, reflejadas en el saldo cruzado",
+            },
+            {
+                name: "PagosRecurrentes",
+                description:
+                    "Recordatorios de pagos periódicos con calendario derivado; la confirmación crea el egreso, sin cargo automático",
             },
             { name: "Presupuestos", description: "Límites de gasto por categoría y periodo de un hogar" },
             { name: "Notificaciones", description: "Bandeja personal de avisos sobre liquidaciones" },

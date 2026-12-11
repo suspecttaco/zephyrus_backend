@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { parseCivilIso, type CivilDate } from "../../domain/civil-date.js";
 import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT, MAX_PAGE, queryInteger } from "./query-schemas.js";
 
 export const NAME_MAX_LENGTH = 200;
@@ -14,6 +15,12 @@ export const textField = z.string().trim().min(1).max(TEXT_MAX_LENGTH);
 export const amountField = z.int().min(1).max(Number.MAX_SAFE_INTEGER);
 
 export const dateField = z.iso.datetime({ offset: true }).transform((value) => new Date(value));
+
+export const civilDateField = z.iso.date().transform((value): CivilDate => {
+    const parsed = parseCivilIso(value);
+    if (parsed === null) throw new Error("z.iso.date accepted a date parseCivilIso rejects");
+    return parsed;
+});
 
 export const pageShape = {
     page: queryInteger({ min: 1, max: MAX_PAGE }).default(DEFAULT_PAGE),

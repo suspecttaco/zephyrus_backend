@@ -18,6 +18,10 @@ const CUSTOM_MESSAGES: Record<string, string> = {
     range_pair: "from and to must be provided together.",
     range_too_long: "The range cannot exceed 366 days.",
     pending_excludes_status: "Cannot be combined with status.",
+    weekly_pay_day: "Weekly payments use 1 (Monday) to 7 (Sunday).",
+    pay_month_required: "Required for yearly payments.",
+    pay_month_forbidden: "Only yearly payments take a month.",
+    pay_day_invalid_for_month: "The day does not exist in that month.",
     monthly_payment_mismatch: "Must equal the total amount divided by the installments, rounded up.",
 };
 

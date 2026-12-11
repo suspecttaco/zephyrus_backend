@@ -274,6 +274,17 @@ export function personalFinanceSchemas(): Record<string, Json> {
         description: { type: "string" },
         date: DATE_TIME,
         createdAt: DATE_TIME,
+        postedDate: {
+            ...NULLABLE_DATE,
+            description:
+                "Fecha civil en que el banco asienta el movimiento; null si es la misma del pago. No aplica a TRANSFER. En una tarjeta con corte, el ciclo al que cuenta se deriva de esta fecha.",
+        },
+        recurringPaymentId: {
+            ...UUID,
+            nullable: true,
+            description: "Pago recurrente cuya ocurrencia confirmó este egreso; null en cualquier otro.",
+        },
+        occurrenceDate: { ...NULLABLE_DATE, description: "Fecha civil de la ocurrencia confirmada; null sin vínculo." },
         receivable: {
             type: "array",
             description: "Deudas personales no anuladas cuyo origen es este movimiento (gasto o salida de préstamo).",
