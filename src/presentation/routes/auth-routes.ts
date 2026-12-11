@@ -15,4 +15,12 @@ export function addAuthRoutes(router: Router, deps: AuthControllerDependencies):
         .route("/api/v1/auth/login")
         .post(noStore, rejectUnknownQuery, controller.login)
         .all(methodNotAllowed("POST"));
+    router
+        .route("/api/v1/auth/refresh-token")
+        .post(noStore, rejectUnknownQuery, controller.refresh)
+        .all(methodNotAllowed("POST"));
+    router
+        .route("/api/v1/auth/refresh-token/revoke")
+        .post(noStore, rejectUnknownQuery, controller.revoke)
+        .all(methodNotAllowed("POST"));
 }

@@ -15,6 +15,12 @@ import { loadLogConfig } from "./infrastructure/log-config.js";
 import { loadTrustProxy } from "./infrastructure/security/trust-proxy-config.js";
 import { loadHttpLimits } from "./infrastructure/security/http-limits-config.js";
 import { loadLoginRateLimitConfig } from "./infrastructure/security/login-rate-limit-config.js";
+import {
+    loadCookieConfig,
+    loadRefreshRateLimitConfig,
+    loadSessionConfig,
+} from "./infrastructure/security/session-config.js";
+import { RefreshThrottle } from "./application/refresh-throttle.js";
 import { MemoryLoginAttemptStore } from "./application/memory-login-attempt-store.js";
 import { RedisLoginAttemptStore } from "./infrastructure/security/redis-login-attempt-store.js";
 import { MemoryTokenRevocationStore } from "./application/memory-token-revocation-store.js";
@@ -73,6 +79,9 @@ async function main(): Promise<void> {
     const metricsConfig = loadMetricsConfig(process.env);
     const projectionConfig = loadProjectionConfig(process.env);
     const loginRateLimit = loadLoginRateLimitConfig(process.env);
+    const sessionConfig = loadSessionConfig(process.env);
+    const refreshRateLimit = loadRefreshRateLimitConfig(process.env);
+    const cookieConfig = loadCookieConfig(process.env);
     const httpLimits = loadHttpLimits(process.env);
     const trustProxy = loadTrustProxy(process.env);
     const realtimeConfig = loadRealtimeConfig(process.env);
@@ -171,6 +180,7 @@ async function main(): Promise<void> {
         shoppingListRepository: persistence.shoppingListRepository,
         contactRepository: persistence.contactRepository,
         recurringPaymentRepository: persistence.recurringPaymentRepository,
+        refreshSessionRepository: persistence.refreshSessionRepository,
         personalDebtRepository: persistence.personalDebtRepository,
         debtCollectionRepository: persistence.debtCollectionRepository,
         householdDebtRepository: cache.repositories.householdDebtRepository,
@@ -218,6 +228,12 @@ async function main(): Promise<void> {
             loginThrottle: new LoginThrottle(attemptStore, loginRateLimit),
             tokenRevocations,
             jwtClockToleranceSeconds: jwtConfig.clockToleranceSeconds,
+            sessions: {
+                config: sessionConfig,
+                refreshThrottle: new RefreshThrottle(attemptStore, refreshRateLimit),
+                cookieSecure: cookieConfig.secure,
+                allowCredentials: cookieConfig.allowCredentials,
+            },
         },
     });
 

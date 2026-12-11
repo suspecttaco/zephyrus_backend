@@ -3,7 +3,15 @@ import { z } from "zod";
 import { GroupRole, SettlementStatus, UserRole } from "../../domain/enums.js";
 import { ERROR_MESSAGES } from "../http.js";
 import { REQUEST_ID_PATTERN } from "../../application/logging/request-scope.js";
-import { PASSWORD_MAX_BYTES, PASSWORD_MIN_BYTES, loginSchema, registerSchema } from "../schemas/auth-schemas.js";
+import {
+    PASSWORD_MAX_BYTES,
+    PASSWORD_MIN_BYTES,
+    loginRequestSchema,
+    logoutSchema,
+    refreshSchema,
+    registerRequestSchema,
+    revokeSchema,
+} from "../schemas/auth-schemas.js";
 import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT, MAX_PAGE } from "../schemas/query-schemas.js";
 import { categoryBodySchema, categoryListQuerySchema } from "../schemas/category-schemas.js";
 import {
@@ -140,7 +148,7 @@ function properties(schema: Json): Record<string, Json> {
 }
 
 function buildRegisterBody(): Json {
-    const schema = toOpenApiSchema(registerSchema);
+    const schema = toOpenApiSchema(registerRequestSchema);
     const props = properties(schema);
     props.email = { ...props.email, format: "email", example: "ana@example.com" };
     props.password = {
@@ -154,8 +162,19 @@ function buildRegisterBody(): Json {
     return schema;
 }
 
+function buildRefreshBody(schema: z.ZodType): Json {
+    const body = toOpenApiSchema(schema);
+    properties(body).refreshToken = {
+        type: "string",
+        pattern: "^[A-Za-z0-9_-]{43}$",
+        description:
+            "Refresh token opaco de 43 caracteres. Opcional si la sesión viaja en la cookie zx_refresh; si llegan ambos responde 400, y una cookie con forma inválida también.",
+    };
+    return body;
+}
+
 function buildLoginBody(): Json {
-    const schema = toOpenApiSchema(loginSchema);
+    const schema = toOpenApiSchema(loginRequestSchema);
     const props = properties(schema);
     props.email = { ...props.email, format: "email", example: "ana@example.com" };
     props.password = {
@@ -188,7 +207,7 @@ const QUERY_DESCRIPTIONS: Record<string, string> = {
     actor: "Identificador (UUID) del usuario responsable.",
     entidad: "Entidad afectada (uno de los diez agregados o auth, access y security).",
     entidadId: "Identificador (UUID) de la entidad afectada.",
-    accion: "Acción auditada (uno de los 31 tipos de dominio o de las 7 acciones de seguridad).",
+    accion: "Acción auditada (uno de los 31 tipos de dominio o de las 9 acciones de seguridad).",
     resultado: "Resultado del asiento: success, failure, denied, throttled o suppressed (success en los de dominio).",
 };
 
@@ -236,6 +255,7 @@ const jsonBody = (schema: Json): Json => ({ required: true, content: { "applicat
 
 function buildRegisterBodyWithRole(): Json {
     const schema = buildRegisterBody();
+    delete properties(schema).refreshTransport;
     const props = properties(toOpenApiSchema(createUserSchema));
     properties(schema).role = props.role;
     return schema;
@@ -521,6 +541,25 @@ export const REALTIME_OPERATION: DocumentedOperation = {
     errors: [401, 403, 404, 405, 426, 429],
 };
 
+const SET_COOKIE_HEADER: Json = {
+    "Set-Cookie": {
+        description:
+            "Solo con refreshTransport=cookie: zx_refresh=<token>; HttpOnly; SameSite=Strict; Path=/api/v1/auth; Max-Age=<segundos> (más Secure con REFRESH_COOKIE_SECURE). El token no viaja entonces en el cuerpo.",
+        schema: { type: "string" },
+    },
+};
+
+const CLEAR_COOKIE_HEADER: Json = {
+    "Set-Cookie": {
+        description: "Solo si la petición traía un refresh token o la cookie zx_refresh: la expira con Max-Age=0.",
+        schema: { type: "string" },
+    },
+};
+
+const NO_STORE_HEADER: Json = {
+    "Cache-Control": { description: "Siempre no-store.", schema: { type: "string", enum: ["no-store"] } },
+};
+
 const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     {
         method: "get",
@@ -573,7 +612,12 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         tag: "Autenticación",
         summary: "Registrar un usuario y emitir un token",
         public: true,
-        success: { status: 201, schema: "AuthSession", description: "Usuario creado" },
+        success: {
+            status: 201,
+            schema: "AuthSession",
+            description: "Usuario creado",
+            headers: { ...SET_COOKIE_HEADER, ...NO_STORE_HEADER },
+        },
         errors: [400, 405, 409, 413, 415],
         body: buildRegisterBody(),
     },
@@ -584,7 +628,12 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         tag: "Autenticación",
         summary: "Iniciar sesión y emitir un token",
         public: true,
-        success: { status: 200, schema: "AuthSession", description: "Sesión iniciada" },
+        success: {
+            status: 200,
+            schema: "AuthSession",
+            description: "Sesión iniciada",
+            headers: { ...SET_COOKIE_HEADER, ...NO_STORE_HEADER },
+        },
         errors: [400, 401, 405, 413, 415, 429],
         body: buildLoginBody(),
     },
@@ -605,20 +654,50 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         tag: "Autenticación",
         summary: "Cerrar la sesión: revoca el token presentado (idempotente)",
         description:
-            "Revoca solo el token con el que se llama (nunca otras sesiones del usuario). Repetir la llamada con un token ya revocado también responde 204. El cuerpo, si se envía, debe ser {}.",
+            "Revoca el access token con el que se llama y, si se presenta el refresh token (cuerpo o cookie zx_refresh), toda su familia de renovaciones; nunca otras sesiones del usuario. Repetir la llamada con un token ya revocado también responde 204. Un refresh token de otro usuario se ignora. El cuerpo es opcional: {} o { refreshToken }; con la cookie zx_refresh el Content-Type debe ser application/json (415 si no) y si llegan cookie y cuerpo con token a la vez responde 400.",
         public: false,
         success: {
             status: 204,
             description: "Sesión cerrada; el token deja de valer en toda ruta protegida",
-            headers: {
-                "Cache-Control": {
-                    description: "Siempre no-store.",
-                    schema: { type: "string", enum: ["no-store"] },
-                },
-            },
+            headers: { ...CLEAR_COOKIE_HEADER, ...NO_STORE_HEADER },
         },
         errors: [400, 401, 405, 413, 415],
-        body: { $ref: "#/components/schemas/EmptyObject" },
+        body: buildRefreshBody(logoutSchema),
+    },
+    {
+        method: "post",
+        path: "/auth/refresh-token",
+        operationId: "refreshSession",
+        tag: "Autenticación",
+        summary: "Renovar la sesión: canjea el refresh token por un access token y un refresh token nuevos",
+        description:
+            "Cada refresh token sirve una sola vez: se rota en cada uso y el anterior queda consumido. Presentar uno ya consumido tras la ventana de gracia (REFRESH_REUSE_GRACE_SECONDS, 10 s) se trata como robo: se revoca toda la familia y su último access token y responde 401. Dentro de la ventana responde 409 (carrera legítima, sin revocar; el cliente debe usar el token que ganó). La inactividad máxima es de 7 días (deslizante) y la vida absoluta de 30 días desde el inicio de la familia. El token viaja en el cuerpo o en la cookie zx_refresh (si llegan ambos responde 400). Con la cookie el Content-Type debe ser application/json (aunque el cuerpo sea {}): un tipo distinto, o la cookie sin Content-Type, responde 415 sin rotar nada (defensa CSRF junto con SameSite=Strict). Orden de respuestas: 415 por tipo de contenido, 400 por forma, 429 por límite por IP (REFRESH_RATE_LIMIT_MAX en REFRESH_RATE_LIMIT_WINDOW_SECONDS, solo cuentan los 401), luego 401 o 409. El 401 no distingue desconocido, vencido, revocado ni reutilizado.",
+        public: true,
+        success: {
+            status: 200,
+            schema: "AuthSession",
+            description: "Sesión renovada con un refresh token nuevo",
+            headers: { ...SET_COOKIE_HEADER, ...NO_STORE_HEADER },
+        },
+        errors: [400, 401, 405, 409, 413, 415, 429],
+        body: buildRefreshBody(refreshSchema),
+    },
+    {
+        method: "post",
+        path: "/auth/refresh-token/revoke",
+        operationId: "revokeRefreshSession",
+        tag: "Autenticación",
+        summary: "Revocar la familia de un refresh token sin presentar access token (idempotente)",
+        description:
+            "Responde siempre 204 si el token tiene forma válida, exista o no, para no revelar su estado; sin token (ni cuerpo ni cookie) también 204. Un 400 solo indica forma inválida; con la cookie o con un Content-Type que no sea application/json responde 415 sin revocar nada.",
+        public: true,
+        success: {
+            status: 204,
+            description: "Familia revocada (o token desconocido: indistinguible)",
+            headers: { ...CLEAR_COOKIE_HEADER, ...NO_STORE_HEADER },
+        },
+        errors: [400, 405, 413, 415],
+        body: buildRefreshBody(revokeSchema),
     },
     {
         method: "get",
@@ -1180,6 +1259,13 @@ function buildComponents(): OpenApiDocument["components"] {
     return {
         securitySchemes: {
             bearerAuth: { type: "http", scheme: "bearer", bearerFormat: "JWT" },
+            cookieAuth: {
+                type: "apiKey",
+                in: "cookie",
+                name: "zx_refresh",
+                description:
+                    "Solo informativo (las rutas de renovación y revocación son públicas): refresh token en cookie HttpOnly con Path=/api/v1/auth y SameSite=Strict, aceptada también por logout.",
+            },
             metricsToken: {
                 type: "http",
                 scheme: "bearer",
@@ -1212,6 +1298,17 @@ function buildComponents(): OpenApiDocument["components"] {
                     accessToken: { type: "string", description: "JWT para la cabecera Authorization: Bearer." },
                     tokenType: { type: "string", enum: ["Bearer"] },
                     expiresIn: { type: "integer", description: "Vigencia del token en segundos." },
+                    refreshToken: {
+                        type: "string",
+                        pattern: "^[A-Za-z0-9_-]{43}$",
+                        description:
+                            "Refresh token opaco de un solo uso; ausente con refreshTransport=cookie (viaja en Set-Cookie).",
+                    },
+                    refreshExpiresIn: {
+                        type: "integer",
+                        description:
+                            "Segundos hasta que el refresh token vence (mínimo entre inactividad y vida absoluta).",
+                    },
                 },
             },
             CacheOriginStats: {
@@ -1410,14 +1507,17 @@ function buildComponents(): OpenApiDocument["components"] {
                     },
                 },
             ),
-            TooManyRequests: errorResponse("Demasiados intentos fallidos de inicio de sesión", {
-                headers: {
-                    "Retry-After": {
-                        schema: { type: "integer", minimum: 1 },
-                        description: "Segundos hasta poder reintentar",
+            TooManyRequests: errorResponse(
+                "Demasiados intentos fallidos de inicio de sesión o de renovación de sesión",
+                {
+                    headers: {
+                        "Retry-After": {
+                            schema: { type: "integer", minimum: 1 },
+                            description: "Segundos hasta poder reintentar",
+                        },
                     },
                 },
-            }),
+            ),
             UnprocessableEntity: errorResponse("Parámetros de consulta inválidos o regla semántica incumplida"),
             ServiceUnavailable: errorResponse(
                 "Servicio no disponible temporalmente (por ejemplo, pool de cómputo saturado)",
@@ -1455,7 +1555,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
             title: "Finanzas personales compartidas API",
             version,
             description:
-                "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones); el administrador global opera sobre todos los hogares y recibe 404 si el recurso no existe. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). /expenses es un alias completo de /gastos (mismos manejadores, esquemas y códigos; /expenses/split equivale a /gastos/repartir). Cuentas, movimientos y compras a meses (/accounts, /cuentas/cortes, /cuentas/{id}/resumen, /accounts/{accountId}/movements, /compras-plazos, /installment-purchases/{id}/cancel) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador global. Las rutas heredadas bajo /api/* (sin /v1) no están documentadas: solo se conservan GET /api/health y GET /api/movements/export, y /api/accounts e /api/installment-purchases ya no existen (404).  Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
+                "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones); el administrador global opera sobre todos los hogares y recibe 404 si el recurso no existe. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). /expenses es un alias completo de /gastos (mismos manejadores, esquemas y códigos; /expenses/split equivale a /gastos/repartir). Cuentas, movimientos y compras a meses (/accounts, /cuentas/cortes, /cuentas/{id}/resumen, /accounts/{accountId}/movements, /compras-plazos, /installment-purchases/{id}/cancel) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador global. Las rutas heredadas bajo /api/* (sin /v1) no están documentadas: solo se conservan GET /api/health y GET /api/movements/export, y /api/accounts e /api/installment-purchases ya no existen (404).  Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
         },
         servers: [{ url: "/api/v1" }],
         tags: [

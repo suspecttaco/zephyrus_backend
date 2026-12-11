@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { REFRESH_TOKEN_PATTERN } from "../../domain/refresh-token.js";
 
 export const PASSWORD_MIN_BYTES = 8;
 export const PASSWORD_MAX_BYTES = 72;
@@ -39,7 +40,22 @@ export const loginSchema = z.strictObject({
     password: loginPassword,
 });
 
-export const logoutSchema = z.strictObject({});
+export const REFRESH_TRANSPORTS = ["body", "cookie"] as const;
+export type RefreshTransport = (typeof REFRESH_TRANSPORTS)[number];
+
+const refreshTransportField = z.enum(REFRESH_TRANSPORTS).optional();
+
+// POST /usuarios reutiliza registerSchema: el transporte del refresh token solo existe en el registro público.
+export const registerRequestSchema = registerSchema.extend({ refreshTransport: refreshTransportField });
+export const loginRequestSchema = loginSchema.extend({ refreshTransport: refreshTransportField });
+
+export const refreshTokenField = z.string().regex(REFRESH_TOKEN_PATTERN);
+
+export const refreshSchema = z.strictObject({ refreshToken: refreshTokenField.optional() });
+export const revokeSchema = refreshSchema;
+export const logoutSchema = refreshSchema;
 
 export type RegisterInput = z.output<typeof registerSchema>;
 export type LoginInput = z.output<typeof loginSchema>;
+export type RegisterRequest = z.output<typeof registerRequestSchema>;
+export type LoginRequest = z.output<typeof loginRequestSchema>;

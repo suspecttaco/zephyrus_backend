@@ -14,6 +14,8 @@ import type { GroupLedgerEntry } from "../application/use-cases/get-group-ledger
 import type { CardCutoff } from "../application/use-cases/list-card-cutoffs.js";
 import type { InstallmentPurchase } from "../domain/entities/installment-purchase.js";
 import type { IssuedToken } from "../application/token-service.js";
+import type { IssuedSession } from "../application/session-issuer.js";
+import type { RefreshTransport } from "./schemas/auth-schemas.js";
 import type { CrossBalanceDebt } from "../domain/entities/cross-balance.js";
 import type { Budget } from "../domain/entities/budget.js";
 import type { ExpenseCategory } from "../domain/entities/expense-category.js";
@@ -368,6 +370,23 @@ export function serializeIssuedToken(token: IssuedToken): {
     expiresIn: number;
 } {
     return { accessToken: token.accessToken, tokenType: token.tokenType, expiresIn: token.expiresIn };
+}
+
+export function serializeAuthSession(
+    user: User,
+    session: IssuedSession,
+    transport: RefreshTransport,
+): ReturnType<typeof serializeIssuedToken> & {
+    user: ReturnType<typeof serializeUser>;
+    refreshExpiresIn: number;
+    refreshToken?: string;
+} {
+    return {
+        user: serializeUser(user),
+        ...serializeIssuedToken(session.access),
+        refreshExpiresIn: session.refreshExpiresIn,
+        ...(transport === "body" ? { refreshToken: session.refreshToken } : {}),
+    };
 }
 
 export interface PageDto<T> {

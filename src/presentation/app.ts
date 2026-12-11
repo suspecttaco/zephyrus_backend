@@ -43,6 +43,15 @@ import { MemoryLoginAttemptStore } from "../application/memory-login-attempt-sto
 import { MemoryTokenRevocationStore } from "../application/memory-token-revocation-store.js";
 import type { TokenRevocationStore } from "../application/token-revocation-store.js";
 import { Logout } from "../application/use-cases/logout.js";
+import { AuditedRefresh } from "../application/audited-refresh.js";
+import { RefreshThrottle } from "../application/refresh-throttle.js";
+import { DEFAULT_REFRESH_RATE_LIMIT_CONFIG, DEFAULT_SESSION_CONFIG } from "../application/session-config.js";
+import type { SessionConfig } from "../application/session-config.js";
+import { SessionIssuer } from "../application/session-issuer.js";
+import { SessionRevoker } from "../application/session-revoker.js";
+import { RefreshAuthSession } from "../application/use-cases/auth/refresh-session.js";
+import { RevokeSession } from "../application/use-cases/auth/revoke-session.js";
+import type { IRefreshSessionRepository } from "../domain/repositories/refresh-session-repository.js";
 import { createAuthenticate } from "./authenticate.js";
 import { createErrorHandler, notFoundHandler } from "./error-handlers.js";
 import { REQUEST_ID_HEADER, rebindRequestScope, requestContext } from "./request-logging.js";
@@ -262,6 +271,14 @@ const DEFAULT_JWT_CLOCK_TOLERANCE_SECONDS = 5;
 
 export const DEFAULT_CORS_ORIGIN = "http://localhost:3000";
 
+export interface SessionDependencies {
+    config?: SessionConfig;
+    refreshThrottle?: RefreshThrottle;
+    generate?: () => string;
+    cookieSecure?: boolean;
+    allowCredentials?: boolean;
+}
+
 export interface AuthDependencies {
     userRepository: IUserRepository;
     passwordHasher: PasswordHasher;
@@ -270,6 +287,7 @@ export interface AuthDependencies {
     tokenRevocations?: TokenRevocationStore;
     jwtClockToleranceSeconds?: number;
     now?: () => Date;
+    sessions?: SessionDependencies;
 }
 
 export interface AppDependencies {
@@ -306,6 +324,7 @@ export interface AppDependencies {
     shoppingListRepository: IShoppingListRepository;
     contactRepository: IContactRepository;
     recurringPaymentRepository: IRecurringPaymentRepository;
+    refreshSessionRepository: IRefreshSessionRepository;
     personalDebtRepository: IPersonalDebtRepository;
     debtCollectionRepository: IDebtCollectionRepository;
     householdDebtRepository: IHouseholdDebtRepository;
@@ -376,16 +395,17 @@ export function createApp(deps: AppDependencies): Express {
     app.use(compression({ filter: (req, res) => !isReportDownload(req.path) && compression.filter(req, res) }));
 
     const allowedOrigin = deps.corsOrigin ?? process.env.CORS_ORIGIN ?? DEFAULT_CORS_ORIGIN;
+    const sessionDeps = deps.auth.sessions ?? {};
+    const withCredentials = sessionDeps.allowCredentials === true && allowedOrigin !== "*";
     app.use(
-        cors({
-            exposedHeaders: [REQUEST_ID_HEADER],
-            origin: (origin, callback) => {
-                if (!origin || origin === allowedOrigin) {
-                    callback(null, true);
-                } else {
-                    callback(null, false);
-                }
-            },
+        cors((req, callback) => {
+            const origin = req.headers.origin;
+            callback(null, {
+                exposedHeaders: [REQUEST_ID_HEADER],
+                // Credenciales solo para el origen exacto permitido: la cabecera no debe salir en otras respuestas.
+                credentials: withCredentials && origin === allowedOrigin,
+                origin: !origin || origin === allowedOrigin,
+            });
         }),
     );
     app.use(jsonBodyParser(deps.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES));
@@ -508,6 +528,21 @@ export function createApp(deps: AppDependencies): Express {
     const { userRepository, passwordHasher, tokenService } = deps.auth;
     const loginThrottle =
         deps.auth.loginThrottle ?? new LoginThrottle(new MemoryLoginAttemptStore(), DEFAULT_LOGIN_RATE_LIMIT_CONFIG);
+    const now = deps.auth.now ?? (() => new Date());
+    const revocations = deps.auth.tokenRevocations ?? new MemoryTokenRevocationStore(() => now().getTime());
+    const graceMs = (deps.auth.jwtClockToleranceSeconds ?? DEFAULT_JWT_CLOCK_TOLERANCE_SECONDS) * 1000;
+    const sessionConfig = sessionDeps.config ?? DEFAULT_SESSION_CONFIG;
+    // El repositorio por defecto queda fuera de la unidad de trabajo: solo sirve a apps armadas a mano en pruebas.
+    const refreshSessions = deps.refreshSessionRepository;
+    const sessionRevoker = new SessionRevoker(
+        refreshSessions,
+        revocations,
+        graceMs,
+        now,
+        deps.realtime ? (tokenId) => deps.realtime?.disconnectToken(tokenId) : undefined,
+    );
+    const cookieSecure = sessionDeps.cookieSecure ?? false;
+    const revokeSession = new RevokeSession(refreshSessions, sessionRevoker, unitOfWork);
     const publicRouter = createPublicRouter();
     addHealthRoutes(publicRouter, deps.health);
     if (deps.metrics) addMetricsRoutes(publicRouter, deps.metrics, deps.now);
@@ -517,7 +552,33 @@ export function createApp(deps: AppDependencies): Express {
             new AttemptGuardedLogin(new LoginUser(userRepository, passwordHasher), loginThrottle),
             securityAudit,
         ),
-        tokenService,
+        sessionIssuer: new SessionIssuer({
+            sessions: refreshSessions,
+            tokens: tokenService,
+            revoker: sessionRevoker,
+            config: sessionConfig,
+            unitOfWork,
+            now,
+            generate: sessionDeps.generate,
+        }),
+        refreshSession: new AuditedRefresh(
+            new RefreshAuthSession({
+                sessions: refreshSessions,
+                users: userRepository,
+                tokens: tokenService,
+                revoker: sessionRevoker,
+                throttle:
+                    sessionDeps.refreshThrottle ??
+                    new RefreshThrottle(new MemoryLoginAttemptStore(), DEFAULT_REFRESH_RATE_LIMIT_CONFIG),
+                config: sessionConfig,
+                unitOfWork,
+                now,
+                generate: sessionDeps.generate,
+            }),
+            securityAudit,
+        ),
+        revokeSession,
+        cookieSecure,
     });
     addPublicCatalogRoutes(publicRouter, {
         listPublicCatalog: new ListPublicCatalog(deps.expenseCategoryRepository),
@@ -526,13 +587,12 @@ export function createApp(deps: AppDependencies): Express {
     if (deps.realtime) addRealtimeRoutes(publicRouter);
     app.use(publicRouter);
 
-    const now = deps.auth.now ?? (() => new Date());
-    const revocations = deps.auth.tokenRevocations ?? new MemoryTokenRevocationStore(() => now().getTime());
-    const graceMs = (deps.auth.jwtClockToleranceSeconds ?? DEFAULT_JWT_CLOCK_TOLERANCE_SECONDS) * 1000;
     const protectedRouter = createProtectedRouter(createAuthenticate({ tokenService, userRepository, revocations }));
     addProfileRoutes(protectedRouter, { getCurrentUser: new GetCurrentUser(userRepository) });
     addSessionRoutes(protectedRouter, {
         logout: new Logout(revocations, graceMs, now),
+        revokeSession,
+        cookieSecure,
         onLogout: deps.realtime ? (tokenId) => deps.realtime?.disconnectToken(tokenId) : undefined,
     });
     addAccountRoutes(protectedRouter, accountUseCases);
@@ -576,6 +636,7 @@ export function createApp(deps: AppDependencies): Express {
                 expenses,
                 participations,
                 settlements,
+                sessions: refreshSessions,
             },
             unitOfWork,
         ),

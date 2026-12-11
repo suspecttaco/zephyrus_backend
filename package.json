@@ -16,6 +16,7 @@
     "queue:dlq": "tsx --env-file=.env src/infrastructure/queue/cli/queue.ts",
     "notifications:reconcile": "tsx --env-file=.env src/infrastructure/notifications/cli/reconcile.ts",
     "notifications:cutoffs": "tsx --env-file=.env src/infrastructure/notifications/cli/cutoffs.ts",
+    "sessions:purge": "tsx --env-file=.env src/infrastructure/sessions/cli/purge.ts",
     "installments:charge": "tsx --env-file=.env src/infrastructure/notifications/cli/installment-charges.ts",
     "projections:rebuild": "tsx --env-file=.env src/infrastructure/projections/cli/rebuild.ts",
     "cluster": "tsx --env-file=.env src/cluster.js",

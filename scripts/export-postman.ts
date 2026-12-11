@@ -40,14 +40,74 @@ export interface PostmanEnvironment {
 
 const API_PREFIX = ["api", "v1"];
 const PLACEHOLDER_ID = "00000000-0000-4000-8000-000000000001";
-const SESSION_OPERATIONS = new Set(["/auth/login", "/auth/register"]);
+const SESSION_OPERATIONS = new Set(["/auth/login", "/auth/register", "/auth/refresh-token"]);
 const SAVE_TOKEN_SCRIPT = [
     "const session = pm.response.json();",
     "if (pm.response.code < 300 && session.accessToken) {",
     '    pm.collectionVariables.set("accessToken", session.accessToken);',
     '    pm.environment.set("accessToken", session.accessToken);',
+    "    if (session.refreshToken) {",
+    '        const previous = pm.collectionVariables.get("refreshToken");',
+    '        if (previous) pm.collectionVariables.set("previousRefreshToken", previous);',
+    '        pm.collectionVariables.set("refreshToken", session.refreshToken);',
+    '        pm.environment.set("refreshToken", session.refreshToken);',
+    "    }",
     "}",
 ];
+const REFRESH_PATH = "/auth/refresh-token";
+const REVOKE_PATH = "/auth/refresh-token/revoke";
+const REQUEST_NAMES: Record<string, string> = {
+    [REFRESH_PATH]: "Renovar sesion",
+    [REVOKE_PATH]: "Revocar sesion",
+};
+const REUSE_FOLDER = "Ejemplo: reuso de refresh token";
+
+function refreshBody(variable: string): Json {
+    return {
+        mode: "raw",
+        raw: JSON.stringify({ refreshToken: `{{${variable}}}` }, null, 2),
+        options: { raw: { language: "json" } },
+    };
+}
+
+function reuseFolder(): Json {
+    const request = (name: string, variable: string, description: string): Json => ({
+        id: stableId(`reuse ${name}`),
+        name,
+        request: {
+            method: "POST",
+            auth: { type: "noauth" },
+            header: [{ key: "Content-Type", value: "application/json" }],
+            body: refreshBody(variable),
+            url: {
+                raw: `{{baseUrl}}/${[...API_PREFIX, "auth", "refresh-token"].join("/")}`,
+                host: ["{{baseUrl}}"],
+                path: [...API_PREFIX, "auth", "refresh-token"],
+                query: [],
+                variable: [],
+            },
+            description,
+        },
+    });
+    return {
+        id: stableId(`folder ${REUSE_FOLDER}`),
+        name: REUSE_FOLDER,
+        description:
+            "Secuencia de demostración: 1) inicia sesión, 2) usa «Renovar sesion» una vez, 3) envía aquí el token anterior pasados más de 10 s. La reutilización revoca toda la familia (401) y el token nuevo también deja de servir.",
+        item: [
+            request(
+                "Reutilizar el refresh token anterior",
+                "previousRefreshToken",
+                "Token ya consumido por la última renovación. Dentro de los primeros 10 s responde 409 (carrera); después, 401 y la familia entera queda revocada.",
+            ),
+            request(
+                "Renovar con el token vigente tras el reuso",
+                "refreshToken",
+                "Tras una reutilización detectada responde 401: hay que iniciar sesión de nuevo.",
+            ),
+        ],
+    };
+}
 
 function stableId(seed: string): string {
     const hex = createHash("sha1").update(seed).digest("hex");
@@ -212,7 +272,9 @@ export async function buildPostmanCollection(source: OpenApiDocument): Promise<P
         const operation = (doc.paths[docPath] as Json | undefined)?.[method.toLowerCase()] as Json | undefined;
         if (!operation) throw new Error(`conversion produced an unknown operation ${method} ${docPath}`);
         rewriteRequest(doc, request, operation, docPath);
+        if (docPath === REFRESH_PATH || docPath === REVOKE_PATH) request.body = refreshBody("refreshToken");
         delete request.name;
+        if (REQUEST_NAMES[docPath]) item.name = REQUEST_NAMES[docPath];
         if (publicOps.has(opKey(method, docPath))) request.auth = { type: "noauth" };
         else if (metricsOps.has(opKey(method, docPath))) {
             request.auth = { type: "bearer", bearer: [{ key: "token", value: "{{metricsToken}}", type: "string" }] };
@@ -233,6 +295,7 @@ export async function buildPostmanCollection(source: OpenApiDocument): Promise<P
         }
     };
     prune(converted.item as Json[]);
+    (converted.item as Json[]).push(reuseFolder());
 
     return {
         info: {
@@ -246,6 +309,8 @@ export async function buildPostmanCollection(source: OpenApiDocument): Promise<P
         variable: [
             { key: "baseUrl", value: "http://localhost:3000", type: "string" },
             { key: "accessToken", value: "", type: "string" },
+            { key: "refreshToken", value: "", type: "string" },
+            { key: "previousRefreshToken", value: "", type: "string" },
             { key: "metricsToken", value: "", type: "string" },
         ],
     };
@@ -258,6 +323,8 @@ export function buildPostmanEnvironment(): PostmanEnvironment {
         values: [
             { key: "baseUrl", value: "http://localhost:3000", type: "default", enabled: true },
             { key: "accessToken", value: "", type: "secret", enabled: true },
+            { key: "refreshToken", value: "", type: "secret", enabled: true },
+            { key: "previousRefreshToken", value: "", type: "secret", enabled: true },
             { key: "metricsToken", value: "", type: "secret", enabled: true },
         ],
         _postman_variable_scope: "environment",

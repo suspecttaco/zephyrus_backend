@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "99c06fe4-98f0-4c2b-8383-aa5b4d624b87",
     "name": "Finanzas personales compartidas API",
-    "description": "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones); el administrador global opera sobre todos los hogares y recibe 404 si el recurso no existe. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). /expenses es un alias completo de /gastos (mismos manejadores, esquemas y códigos; /expenses/split equivale a /gastos/repartir). Cuentas, movimientos y compras a meses (/accounts, /cuentas/cortes, /cuentas/{id}/resumen, /accounts/{accountId}/movements, /compras-plazos, /installment-purchases/{id}/cancel) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador global. Las rutas heredadas bajo /api/* (sin /v1) no están documentadas: solo se conservan GET /api/health y GET /api/movements/export, y /api/accounts e /api/installment-purchases ya no existen (404).  Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
+    "description": "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones); el administrador global opera sobre todos los hogares y recibe 404 si el recurso no existe. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). /expenses es un alias completo de /gastos (mismos manejadores, esquemas y códigos; /expenses/split equivale a /gastos/repartir). Cuentas, movimientos y compras a meses (/accounts, /cuentas/cortes, /cuentas/{id}/resumen, /accounts/{accountId}/movements, /compras-plazos, /installment-purchases/{id}/cancel) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador global. Las rutas heredadas bajo /api/* (sin /v1) no están documentadas: solo se conservan GET /api/health y GET /api/movements/export, y /api/accounts e /api/installment-purchases ya no existen (404).  Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -152,6 +152,12 @@
                   "if (pm.response.code < 300 && session.accessToken) {",
                   "    pm.collectionVariables.set(\"accessToken\", session.accessToken);",
                   "    pm.environment.set(\"accessToken\", session.accessToken);",
+                  "    if (session.refreshToken) {",
+                  "        const previous = pm.collectionVariables.get(\"refreshToken\");",
+                  "        if (previous) pm.collectionVariables.set(\"previousRefreshToken\", previous);",
+                  "        pm.collectionVariables.set(\"refreshToken\", session.refreshToken);",
+                  "        pm.environment.set(\"refreshToken\", session.refreshToken);",
+                  "    }",
                   "}"
                 ]
               }
@@ -214,6 +220,12 @@
                   "if (pm.response.code < 300 && session.accessToken) {",
                   "    pm.collectionVariables.set(\"accessToken\", session.accessToken);",
                   "    pm.environment.set(\"accessToken\", session.accessToken);",
+                  "    if (session.refreshToken) {",
+                  "        const previous = pm.collectionVariables.get(\"refreshToken\");",
+                  "        if (previous) pm.collectionVariables.set(\"previousRefreshToken\", previous);",
+                  "        pm.collectionVariables.set(\"refreshToken\", session.refreshToken);",
+                  "        pm.environment.set(\"refreshToken\", session.refreshToken);",
+                  "    }",
                   "}"
                 ]
               }
@@ -258,7 +270,7 @@
           "id": "1b8edc84-5f99-464c-8981-a7136150d1b2",
           "name": "Cerrar la sesión: revoca el token presentado (idempotente)",
           "request": {
-            "description": "Revoca solo el token con el que se llama (nunca otras sesiones del usuario). Repetir la llamada con un token ya revocado también responde 204. El cuerpo, si se envía, debe ser {}.",
+            "description": "Revoca el access token con el que se llama y, si se presenta el refresh token (cuerpo o cookie zx_refresh), toda su familia de renovaciones; nunca otras sesiones del usuario. Repetir la llamada con un token ya revocado también responde 204. Un refresh token de otro usuario se ignora. El cuerpo es opcional: {} o { refreshToken }; con la cookie zx_refresh el Content-Type debe ser application/json (415 si no) y si llegan cookie y cuerpo con token a la vez responde 400.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/logout",
               "host": [
@@ -287,6 +299,122 @@
             "body": {
               "mode": "raw",
               "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "2aacee9c-421d-4bf1-8ce0-c9874e87901a",
+          "name": "Renovar sesion",
+          "request": {
+            "description": "Cada refresh token sirve una sola vez: se rota en cada uso y el anterior queda consumido. Presentar uno ya consumido tras la ventana de gracia (REFRESH_REUSE_GRACE_SECONDS, 10 s) se trata como robo: se revoca toda la familia y su último access token y responde 401. Dentro de la ventana responde 409 (carrera legítima, sin revocar; el cliente debe usar el token que ganó). La inactividad máxima es de 7 días (deslizante) y la vida absoluta de 30 días desde el inicio de la familia. El token viaja en el cuerpo o en la cookie zx_refresh (si llegan ambos responde 400). Con la cookie el Content-Type debe ser application/json (aunque el cuerpo sea {}): un tipo distinto, o la cookie sin Content-Type, responde 415 sin rotar nada (defensa CSRF junto con SameSite=Strict). Orden de respuestas: 415 por tipo de contenido, 400 por forma, 429 por límite por IP (REFRESH_RATE_LIMIT_MAX en REFRESH_RATE_LIMIT_WINDOW_SECONDS, solo cuentan los 401), luego 401 o 409. El 401 no distingue desconocido, vencido, revocado ni reutilizado.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh-token"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const session = pm.response.json();",
+                  "if (pm.response.code < 300 && session.accessToken) {",
+                  "    pm.collectionVariables.set(\"accessToken\", session.accessToken);",
+                  "    pm.environment.set(\"accessToken\", session.accessToken);",
+                  "    if (session.refreshToken) {",
+                  "        const previous = pm.collectionVariables.get(\"refreshToken\");",
+                  "        if (previous) pm.collectionVariables.set(\"previousRefreshToken\", previous);",
+                  "        pm.collectionVariables.set(\"refreshToken\", session.refreshToken);",
+                  "        pm.environment.set(\"refreshToken\", session.refreshToken);",
+                  "    }",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "238fa598-a847-421c-874b-e326021f0115",
+          "name": "Revocar sesion",
+          "request": {
+            "description": "Responde siempre 204 si el token tiene forma válida, exista o no, para no revelar su estado; sin token (ni cuerpo ni cookie) también 204. Un 400 solo indica forma inválida; con la cookie o con un Content-Type que no sea application/json responde 415 sin revocar nada.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh-token/revoke",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh-token",
+                "revoke"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -8573,6 +8701,93 @@
         }
       ],
       "event": []
+    },
+    {
+      "id": "21a08fc1-4b16-4b51-8b6b-27f5407abccd",
+      "name": "Ejemplo: reuso de refresh token",
+      "description": "Secuencia de demostración: 1) inicia sesión, 2) usa «Renovar sesion» una vez, 3) envía aquí el token anterior pasados más de 10 s. La reutilización revoca toda la familia (401) y el token nuevo también deja de servir.",
+      "item": [
+        {
+          "id": "ccd0acde-2a29-43cf-81aa-9c3c3618f822",
+          "name": "Reutilizar el refresh token anterior",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{previousRefreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh-token"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Token ya consumido por la última renovación. Dentro de los primeros 10 s responde 409 (carrera); después, 401 y la familia entera queda revocada."
+          }
+        },
+        {
+          "id": "3282cbf6-f915-4012-8616-760382e09f39",
+          "name": "Renovar con el token vigente tras el reuso",
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/refresh-token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "refresh-token"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "description": "Tras una reutilización detectada responde 401: hay que iniciar sesión de nuevo."
+          }
+        }
+      ]
     }
   ],
   "auth": {
@@ -8593,6 +8808,16 @@
     },
     {
       "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "refreshToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "previousRefreshToken",
       "value": "",
       "type": "string"
     },
