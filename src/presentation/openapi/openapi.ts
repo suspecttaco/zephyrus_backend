@@ -50,6 +50,7 @@ import { installmentPurchaseOperations, installmentPurchaseSchemas } from "./ins
 import { personalFinanceOperations, personalFinanceSchemas } from "./personal-finance.js";
 import { contactOperations, contactSchemas } from "./contacts.js";
 import { recurringPaymentOperations, recurringPaymentSchemas } from "./recurring-payments.js";
+import { userPreferencesOperations, userPreferencesSchemas } from "./user-preferences.js";
 import { householdDebtOperations, householdDebtSchemas } from "./household-debts.js";
 import { myShareOperations, myShareSchemas } from "./my-share.js";
 import { personalDebtOperations, personalDebtSchemas } from "./personal-debts.js";
@@ -968,6 +969,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     ...shoppingListOperations(),
     ...contactOperations(),
     ...recurringPaymentOperations(),
+    ...userPreferencesOperations(),
     ...personalDebtOperations(),
     ...householdDebtOperations(),
     ...myShareOperations(),
@@ -1234,6 +1236,7 @@ function buildEntitySchemas(): Record<string, Json> {
         ...shoppingListSchemas(),
         ...contactSchemas(),
         ...recurringPaymentSchemas(),
+        ...userPreferencesSchemas(),
         ...personalDebtSchemas(),
         ...householdDebtSchemas(),
         ...myShareSchemas(),

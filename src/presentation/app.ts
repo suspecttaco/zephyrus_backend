@@ -73,6 +73,12 @@ import { buildOpenApiDocument } from "./openapi/openapi.js";
 import { addProfileRoutes } from "./routes/profile-routes.js";
 import { addSessionRoutes } from "./routes/session-routes.js";
 import { addUserRoutes } from "./routes/user-routes.js";
+import { addUserPreferencesRoutes } from "./routes/user-preferences-routes.js";
+import { GetUserPreferences } from "../application/use-cases/preferences/get-user-preferences.js";
+import { ListCurrencies } from "../application/use-cases/preferences/list-currencies.js";
+import { ListLocales } from "../application/use-cases/preferences/list-locales.js";
+import { UpdateUserPreferences } from "../application/use-cases/preferences/update-user-preferences.js";
+import type { IUserPreferencesRepository } from "../domain/repositories/user-preferences-repository.js";
 import { createProtectedRouter, createPublicRouter } from "./route-access.js";
 import { addBudgetRoutes } from "./routes/budget-routes.js";
 import { addCategoryRoutes } from "./routes/category-routes.js";
@@ -325,6 +331,7 @@ export interface AppDependencies {
     contactRepository: IContactRepository;
     recurringPaymentRepository: IRecurringPaymentRepository;
     refreshSessionRepository: IRefreshSessionRepository;
+    userPreferencesRepository: IUserPreferencesRepository;
     personalDebtRepository: IPersonalDebtRepository;
     debtCollectionRepository: IDebtCollectionRepository;
     householdDebtRepository: IHouseholdDebtRepository;
@@ -637,9 +644,21 @@ export function createApp(deps: AppDependencies): Express {
                 participations,
                 settlements,
                 sessions: refreshSessions,
+                preferences: deps.userPreferencesRepository,
             },
             unitOfWork,
         ),
+    });
+    addUserPreferencesRoutes(protectedRouter, {
+        getUserPreferences: new GetUserPreferences(deps.userPreferencesRepository),
+        updateUserPreferences: new UpdateUserPreferences(
+            deps.userPreferencesRepository,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+        ),
+        listCurrencies: new ListCurrencies(),
+        listLocales: new ListLocales(),
     });
     addGroupRoutes(protectedRouter, {
         listGroups: new ListGroups(groups),

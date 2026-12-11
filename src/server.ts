@@ -181,6 +181,7 @@ async function main(): Promise<void> {
         contactRepository: persistence.contactRepository,
         recurringPaymentRepository: persistence.recurringPaymentRepository,
         refreshSessionRepository: persistence.refreshSessionRepository,
+        userPreferencesRepository: persistence.userPreferencesRepository,
         personalDebtRepository: persistence.personalDebtRepository,
         debtCollectionRepository: persistence.debtCollectionRepository,
         householdDebtRepository: cache.repositories.householdDebtRepository,

@@ -38,7 +38,10 @@ import type { LoanPayment } from "../domain/entities/loan-payment.js";
 import type { Movement } from "../domain/entities/movement.js";
 import type { SettlementPayment } from "../domain/entities/settlement-payment.js";
 import type { SettlementTransition } from "../domain/entities/settlement-transition.js";
+import type { SupportedCurrency } from "../domain/currency-catalog.js";
+import type { SupportedLocale } from "../domain/locale-catalog.js";
 import type { User } from "../domain/entities/user.js";
+import type { UserPreferences } from "../domain/entities/user-preferences.js";
 import type { Page } from "../domain/repositories/pagination.js";
 import type { UserPage } from "../domain/repositories/user-repository.js";
 import type { CardPaymentResult } from "../application/use-cases/register-card-payment.js";
@@ -1447,4 +1450,39 @@ export function serializeRecurringConfirmation(confirmation: RecurringPaymentCon
             availableCreditInCents: account.availableCredit ? account.availableCredit.amountInCents : null,
         },
     };
+}
+
+export interface UserPreferencesDto {
+    userId: string;
+    currency: string;
+    theme: string;
+    locale: string;
+    updatedAt: string | null;
+}
+
+export function serializeUserPreferences(preferences: UserPreferences): UserPreferencesDto {
+    return {
+        userId: preferences.userId,
+        ...preferences.effective(),
+        updatedAt: preferences.updatedAt === null ? null : preferences.updatedAt.toISOString(),
+    };
+}
+
+export interface CurrencyDto {
+    code: string;
+    name: string;
+    minorUnits: number;
+}
+
+export function serializeCurrency(currency: SupportedCurrency): CurrencyDto {
+    return { code: currency.code, name: currency.name, minorUnits: currency.minorUnits };
+}
+
+export interface LocaleDto {
+    code: string;
+    name: string;
+}
+
+export function serializeLocale(locale: SupportedLocale): LocaleDto {
+    return { code: locale.code, name: locale.name };
 }

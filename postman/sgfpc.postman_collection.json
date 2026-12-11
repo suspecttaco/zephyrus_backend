@@ -701,6 +701,153 @@
           "protocolProfileBehavior": {
             "disableBodyPruning": true
           }
+        },
+        {
+          "id": "25324b94-ec96-4a3f-83d4-23fcad425860",
+          "name": "Leer las preferencias del usuario autenticado",
+          "request": {
+            "description": "Las preferencias son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. Devuelve las preferencias efectivas (las guardadas sobre los valores por defecto `MXN`, `LIGHT`, `es-MX`); `updatedAt` es `null` si nunca se modificaron. Cualquier rol lee las propias. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador global.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usuarios/:id/preferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usuarios",
+                ":id",
+                "preferencias"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "d8c20879-a6f6-4cc2-81d5-7d4645d28c71",
+          "name": "Actualizar parcialmente las preferencias del usuario autenticado",
+          "request": {
+            "description": "Las preferencias son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. Fusiona solo las claves enviadas; `null` reinicia esa preferencia a su valor por defecto y una clave ausente no se toca. Se exige al menos una clave; las desconocidas y los valores fuera del catálogo responden 400. Un cambio sin efecto responde 200 sin modificar `updatedAt`. `currency`: Solo de presentación: no convierte montos ni cambia la contabilidad; el cliente usa el código para formatear los mismos centavos (`amountInCents / 100`). `locale`: Solo de presentación: etiqueta BCP 47 para formatear fechas, números e importes con `Intl`. No traduce contenido ni errores del servidor. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador global.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/usuarios/:id/preferencias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "usuarios",
+                ":id",
+                "preferencias"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currency\": \"USD\",\n  \"theme\": \"DARK\",\n  \"locale\": \"en-US\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "8dbeabb8-a285-46ca-800a-441e353ce0e6",
+          "name": "Catálogo de monedas admitidas como preferencia",
+          "request": {
+            "description": "Lista cerrada, ordenada por código, de monedas ISO 4217 con exactamente 2 decimales (`minorUnits`). Solo de presentación: no convierte montos ni cambia la contabilidad; el cliente usa el código para formatear los mismos centavos (`amountInCents / 100`).",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/monedas",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "monedas"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "6ab806a3-287d-45e4-8f09-417ba8831d2e",
+          "name": "Catálogo de locales admitidos como preferencia",
+          "request": {
+            "description": "Lista cerrada, ordenada por código, de etiquetas `idioma-REGIÓN` listas para `Intl`. Solo de presentación: etiqueta BCP 47 para formatear fechas, números e importes con `Intl`. No traduce contenido ni errores del servidor.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/locales",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "locales"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
         }
       ],
       "event": []
