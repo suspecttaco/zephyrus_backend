@@ -1,5 +1,6 @@
 export interface IssuedToken {
     accessToken: string;
+    tokenId: string;
     tokenType: "Bearer";
     expiresIn: number;
     expiresAt: Date;

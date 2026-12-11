@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { TooManyAttemptsError } from "../domain/errors.js";
+import { attemptDigest } from "./attempt-digest.js";
 import type { LoginAttemptStore } from "./login-attempt-store.js";
 
 export interface LoginRateLimitConfig {
@@ -15,10 +15,6 @@ export const DEFAULT_LOGIN_RATE_LIMIT_CONFIG: LoginRateLimitConfig = {
 };
 
 const KEY_PREFIX = "auth:login:";
-
-function digest(value: string): string {
-    return createHash("sha256").update(value).digest("hex").slice(0, 24);
-}
 
 export class LoginThrottle {
     constructor(
@@ -66,10 +62,10 @@ export class LoginThrottle {
     }
 
     private pairKey(email: string, ip: string): string {
-        return `${KEY_PREFIX}u:${digest(`${email}\0${ip}`)}`;
+        return `${KEY_PREFIX}u:${attemptDigest(`${email}\0${ip}`)}`;
     }
 
     private ipKey(ip: string): string {
-        return `${KEY_PREFIX}i:${digest(ip)}`;
+        return `${KEY_PREFIX}i:${attemptDigest(ip)}`;
     }
 }

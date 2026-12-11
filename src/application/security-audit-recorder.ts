@@ -20,6 +20,8 @@ export type SecurityAttempt =
           actorId: string | null;
       }
     | { action: "auth.login_throttled"; ipAddress: string | null; identifier: string }
+    | { action: "auth.refresh_throttled"; ipAddress: string | null }
+    | { action: "auth.refresh_reuse_detected"; ipAddress: string | null; actorId: string }
     | { action: "auth.register_succeeded"; ipAddress: string | null; actorId: string }
     | { action: "auth.register_failed"; ipAddress: string | null; identifier: string }
     | {
@@ -124,7 +126,8 @@ export class BestEffortSecurityAuditRecorder implements SecurityAuditRecorder {
         }
         const reason = "reason" in attempt ? attempt.reason : null;
         const fixedReason =
-            attempt.action === SecurityAuditAction.AUTH_LOGIN_THROTTLED
+            attempt.action === SecurityAuditAction.AUTH_LOGIN_THROTTLED ||
+            attempt.action === SecurityAuditAction.AUTH_REFRESH_THROTTLED
                 ? AuditReason.RATE_LIMITED
                 : attempt.action === SecurityAuditAction.AUTH_REGISTER_FAILED
                   ? AuditReason.EMAIL_TAKEN

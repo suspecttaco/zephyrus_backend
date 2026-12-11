@@ -15,6 +15,7 @@ const SENSITIVE_KEYS = new Set([
     "token",
     "accesstoken",
     "refreshtoken",
+    "zxrefresh",
     "idtoken",
     "jwt",
     "secret",
@@ -30,6 +31,7 @@ const SENSITIVE_SUFFIX = /(token|secret|password|passwd|key)$/;
 const VALUE_PATTERNS: readonly RegExp[] = [
     /Bearer\s+[A-Za-z0-9._~+/=-]+/g,
     /Basic\s+[A-Za-z0-9+/=]+/g,
+    /\bzx_refresh=[^;\s]*/g,
     /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*)?/g,
     /[a-z][a-z0-9+.-]*:\/\/[^\s/@:]+:[^\s/@]+@/g,
     /[^\s@"']+@[^\s@"']+\.[^\s@"']+/g,
