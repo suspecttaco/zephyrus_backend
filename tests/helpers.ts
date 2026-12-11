@@ -79,6 +79,17 @@ async function listen(app: Express): Promise<{ server: Server; port: number }> {
 
 // Levanta una app Express con los repositorios indicados en un puerto
 // efímero (HTTP real: middlewares, serialización, errores).
+// Con el reloj real, las pruebas de compras a plazos fallaban el dia 10 de cada mes: usan tarjetas con corte el 10 y
+// una compra hecha el dia del corte entra al ciclo siguiente, asi que pagar la mensualidad ese mismo dia da 409.
+// El reloj de la aplicacion avanza un dia solo en ese caso; adelantar (y no retrasar) mantiene las filas con fecha
+// real en el pasado de la aplicacion, y el dia 11 nunca cruza de mes.
+const TEST_CUT_OFF_DAY = 10;
+const DAY_MS = 86_400_000;
+
+function offsetForRealDay(real: Date): number {
+    return todayIn(real).day === TEST_CUT_OFF_DAY ? DAY_MS : 0;
+}
+
 export async function startTestAppWith(
     repos: MemoryRepositories,
     overrides?: Partial<AppDependencies>,
@@ -90,11 +101,13 @@ export async function startTestAppWith(
         ? { ...baseAuth, tokenRevocations: baseAuth.tokenRevocations ?? new MemoryTokenRevocationStore() }
         : baseAuth;
     const eventBus = overrides?.eventBus ?? new DomainEventBus();
+    const clockOffsetMs = offsetForRealDay(new Date());
     const hub = realtimeOn ? new RealtimeHub(repos.groupMembershipRepository) : undefined;
     const app = createApp({
         computePool: new InlineComputePool(),
         ...repos,
         eventBus,
+        now: () => new Date(Date.now() + clockOffsetMs),
         ...overrides,
         auth,
         ...(hub ? { realtime: hub } : {}),

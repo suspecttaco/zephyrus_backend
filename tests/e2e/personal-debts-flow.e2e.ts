@@ -73,6 +73,8 @@ void test("E2E deudas paso 1: cuentas, contacto, gasto compartido y cobros parci
                 type: "CREDIT",
                 creditLimitInCents: 500_000,
                 cutOffDay: 10,
+                // CLOSING: pagar el mismo dia del corte sigue siendo posible, sin depender de la fecha real de la corrida.
+                cutOffDayPurchaseCycle: "CLOSING",
                 paymentDueDays: 20,
             })
         ).body.id,
