@@ -4,6 +4,13 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ## [Sin publicar]
 
+### Añadido
+
+- Pagos recurrentes como recordatorios con confirmación, sin cargo automático: `POST, GET /pagos-recurrentes`, `GET, PUT, DELETE /pagos-recurrentes/:id`, `GET /pagos-recurrentes/ocurrencias` (calendario `[from, to)` de hasta 366 días con ocurrencias `CONFIRMED`, `OVERDUE` y `UPCOMING`) y `POST /pagos-recurrentes/:id/confirmaciones`, que crea el egreso vinculado y responde `{ movement, posting, account }`. Frecuencias `WEEKLY`, `MONTHLY` (ajustada al último día del mes) y `YEARLY`; `404` uniforme para pagos y cuentas ajenos, `409` por ocurrencia ya confirmada, fuera del calendario, sin saldo o crédito y por superar 100 pagos por usuario. Una cuenta de cargo de algún pago no se borra (`409`).
+- Fecha de asiento: los movimientos ganan `postedDate`, `recurringPaymentId` y `occurrenceDate` (nulos por omisión); `POST` y `PUT` de movimientos aceptan `postedDate` (fecha civil entre el día del pago y 30 días después, `400` en transferencias). `posting` indica `IN_PROCESS` o `POSTED` y, en tarjetas con corte, el ciclo al que cuenta el cargo (`statement`).
+- Nuevos eventos `recurring_payment.created`, `recurring_payment.updated` y `recurring_payment.deleted` (agregado `recurring_payment`, personal).
+- Migración reversible `recurring-payments` (tabla `pagos_recurrentes`, columnas e índice único parcial en `movements` y `CHECK` ampliados de `eventos_dominio` y `audit_logs`), esquemas OpenAPI y colección Postman actualizados.
+
 ## [1.0.0-final] - 2026-12-05
 
 ### Añadido

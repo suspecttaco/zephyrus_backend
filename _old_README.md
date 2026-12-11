@@ -198,6 +198,7 @@ Las rutas HTTP bajo `/api/v1` usan los nombres en español del contrato del plan
 | `/inversiones`                                 | `Investment` y sus aportes y rendimientos (sin alias en inglés) |
 | `/listas-compras`                              | `ShoppingList` y sus ítems (sin alias en inglés)                |
 | `/contactos`                                   | `Contact` de la agenda privada (sin alias en inglés)            |
+| `/pagos-recurrentes`                           | `RecurringPayment` y su calendario (sin alias en inglés)        |
 | `/deudas-personales`                           | `PersonalDebt` y `DebtCollection` (sin alias en inglés)         |
 | `/deudas-hogar`                                | `HouseholdDebt` y `HouseholdDebtCollection` (sin alias)         |
 | `/liquidacionpagos`, `/liquidaciones`          | `Settlement` y saldos                                           |
@@ -394,6 +395,32 @@ Agenda privada de cada usuario bajo `/api/v1/contactos` (sin alias en inglés: `
 - **Integridad con usuarios:** `DELETE /usuarios/:id` responde `409` si el usuario tiene contactos, igual que con cuentas.
 - **Eventos y bitácora:** cada alta, edición, archivado, restauración y borrado emite `contact.created`, `contact.updated`, `contact.archived`, `contact.restored` y `contact.deleted` en la misma transacción (agregado `contact`, personal: solo lo ve su autor, nunca el administrador). La instantánea guarda `id`, `name` y `archived`; el correo nunca entra en eventos ni en la bitácora.
 - **Persistencia:** la migración reversible `create-contacts` crea `contactos` (`ck_contactos_*`, índice único parcial por correo y por nombre normalizado activo) y amplía los `CHECK` de `eventos_dominio` y `audit_logs`; su `down` borra los eventos y las entradas de contactos antes de restaurarlos.
+
+### Pagos recurrentes
+
+Recordatorios de pagos periódicos de cada usuario bajo `/api/v1/pagos-recurrentes` (sin alias en inglés). **Un pago recurrente no cobra solo ni avisa**: define un calendario (semanal, mensual o anual) y el usuario confirma cada ocurrencia cuando paga; solo esa confirmación crea un movimiento. Son rutas personales: un pago o una cuenta ajenos, inexistentes o con id mal formado responden el mismo `404 not_found`, también al administrador global; el rol global `READER` lee lo propio pero no escribe (`403`) y ninguna respuesta se cachea (`Cache-Control: no-store`).
+
+| Ruta                                         | Qué hace                                                                            | Éxito |
+| -------------------------------------------- | ----------------------------------------------------------------------------------- | ----- |
+| `POST /pagos-recurrentes`                    | Da de alta un pago (`name`, `amountInCents`, `frequency`, `payDay`, `accountId`)    | `201` |
+| `GET /pagos-recurrentes`                     | Lista los propios (`accountId`, `frequency`, `category`, `sortBy`, `order`)         | `200` |
+| `GET /pagos-recurrentes/ocurrencias`         | Calendario `[from, to)` de hasta 366 días, con confirmadas, vencidas y futuras      | `200` |
+| `GET /pagos-recurrentes/:id`                 | Detalle con `nextDueDate`, la próxima ocurrencia sin confirmar                      | `200` |
+| `PUT /pagos-recurrentes/:id`                 | Reemplaza el pago; los movimientos ya confirmados no cambian                        | `200` |
+| `DELETE /pagos-recurrentes/:id`              | Da de baja el pago y conserva sus movimientos, desvinculados                        | `204` |
+| `POST /pagos-recurrentes/:id/confirmaciones` | Confirma una ocurrencia: crea el egreso y responde `{ movement, posting, account }` | `201` |
+
+- **Calendario:** `WEEKLY` usa `payDay` de 1 (lunes) a 7 (domingo); `MONTHLY` el día 1 a 31, ajustado al último día en los meses cortos; `YEARLY` exige `payMonth` y un día válido para ese mes (el 29 de febrero cae el 28 en los años comunes). Toda ocurrencia es posterior o igual a `startDate` (hoy por omisión). El calendario se deriva: solo la confirmación se guarda.
+- **Confirmar:** `{ occurrenceDate, paidAt?, postedDate?, amountInCents?, description? }`. La ocurrencia debe estar en el calendario y no pasar de la primera igual o posterior a hoy (`409` si no). Confirmar dos veces la misma ocurrencia, o sin saldo o crédito suficiente, responde `409` sin cambios. El monto por omisión es el del pago (se puede cambiar para servicios de monto variable) y el saldo cambia al confirmar.
+- **Fecha de pago y fecha de asiento:** `paidAt` es cuándo pagó el usuario; `postedDate` (fecha civil) es cuándo el banco asienta el cargo. Por omisión es el día del pago más `processingDays` del pago (0 a 10); debe estar entre el día del pago y 30 días después (`400`). Mientras `postedDate` sea posterior a hoy, `posting.status` es `IN_PROCESS`; después, `POSTED`. Los movimientos y las ocurrencias confirmadas exponen `postedDate`, `recurringPaymentId` y `occurrenceDate`.
+- **Ciclo de la tarjeta:** en una tarjeta `CREDIT` con `cutOffDay`, `posting.statement` indica el corte al que cuenta el cargo según la fecha de asiento y el límite de pago. Ejemplo: corte el 15, pago el 12 de diciembre con asiento el 16: el cargo queda `IN_PROCESS`, `cutOffDate` es el 15 de enero y `shiftedToNextCycle` es `true`; sin demora cuenta en el corte del 15 de diciembre. El ciclo siempre se deriva, nunca se guarda.
+- **Contrato para el resumen de próximos pagos y la vista por ciclo:** los próximos pagos salen de `GET /pagos-recurrentes/ocurrencias` (`UPCOMING` y `OVERDUE`; `date` es la fecha límite funcional). La vista por ciclo asigna una ocurrencia proyectada (sin confirmar) al corte de la cuenta para `date + processingDays` y un movimiento real al corte de `postedDate` (o de la fecha de pago si no hay), marcando `shiftedToNextCycle` cuando difieren; esa asignación usa `statementCutOffFor`, que vive en el dominio sin E/S.
+- **Corrección manual:** `POST` y `PUT` de movimientos aceptan `postedDate` (fecha civil o `null`; `PUT` que lo omite lo deja en `null`; `400` en transferencias). Corregirlo en un movimiento confirmado mueve su ciclo derivado.
+- **Movimientos vinculados:** editar uno conserva el vínculo y cambiar su tipo responde `409`; borrarlo reabre la ocurrencia, que vuelve a poder confirmarse. La API de movimientos no acepta los campos de vínculo.
+- **Límites e integridad:** 100 pagos por usuario (`409`; el alta se serializa por usuario). Una cuenta que es la de cargo de algún pago no se borra (`409`); cambiar la cuenta del pago o borrar el pago la libera.
+- **Concurrencia:** confirmar bloquea primero el pago y después la cuenta; confirmaciones simultáneas de la misma ocurrencia terminan en un solo `201`, y un índice único parcial por `(recurring_payment_id, occurrence_date)` es la última defensa.
+- **Eventos y bitácora:** alta, edición y baja emiten `recurring_payment.created`, `recurring_payment.updated` y `recurring_payment.deleted` en la misma transacción (agregado `recurring_payment`, personal: solo lo ve su autor, nunca el administrador); la confirmación emite solo `movement.created`.
+- **Persistencia:** la migración reversible `recurring-payments` crea `pagos_recurrentes` (`ck_pagos_recurrentes_*`), añade `posted_date`, `recurring_payment_id` y `occurrence_date` a `movements` con su índice único parcial y amplía los `CHECK` de `eventos_dominio` y `audit_logs`; su `down` borra los eventos y las entradas de pagos recurrentes antes de restaurarlos.
 
 ### Deudas personales
 
@@ -1473,7 +1500,7 @@ Las operaciones críticas registran un evento inmutable en la misma transacción
 
 ### Catálogo
 
-Cada tipo es `<agregado>.<acción>` y el agregado es el prefijo. El catálogo es cerrado: un tipo nuevo exige tocar `src/domain/domain-event-types.ts` y una migración, porque la tabla lo verifica con un `CHECK`. Una operación registra exactamente los eventos de su fila (uno por operación). Los agregados son `expense`, `participation`, `settlement`, `account`, `movement`, `installment_purchase`, `user`, `loan`, `investment`, `shopping_list`, `contact`, `personal_debt` y `household_debt`.
+Cada tipo es `<agregado>.<acción>` y el agregado es el prefijo. El catálogo es cerrado: un tipo nuevo exige tocar `src/domain/domain-event-types.ts` y una migración, porque la tabla lo verifica con un `CHECK`. Una operación registra exactamente los eventos de su fila (uno por operación). Los agregados son `expense`, `participation`, `settlement`, `account`, `movement`, `installment_purchase`, `user`, `loan`, `investment`, `shopping_list`, `contact`, `personal_debt`, `household_debt` y `recurring_payment`.
 
 | Tipo                                 | Operación                                                                                                  | `groupId` |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------- | --------- |
@@ -1526,6 +1553,9 @@ Cada tipo es `<agregado>.<acción>` y el agregado es el prefijo. El catálogo es
 | `household_debt.disputed`            | `POST /deudas-hogar/:id/disputar`                                                                          | hogar     |
 | `household_debt.dispute_withdrawn`   | `POST /deudas-hogar/:id/retirar-disputa`                                                                   | hogar     |
 | `household_debt.dispute_resolved`    | `POST /deudas-hogar/:id/resolver-disputa` (`payload.action`)                                               | hogar     |
+| `recurring_payment.created`          | `POST /pagos-recurrentes`                                                                                  | `null`    |
+| `recurring_payment.updated`          | `PUT /pagos-recurrentes/:id`                                                                               | `null`    |
+| `recurring_payment.deleted`          | `DELETE /pagos-recurrentes/:id`                                                                            | `null`    |
 
 Fuera del catálogo, por decisión explícita: grupos, miembros, categorías, presupuestos, el CRUD de usuarios y el registro o inicio de sesión. Las lecturas, los intentos denegados o inválidos (`4xx`) y los cambios de rol sin efecto (mismo rol, auto-modificación, último administrador) no registran nada.
 

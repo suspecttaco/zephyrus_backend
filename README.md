@@ -14,6 +14,7 @@
 - **Tu parte, desglosada.** Al entrar a un hogar ves cuánto debes y cuánto te deben, por persona y por origen: gasto, lista de compras, servicios, deuda, préstamo o pago.
 - **Más allá del gasto diario.** Préstamos entre miembros, inversiones del hogar con aportes y rendimientos, listas de compras y presupuestos por categoría con aviso al excederse.
 - **Contactos y deudas personales.** Lleva lo que te deben personas que no usan la plataforma, con cobros que entran como ingreso a tu cuenta.
+- **Pagos recurrentes.** Recordatorios de tus pagos periódicos con calendario; confirmas cada uno cuando pagas y ves si el banco aún lo tiene «en proceso» y a qué corte de la tarjeta cuenta.
 - **Reportes.** Resumen mensual por categoría, cuenta y persona; balance, distribución del gasto, gasto contra presupuesto y exportación a Excel, PDF y CSV.
 - **En vivo.** Los gastos nuevos y los cambios de balance llegan por WebSocket solo a los miembros del hogar correspondiente.
 
