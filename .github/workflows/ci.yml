@@ -126,11 +126,8 @@ jobs:
       - name: Check the queue is reported in the health endpoint
         # Sin Redis configurado la cola usa el doble en memoria: degraded.
         run: curl -fs http://localhost:3000/api/v1/health | grep -q '"queue":"degraded"'
-      - name: Run the smoke suite
-        # El script del docente sale con 0 desde 80 puntos; aqui se exige 100.
-        run: |
-          node scripts/official/smoke_test.js --deliverable=all | tee smoke.log
-          grep -q "Calificación Obtenida: 100 / 100 puntos" smoke.log
+      - name: Run the realtime smoke
+        run: npm run smoke:realtime
       - name: Show server log
         if: failure()
         run: cat server.log

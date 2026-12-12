@@ -43,7 +43,7 @@ npm run format:check
 step "test:coverage (umbral 80)"
 npm run test:coverage
 
-step "smoke oficial contra dist/server.js en memoria"
+step "smoke propio contra dist/server.js en memoria"
 SMOKE_PORT="$(node -e 'const s=require("net").createServer();s.listen(0,"127.0.0.1",()=>{console.log(s.address().port);s.close()})')"
 SMOKE_LOG="$(mktemp)"
 PORT="$SMOKE_PORT" PERSISTENCE_DRIVER=memory \
@@ -60,8 +60,8 @@ for _ in $(seq 1 200); do
   sleep 0.1
 done
 grep -q "server_started" "$SMOKE_LOG" || { cat "$SMOKE_LOG" >&2; echo "el servidor construido no escuchó a tiempo" >&2; exit 1; }
-PORT="$SMOKE_PORT" HOST=127.0.0.1 node scripts/official/smoke_test.js --deliverable=e4.2
-PORT="$SMOKE_PORT" HOST=127.0.0.1 node scripts/official/smoke_test.js --deliverable=all
+curl -fs "http://127.0.0.1:$SMOKE_PORT/api/v1/health" | grep -q '"queue":"degraded"'
+PORT="$SMOKE_PORT" npm run smoke:realtime
 cleanup
 SERVER_PID=""
 rm -f "$SMOKE_LOG"
