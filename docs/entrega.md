@@ -70,15 +70,17 @@ curl http://localhost:3000/api/v1/health
 
 ## Verificar
 
-Cada comando tiene un criterio de éxito. Los que usan servicios exigen `npm run db:up && npm run redis:up`; las pruebas con base real se ejecutan de una en una, nunca a la vez.
+Cada comando tiene un criterio de éxito. Los que usan servicios exigen `npm run db:up && npm run redis:up`; las suites con base real no se ejecutan a la vez entre sí: `test:integration` ya reparte sus archivos en paralelo con una base por archivo, y `test:e2e` usa la base compartida.
 
 | Comando                                                    | Qué comprueba                                                                            | Éxito                                                            |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
 | `./init.sh`                                                | Typecheck, lint, build, unit, capas, timing y smoke de semana 05                         | Salida 0; con `RUN_INTEGRATION=1` añade integration y e2e        |
+| `npm run verify:quick`                                     | Verificación rápida diaria sin servicios: tipos, lint y formato de lo cambiado, capas, pruebas unitarias afectadas y muestra de la matriz de acceso (`BOLA_SAMPLE=family`). No sustituye a `./init.sh` ni a CI | Salida 0 |
 | `npm run format:check`                                     | Formato con Prettier                                                                     | Salida 0                                                         |
 | `npm test`                                                 | Capa unit                                                                                | 0 fallos                                                         |
 | `npm run test:timing`                                      | Umbrales absolutos de tiempo (RNF02)                                                     | 0 fallos                                                         |
-| `npm run test:integration`                                 | PostgreSQL y Redis reales                                                                | 0 fallos, sin `SKIPPED` con `REQUIRE_SERVICES=1`                 |
+| `npm run test:integration`                                 | PostgreSQL y Redis reales; archivos en paralelo con una base por archivo (`TEST_CONCURRENCY`, por defecto `min(6, CPU/2)`) y, a la vez, el grupo serial de `tests/layer-manifest.json` (Redis, procesos hijos, base compartida); `test:layers` y el runner rechazan un archivo paralelo que toque esos recursos | 0 fallos, sin `SKIPPED` con `REQUIRE_SERVICES=1`                 |
+| `npm run test:integration:serial`                           | La misma capa completa en serie sobre una sola base (respaldo y bisección)               | 0 fallos                                                         |
 | `npm run test:e2e`                                         | Servidor real de punta a punta                                                           | 0 fallos                                                         |
 | `npm run test:all`                                         | Unit, timing, integration y e2e                                                          | Salida 0                                                         |
 | `npm run test:order`                                       | Unit en orden inverso y serial                                                           | Mismo número de pruebas, 0 fallos                                |

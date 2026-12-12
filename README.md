@@ -102,7 +102,7 @@ npm run worker       # en otra terminal: avisos y cargos automáticos
 npm run docker:up    # alternativa: API, worker, PostgreSQL y Redis en contenedores
 ```
 
-La documentación interactiva queda en `http://localhost:3000/api/docs`. Para correr las pruebas: `npm test` (unitarias) y `npm run test:integration` (necesita los servicios).
+La documentación interactiva queda en `http://localhost:3000/api/docs`. Para correr las pruebas: `npm run verify:quick` (verificación rápida sobre lo cambiado, sin servicios), `npm test` (unitarias) y `npm run test:integration` (necesita los servicios; reparte los archivos en paralelo, cada uno con su base). La corrida completa en serie es `npm run test:integration:serial`; el cierre es `./init.sh` y `npm run verify:final`. `npm run db:test:prune` lista (sin `--yes`) o borra (con `--yes`) las bases por archivo huérfanas.
 
 ## Documentación
 
