@@ -1,81 +1,22 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
-import type { DataSource } from "typeorm";
-import { User } from "../../src/domain/entities/user.js";
-import type { UserRole } from "../../src/domain/enums.js";
-import { InlineComputePool } from "../../src/infrastructure/compute/inline-compute-pool.js";
-import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
-import { createJwtTokenService } from "../../src/infrastructure/security/jose-token-service.js";
-import { createApp } from "../../src/presentation/app.js";
-import { fakeClock, serve, testJwtConfig } from "../support/auth-support.js";
-import type { RunningApp } from "../support/auth-support.js";
-import { assertUuidCaseParams, rowsWithPathIds } from "../support/uuid-case-params.js";
-import type { BolaHarness } from "../support/bola-world.js";
-import { dormantProjection } from "../support/dormant-projection.js";
-import { fastPasswordHasher } from "../support/hasher-support.js";
-import { openTestDataSource, resetTables } from "./postgres-test-support.js";
+import { openBolaPostgres } from "../support/bola-postgres-harness.js";
+import type { BolaPostgres } from "../support/bola-postgres-harness.js";
+import { assertUuidCaseParams, rowsOnePerResource, rowsWithPathIds } from "../support/uuid-case-params.js";
 
-const clock = fakeClock();
-const tokenService = createJwtTokenService(testJwtConfig({ expiresInSeconds: 3600 }), { now: clock.now });
-
-let dataSource: DataSource;
-let running: RunningApp;
-let harness: BolaHarness;
+let opened: BolaPostgres;
 
 before(async () => {
-    dataSource = await openTestDataSource();
-    await resetTables(dataSource);
-    const repos = createPostgresRepositories(dataSource);
-    running = await serve(
-        createApp({
-            computePool: new InlineComputePool(),
-            ...repos,
-            ...dormantProjection(repos),
-            requestLogging: false,
-            auth: {
-                userRepository: repos.userRepository,
-                passwordHasher: fastPasswordHasher(),
-                tokenService,
-                now: clock.now,
-            },
-        }),
-    );
-    harness = {
-        send: (method, path, options = {}) =>
-            fetch(`${running.baseURL}${path}`, {
-                method,
-                headers: {
-                    ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
-                    ...(options.body !== undefined || options.rawBody !== undefined
-                        ? { "content-type": "application/json" }
-                        : {}),
-                },
-                body: options.rawBody ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
-            }),
-        addUser: async (role: UserRole, email?: string) => {
-            const user = User.create({
-                id: randomUUID(),
-                email: email ?? `user-${randomUUID().slice(0, 8)}@example.test`,
-                passwordHash: "not-a-real-hash",
-                name: "Test User",
-                role,
-            });
-            await repos.userRepository.save(user);
-            return user;
-        },
-        tokenOf: async (user) => (await tokenService.sign(user.id)).accessToken,
-        repos,
-    };
+    opened = await openBolaPostgres();
 });
 
 after(async () => {
-    await running.close();
-    await dataSource.destroy();
+    await opened.close();
 });
 
-void test("R3/R5: toda operacion con parametros de ruta da lo mismo con el id en mayusculas sobre Postgres", async () => {
-    const rows = rowsWithPathIds();
-    assert.ok(rows.length >= 60, `solo ${String(rows.length)} filas con ids en la ruta`);
-    assert.ok((await assertUuidCaseParams(harness, rows)) > rows.length * 3);
+void test("R3/R5: un id en mayusculas da lo mismo que en minusculas en cada recurso sobre Postgres", async () => {
+    assert.ok(rowsWithPathIds().length >= 60);
+    const rows = rowsOnePerResource();
+    assert.ok(rows.length >= 20, `solo ${String(rows.length)} recursos con ids en la ruta`);
+    assert.ok((await assertUuidCaseParams(opened.harness, rows)) > rows.length * 3);
 });

@@ -228,10 +228,10 @@ export interface CellResult {
     effects: "none" | "changed" | "not-measured";
 }
 
-export async function runCells(harness: BolaHarness): Promise<CellResult[]> {
+export async function runCells(harness: BolaHarness, rows: readonly BolaRow[] = BOLA_ROWS): Promise<CellResult[]> {
     const results: CellResult[] = [];
     const sharedWorld = await seedWorld(harness);
-    for (const row of BOLA_ROWS) {
+    for (const row of rows) {
         const readWorld = row.write ? undefined : await seedWorld(harness);
         for (const actor of ACTORS) {
             const expected = row.expect[actor];

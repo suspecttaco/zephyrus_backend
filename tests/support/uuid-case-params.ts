@@ -29,6 +29,18 @@ export function rowsWithPathIds(): BolaRow[] {
     return BOLA_ROWS.filter((row) => pathSlotsOf(row).length > 0);
 }
 
+// Todos los ids de ruta pasan por el mismo analizador (route-params + normalizeId), asi que basta una fila por recurso;
+// se prefiere una lectura porque comparte un solo mundo sembrado entre actores.
+export function rowsOnePerResource(): BolaRow[] {
+    const chosen = new Map<string, BolaRow>();
+    for (const row of rowsWithPathIds()) {
+        const resource = row.operation.split(" ")[1].split("/")[1];
+        const current = chosen.get(resource);
+        if (!current || (current.write && !row.write)) chosen.set(resource, row);
+    }
+    return [...chosen.values()];
+}
+
 // Un id UUID en mayusculas o mixto en la ruta debe dar el mismo estado (y cuerpo) que en minusculas para el dueno, el
 // ajeno, el administrador global y un id fantasma, con memoria y con PostgreSQL.
 export async function assertUuidCaseParams(harness: BolaHarness, rows: readonly BolaRow[]): Promise<number> {
@@ -36,9 +48,11 @@ export async function assertUuidCaseParams(harness: BolaHarness, rows: readonly 
     let comparisons = 0;
     for (const row of rows) {
         const fields = pathSlotsOf(row);
+        const readWorld = row.write ? undefined : await seedWorld(harness);
+        if (readWorld && row.prepare) await row.prepare(readWorld);
         for (const actor of ACTORS_UNDER_TEST) {
-            const lowerWorld = await seedWorld(harness);
-            if (row.prepare) await row.prepare(lowerWorld);
+            const lowerWorld = readWorld ?? (await seedWorld(harness));
+            if (!readWorld && row.prepare) await row.prepare(lowerWorld);
             const lower = await execute(lowerWorld, row, actor, lowerWorld.ids);
             const upperWorld = row.write ? await seedWorld(harness) : lowerWorld;
             if (row.write && row.prepare) await row.prepare(upperWorld);
@@ -54,8 +68,8 @@ export async function assertUuidCaseParams(harness: BolaHarness, rows: readonly 
                 problems.push(`${tag}: el dueno con mayusculas obtuvo ${String(upper.status)}`);
             }
         }
-        const world = await seedWorld(harness);
-        if (row.prepare) await row.prepare(world);
+        const world = readWorld ?? (await seedWorld(harness));
+        if (!readWorld && row.prepare) await row.prepare(world);
         const ghostLower = await execute(world, row, "owner", ghosted(world.ids, fields, false));
         const ghostUpper = await execute(world, row, "owner", ghosted(world.ids, fields, true));
         comparisons += 1;

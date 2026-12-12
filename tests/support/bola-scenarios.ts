@@ -30,8 +30,8 @@ function positionOf(row: BolaRow, field: IdField): Position {
     return query.includes(marks[field]) ? "query" : "body";
 }
 
-export function assertCells(results: readonly CellResult[]): void {
-    assert.equal(results.length, BOLA_ROWS.length * ACTORS.length);
+export function assertCells(results: readonly CellResult[], rows: readonly BolaRow[] = BOLA_ROWS): void {
+    assert.equal(results.length, rows.length * ACTORS.length);
     assert.deepEqual(
         results
             .filter((cell) => cell.status !== cell.expected)
@@ -75,9 +75,17 @@ export function assertCellInvariants(results: readonly CellResult[]): void {
     assert.deepEqual(problems, []);
 }
 
-export function assertEffects(results: readonly CellResult[]): void {
+export interface EffectFloors {
+    denied: number;
+    changed: number;
+}
+
+// Pisos de la matriz completa; un fragmento o una muestra aplican la parte proporcional que les toca.
+export const FULL_EFFECT_FLOORS: EffectFloors = { denied: 101, changed: 20 };
+
+export function assertEffects(results: readonly CellResult[], floors: EffectFloors = FULL_EFFECT_FLOORS): void {
     const denied = results.filter((cell) => cell.effects !== "not-measured" && [401, 403, 404].includes(cell.expected));
-    assert.ok(denied.length > 100, `celdas denegadas medidas: ${String(denied.length)}`);
+    assert.ok(denied.length >= floors.denied, `celdas denegadas medidas: ${String(denied.length)}`);
     assert.deepEqual(
         denied.filter((cell) => cell.effects === "changed").map((cell) => `${cell.operation} ${cell.actor}`),
         [],
@@ -88,7 +96,7 @@ export function assertEffects(results: readonly CellResult[]): void {
     );
     const operations = new Set(succeeded.map((cell) => cell.operation));
     const changed = new Set(succeeded.filter((cell) => cell.effects === "changed").map((cell) => cell.operation));
-    assert.ok(changed.size >= 20, `la huella solo detecto cambios en ${String(changed.size)} operaciones`);
+    assert.ok(changed.size >= floors.changed, `la huella solo detecto cambios en ${String(changed.size)} operaciones`);
     assert.deepEqual(
         [...operations].filter((operation) => !changed.has(operation)),
         [],
