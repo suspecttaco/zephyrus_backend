@@ -21,6 +21,7 @@ import {
     InvalidMovementAmountError,
     InvalidExpenseError,
     InvalidTransferError,
+    type InvalidTransferField,
     NegativeBalanceError,
     NotFoundError,
     PersistenceUnavailableError,
@@ -46,6 +47,8 @@ export const ERROR_MESSAGES = {
     service_unavailable: "The service is temporarily unavailable.",
     gateway_timeout: "The operation took too long to complete.",
     too_many_requests: "Too many login attempts. Try again later.",
+    insufficient_funds: "The account balance is not enough for this operation.",
+    credit_limit_exceeded: "The operation exceeds the available credit of the account.",
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;
@@ -53,6 +56,7 @@ export type ErrorCode = keyof typeof ERROR_MESSAGES;
 export interface ErrorDetail {
     field: string;
     message: string;
+    availableInCents?: number;
 }
 
 export interface ErrorBody {
@@ -139,6 +143,20 @@ function computeErrorToResponse(error: ComputeError): ErrorResponse {
     return build(500, "internal_server_error");
 }
 
+const TRANSFER_FIELD_MESSAGES: Record<InvalidTransferField, string> = {
+    destinationAccountId: "The destination account is not valid for this movement.",
+    category: "A transfer cannot have a category.",
+};
+
+function fundsDetails(
+    error: NegativeBalanceError | CreditLimitExceededError,
+    message: string,
+): ErrorDetail[] | undefined {
+    const available = error.availableInCents;
+    if (available === undefined || !Number.isSafeInteger(available) || available < 0) return undefined;
+    return [{ field: "amountInCents", message, availableInCents: available }];
+}
+
 export function errorToResponse(error: unknown): ErrorResponse {
     if (!(error instanceof Error)) {
         return build(500, "internal_server_error");
@@ -179,6 +197,12 @@ export function errorToResponse(error: unknown): ErrorResponse {
     if (error instanceof ForbiddenError || error instanceof UnauthorizedGroupActionError)
         return build(403, "forbidden");
     if (error instanceof NotFoundError) return build(404, "not_found");
+    if (error instanceof NegativeBalanceError) {
+        return build(409, "insufficient_funds", fundsDetails(error, "The amount exceeds the available balance."));
+    }
+    if (error instanceof CreditLimitExceededError) {
+        return build(409, "credit_limit_exceeded", fundsDetails(error, "The amount exceeds the available credit."));
+    }
     if (
         error instanceof UnprocessableEntityError ||
         error instanceof ExpenseSplitMismatchError ||
@@ -189,14 +213,16 @@ export function errorToResponse(error: unknown): ErrorResponse {
 
     if (
         error instanceof BusinessConflictError ||
-        error instanceof NegativeBalanceError ||
-        error instanceof CreditLimitExceededError ||
         error instanceof InvalidInstallmentPurchaseError ||
         error instanceof EmailAlreadyRegisteredError ||
         error instanceof DuplicateGroupMembershipError ||
         error instanceof LoanAlreadySettledError
     ) {
         return build(409, "conflict");
+    }
+
+    if (error instanceof InvalidTransferError && error.field) {
+        return build(400, "invalid_request", [{ field: error.field, message: TRANSFER_FIELD_MESSAGES[error.field] }]);
     }
 
     if (
