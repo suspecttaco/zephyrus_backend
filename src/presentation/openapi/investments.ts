@@ -90,7 +90,7 @@ export function investmentOperations(): DocumentedOperation[] {
             operationId: "registerInvestmentContribution",
             summary: "Registrar un aporte propio a una inversión, descontado de una cuenta personal",
             description:
-                "El aportante es siempre el usuario autenticado y debe ser miembro del hogar con permiso de escritura. El monto se descuenta de `accountId`, que debe ser una cuenta propia (cuenta ajena e inexistente dan el mismo 422). Saldo insuficiente, límite de crédito excedido o inversión no activa responden 409. La respuesta nunca incluye la cuenta ni el movimiento.",
+                "El aportante es siempre el usuario autenticado y debe ser miembro del hogar con permiso de escritura. El monto se descuenta de `accountId`, que debe ser una cuenta propia (cuenta ajena e inexistente dan el mismo 422). Saldo insuficiente responde 409 `insufficient_funds` y límite de crédito excedido 409 `credit_limit_exceeded` (ambos con `details[0].availableInCents` de la cuenta propia); una inversión no activa responde 409 `conflict`. La respuesta nunca incluye la cuenta ni el movimiento.",
             success: {
                 status: 201,
                 schema: "InvestmentContributionResult",

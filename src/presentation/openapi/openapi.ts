@@ -1470,7 +1470,11 @@ function buildComponents(): OpenApiDocument["components"] {
                                 items: {
                                     type: "object",
                                     required: ["field", "message"],
-                                    properties: { field: { type: "string" }, message: { type: "string" } },
+                                    properties: {
+                                        field: { type: "string" },
+                                        message: { type: "string" },
+                                        availableInCents: { type: "integer", minimum: 0 },
+                                    },
                                 },
                             },
                         },
@@ -1498,7 +1502,7 @@ function buildComponents(): OpenApiDocument["components"] {
                 headers: { Allow: { schema: { type: "string" } } },
             }),
             Conflict: errorResponse(
-                "Conflicto con el estado actual: estado ya cambiado, duplicado o petición concurrente que perdió; vuelve a leer el recurso y reintenta si procede",
+                "Conflicto con el estado actual: estado ya cambiado, duplicado o petición concurrente que perdió; vuelve a leer el recurso y reintenta si procede. El saldo insuficiente y el límite de crédito excedido tienen códigos propios (insufficient_funds, credit_limit_exceeded)",
             ),
             PayloadTooLarge: errorResponse("Cuerpo demasiado grande"),
             UnsupportedMediaType: errorResponse("Tipo de contenido no soportado"),
