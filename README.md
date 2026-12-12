@@ -39,7 +39,7 @@ curl -s -X POST $BASE/gastos/repartir -H "authorization: Bearer $TOKEN" -H 'cont
 curl -s $BASE/grupos/<hogar>/mi-parte -H "authorization: Bearer $TOKEN"
 ```
 
-Los montos viajan en centavos enteros, sin decimales flotantes. Los errores siempre llegan con el mismo formato `{ "error": { "code", "message", "details" } }`.
+Los montos viajan en centavos enteros, sin decimales flotantes. Los errores siempre llegan con el mismo formato `{ "error": { "code", "message", "details" } }`. El saldo insuficiente responde `409` con `insufficient_funds` y un cargo que supera el límite de una tarjeta, `409` con `credit_limit_exceeded`; ambos traen `details[0]` con `field: "amountInCents"` y `availableInCents` (el saldo o el crédito libre del propio dueño en el paso que falla). Las combinaciones inválidas de una transferencia responden `400 invalid_request` con `details` por campo (`destinationAccountId` o `category`). `conflict` queda para estado, duplicado y concurrencia; quien ramificaba por `code === "conflict"` en estos casos debe leer los códigos nuevos (el status no cambia).
 
 ## Cómo está hecho
 

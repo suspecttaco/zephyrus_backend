@@ -17,6 +17,11 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 - Preferencias de usuario, solo de presentación: `GET` y `PATCH /usuarios/:id/preferencias` guardan `currency` (15 monedas ISO 4217 de 2 decimales, `MXN` por defecto), `theme` (`LIGHT`, `DARK` o `SYSTEM`, `LIGHT` por defecto) y `locale` (7 etiquetas `idioma-REGIÓN`, `es-MX` por defecto); `PATCH` es parcial y `null` reinicia el valor. La moneda no convierte montos ni cambia ningún DTO financiero y el `locale` no traduce mensajes ni errores. `GET /monedas` y `GET /locales` publican los catálogos. Rutas personales: `404` uniforme para ids ajenos, inexistentes o mal formados, también al administrador global; las preferencias se borran con el usuario.
 - Nuevo evento `user_preferences.updated` (agregado `user_preferences`, personal), migración reversible `user-preferences` (tabla `preferencias_usuario` con JSON disperso y `CHECK` ampliados de `eventos_dominio` y `audit_logs`), OpenAPI y colección Postman actualizados.
 
+### Cambiado
+
+- Códigos de error de movimientos: el saldo insuficiente (`NegativeBalanceError`) responde `409 insufficient_funds` y el límite de crédito excedido (`CreditLimitExceededError`) `409 credit_limit_exceeded`, con `details: [{ field: "amountInCents", message, availableInCents }]` (saldo o crédito libre del propio dueño en el paso que falla; entero >= 0). El mapeo es por clase de error y alcanza a `POST`, `PUT` y `DELETE` de movimientos, `/cuentas/{id}/pagos` (saldo del origen; el tope de la deuda sigue en `conflict`), `/inversiones/{id}/aportes`, `/compras-plazos`, `/deudas-personales` y `/pagos-recurrentes/{id}/confirmaciones`. El status no cambia; los demás `409 conflict` tampoco.
+- `InvalidTransferError` de `Movement.create` responde `400 invalid_request` con `details` de un campo (`destinationAccountId` o `category`). Nota para clientes: el frontend deja de inferir saldo o límite por el tipo de cuenta y lee `code`.
+
 ## [1.0.0-final] - 2026-12-05
 
 ### Añadido
