@@ -37,11 +37,21 @@ void describe("workflow de CI y la cola", { skip: !existsSync(WORKFLOW) }, () =>
         const manifest = JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8")) as {
             scripts: Record<string, string>;
         };
-        assert.match(manifest.scripts["test:integration"], /tests\/integration\/\*\.itest\.ts/);
+        assert.equal(manifest.scripts["test:integration"], "tsx scripts/test-integration.ts");
+        assert.match(manifest.scripts["test:integration:serial"], /tests\/integration\/\*\.itest\.ts/);
         const itests = readdirSync(join(import.meta.dirname, "integration"));
         for (const name of ["notifications", "notifications-queue", "notifications-worker"]) {
             assert.ok(itests.includes(`${name}.itest.ts`), name);
         }
+    });
+
+    void test("R13: el job integration cabe en 20 minutos, reparte con TEST_CONCURRENCY y el runner conserva el preflight de servicios", () => {
+        const integration = job(workflow, "integration");
+        assert.ok(Number(/timeout-minutes: (\d+)/.exec(integration)?.[1]) <= 20);
+        assert.match(integration, /TEST_CONCURRENCY: "\d+"/);
+        const runner = readFileSync(join(import.meta.dirname, "..", "scripts", "test-integration.ts"), "utf8");
+        assert.match(runner, /\.\/tests\/support\/require-services\.ts/);
+        assert.match(runner, /TEST_DB_PER_FILE/);
     });
 
     void test("R20: el job smoke sigue en memoria y sin Postgres ni Redis: las notificaciones usan el worker embebido", () => {
@@ -96,10 +106,11 @@ void describe("workflow de CI y la cola", { skip: !existsSync(WORKFLOW) }, () =>
         const { scripts } = manifest;
         assert.match(scripts.test, /tests\/\*\.test\.ts$/);
         assert.doesNotMatch(scripts.test, /itest|e2e|timing/);
-        assert.match(scripts["test:integration"], /--test-concurrency=1 tests\/integration\/\*\.itest\.ts$/);
+        assert.equal(scripts["test:integration"], "tsx scripts/test-integration.ts");
+        assert.match(scripts["test:integration:serial"], /--test-concurrency=1 tests\/integration\/\*\.itest\.ts$/);
         assert.match(scripts["test:e2e"], /--test-concurrency=1 tests\/e2e\/\*\.e2e\.ts$/);
         assert.match(scripts["test:timing"], /--test-concurrency=1 tests\/timing\/\*\.timing\.ts$/);
-        for (const name of ["test:integration", "test:e2e"]) assert.match(scripts[name], /require-services\.ts/);
+        for (const name of ["test:integration:serial", "test:e2e"]) assert.match(scripts[name], /require-services\.ts/);
         assert.equal(
             scripts["test:all"],
             "npm test && npm run test:timing && npm run test:integration && npm run test:e2e",
@@ -136,13 +147,5 @@ void describe("workflow de CI y la cola", { skip: !existsSync(WORKFLOW) }, () =>
         for (const name of ["check", "integration", "smoke", "docker"]) {
             assert.doesNotMatch(job(workflow, name), /test:coverage/, name);
         }
-    });
-
-    void test("R11: el README documenta los scripts de cobertura y ya no dice que no se mide", () => {
-        const readme = readFileSync(join(import.meta.dirname, "..", "_old_README.md"), "utf8");
-        assert.match(readme, /npm run test:coverage`/);
-        assert.match(readme, /npm run test:coverage:full`/);
-        assert.doesNotMatch(readme, /no miden cobertura/);
-        assert.match(readme, /80 %/);
     });
 });

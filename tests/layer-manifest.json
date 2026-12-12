@@ -30,8 +30,43 @@
       "reason": "el escenario se define una vez en tests/support y cada capa solo aporta el adaptador (memoria o PostgreSQL)"
     },
     "bola-matrix-contract": {
-      "files": ["tests/bola-matrix.test.ts", "tests/integration/bola-matrix.itest.ts"],
-      "reason": "la matriz y sus escenarios se definen una vez en tests/support y cada capa solo aporta el adaptador (memoria o PostgreSQL)"
+      "files": [
+        "tests/bola-matrix.test.ts",
+        "tests/integration/bola-matrix.itest.ts",
+        "tests/bola-matrix-shard-0.test.ts",
+        "tests/integration/bola-matrix-shard-0.itest.ts",
+        "tests/bola-matrix-shard-1.test.ts",
+        "tests/integration/bola-matrix-shard-1.itest.ts",
+        "tests/bola-matrix-shard-2.test.ts",
+        "tests/integration/bola-matrix-shard-2.itest.ts",
+        "tests/bola-matrix-shard-3.test.ts",
+        "tests/integration/bola-matrix-shard-3.itest.ts",
+        "tests/bola-matrix-shard-4.test.ts",
+        "tests/integration/bola-matrix-shard-4.itest.ts",
+        "tests/bola-matrix-shard-5.test.ts",
+        "tests/integration/bola-matrix-shard-5.itest.ts",
+        "tests/bola-matrix-shard-6.test.ts",
+        "tests/integration/bola-matrix-shard-6.itest.ts",
+        "tests/bola-matrix-shard-7.test.ts",
+        "tests/integration/bola-matrix-shard-7.itest.ts",
+        "tests/bola-matrix-shard-8.test.ts",
+        "tests/integration/bola-matrix-shard-8.itest.ts",
+        "tests/bola-matrix-shard-9.test.ts",
+        "tests/integration/bola-matrix-shard-9.itest.ts",
+        "tests/bola-matrix-shard-10.test.ts",
+        "tests/integration/bola-matrix-shard-10.itest.ts",
+        "tests/bola-matrix-shard-11.test.ts",
+        "tests/integration/bola-matrix-shard-11.itest.ts",
+        "tests/bola-matrix-shard-12.test.ts",
+        "tests/integration/bola-matrix-shard-12.itest.ts",
+        "tests/bola-matrix-shard-13.test.ts",
+        "tests/integration/bola-matrix-shard-13.itest.ts",
+        "tests/bola-matrix-shard-14.test.ts",
+        "tests/integration/bola-matrix-shard-14.itest.ts",
+        "tests/bola-matrix-shard-15.test.ts",
+        "tests/integration/bola-matrix-shard-15.itest.ts"
+      ],
+      "reason": "la matriz y sus escenarios se definen una vez en tests/support y cada capa solo aporta el adaptador (memoria o PostgreSQL); los fragmentos reparten las filas entre procesos"
     },
     "cross-balance-contract": {
       "files": ["tests/cross-balance-memory.test.ts", "tests/integration/cross-balances.itest.ts"],
@@ -305,7 +340,8 @@
     "tests/persistence-config.test.ts": "enumera nombres de variables de entorno; no abre conexiones",
     "tests/postgres-test-support.test.ts": "prueba las funciones puras del soporte (resolveTestDatabase, assertTestDatabaseName); no conecta",
     "tests/repository-secrets.test.ts": "solo lee .env.example y compara la variable TEST_DATABASE_URL como cadena; no abre conexiones",
-    "tests/require-services.test.ts": "prueba el preflight con sockets locales falsos y puertos inexistentes; no usa Postgres ni Redis"
+    "tests/require-services.test.ts": "prueba el preflight con sockets locales falsos y puertos inexistentes; no usa Postgres ni Redis",
+    "tests/test-database-name.test.ts": "solo deriva nombres de bases de prueba con funciones puras; no abre ninguna conexion"
   },
   "layerSupport": {
     "tests/integration/postgres-test-support.ts": "conexion y esquema de la base *_test de la capa integration",
@@ -313,5 +349,37 @@
   },
   "fixedPortAllowlist": {
     "tests/server-config.test.ts": "loadServerConfig solo parsea PORT; no abre ningun socket"
+  },
+  "integrationSerial": {
+    "tests/integration/cache-redis.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/card-cutoff-worker.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/cli.itest.ts": "lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
+    "tests/integration/db-backup.itest.ts": "lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
+    "tests/integration/e2e-postgres.itest.ts": "lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
+    "tests/integration/group-view-cache-redis.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/household-projection.itest.ts": "lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
+    "tests/integration/http-hardening-stack.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/installment-charge-worker.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/json-logging.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/login-rate-limit.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/metrics-pool-redis.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/notifications-queue.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso; lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
+    "tests/integration/notifications-worker.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso; lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
+    "tests/integration/personal-finance-v1.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/process-handlers-postgres.itest.ts": "lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
+    "tests/integration/queue-cli.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso; lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
+    "tests/integration/queue-redis.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/queue-server.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso; lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
+    "tests/integration/queue-worker.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso; lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
+    "tests/integration/realtime.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/redis.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/reports-cache.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/reports-export.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/server-lifecycle.itest.ts": "lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor; cuenta las conexiones del servidor por application_name zephyrus-api en todo el servidor",
+    "tests/integration/token-revocation.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso"
+  },
+  "integrationQuiet": {
+    "tests/integration/query-latency.itest.ts": "mide latencias contra un umbral: necesita la maquina sin otras bases cargadas",
+    "tests/integration/budgets-latency.itest.ts": "mide latencias contra un umbral: necesita la maquina sin otras bases cargadas"
   }
 }

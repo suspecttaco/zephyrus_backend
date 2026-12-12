@@ -41,7 +41,7 @@ void describe("configuracion de cobertura", () => {
     void test("R1: test:coverage ejecuta solo la capa unit bajo c8, sin servicios", () => {
         assert.equal(
             manifest.scripts["test:coverage"],
-            "c8 node --import tsx --test --test-timeout=600000 tests/*.test.ts",
+            "NODE_OPTIONS=--max-old-space-size=8192 c8 node --import tsx --test --test-timeout=600000 tests/*.test.ts",
         );
         assert.doesNotMatch(manifest.scripts["test:coverage"], /integration|e2e|timing|require-services/);
     });

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createPersistence } from "../../src/infrastructure/persistence.js";
 import { createMemoryRepositories, readJson, startTestAppWith } from "../helpers.js";
-import { resolveTestDatabase } from "./postgres-test-support.js";
+import { openTestDataSource, resolveTestDatabase } from "./postgres-test-support.js";
 
 async function databaseState(ping: () => Promise<void>): Promise<{ database: string; status: unknown }> {
     const app = await startTestAppWith(createMemoryRepositories(), {
@@ -20,6 +20,8 @@ async function databaseState(ping: () => Promise<void>): Promise<{ database: str
 }
 
 void test("health reporta database up con Postgres real y down al cerrar el pool, siempre con 200", async () => {
+    // Con una base por archivo la base no existe ni esta migrada hasta que alguien lo hace.
+    await (await openTestDataSource()).destroy();
     const persistence = await createPersistence({
         driver: "postgres",
         databaseUrl: resolveTestDatabase().url,
