@@ -731,6 +731,122 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                     );
                 }));
 
+            void test("searchByAccounts une varias cuentas, devuelve la transferencia una vez, filtra y desempata por inserción", () =>
+                withBackend(async ({ accountRepository, movementRepository }) => {
+                    const first = newAccount();
+                    const second = newAccount();
+                    const outside = newAccount();
+                    for (const account of [first, second, outside]) await accountRepository.save(account);
+                    const make = (accountId: string, type: MovementType, date: string, destinationAccountId?: string) =>
+                        Movement.create({
+                            id: randomUUID(),
+                            accountId,
+                            destinationAccountId,
+                            type,
+                            amountInCents: 100,
+                            category: type === MovementType.TRANSFER ? null : MovementCategory.GROCERIES,
+                            description: "m",
+                            date: new Date(date),
+                        });
+                    const a = make(first.id, MovementType.EXPENSE, "2026-05-01T00:00:00.000Z");
+                    const b = make(second.id, MovementType.EXPENSE, "2026-05-01T00:00:00.000Z");
+                    const crossing = make(first.id, MovementType.TRANSFER, "2026-05-02T00:00:00.000Z", second.id);
+                    const incoming = make(outside.id, MovementType.TRANSFER, "2026-05-03T00:00:00.000Z", first.id);
+                    const foreign = make(outside.id, MovementType.EXPENSE, "2026-05-04T00:00:00.000Z");
+                    for (const movement of [a, b, crossing, incoming, foreign]) await movementRepository.save(movement);
+                    const ids = async (
+                        accountIds: string[],
+                        query: Partial<Parameters<typeof movementRepository.searchByAccounts>[1]> = {},
+                    ) =>
+                        (
+                            await movementRepository.searchByAccounts(accountIds, {
+                                page: 1,
+                                limit: 10,
+                                order: "asc",
+                                ...query,
+                            })
+                        ).items.map((movement) => movement.id);
+
+                    assert.deepEqual(await ids([first.id, second.id]), [a.id, b.id, crossing.id, incoming.id]);
+                    assert.deepEqual(await ids([second.id]), [b.id, crossing.id]);
+                    assert.deepEqual(await ids([first.id, second.id], { order: "desc" }), [
+                        incoming.id,
+                        crossing.id,
+                        b.id,
+                        a.id,
+                    ]);
+                    assert.deepEqual(await ids([first.id, second.id], { type: MovementType.TRANSFER }), [
+                        crossing.id,
+                        incoming.id,
+                    ]);
+                    assert.deepEqual(await ids([first.id, second.id], { from: crossing.date, to: incoming.date }), [
+                        crossing.id,
+                    ]);
+                    assert.deepEqual(await ids([first.id, NOT_A_UUID, randomUUID()]), [a.id, crossing.id, incoming.id]);
+                    const pageTwo = await movementRepository.searchByAccounts([first.id, second.id], {
+                        page: 2,
+                        limit: 3,
+                        order: "asc",
+                    });
+                    assert.deepEqual(
+                        pageTwo.items.map((movement) => movement.id),
+                        [incoming.id],
+                    );
+                    assert.equal(pageTwo.total, 4);
+                    assert.deepEqual(await movementRepository.searchByAccounts([], { page: 1, limit: 10 }), {
+                        items: [],
+                        total: 0,
+                    });
+                    assert.deepEqual(await movementRepository.searchByAccounts([NOT_A_UUID], { page: 1, limit: 10 }), {
+                        items: [],
+                        total: 0,
+                    });
+                }));
+
+            void test("findByAccountsInBand acota por [from, to), ordena por fecha e inserción y respeta el tope", () =>
+                withBackend(async ({ accountRepository, movementRepository }) => {
+                    const card = newAccount();
+                    const source = newAccount();
+                    const other = newAccount();
+                    for (const account of [card, source, other]) await accountRepository.save(account);
+                    const make = (accountId: string, date: string, destinationAccountId?: string) =>
+                        Movement.create({
+                            id: randomUUID(),
+                            accountId,
+                            destinationAccountId,
+                            type: destinationAccountId === undefined ? MovementType.EXPENSE : MovementType.TRANSFER,
+                            amountInCents: 100,
+                            category: destinationAccountId === undefined ? MovementCategory.GROCERIES : null,
+                            description: "m",
+                            date: new Date(date),
+                        });
+                    const late = make(card.id, "2026-05-10T00:00:00.000Z");
+                    const earlyA = make(card.id, "2026-05-02T00:00:00.000Z");
+                    const earlyB = make(source.id, "2026-05-02T00:00:00.000Z", card.id);
+                    const before = make(card.id, "2026-04-30T23:59:59.999Z");
+                    const upper = make(card.id, "2026-05-20T00:00:00.000Z");
+                    const elsewhere = make(other.id, "2026-05-03T00:00:00.000Z");
+                    for (const movement of [late, earlyA, earlyB, before, upper, elsewhere]) {
+                        await movementRepository.save(movement);
+                    }
+                    const from = new Date("2026-05-01T00:00:00.000Z");
+                    const to = upper.date;
+
+                    const band = await movementRepository.findByAccountsInBand([card.id], from, to, 10);
+                    assert.deepEqual(
+                        band.map((movement) => movement.id),
+                        [earlyA.id, earlyB.id, late.id],
+                    );
+                    assert.deepEqual(
+                        (await movementRepository.findByAccountsInBand([card.id], from, to, 2)).map(
+                            (movement) => movement.id,
+                        ),
+                        [earlyA.id, earlyB.id],
+                    );
+                    assert.deepEqual(await movementRepository.findByAccountsInBand([], from, to, 10), []);
+                    assert.deepEqual(await movementRepository.findByAccountsInBand([NOT_A_UUID], from, to, 10), []);
+                }));
+
             void test("searchIncomingTransfers lista solo transferencias recibidas, filtra por [from, to) y ordena estable", () =>
                 withBackend(async ({ accountRepository, movementRepository }) => {
                     const source = newAccount();

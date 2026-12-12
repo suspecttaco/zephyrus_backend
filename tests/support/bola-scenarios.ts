@@ -868,6 +868,37 @@ export const QUERY_CASES: readonly QueryCase[] = [
         },
     ]),
     {
+        title: "GET /movimientos: accountIds propia",
+        path: (ids) => `/movimientos?accountIds=${ids.account}`,
+        expect: [200, 404, 404, 404, 404],
+        check: (body, _a, ids) => {
+            for (const item of dataOf(body)) assert.equal(item.accountId, ids.account);
+        },
+    },
+    {
+        title: "GET /movimientos: accountIds de otro usuario mezclada con una propia",
+        path: (ids, foreign) => `/movimientos?accountIds=${ids.account},${foreign.account}`,
+        expect: [404, 404, 404, 404, 404],
+    },
+    {
+        title: "GET /movimientos: accountIds inexistente",
+        path: (_i, _f, ghost) => `/movimientos?accountIds=${ghost}`,
+        expect: [404, 404, 404, 404, 404],
+    },
+    {
+        title: "GET /movimientos: sin filtro solo lista cuentas propias",
+        path: () => "/movimientos?limit=200",
+        expect: [200, 200, 200, 200, 200],
+        check: (body, actor, ids, foreign) => {
+            const mine = [ids.account, ids.spareAccount, ids.card];
+            const theirs = [foreign.account, foreign.spareAccount, foreign.card];
+            for (const item of dataOf(body)) {
+                const allowed = actor === "owner" ? mine : actor === "stranger" ? theirs : [];
+                assert.ok(allowed.includes(String(item.accountId)), `${actor}: ${String(item.accountId)}`);
+            }
+        },
+    },
+    {
         title: "GET /compras-plazos: cuenta propia",
         path: (ids) => `/compras-plazos?cuenta=${ids.card}`,
         expect: [200, 404, 404, 404, 404],

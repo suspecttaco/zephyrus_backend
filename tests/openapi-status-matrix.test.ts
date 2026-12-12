@@ -417,6 +417,14 @@ void test("cada código que declara una operación nueva se observa en las prueb
             await record("GET", `${summary}?x=1`, owner);
             await record("GET", `/api/v1/cuentas/${stranger}/resumen`, owner);
             await record("POST", summary, owner, {});
+            const everything = "/api/v1/movimientos";
+            await record("GET", everything, owner);
+            await record("GET", `${everything}?accountIds=${stranger}`, owner);
+            const cycle = `/api/v1/cuentas/${card.id}/ciclos`;
+            await record("GET", cycle, owner);
+            await record("GET", `${cycle}?cutOffDate=2026-01-02`, owner);
+            await record("GET", `/api/v1/cuentas/${stranger}/ciclos`, owner);
+            await record("GET", `/api/v1/cuentas/${(await seedDebit(app.repos, owner.user.id)).id}/ciclos`, owner);
             const debt = await seedCard(app.repos, owner.user.id, { debtInCents: 50_000 });
             const source = await seedDebit(app.repos, owner.user.id, 100_000);
             const payments = `/api/v1/cuentas/${debt.id}/pagos`;

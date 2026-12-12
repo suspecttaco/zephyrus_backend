@@ -454,3 +454,75 @@ void test("el historial de pagos a una tarjeta usa un indice por cuenta de desti
         assert.match(plan, /ix_movements_destination_(date|account_id)/);
     }
 });
+
+async function seedOtherUsersMovements(userIds: string[]): Promise<string[]> {
+    const repos = createPostgresRepositories(migrated);
+    const accountIds: string[] = [];
+    for (const userId of userIds.slice(0, 3)) {
+        const account = Account.create({
+            id: randomUUID(),
+            userId,
+            name: "Cuenta ajena",
+            type: AccountType.DEBIT,
+        });
+        await repos.accountRepository.save(account);
+        accountIds.push(account.id);
+    }
+    await migrated.query(
+        `INSERT INTO movements (id, account_id, type, amount_cents, category, description, date, created_at)
+         SELECT gen_random_uuid(), ($1::uuid[])[(n % 3) + 1], 'EXPENSE', 100 + n, 'GROCERIES', 'Ajeno',
+                timestamptz '2026-01-01T00:00:00Z' + (n || ' hours')::interval, timestamptz '2026-01-01T00:00:00Z'
+         FROM generate_series(1, 900) AS n`,
+        [accountIds],
+    );
+    await migrated.query("ANALYZE movements");
+    return accountIds;
+}
+
+void test("el listado global de movimientos de varias cuentas y su conteo no recorren movements en secuencia", async () => {
+    const userIds = await seedSyntheticRows();
+    const own = await seedMovements();
+    await seedOtherUsersMovements(userIds);
+    const [total] = await migrated.query<{ total: string }[]>("SELECT count(*) AS total FROM movements");
+    assert.ok(Number(total.total) >= 2_500);
+    const repos = createPostgresRepositories(observed);
+    const queries: [string[], Parameters<typeof repos.movementRepository.searchByAccounts>[1]][] = [
+        [own, { page: 1, limit: 25 }],
+        [own.slice(0, 1), { page: 1, limit: 25 }],
+        [own, { page: 2, limit: 25, type: MovementType.EXPENSE, sortBy: "amountInCents", order: "asc" }],
+        [own, { page: 1, limit: 25, from: new Date("2026-01-10T00:00:00Z"), to: new Date("2026-01-20T00:00:00Z") }],
+    ];
+    for (const [accountIds, query] of queries) {
+        captured = [];
+        const page = await repos.movementRepository.searchByAccounts(accountIds, query);
+        assert.ok(page.total > 25, JSON.stringify(query));
+        const select = selectFor("movements");
+        assert.match(select.query, /"seq" (ASC|DESC)/);
+        assert.match(select.query, /ANY\(/);
+        const count = captured.find((entry) => entry.query.includes("COUNT(") && entry.query.includes('"movements"'));
+        assert.ok(count, "no se capturó el conteo");
+        for (const statement of [select, count]) {
+            assert.doesNotMatch(await explain(statement), NO_SEQ_SCAN, JSON.stringify(query));
+        }
+    }
+});
+
+void test("la banda de fechas de la vista por ciclo usa los indices de la cuenta y no recorre movements en secuencia", async () => {
+    const userIds = await seedSyntheticRows();
+    const own = await seedMovements();
+    await seedOtherUsersMovements(userIds);
+    const repos = createPostgresRepositories(observed);
+    captured = [];
+    const band = await repos.movementRepository.findByAccountsInBand(
+        own.slice(0, 1),
+        new Date("2026-01-10T00:00:00Z"),
+        new Date("2026-02-20T00:00:00Z"),
+        5_001,
+    );
+    assert.ok(band.length > 10);
+    const select = selectFor("movements");
+    assert.match(select.query, /"date" ASC/);
+    const plan = await explain(select);
+    assert.doesNotMatch(plan, NO_SEQ_SCAN);
+    assert.match(plan, /ix_movements_(account_date|account_id|destination_date|destination_account_id)/);
+});

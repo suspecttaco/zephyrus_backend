@@ -158,6 +158,8 @@ const WITH_QUERY_SCHEMA = [
     "GET /cuentas/cortes",
     "GET /cuentas/{id}/pagos",
     "GET /accounts/{accountId}/movements",
+    "GET /movimientos",
+    "GET /cuentas/{id}/ciclos",
     "GET /compras-plazos",
     "GET /notificaciones",
     "GET /eventos",

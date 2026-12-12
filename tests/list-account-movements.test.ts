@@ -18,6 +18,8 @@ function recordingRepository(inner: IMovementRepository): { repository: IMovemen
             calls.push([id, query]);
             return inner.search(id, query);
         },
+        searchByAccounts: (ids, byAccounts) => inner.searchByAccounts(ids, byAccounts),
+        findByAccountsInBand: (ids, from, to, limit) => inner.findByAccountsInBand(ids, from, to, limit),
         searchIncomingTransfers: (id, incoming) => inner.searchIncomingTransfers(id, incoming),
         findIdsByCollectionIds: (ids) => inner.findIdsByCollectionIds(ids),
         findByRecurringPayment: (id) => inner.findByRecurringPayment(id),

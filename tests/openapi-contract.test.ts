@@ -377,6 +377,22 @@ async function installmentPurchasesFlow(): Promise<void> {
         await app.call("GET", `${summary}?x=1`, world.ana);
         await app.call("GET", summary);
         await app.call("POST", summary, world.ana, {});
+        const everything = "/api/v1/movimientos";
+        await app.call("GET", everything, world.ana);
+        await app.call("GET", `${everything}?accountIds=${crypto.randomUUID()}`, world.ana);
+        await app.call("GET", `${everything}?limit=0`, world.ana);
+        await app.call("GET", everything);
+        const cycle = `/api/v1/cuentas/${card.id}/ciclos`;
+        await app.call("GET", cycle, world.ana);
+        await app.call("GET", `${cycle}?cutOffDate=2026-01-02`, world.ana);
+        await app.call("GET", `/api/v1/cuentas/${crypto.randomUUID()}/ciclos`, world.ana);
+        await app.call(
+            "GET",
+            `/api/v1/cuentas/${(await seedDebit(app.repos, world.ana.user.id)).id}/ciclos`,
+            world.ana,
+        );
+        await app.call("GET", cycle);
+        await app.call("POST", cycle, world.ana, {});
         const debt = await seedCard(app.repos, world.ana.user.id, { debtInCents: 50_000 });
         const source = await seedDebit(app.repos, world.ana.user.id, 100_000);
         const payments = `/api/v1/cuentas/${debt.id}/pagos`;

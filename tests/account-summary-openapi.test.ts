@@ -31,7 +31,7 @@ void test("R10: el documento declara GET /cuentas/{id}/resumen con tag, operatio
     assert.match(doc.info.description, /\/cuentas\/\{id\}\/resumen/);
     assert.deepEqual(
         Object.keys(doc.paths).filter((path) => path.startsWith("/cuentas")),
-        ["/cuentas/cortes", SUMMARY, "/cuentas/{id}/pagos"],
+        ["/cuentas/cortes", SUMMARY, "/cuentas/{id}/pagos", "/cuentas/{id}/ciclos"],
     );
 });
 
