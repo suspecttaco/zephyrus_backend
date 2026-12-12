@@ -55,7 +55,7 @@ void test("R25: errores del prestamo: saldo insuficiente, suma exacta, CREDIT 42
 
         const poor = await loan(debit, 501);
         assert.equal(poor.status, 409);
-        assert.equal(errorCode(poor), "conflict");
+        assert.equal(errorCode(poor), "insufficient_funds");
         assert.equal(await w.balance(w.ana, debit), 500);
         assert.equal((await w.list(w.ana)).body.total, 0);
         assert.equal((await loan(card, 100)).status, 422);

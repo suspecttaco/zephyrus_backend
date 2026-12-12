@@ -225,6 +225,7 @@ void test("POST que excede el límite de crédito rechaza 409 sin cambios", asyn
         description: "excede límite",
     });
     assert.equal(response.status, 409);
+    assert.equal(((await readJson(response)).error as { code: string }).code, "credit_limit_exceeded");
 
     const detail = await ctx.api(`/accounts/${credit.id}`);
     assert.equal((await readJson(detail)).balanceInCents, 0);
@@ -396,6 +397,7 @@ void test("PUT que violaría saldo negativo o límite rechaza 409 sin cambios", 
         }),
     });
     assert.equal(response.status, 409);
+    assert.equal(((await readJson(response)).error as { code: string }).code, "insufficient_funds");
 
     // Sin cambios: sigue siendo INCOME de 5000 y el saldo es 5000.
     const detail = await ctx.api(`/accounts/${account.id}/movements/${movement.id}`);
@@ -582,7 +584,9 @@ void test("PUT de un ingreso que financia gastos posteriores acepta subir o cons
 
     assert.equal((await put(5000)).status, 200);
     assert.equal((await put(6000)).status, 200);
-    assert.equal((await put(4000)).status, 409);
+    const rejected = await put(4000);
+    assert.equal(rejected.status, 409);
+    assert.equal(((await readJson(rejected)).error as { code: string }).code, "insufficient_funds");
 
     const balance = (await (await ctx.api(`/cuentas/${account.id}/resumen`)).json()) as { balanceInCents: number };
     assert.equal(balance.balanceInCents, 1500);

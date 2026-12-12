@@ -191,7 +191,7 @@ void test("R6: saldo insuficiente es 409 sin escribir nada", async () => {
         const account = await world.account(world.beto, 100);
         const reply = await world.contribute(world.beto, id, { accountId: account.id, amountInCents: 101 });
         assert.equal(reply.status, 409);
-        assert.equal(errorCode(reply), "conflict");
+        assert.equal(errorCode(reply), "insufficient_funds");
         assert.equal(await world.balance(world.beto, account.id), 100);
         assert.equal((await world.get(world.beto, id)).body.investedInCents, 0);
         assert.equal(rows((await world.contributions(world.beto, id)).body).length, 0);

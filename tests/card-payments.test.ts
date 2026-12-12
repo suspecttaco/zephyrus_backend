@@ -117,7 +117,7 @@ void test("R11: dos pagos parciales iguales son dos pagos", async () => {
     });
 });
 
-void test("R3: tarjeta no CREDIT, origen CREDIT, origen igual a la tarjeta y saldo insuficiente dan 409 sin filas nuevas", async () => {
+void test("R3: tarjeta no CREDIT, origen CREDIT, origen igual a la tarjeta y saldo insuficiente dan 409 sin filas nuevas, el ultimo con insufficient_funds", async () => {
     await withCardPaymentWorld(async (world) => {
         const card = await world.card(world.ana, 50_000);
         const otherCard = await world.card(world.ana, 5_000);
@@ -133,7 +133,19 @@ void test("R3: tarjeta no CREDIT, origen CREDIT, origen igual a la tarjeta y sal
         for (const [name, cardId, body] of cases) {
             const reply = await world.pay(world.ana, cardId, body);
             assert.equal(reply.status, 409, name);
-            assert.equal(errorCode(reply), "conflict", name);
+            if (name === "saldo insuficiente") {
+                assert.equal(errorCode(reply), "insufficient_funds", name);
+                assert.deepEqual((reply.body.error as Body).details, [
+                    {
+                        field: "amountInCents",
+                        message: "The amount exceeds the available balance.",
+                        availableInCents: 1_000,
+                    },
+                ]);
+            } else {
+                assert.equal(errorCode(reply), "conflict", name);
+                assert.equal((reply.body.error as Body).details, undefined, name);
+            }
         }
         assert.deepEqual(await world.balances(world.ana, [card.id, otherCard.id, debit.id]), before);
         assert.deepEqual(

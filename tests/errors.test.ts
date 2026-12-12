@@ -116,8 +116,8 @@ after(async () => {
 const DOMAIN_TABLE: [string, number, ErrorCode][] = [
     ["NotFoundError", 404, "not_found"],
     ["BusinessConflictError", 409, "conflict"],
-    ["NegativeBalanceError", 409, "conflict"],
-    ["CreditLimitExceededError", 409, "conflict"],
+    ["NegativeBalanceError", 409, "insufficient_funds"],
+    ["CreditLimitExceededError", 409, "credit_limit_exceeded"],
     ["InvalidInstallmentPurchaseError", 409, "conflict"],
     ["EmailAlreadyRegisteredError", 409, "conflict"],
     ["DuplicateGroupMembershipError", 409, "conflict"],
@@ -208,8 +208,10 @@ void test("errorToResponse: valores no Error y errores desconocidos son 500 gen�
 void test("el catálogo de códigos es exactamente el especificado", () => {
     assert.deepEqual(Object.keys(ERROR_MESSAGES).sort(), [
         "conflict",
+        "credit_limit_exceeded",
         "forbidden",
         "gateway_timeout",
+        "insufficient_funds",
         "internal_server_error",
         "invalid_request",
         "method_not_allowed",

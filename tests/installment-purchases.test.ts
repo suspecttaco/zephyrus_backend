@@ -83,7 +83,7 @@ void test("R2: el alta que cabe justo es 201 y un centavo de mas es 409 sin toca
             monthlyPaymentInCents: 1_001,
         });
         assert.equal(tooMuch.status, 409);
-        assert.equal(errorCode(tooMuch), "conflict");
+        assert.equal(errorCode(tooMuch), "credit_limit_exceeded");
         assert.equal(rows((await world.list(world.ana, card.id)).body).length, 0);
         const untouched = (await world.account(world.ana, card.id)).body;
         assert.deepEqual([untouched.installmentReservedInCents, untouched.availableCreditInCents], [0, 6_000]);
