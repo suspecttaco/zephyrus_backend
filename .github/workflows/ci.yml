@@ -36,7 +36,7 @@ jobs:
 
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 20
     services:
       postgres:
         image: postgres:16-alpine
@@ -64,6 +64,7 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/backend_db_test
       TEST_REDIS_URL: redis://localhost:6379
       REQUIRE_SERVICES: "1"
+      TEST_CONCURRENCY: "3"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

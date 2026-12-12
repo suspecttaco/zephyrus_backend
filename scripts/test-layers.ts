@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { parallelHazards } from "./integration-hazards.js";
 import { GUARD_FIXTURE_FILES, layerOf } from "./test-inventory.js";
 import type { Layer, LayerManifest } from "./test-inventory.js";
 
@@ -14,6 +15,8 @@ export interface LayerRules extends Pick<LayerManifest, "hermeticProcess" | "clo
     hermeticService: Record<string, string>;
     layerSupport: Record<string, string>;
     fixedPortAllowlist: Record<string, string>;
+    integrationSerial: Record<string, string>;
+    integrationQuiet: Record<string, string>;
 }
 
 const REAL_SERVICE_USE = [
@@ -25,7 +28,7 @@ const REAL_SERVICE_USE = [
 ];
 const SPAWNS_APP = /\b(?:spawnTs|spawn|fork)\([^)]*["']src\/(?:server|worker)\.ts["']/;
 const TOUCHES_SERVICE =
-    /postgres-test-support|\bTEST_(?:DATABASE|REDIS)_URL\b|\bspawnTs\(|\brunCli\(|support\/(?:redis-queue-support|e2e-flow|live-api|perf-support)|\bREDIS_URL\b/;
+    /postgres-test-support|\bTEST_(?:DATABASE|REDIS)_URL\b|\bspawnTs\(|\brunCli\(|support\/(?:redis-queue-support|e2e-flow|live-api|perf-support|bola-postgres-(?:harness|shard))|\bREDIS_URL\b/;
 const FIXED_PORT = /\blisten\(\s*[1-9]\d*\b|\bPORT:\s*["'][1-9]\d*["']/;
 const WALL_CLOCK = /\bMath\.random\(|\bDate\.now\(/;
 const FIXED_TMP = /["']\/tmp\/|\b(?:writeFileSync|mkdirSync)\(\s*["'`]\//;
@@ -61,6 +64,8 @@ export function readRules(root: string): LayerRules {
         hermeticService: manifest.hermeticService ?? {},
         layerSupport: manifest.layerSupport ?? {},
         fixedPortAllowlist: manifest.fixedPortAllowlist ?? {},
+        integrationSerial: manifest.integrationSerial ?? {},
+        integrationQuiet: manifest.integrationQuiet ?? {},
     };
 }
 
@@ -117,9 +122,38 @@ function unitRules(file: string, source: string, rules: LayerRules): Violation[]
     return [...found, ...clockRules(file, source, rules)];
 }
 
+// Un archivo paralelo tiene su propia base: no puede tocar nada que comparta con el grupo serial, que corre a la vez.
+function serialRules(root: string, file: string, rules: LayerRules): Violation[] {
+    const listed = file in rules.integrationSerial || file in rules.integrationQuiet;
+    const found: Violation[] = [];
+    if (file in rules.integrationSerial && file in rules.integrationQuiet) {
+        found.push({ rule: "R4a", file, detail: "in both integrationSerial and integrationQuiet" });
+    }
+    if (!listed) {
+        for (const hazard of parallelHazards(root, file)) {
+            found.push({ rule: "R5", file, detail: `parallel integration file touches a shared resource: ${hazard}` });
+        }
+    }
+    return found;
+}
+
+function serialGroupExists(root: string, rules: LayerRules): Violation[] {
+    const entries = [...Object.entries(rules.integrationSerial), ...Object.entries(rules.integrationQuiet)];
+    return entries.flatMap(([file, reason]) => {
+        const found: Violation[] = [];
+        if (!file.endsWith(".itest.ts") || !existsSync(resolve(root, file))) {
+            found.push({ rule: "R4a", file, detail: "serial group entry is not an existing .itest.ts file" });
+        }
+        if (reason.trim() === "") {
+            found.push({ rule: "R4a", file, detail: "serial group entry without a reason" });
+        }
+        return found;
+    });
+}
+
 export function checkLayers(root: string, rules: LayerRules = readRules(root)): Violation[] {
     const testsDir = resolve(root, "tests");
-    const violations: Violation[] = [];
+    const violations: Violation[] = serialGroupExists(root, rules);
     for (const full of walk(testsDir)) {
         const rel = relative(testsDir, full).split("\\").join("/");
         const file = `tests/${rel}`;
@@ -135,6 +169,7 @@ export function checkLayers(root: string, rules: LayerRules = readRules(root)): 
         else if (layer in LAYER_FIELD && !TOUCHES_SERVICE.test(source)) {
             violations.push({ rule: "R2b", file, detail: `${layer} test touches no real service` });
         }
+        if (layer === "integration") violations.push(...serialRules(root, file, rules));
     }
     return violations.sort((a, b) => a.file.localeCompare(b.file) || a.rule.localeCompare(b.rule));
 }
