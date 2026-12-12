@@ -14,6 +14,7 @@
 - **Tu parte, desglosada.** Al entrar a un hogar ves cuánto debes y cuánto te deben, por persona y por origen: gasto, lista de compras, servicios, deuda, préstamo o pago.
 - **Más allá del gasto diario.** Préstamos entre miembros, inversiones del hogar con aportes y rendimientos, listas de compras y presupuestos por categoría con aviso al excederse.
 - **Contactos y deudas personales.** Lleva lo que te deben personas que no usan la plataforma, con cobros que entran como ingreso a tu cuenta.
+- **Todos tus movimientos y cada ciclo de tu tarjeta.** Un solo listado de las cuentas que elijas (la transferencia sale una vez, con el nombre de las dos cuentas) y, por tarjeta, la vista de un ciclo de corte con lo ya cargado, las mensualidades y los pagos recurrentes que aún vienen y el total que cobrará el estado de cuenta.
 - **Pagos recurrentes.** Recordatorios de tus pagos periódicos con calendario; confirmas cada uno cuando pagas y ves si el banco aún lo tiene «en proceso» y a qué corte de la tarjeta cuenta.
 - **Preferencias.** Moneda, tema e idioma regional guardados por usuario, solo de presentación: no convierten montos.
 - **Reportes.** Resumen mensual por categoría, cuenta y persona; balance, distribución del gasto, gasto contra presupuesto y exportación a Excel, PDF y CSV.
@@ -37,7 +38,16 @@ curl -s -X POST $BASE/gastos/repartir -H "authorization: Bearer $TOKEN" -H 'cont
 
 # Ves tu parte del hogar, desglosada
 curl -s $BASE/grupos/<hogar>/mi-parte -H "authorization: Bearer $TOKEN"
+
+# Todos tus movimientos, o solo los de dos cuentas (50 por página, hasta 200)
+curl -s "$BASE/movimientos?accountIds=<debito>,<tarjeta>&limit=50" -H "authorization: Bearer $TOKEN"
+
+# El ciclo de corte en curso de una tarjeta y el siguiente, con proyecciones y total
+curl -s $BASE/cuentas/<tarjeta>/ciclos -H "authorization: Bearer $TOKEN"
+curl -s "$BASE/cuentas/<tarjeta>/ciclos?cutOffDate=2027-01-15" -H "authorization: Bearer $TOKEN"
 ```
+
+`GET /movimientos` pagina por offset con total (`page` y `limit`, hasta 200) y ordena siempre de forma estable; el offset se acota a 20 000 filas y se recorre más historia con `from` y `to`. Una transferencia sale una sola vez, con `accountName` y `destinationAccountName`, aunque aparece en la lista de las dos cuentas de `GET /accounts/{id}/movements`. `GET /cuentas/{id}/ciclos` solo aplica a tarjetas con día de corte: el ciclo se identifica por su fecha de corte (por omisión, el actual), trae los movimientos reales paginados, `projected` con las mensualidades futuras y los pagos recurrentes sin confirmar, `totals` con `cycleTotalInCents` (cargos más proyectados) y `previous` y `next` para navegar (24 ciclos atrás, 12 adelante). Un pago que el banco asienta después del corte, como el del 12 que se asienta el 16 con corte el 15, aparece como real en el ciclo del 15 del mes siguiente y no como proyectado.
 
 Los montos viajan en centavos enteros, sin decimales flotantes. Los errores siempre llegan con el mismo formato `{ "error": { "code", "message", "details" } }`. El saldo insuficiente responde `409` con `insufficient_funds` y un cargo que supera el límite de una tarjeta, `409` con `credit_limit_exceeded`; ambos traen `details[0]` con `field: "amountInCents"` y `availableInCents` (el saldo o el crédito libre del propio dueño en el paso que falla). Las combinaciones inválidas de una transferencia responden `400 invalid_request` con `details` por campo (`destinationAccountId` o `category`). `conflict` queda para estado, duplicado y concurrencia; quien ramificaba por `code === "conflict"` en estos casos debe leer los códigos nuevos (el status no cambia).
 
