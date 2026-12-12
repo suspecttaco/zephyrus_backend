@@ -19,7 +19,9 @@ void test("R10: el hash es SHA-256 hexadecimal, estable y distinto del token", (
     assert.equal(hash, createHash("sha256").update(token).digest("hex"));
     assert.equal(hash, hashRefreshToken(token));
     assert.notEqual(hash, token);
-    assert.notEqual(hashRefreshToken(`${token.slice(0, 42)}A`), hash);
+    const lastChar = token.slice(42);
+    const otherChar = lastChar === "A" ? "B" : "A";
+    assert.notEqual(hashRefreshToken(`${token.slice(0, 42)}${otherChar}`), hash);
 });
 
 const matches = (value: string): boolean => REFRESH_TOKEN_PATTERN.test(value);
