@@ -170,7 +170,7 @@ export function personalFinanceOperations(): DocumentedOperation[] {
             path: MOVEMENTS,
             operationId: "listAccountMovements",
             summary: "Listar los movimientos de una cuenta propia",
-            description: `Página de movimientos de la cuenta con la forma { data, page, limit, total, totalPages }. Orden por defecto: date descendente, con desempate por orden de inserción; sortBy admite id, date, amountInCents y createdAt. Los filtros type, category, from y to se combinan con AND; from se incluye y to se excluye. Las transferencias recibidas aparecen también en la cuenta de destino. Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida responde 400 antes de comprobar la propiedad de la cuenta. ${NOT_FOUND_NOTE}`,
+            description: `Página de movimientos de la cuenta con la forma { data, page, limit, total, totalPages }. Orden por defecto: date descendente, con desempate por orden de inserción; sortBy admite id, date, amountInCents y createdAt. Los filtros type, category, from y to se combinan con AND; from se incluye y to se excluye. Una transferencia aparece en la lista de ambas cuentas (origen y destino); \`GET /movimientos\` la devuelve una sola vez con los nombres de las dos cuentas. Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida responde 400 antes de comprobar la propiedad de la cuenta. ${NOT_FOUND_NOTE}`,
             success: { status: 200, schema: "MovementPage", description: "Página de movimientos de la cuenta" },
             errors: [400, 401, 404, 405],
             pathParams: ["accountId"],

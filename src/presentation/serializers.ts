@@ -5,6 +5,12 @@ import type { RecurringOccurrence } from "../application/use-cases/recurring-pay
 import type { RecurringPaymentConfirmation } from "../application/use-cases/recurring-payments/confirm-recurring-payment.js";
 import type { RecurringPaymentView } from "../application/use-cases/recurring-payments/recurring-payment-rules.js";
 import type { Posting } from "../application/posting-info.js";
+import type {
+    CycleMovement,
+    CycleTotals,
+    ProjectedItem,
+    StatementCycleView,
+} from "../application/use-cases/get-statement-cycle-view.js";
 import { formatFolio } from "../domain/expense-folio.js";
 import type { StoredAuditRecord } from "../domain/repositories/audit-log-repository.js";
 import type { JsonObject, StoredDomainEvent } from "../domain/entities/domain-event.js";
@@ -342,6 +348,101 @@ export function serializeMovement(movement: Movement, marks: MovementMarks = NO_
         receivable: marks.receivable,
         reimbursement: marks.reimbursement,
         cashLoan: marks.cashLoan,
+    };
+}
+
+export interface GlobalMovementDto extends MovementDto {
+    accountName: string;
+    destinationAccountName: string | null;
+}
+
+export interface CycleMovementDto extends GlobalMovementDto {
+    posting: Posting;
+}
+
+export interface ProjectedItemDto {
+    kind: ProjectedItem["kind"];
+    sourceId: string;
+    description: string;
+    date: string;
+    amountInCents: number;
+    installmentNumber: number | null;
+    totalInstallments: number | null;
+    occurrenceStatus: ProjectedItem["occurrenceStatus"];
+    projected: true;
+}
+
+export interface StatementCycleViewDto extends PageDto<CycleMovementDto> {
+    accountId: string;
+    accountName: string;
+    cycle: {
+        cutOffDate: string;
+        startDate: string;
+        endDate: string;
+        paymentDueDate: string | null;
+        status: StatementCycleView["cycle"]["status"];
+    };
+    previous: { cutOffDate: string } | null;
+    next: { cutOffDate: string } | null;
+    totals: CycleTotals;
+    projected: ProjectedItemDto[];
+}
+
+function accountNameOf(names: ReadonlyMap<string, string>, accountId: string): string {
+    const name = names.get(accountId);
+    // Una cuenta con movimientos no se puede borrar: faltar aquí es un defecto, no una entrada del usuario.
+    if (name === undefined) throw new Error("movement references an account outside the requester scope");
+    return name;
+}
+
+export function serializeGlobalMovement(
+    movement: Movement,
+    marks: MovementMarks | undefined,
+    names: ReadonlyMap<string, string>,
+): GlobalMovementDto {
+    return {
+        ...serializeMovement(movement, marks),
+        accountName: accountNameOf(names, movement.accountId),
+        destinationAccountName:
+            movement.destinationAccountId === null ? null : accountNameOf(names, movement.destinationAccountId),
+    };
+}
+
+export function serializeStatementCycleView(
+    view: StatementCycleView,
+    query: { page: number; limit: number },
+    marks: ReadonlyMap<string, MovementMarks>,
+): StatementCycleViewDto {
+    const { cycle } = view;
+    const page = serializePage({ items: view.items, total: view.total }, query, (entry: CycleMovement) => ({
+        ...serializeGlobalMovement(entry.movement, marks.get(entry.movement.id), view.accountNames),
+        posting: entry.posting,
+    }));
+    return {
+        accountId: view.account.id,
+        accountName: view.account.name,
+        cycle: {
+            cutOffDate: civilToIso(cycle.cutOffDate),
+            startDate: civilToIso(cycle.start),
+            endDate: civilToIso(cycle.end),
+            paymentDueDate: cycle.paymentDueDate === null ? null : civilToIso(cycle.paymentDueDate),
+            status: cycle.status,
+        },
+        previous: view.previous === null ? null : { cutOffDate: civilToIso(view.previous) },
+        next: view.next === null ? null : { cutOffDate: civilToIso(view.next) },
+        totals: view.totals,
+        projected: view.projected.map((item) => ({
+            kind: item.kind,
+            sourceId: item.sourceId,
+            description: item.description,
+            date: civilToIso(item.date),
+            amountInCents: item.amountInCents,
+            installmentNumber: item.installmentNumber,
+            totalInstallments: item.totalInstallments,
+            occurrenceStatus: item.occurrenceStatus,
+            projected: true,
+        })),
+        ...page,
     };
 }
 

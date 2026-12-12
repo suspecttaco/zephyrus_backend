@@ -41,6 +41,7 @@ import {
     settlementTransitionSchema,
     updateSettlementSchema,
 } from "../schemas/settlement-schemas.js";
+import { allMovementsOperations, allMovementsSchemas } from "./all-movements.js";
 import { auditOperations, auditSchemas } from "./audit.js";
 import { eventOperations, eventSchemas } from "./events.js";
 import { investmentOperations, investmentSchemas } from "./investments.js";
@@ -215,9 +216,10 @@ const QUERY_DESCRIPTIONS: Record<string, string> = {
 function buildListParameters(query: Json): Json[] {
     const props = properties(query);
     const required = (query.required as string[] | undefined) ?? [];
-    if (Object.hasOwn(props, "page"))
+    // Un listado con límites propios los declara ya como entero y se respeta; el resto hereda los globales.
+    if (Object.hasOwn(props, "page") && props.page.type !== "integer")
         props.page = { type: "integer", minimum: 1, maximum: MAX_PAGE, default: DEFAULT_PAGE };
-    if (Object.hasOwn(props, "limit"))
+    if (Object.hasOwn(props, "limit") && props.limit.type !== "integer")
         props.limit = { type: "integer", minimum: 1, maximum: MAX_LIMIT, default: DEFAULT_LIMIT };
     return Object.entries(props).map(([name, schema]) => ({
         name,
@@ -974,6 +976,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     ...householdDebtOperations(),
     ...myShareOperations(),
     ...personalFinanceOperations(),
+    ...allMovementsOperations(),
     ...installmentPurchaseOperations(),
     ...notificationOperations(),
     ...eventOperations(),
@@ -1242,6 +1245,7 @@ function buildEntitySchemas(): Record<string, Json> {
         ...myShareSchemas(),
         ...notificationSchemas(),
         ...personalFinanceSchemas(),
+        ...allMovementsSchemas(),
         ...installmentPurchaseSchemas(),
         ...eventSchemas(),
         ...auditSchemas(),

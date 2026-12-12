@@ -31,6 +31,8 @@ import { GetAccount } from "../application/use-cases/get-account.js";
 import { ListCardPayments } from "../application/use-cases/list-card-payments.js";
 import { RegisterCardPayment } from "../application/use-cases/register-card-payment.js";
 import { GetAccountSummary } from "../application/use-cases/get-account-summary.js";
+import { GetStatementCycleView } from "../application/use-cases/get-statement-cycle-view.js";
+import { ListAllMovements } from "../application/use-cases/list-all-movements.js";
 import { ListCardCutoffs } from "../application/use-cases/list-card-cutoffs.js";
 import { GetMovement, ListAccountMovements } from "../application/use-cases/list-account-movements.js";
 import { ListAccounts } from "../application/use-cases/list-accounts.js";
@@ -61,6 +63,7 @@ import { addAuthRoutes } from "./routes/auth-routes.js";
 import { addRealtimeRoutes } from "./routes/realtime-routes.js";
 import { addInstallmentPurchaseRoutes } from "./routes/installment-purchase-routes.js";
 import { addMovementRoutes } from "./routes/movement-routes.js";
+import { addAllMovementsRoutes } from "./routes/all-movements-routes.js";
 import type { HealthProbes } from "../application/service-health.js";
 import { addHealthRoutes } from "./routes/health-routes.js";
 import { addMetricsRoutes } from "./routes/metrics-routes.js";
@@ -604,6 +607,17 @@ export function createApp(deps: AppDependencies): Express {
     });
     addAccountRoutes(protectedRouter, accountUseCases);
     addMovementRoutes(protectedRouter, movementUseCases);
+    addAllMovementsRoutes(protectedRouter, {
+        listAllMovements: new ListAllMovements(deps.movementRepository, deps.accountRepository),
+        getStatementCycleView: new GetStatementCycleView(
+            deps.accountRepository,
+            deps.movementRepository,
+            deps.installmentPurchaseRepository,
+            deps.recurringPaymentRepository,
+            deps.now,
+        ),
+        marker: movementMarker,
+    });
     addInstallmentPurchaseRoutes(protectedRouter, installmentPurchaseUseCases);
     const {
         groupRepository: groups,

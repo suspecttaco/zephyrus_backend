@@ -22,6 +22,8 @@ const CUSTOM_MESSAGES: Record<string, string> = {
     pay_month_required: "Required for yearly payments.",
     pay_month_forbidden: "Only yearly payments take a month.",
     pay_day_invalid_for_month: "The day does not exist in that month.",
+    offset_window: "The page window cannot exceed 20000 rows; narrow with from and to.",
+    account_ids_distinct: "Each account may appear only once.",
     monthly_payment_mismatch: "Must equal the total amount divided by the installments, rounded up.",
 };
 
