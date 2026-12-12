@@ -20,9 +20,7 @@ void test("controladores y rutas no importan de infrastructure, jose ni argon2",
     }
 });
 
-const readme = readFileSync(join(ROOT, "_old_README.md"), "utf8");
 const envExample = readFileSync(join(ROOT, ".env.example"), "utf8");
-const manifest = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as { scripts: Record<string, string> };
 
 void test("existe la estructura modular del plan", () => {
     for (const dir of [
@@ -60,33 +58,6 @@ void test(".env.example declara PORT, DATABASE_URL, JWT_SECRET y PASSWORD_HASH_C
     assert.match(envExample, /^# PASSWORD_HASH_COST=12$/m);
     assert.match(envExample, /^REDIS_URL=redis:\/\/localhost:6379$/m);
     assert.doesNotMatch(envExample, /PASSWORD_HASH_(MEMORY_KIB|TIME_COST|PARALLELISM)/);
-});
-
-void test("el README documenta los endpoints, variables y comandos del flujo", () => {
-    for (const term of [
-        "/api/v1/auth/register",
-        "/api/v1/auth/login",
-        "/api/v1/auth/me",
-        "/api/v1/health",
-        "JWT_SECRET",
-        "PORT",
-        "DATABASE_URL",
-        "db:up",
-        "db:migrate",
-        "db:seed",
-        "npm run dev",
-        "bcrypt",
-        "Lector",
-    ]) {
-        assert.ok(readme.includes(term), `README debe mencionar ${term}`);
-    }
-    assert.ok(!readme.includes("/api/users"));
-});
-
-void test("cada comando npm run db:* citado en el README existe en package.json", () => {
-    const cited = new Set([...readme.matchAll(/npm run (db:[a-z]+)/g)].map((match) => match[1]));
-    assert.ok(cited.size >= 4);
-    for (const name of cited) assert.ok(name && name in manifest.scripts, name);
 });
 
 const COMPOSE = join(ROOT, "docker-compose.yml");

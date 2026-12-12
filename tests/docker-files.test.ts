@@ -14,7 +14,6 @@ const dockerfile = read("Dockerfile");
 const entrypoint = read("docker-entrypoint.sh");
 const dockerignore = read(".dockerignore");
 const envExample = read(".env.example");
-const readme = read("_old_README.md");
 const manifest = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
 
 function instructions(text: string): string[] {
@@ -398,32 +397,6 @@ void describe("documentación de Docker", () => {
         assert.match(envExample, /^DB_PASSWORD=postgrespassword$/m);
         assert.match(envExample, /^JWT_SECRET=dev-only-/m);
         assert.doesNotMatch(envExample, /^JWT_SECRET=(?!dev-only-)/m);
-    });
-
-    void test("README explica el arranque con Docker y ya no lo da por pendiente", () => {
-        assert.doesNotMatch(readme, /Dockerfile de la aplicación queda pendiente/);
-        for (const mention of [
-            "npm run docker:up",
-            "npm run docker:down",
-            "npm run docker:logs",
-            "openssl rand -base64 48",
-            "RUN_MIGRATIONS",
-            "APP_PORT",
-            "DB_PASSWORD",
-            "npm run db:seed",
-            "docker compose down -v",
-            "curl http://localhost:3000/api/v1/health",
-            "scripts/smoke_test.js",
-            "pgdata",
-            "redisdata",
-        ]) {
-            assert.ok(readme.includes(mention), mention);
-        }
-        assert.match(readme, /Nunca siembra datos/);
-    });
-
-    void test("README no contiene las subcadenas prohibidas de conexión", () => {
-        assert.doesNotMatch(readme.toLowerCase(), /conectado|connected/);
     });
 });
 

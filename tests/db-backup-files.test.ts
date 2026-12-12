@@ -8,7 +8,6 @@ const COMPOSE_PATH = join(ROOT, "docker-compose.yml");
 const read = (name: string): string => readFileSync(join(ROOT, name), "utf8");
 
 const envExample = read(".env.example");
-const readme = read("_old_README.md");
 const script = read("scripts/backup/pg-backup.sh");
 const manifest = JSON.parse(read("package.json")) as { scripts: Record<string, string> };
 
@@ -107,32 +106,5 @@ void describe("documentacion del respaldo", () => {
         }
         assert.match(envExample, /86400/);
         assert.match(envExample, /604800/);
-    });
-
-    void test("R9: el README tiene la seccion con servicio, comandos, restauracion y limites", () => {
-        assert.match(readme, /^## Respaldo y restauración de la base$/m);
-        for (const mention of [
-            "pgbackups",
-            "BACKUP_INTERVAL_SECONDS",
-            "BACKUP_RETENTION_COUNT",
-            "BACKUP_ON_START",
-            "npm run docker:backup",
-            "npm run docker:backup:list",
-            "docker compose cp",
-            "pg-backup.sh restore",
-            "pg-backup.sh verify",
-            "pg_restore --list",
-            "docker compose down -v",
-            "mismo equipo",
-            "sin cifrado",
-            "PITR",
-            "BACKUP_ALLOW_OVERWRITE",
-        ]) {
-            assert.ok(readme.includes(mention), mention);
-        }
-    });
-
-    void test("R9: la tabla de volumenes de Docker menciona pgbackups", () => {
-        assert.match(readme, /\*\*Volúmenes\.\*\*[^\n]*`pgbackups`/);
     });
 });

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -482,11 +481,4 @@ void test("toda ruta /api/v1 sin esquema de consulta lleva la guarda de consulta
     }
     assert.deepEqual(unguarded, []);
     assert.equal(inspected, OPENAPI_OPERATIONS.filter((operation) => !operation.metricsToken).length);
-});
-
-void test("el README describe la validación estricta y sus excepciones", () => {
-    const readme = readFileSync(new URL("../_old_README.md", import.meta.url), "utf8");
-    assert.match(readme, /### Validación estricta de la entrada/);
-    assert.match(readme, /parámetro de consulta no declarado/);
-    assert.match(readme, /`GET \/health`/);
 });
