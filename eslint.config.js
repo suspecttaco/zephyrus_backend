@@ -6,7 +6,7 @@ import eslintConfigPrettier from "eslint-config-prettier";
 export default tseslint.config(
     {
         // Corre en el runtime de k6, con sus propios globales (__ENV, __ITER).
-        ignores: ["dist/", "coverage/", "node_modules/", "notes/", "scripts/k6_load_test.js", "scripts/official/"],
+        ignores: ["dist/", "coverage/", "node_modules/", "notes/", "scripts/k6_load_test.js"],
     },
     eslint.configs.recommended,
     ...tseslint.configs.strictTypeChecked,

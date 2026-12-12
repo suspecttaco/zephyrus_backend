@@ -85,7 +85,7 @@ export function planFor(changed: readonly string[], workspace: Workspace, exists
     const bolaChanged = present.filter((file) => BOLA_TRIGGERS.some((pattern) => pattern.test(file)));
     return {
         unitTests: [...unit].sort(),
-        lintFiles: present.filter((file) => CHECKED_EXTENSIONS.test(file) && !file.startsWith("scripts/official/")),
+        lintFiles: present.filter((file) => CHECKED_EXTENSIONS.test(file)),
         formatFiles: present.filter((file) => FORMAT_EXTENSIONS.test(file)),
         bolaSample: bolaChanged.length > 0,
         bolaChanged,
