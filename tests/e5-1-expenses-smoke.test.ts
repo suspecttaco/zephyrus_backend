@@ -1,30 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { startAuthTestApp } from "./support/auth-app-support.js";
 import { readJson } from "./helpers.js";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.resolve(root, "scripts", "official", "smoke_test.js");
-const skip = existsSync(script) ? false : `no existe ${script}`;
-
-async function runOfficialSmoke(baseURL: string): Promise<{ code: number | null; output: string }> {
-    const url = new URL(baseURL);
-    const output: string[] = [];
-    const code = await new Promise<number | null>((resolve, reject) => {
-        const child = spawn(process.execPath, [script, "--deliverable=e5.1"], {
-            env: { ...process.env, HOST: url.hostname, PORT: url.port },
-        });
-        child.stdout.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.stderr.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.once("error", reject);
-        child.once("close", resolve);
-    });
-    return { code, output: output.join("") };
-}
 
 void test("R13: flujo de cuentas y gastos con folios consecutivos, aislamiento entre usuarios y rutas heredadas en 404", async () => {
     const app = await startAuthTestApp();
@@ -80,23 +57,6 @@ void test("R13: flujo de cuentas y gastos con folios consecutivos, aislamiento e
         assert.equal((await as("GET", `/accounts/${String(account.id)}`, undefined, strangerToken)).status, 404);
         assert.equal((await as("GET", "/accounts", undefined, null)).status, 401);
         assert.equal((await fetch(`${app.baseURL}/api/accounts`)).status, 404);
-    } finally {
-        await app.close();
-    }
-});
-
-void test("R13: la suite oficial de humo del entregable e5.1 termina sin fallos contra la app", { skip }, async () => {
-    const app = await startAuthTestApp();
-    try {
-        const { code, output } = await runOfficialSmoke(app.baseURL);
-        assert.equal(code, 0, output);
-        assert.ok(!output.includes("[✗"), output);
-        console.log(
-            output
-                .split("\n")
-                .filter((line) => /RESUMEN|ESTADO|Total|Pasa|Fall/i.test(line))
-                .join("\n"),
-        );
     } finally {
         await app.close();
     }

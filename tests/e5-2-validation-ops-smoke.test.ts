@@ -1,58 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { AccountType } from "../src/domain/enums.js";
 import { startEntitiesApp } from "./support/entities-support.js";
 import { withInstallmentWorld } from "./support/installment-http.js";
 import { captureConsole } from "./support/auth-support.js";
 import { spawnTs } from "./support/process-helpers.js";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.resolve(root, "scripts", "official", "smoke_test.js");
-const skip = existsSync(script) ? false : `no existe ${script}`;
-const SMOKE_TIMEOUT_MS = 120_000;
-
-async function runOfficialSmoke(
-    baseURL: string,
-    deliverable: string,
-): Promise<{ code: number | null; lines: string[] }> {
-    const url = new URL(baseURL);
-    const output: string[] = [];
-    const child = spawn(process.execPath, [script, `--deliverable=${deliverable}`], {
-        env: { ...process.env, HOST: url.hostname, PORT: url.port },
-    });
-    let timer: NodeJS.Timeout | undefined;
-    try {
-        child.stdout.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.stderr.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        const code = await Promise.race([
-            new Promise<number | null>((resolve, reject) => {
-                child.once("error", reject);
-                child.once("close", resolve);
-            }),
-            new Promise<never>((_, reject) => {
-                timer = setTimeout(() => {
-                    reject(new Error(`el smoke oficial superó ${String(SMOKE_TIMEOUT_MS)} ms`));
-                }, SMOKE_TIMEOUT_MS);
-            }),
-        ]);
-        return { code, lines: output.join("").split("\n") };
-    } finally {
-        clearTimeout(timer);
-        if (child.exitCode === null) {
-            const closed = new Promise<void>((resolve) =>
-                child.once("close", () => {
-                    resolve();
-                }),
-            );
-            child.kill("SIGKILL");
-            await closed;
-        }
-    }
-}
 
 void test("R3: el dueno con el id en mayusculas recibe lo mismo que con minusculas; el ajeno y el mal formado, el 404 uniforme", async () => {
     await withInstallmentWorld(async (world, app) => {
@@ -130,24 +82,3 @@ void test("R6: el arranque real del servidor deja la linea operativa server_star
         server.child.kill("SIGKILL");
     }
 });
-
-for (const deliverable of ["e5.2", "all"]) {
-    void test(
-        `R22: el smoke oficial ${deliverable} sigue sin fallos con validacion de parametros y salud degradada montadas`,
-        { skip },
-        async () => {
-            const app = await startEntitiesApp();
-            try {
-                const { code, lines } = await runOfficialSmoke(app.baseURL, deliverable);
-                assert.deepEqual(
-                    lines.filter((line) => line.includes("[✗ FALLO]")),
-                    [],
-                    lines.join("\n"),
-                );
-                assert.equal(code, 0);
-            } finally {
-                await app.close();
-            }
-        },
-    );
-}

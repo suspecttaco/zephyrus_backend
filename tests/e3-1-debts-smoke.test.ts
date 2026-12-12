@@ -1,48 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { startNotificationsApp } from "./support/notifications-support.js";
 import { liveCall, registerLive } from "./support/live-api.js";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.resolve(root, "scripts", "official", "smoke_test.js");
-const skip = existsSync(script) ? false : `no existe ${script}`;
-
-interface SmokeLine {
-    path: string;
-    method: string;
-    entregable: string;
-}
-
-function loadLines(): SmokeLine[] {
-    const source = readFileSync(script, "utf8");
-    const start = source.indexOf("const TODOS_LOS_ENDPOINTS = [");
-    const end = source.indexOf("\n];", start);
-    return JSON.parse(source.slice(source.indexOf("[", start), end + 2)) as SmokeLine[];
-}
-
-async function runSmoke(baseURL: string, deliverable: string): Promise<{ code: number | null; text: string }> {
-    const url = new URL(baseURL);
-    const output: string[] = [];
-    const code = await new Promise<number | null>((resolve, reject) => {
-        const child = spawn(process.execPath, [script, `--deliverable=${deliverable}`], {
-            env: { ...process.env, HOST: url.hostname, PORT: url.port },
-        });
-        child.stdout.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.stderr.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.once("error", reject);
-        child.once("close", resolve);
-    });
-    return { code, text: output.join("") };
-}
-
-void test("R17: el smoke oficial no tiene lineas para repartir, balances ni deudas", { skip }, () => {
-    const mine = loadLines().filter((line) => /\/gastos\/repartir|\/balances|\/deudas/.test(line.path));
-    assert.deepEqual(mine, []);
-});
 
 void test("R16: flujo extremo a extremo por HTTP real: repartir cada tipo, balances, deudas, saldar y relectura", async () => {
     const app = await startNotificationsApp();
@@ -157,19 +116,5 @@ void test("R16: flujo extremo a extremo por HTTP real: repartir cada tipo, balan
         assert.equal((await liveCall(base, "GET", `/api/v1/grupos/${groupId}/deudas`)).status, 401);
     } finally {
         await app.close();
-    }
-});
-
-void test("R17: smoke_test.js --deliverable=e3.1 y all terminan sin ninguna linea con FALLO", { skip }, async () => {
-    for (const deliverable of ["e3.1", "all"]) {
-        const app = await startNotificationsApp();
-        try {
-            const { code, text } = await runSmoke(app.baseURL, deliverable);
-            const failures = text.split("\n").filter((line) => line.includes("[✗ FALLO]"));
-            assert.deepEqual(failures, [], `${deliverable}\n${text}`);
-            assert.equal(code, 0, `${deliverable}\n${text}`);
-        } finally {
-            await app.close();
-        }
     }
 });

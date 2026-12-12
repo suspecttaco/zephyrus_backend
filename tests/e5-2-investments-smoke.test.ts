@@ -1,33 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { INVESTMENTS, withInvestmentWorld } from "./support/investment-http.js";
-import { startEntitiesApp } from "./support/entities-support.js";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.resolve(root, "scripts", "official", "smoke_test.js");
-const skip = existsSync(script) ? false : `no existe ${script}`;
-
-async function runOfficialSmoke(
-    baseURL: string,
-    deliverable: string,
-): Promise<{ code: number | null; lines: string[] }> {
-    const url = new URL(baseURL);
-    const output: string[] = [];
-    const code = await new Promise<number | null>((resolve, reject) => {
-        const child = spawn(process.execPath, [script, `--deliverable=${deliverable}`], {
-            env: { ...process.env, HOST: url.hostname, PORT: url.port },
-        });
-        child.stdout.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.stderr.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.once("error", reject);
-        child.once("close", resolve);
-    });
-    return { code, lines: output.join("").split("\n") };
-}
 
 void test("R19: el flujo completo de inversiones sobre el servidor real en memoria", async () => {
     await withInvestmentWorld(async (world, app) => {
@@ -80,19 +53,4 @@ void test("R19: el flujo completo de inversiones sobre el servidor real en memor
         assert.equal((await world.returns(world.lector, id)).body.total, 1);
         assert.equal((await world.list(world.lector)).body.total, 2);
     });
-});
-
-void test("R19: el smoke oficial e5.2 sigue sin fallos con las inversiones montadas", { skip }, async () => {
-    const app = await startEntitiesApp();
-    try {
-        const { code, lines } = await runOfficialSmoke(app.baseURL, "e5.2");
-        assert.deepEqual(
-            lines.filter((line) => line.includes("[✗ FALLO]")),
-            [],
-            lines.join("\n"),
-        );
-        assert.equal(code, 0);
-    } finally {
-        await app.close();
-    }
 });

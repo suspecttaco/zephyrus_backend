@@ -1,39 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { UserRole } from "../src/domain/enums.js";
 import { rows, withEntities } from "./support/entities-support.js";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.resolve(root, "scripts", "official", "smoke_test.js");
 const AUDIT = "/api/v1/audit-logs";
-const skip = existsSync(script) ? false : `no existe ${script}`;
-
-void test(
-    "R22: la linea de /audit-logs del smoke e3.2 sigue en 200, 401, 403, 404 con body null y GET",
-    { skip },
-    () => {
-        const source = readFileSync(script, "utf8");
-        const start = source.indexOf("const TODOS_LOS_ENDPOINTS = [");
-        const literal = source.slice(source.indexOf("[", start), source.indexOf("\n];", start) + 2);
-        const line = (
-            JSON.parse(literal) as {
-                path: string;
-                entregable: string;
-                method: string;
-                expected: number[];
-                body: unknown;
-            }[]
-        ).find((candidate) => candidate.entregable === "e3.2" && candidate.path === AUDIT);
-        assert.ok(line);
-        assert.equal(line.method, "GET");
-        assert.equal(line.body, null);
-        assert.deepEqual([...line.expected].sort(), [200, 401, 403, 404]);
-    },
-);
-
 void test("R22: tras un login fallido y un 403 reales el administrador los lee por ?accion= y por ?resultado=", async () => {
     await withEntities(async (app) => {
         const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);

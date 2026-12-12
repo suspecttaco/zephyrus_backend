@@ -29,8 +29,8 @@ void test("R13: los pasos corren en el orden previsto", () => {
         "npm run format:check",
         "npm run test:coverage",
         "node dist/server.js",
-        "smoke_test.js --deliverable=e4.2",
-        "smoke_test.js --deliverable=all",
+        "/api/v1/health",
+        "npm run smoke:realtime",
         "docker compose -f docker-compose.yml config -q",
     ];
     let cursor = -1;

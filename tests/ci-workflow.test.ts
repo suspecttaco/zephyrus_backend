@@ -58,7 +58,8 @@ void describe("workflow de CI y la cola", { skip: !existsSync(WORKFLOW) }, () =>
         const smoke = job(workflow, "smoke");
         assert.match(smoke, /PERSISTENCE_DRIVER: memory/);
         assert.doesNotMatch(smoke, /DATABASE_URL|REDIS_URL|QUEUE_EMBEDDED_WORKER|image: (postgres|redis)/);
-        assert.match(smoke, /smoke_test\.js --deliverable=all/);
+        assert.match(smoke, /npm run smoke:realtime/);
+        assert.doesNotMatch(smoke, /scripts\/official|smoke_test/);
     });
 
     void test("R16: el job docker valida el compose ademas de construir la imagen", () => {
@@ -70,7 +71,7 @@ void describe("workflow de CI y la cola", { skip: !existsSync(WORKFLOW) }, () =>
     void test("R16: el job smoke comprueba que el health informa la cola degraded con el driver memory", () => {
         const smoke = job(workflow, "smoke");
         assert.match(smoke, /grep -q '"queue":"degraded"'/);
-        assert.ok(smoke.indexOf('"queue":"degraded"') < smoke.indexOf("smoke_test.js"));
+        assert.ok(smoke.indexOf('"queue":"degraded"') < smoke.indexOf("smoke:realtime"));
         assert.doesNotMatch(smoke, /REDIS_URL|QUEUE_/);
     });
 

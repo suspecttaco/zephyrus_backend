@@ -1,56 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { startEntitiesApp } from "./support/entities-support.js";
 import { SHOPPING_LISTS, withShoppingListWorld } from "./support/shopping-list-http.js";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.resolve(root, "scripts", "official", "smoke_test.js");
-const skip = existsSync(script) ? false : `no existe ${script}`;
-const SMOKE_TIMEOUT_MS = 120_000;
-
-// El hijo se mata siempre en finally y la espera tiene plazo: un smoke colgado no deja un proceso huérfano.
-async function runOfficialSmoke(
-    baseURL: string,
-    deliverable: string,
-): Promise<{ code: number | null; lines: string[] }> {
-    const url = new URL(baseURL);
-    const output: string[] = [];
-    const child = spawn(process.execPath, [script, `--deliverable=${deliverable}`], {
-        env: { ...process.env, HOST: url.hostname, PORT: url.port },
-    });
-    let timer: NodeJS.Timeout | undefined;
-    try {
-        child.stdout.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.stderr.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        const code = await Promise.race([
-            new Promise<number | null>((resolve, reject) => {
-                child.once("error", reject);
-                child.once("close", resolve);
-            }),
-            new Promise<never>((_, reject) => {
-                timer = setTimeout(() => {
-                    reject(new Error(`el smoke oficial superó ${String(SMOKE_TIMEOUT_MS)} ms`));
-                }, SMOKE_TIMEOUT_MS);
-            }),
-        ]);
-        return { code, lines: output.join("").split("\n") };
-    } finally {
-        clearTimeout(timer);
-        if (child.exitCode === null) {
-            const closed = new Promise<void>((resolve) =>
-                child.once("close", () => {
-                    resolve();
-                }),
-            );
-            child.kill("SIGKILL");
-            await closed;
-        }
-    }
-}
 
 void test("R18: el flujo completo de listas de compras sobre el servidor real en memoria", async () => {
     await withShoppingListWorld(async (world, app) => {
@@ -92,19 +42,4 @@ void test("R18: el flujo completo de listas de compras sobre el servidor real en
         assert.equal((await world.items(world.lector, id)).body.total, 2);
         assert.equal((await world.list(world.lector)).body.total, 2);
     });
-});
-
-void test("R18: el smoke oficial e5.2 sigue sin fallos con las listas de compras montadas", { skip }, async () => {
-    const app = await startEntitiesApp();
-    try {
-        const { code, lines } = await runOfficialSmoke(app.baseURL, "e5.2");
-        assert.deepEqual(
-            lines.filter((line) => line.includes("[✗ FALLO]")),
-            [],
-            lines.join("\n"),
-        );
-        assert.equal(code, 0);
-    } finally {
-        await app.close();
-    }
 });

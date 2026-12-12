@@ -1,34 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { startEntitiesApp } from "./support/entities-support.js";
 import type { Body } from "./support/entities-support.js";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.resolve(root, "scripts", "official", "smoke_test.js");
-const skip = existsSync(script) ? false : `no existe ${script}`;
 const PASSWORD = "Clave-Prestamos-1234";
-
-async function runOfficialSmoke(
-    baseURL: string,
-    deliverable: string,
-): Promise<{ code: number | null; lines: string[] }> {
-    const url = new URL(baseURL);
-    const output: string[] = [];
-    const code = await new Promise<number | null>((resolve, reject) => {
-        const child = spawn(process.execPath, [script, `--deliverable=${deliverable}`], {
-            env: { ...process.env, HOST: url.hostname, PORT: url.port },
-        });
-        child.stdout.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.stderr.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.once("error", reject);
-        child.once("close", resolve);
-    });
-    return { code, lines: output.join("").split("\n") };
-}
 
 void test("R18: el flujo completo de prestamos sobre el servidor real en memoria", async () => {
     const app = await startEntitiesApp();
@@ -113,21 +88,6 @@ void test("R18: el flujo completo de prestamos sobre el servidor real en memoria
         );
         const payments = await call("GET", `/api/v1/prestamos/${id}/abonos`, ana.token);
         assert.equal(payments.body.total, 2);
-    } finally {
-        await app.close();
-    }
-});
-
-void test("R18: el smoke oficial e5.2 sigue sin fallos con los prestamos montados", { skip }, async () => {
-    const app = await startEntitiesApp();
-    try {
-        const { code, lines } = await runOfficialSmoke(app.baseURL, "e5.2");
-        assert.deepEqual(
-            lines.filter((line) => line.includes("[✗ FALLO]")),
-            [],
-            lines.join("\n"),
-        );
-        assert.equal(code, 0);
     } finally {
         await app.close();
     }

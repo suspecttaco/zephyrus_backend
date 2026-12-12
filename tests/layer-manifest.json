@@ -5,8 +5,7 @@
     "tests/log-no-secrets.test.ts": "arranca src/server.ts en memoria con puerto efimero y un Redis inexistente para comprobar que arranque y apagado no filtran secretos",
     "tests/queue-bootstrap.test.ts": "arranca server y worker sin Redis o contra el puerto muerto 127.0.0.1:1: verifica el aborto de la configuracion",
     "tests/redis-bootstrap.test.ts": "arranca el servidor contra un Redis inexistente para comprobar la degradacion; no usa un servicio real",
-    "tests/server-bootstrap.test.ts": "arranca src/server.ts en memoria con puerto efimero para probar el arranque y el apagado",
-    "tests/smoke-script.test.ts": "arranca el servidor en memoria con puerto efimero para ejecutar el smoke de semana 05"
+    "tests/server-bootstrap.test.ts": "arranca src/server.ts en memoria con puerto efimero para probar el arranque y el apagado"
   },
   "sharedContracts": {
     "admin-visibility-contract": {
@@ -328,7 +327,6 @@
     "tests/cached-repositories.test.ts": "fecha de borrado relativa a ahora; solo ordena la fila, la aserCion no depende del valor",
     "tests/db-backup-script.test.ts": "fija la mtime de los respaldos de prueba relativa a ahora para ordenar la retencion",
     "tests/http-basics.test.ts": "sondeo con plazo de 20 s para observar la visibilidad entre procesos del servidor",
-    "tests/smoke-script.test.ts": "plazo de 30 s para esperar el arranque del servidor hijo",
     "tests/redis-bootstrap.test.ts": "apagado del proceso hijo con Redis ausente en menos de 5 s (limite de aceptacion, no de CPU)",
     "tests/reconcile-notifications.test.ts": "el reloj del barrido se adelanta 60 s sobre ahora para pasar la ventana de gracia",
     "tests/server-bootstrap.test.ts": "plazo de 15 s para esperar la salida del servidor hijo",

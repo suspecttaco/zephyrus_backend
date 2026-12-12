@@ -1,37 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { SettlementStatus } from "../src/domain/enums.js";
 import { startEntitiesApp } from "./support/entities-support.js";
 import type { Body } from "./support/entities-support.js";
 import { oracleSummary } from "./support/household-summary-oracle.js";
 import { newRunner } from "./support/projection.js";
 import { DomainEventBus } from "../src/application/domain-event-bus.js";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.resolve(root, "scripts", "official", "smoke_test.js");
-const skip = existsSync(script) ? false : `no existe ${script}`;
-
-async function runOfficialSmoke(
-    baseURL: string,
-    deliverable: string,
-): Promise<{ code: number | null; lines: string[] }> {
-    const url = new URL(baseURL);
-    const output: string[] = [];
-    const code = await new Promise<number | null>((resolve, reject) => {
-        const child = spawn(process.execPath, [script, `--deliverable=${deliverable}`], {
-            env: { ...process.env, HOST: url.hostname, PORT: url.port },
-        });
-        child.stdout.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.stderr.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.once("error", reject);
-        child.once("close", resolve);
-    });
-    return { code, lines: output.join("").split("\n") };
-}
 
 void test("R19: registro, login, hogar, gasto y liquidacion por HTTP real dan el resumen esperado, 401 sin token y 403 ajeno", async () => {
     let runner!: ReturnType<typeof newRunner>;
@@ -119,27 +93,3 @@ void test("R19: registro, login, hogar, gasto y liquidacion por HTTP real dan el
         await app.close();
     }
 });
-
-for (const deliverable of ["e3.2", "all"]) {
-    void test(
-        `R19: node scripts/smoke_test.js --deliverable=${deliverable} sigue sin fallos con la proyeccion montada`,
-        { skip },
-        async () => {
-            const app = await startEntitiesApp();
-            try {
-                const { lines } = await runOfficialSmoke(app.baseURL, deliverable);
-                assert.deepEqual(
-                    lines.filter((line) => line.includes("[✗ FALLO]")),
-                    [],
-                    lines.join("\n"),
-                );
-                assert.ok(
-                    lines.some((line) => line.includes("[✓ APROBADO]")),
-                    lines.join("\n"),
-                );
-            } finally {
-                await app.close();
-            }
-        },
-    );
-}

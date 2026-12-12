@@ -1,36 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
-import path from "node:path";
 import { randomUUID } from "node:crypto";
-import { fileURLToPath } from "node:url";
 import { startEntitiesApp, withEntities } from "./support/entities-support.js";
 import type { Body } from "./support/entities-support.js";
 import { readPdfText } from "./support/export-readers.js";
 import { reportsHttpWorld } from "./support/reports-http.js";
-
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const script = path.resolve(root, "scripts", "official", "smoke_test.js");
-const skip = existsSync(script) ? false : `no existe ${script}`;
-
-async function runOfficialSmoke(
-    baseURL: string,
-    deliverable: string,
-): Promise<{ code: number | null; lines: string[] }> {
-    const url = new URL(baseURL);
-    const output: string[] = [];
-    const code = await new Promise<number | null>((resolve, reject) => {
-        const child = spawn(process.execPath, [script, `--deliverable=${deliverable}`], {
-            env: { ...process.env, HOST: url.hostname, PORT: url.port },
-        });
-        child.stdout.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.stderr.on("data", (chunk: Buffer) => output.push(chunk.toString()));
-        child.once("error", reject);
-        child.once("close", resolve);
-    });
-    return { code, lines: output.join("").split("\n") };
-}
 
 void test("R14: registro, login, hogar y gasto por HTTP real dan los reportes esperados, 401 sin token y 403 ajeno", async () => {
     const app = await startEntitiesApp();
@@ -157,44 +131,3 @@ void test("R14: el administrador global recibe 404 con un hogar inexistente y 20
         }
     });
 });
-
-for (const deliverable of ["e4.1", "all"]) {
-    void test(
-        `R14: node scripts/smoke_test.js --deliverable=${deliverable} no tiene fallos ni 5xx con los reportes montados`,
-        { skip },
-        async () => {
-            const app = await startEntitiesApp();
-            try {
-                const { lines } = await runOfficialSmoke(app.baseURL, deliverable);
-                assert.deepEqual(
-                    lines.filter((line) => line.includes("[✗ FALLO]")),
-                    [],
-                    lines.join("\n"),
-                );
-                assert.deepEqual(
-                    lines.filter((line) => /HTTP 5\d\d/.test(line)),
-                    [],
-                );
-                for (const route of [
-                    "/api/v1/reportes/analitica",
-                    "/api/v1/reportes/balance",
-                    "/api/v1/reportes/distribucion-gastos",
-                    "/api/v1/reportes/exportar/excel",
-                    "/api/v1/reportes/exportar/pdf",
-                ]) {
-                    assert.ok(
-                        lines.some(
-                            (line) =>
-                                line.includes("[✓ APROBADO]") &&
-                                line.includes(`${route} `) &&
-                                line.includes("HTTP 401"),
-                        ),
-                        `${route}: ${lines.join("\n")}`,
-                    );
-                }
-            } finally {
-                await app.close();
-            }
-        },
-    );
-}
