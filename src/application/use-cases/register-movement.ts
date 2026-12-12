@@ -67,7 +67,10 @@ export class RegisterMovement {
                     if (input.context) {
                         throw new NotFoundError("destination account not found");
                     }
-                    throw new InvalidTransferError("transfers are only allowed between accounts of the same user");
+                    throw new InvalidTransferError(
+                        "transfers are only allowed between accounts of the same user",
+                        "destinationAccountId",
+                    );
                 }
             }
 
