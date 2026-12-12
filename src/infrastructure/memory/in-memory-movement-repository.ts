@@ -4,8 +4,10 @@ import { UniqueConstraintViolationError } from "../../domain/errors.js";
 import type {
     IMovementRepository,
     IncomingTransferSearchQuery,
+    MovementListFilter,
     MovementSearchQuery,
     MovementSortField,
+    MovementsByAccountsQuery,
 } from "../../domain/repositories/movement-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
 import { MemoryStore, type SnapshotCapable } from "./memory-store.js";
@@ -17,6 +19,14 @@ const SORT_KEYS: Record<MovementSortField, (movement: Movement) => string | numb
     amountInCents: (movement) => movement.amount.amountInCents,
     createdAt: (movement) => movement.createdAt.getTime(),
 };
+
+function matchesFilter(movement: Movement, filter: MovementListFilter): boolean {
+    if (filter.type !== undefined && movement.type !== filter.type) return false;
+    if (filter.category !== undefined && movement.category !== filter.category) return false;
+    if (filter.from !== undefined && movement.date.getTime() < filter.from.getTime()) return false;
+    if (filter.to !== undefined && movement.date.getTime() >= filter.to.getTime()) return false;
+    return true;
+}
 
 export class InMemoryMovementRepository implements IMovementRepository, SnapshotCapable {
     private readonly store = new MemoryStore<Movement>();
@@ -34,16 +44,44 @@ export class InMemoryMovementRepository implements IMovementRepository, Snapshot
     }
 
     search(accountId: string, query: MovementSearchQuery): Promise<Page<Movement>> {
-        const matching = this.store.values().filter((movement) => {
-            if (movement.accountId !== accountId && movement.destinationAccountId !== accountId) return false;
-            if (query.type !== undefined && movement.type !== query.type) return false;
-            if (query.category !== undefined && movement.category !== query.category) return false;
-            if (query.from !== undefined && movement.date.getTime() < query.from.getTime()) return false;
-            if (query.to !== undefined && movement.date.getTime() >= query.to.getTime()) return false;
-            return true;
-        });
+        const matching = this.store
+            .values()
+            .filter(
+                (movement) =>
+                    (movement.accountId === accountId || movement.destinationAccountId === accountId) &&
+                    matchesFilter(movement, query),
+            );
         const ordered = sortedBy(matching, SORT_KEYS[query.sortBy ?? "date"], query.order ?? "desc");
         return Promise.resolve(paginate(ordered, query));
+    }
+
+    searchByAccounts(accountIds: readonly string[], query: MovementsByAccountsQuery): Promise<Page<Movement>> {
+        const matching = this.inAccounts(accountIds).filter((movement) => matchesFilter(movement, query));
+        const ordered = sortedBy(matching, SORT_KEYS[query.sortBy ?? "date"], query.order ?? "desc");
+        return Promise.resolve(paginate(ordered, query));
+    }
+
+    findByAccountsInBand(
+        accountIds: readonly string[],
+        from: Date,
+        toExclusive: Date,
+        limit: number,
+    ): Promise<Movement[]> {
+        const inBand = this.inAccounts(accountIds).filter((movement) =>
+            matchesFilter(movement, { from, to: toExclusive }),
+        );
+        return Promise.resolve(sortedBy(inBand, SORT_KEYS.date, "asc").slice(0, limit));
+    }
+
+    private inAccounts(accountIds: readonly string[]): Movement[] {
+        const wanted = new Set(accountIds);
+        return this.store
+            .values()
+            .filter(
+                (movement) =>
+                    wanted.has(movement.accountId) ||
+                    (movement.destinationAccountId !== null && wanted.has(movement.destinationAccountId)),
+            );
     }
 
     searchIncomingTransfers(accountId: string, query: IncomingTransferSearchQuery): Promise<Page<Movement>> {
