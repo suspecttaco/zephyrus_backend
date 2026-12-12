@@ -1,0 +1,332 @@
+import { addDays, civilToIso, daysBetween, type CivilDate } from "../../domain/civil-date.js";
+import { nextCutOffDate, previousCutOffDate } from "../../domain/card-cutoff.js";
+import type { Account } from "../../domain/entities/account.js";
+import type { Movement } from "../../domain/entities/movement.js";
+import { AccountType, MovementType } from "../../domain/enums.js";
+import { BusinessConflictError, FieldValidationError, NotFoundError } from "../../domain/errors.js";
+import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
+import type { IInstallmentPurchaseRepository } from "../../domain/repositories/installment-purchase-repository.js";
+import type { IMovementRepository } from "../../domain/repositories/movement-repository.js";
+import type { IRecurringPaymentRepository } from "../../domain/repositories/recurring-payment-repository.js";
+import { compareCivil, occurrencesBetween } from "../../domain/recurring-schedule.js";
+import {
+    adjacentCycles,
+    cycleOfInstallmentCharge,
+    cycleRange,
+    isCutOffDate,
+    type CycleAccount,
+    type CycleRange,
+} from "../../domain/statement-cycle.js";
+import { statementCutOffFor } from "../../domain/statement-cutoff.js";
+import { todayIn } from "../business-date.js";
+import { startOfCivilDay } from "../month-range.js";
+import { postingInfo, type Posting } from "../posting-info.js";
+import type { RequestContext } from "../request-context.js";
+import { cycleOfMovement, effectiveDateOf } from "../statement-cycle.js";
+
+export const CYCLES_BACK = 24;
+export const CYCLES_FORWARD = 12;
+export const MAX_CYCLE_MOVEMENTS = 5000;
+// Un movimiento puede asentarse hasta 30 días después de su fecha de pago (MAX_POSTING_DELAY_DAYS).
+const BAND_LOOKBACK_DAYS = 30;
+// Tope defensivo: una compra a plazos no tiene más de 360 mensualidades.
+const MAX_PROJECTED_STEPS = 360;
+
+export type CycleStatus = "CLOSED" | "CURRENT" | "FUTURE";
+
+export interface ProjectedItem {
+    kind: "INSTALLMENT" | "RECURRING_PAYMENT";
+    sourceId: string;
+    description: string;
+    date: CivilDate;
+    amountInCents: number;
+    installmentNumber: number | null;
+    totalInstallments: number | null;
+    occurrenceStatus: "OVERDUE" | "UPCOMING" | null;
+}
+
+export interface CycleTotals {
+    chargesInCents: number;
+    chargesCount: number;
+    creditsInCents: number;
+    creditsCount: number;
+    projectedInCents: number;
+    projectedCount: number;
+    cycleTotalInCents: number;
+}
+
+export interface CycleMovement {
+    movement: Movement;
+    posting: Posting;
+}
+
+export interface StatementCycleView {
+    account: Account;
+    accountNames: ReadonlyMap<string, string>;
+    cycle: CycleRange & { paymentDueDate: CivilDate | null; status: CycleStatus };
+    previous: CivilDate | null;
+    next: CivilDate | null;
+    totals: CycleTotals;
+    projected: ProjectedItem[];
+    items: CycleMovement[];
+    total: number;
+}
+
+function sameDay(a: CivilDate, b: CivilDate): boolean {
+    return compareCivil(a, b) === 0;
+}
+
+function hasCycle(account: Account): account is Account & CycleAccount {
+    return account.type === AccountType.CREDIT && account.cutOffDay !== null;
+}
+
+export class GetStatementCycleView {
+    constructor(
+        private readonly accountRepository: Pick<IAccountRepository, "findByUser">,
+        private readonly movementRepository: Pick<IMovementRepository, "findByAccountsInBand">,
+        private readonly installmentPurchaseRepository: Pick<IInstallmentPurchaseRepository, "findActiveByAccounts">,
+        private readonly recurringPaymentRepository: Pick<
+            IRecurringPaymentRepository,
+            "findAllByUser" | "findConfirmedOccurrences"
+        >,
+        private readonly now: () => Date = () => new Date(),
+    ) {}
+
+    async execute(input: {
+        context: RequestContext;
+        accountId: string;
+        cutOffDate?: CivilDate;
+        page: number;
+        limit: number;
+    }): Promise<StatementCycleView> {
+        const owner = input.context.ownerUserId;
+        const accounts = await this.accountRepository.findByUser(owner);
+        const card = accounts.find((account) => account.id === input.accountId);
+        if (card === undefined) throw new NotFoundError("account not found");
+        if (!hasCycle(card)) throw new BusinessConflictError("account has no statement cycle");
+
+        const today = todayIn(this.now());
+        const current = this.currentCycle(card, today);
+        const cutOffDate = input.cutOffDate ?? current;
+        const window = this.navigationWindow(card, current);
+        this.assertNavigable(card, cutOffDate, window);
+
+        const range = cycleRange(card, cutOffDate);
+        const real = await this.realMovements(card, range);
+        const projected = await this.projectedItems(card, owner, range, today);
+        const totals = this.totals(
+            card,
+            real.map((entry) => entry.movement),
+            projected,
+        );
+
+        const ordered = [...real].sort(
+            (a, b) =>
+                compareCivil(b.effective, a.effective) ||
+                b.movement.date.getTime() - a.movement.date.getTime() ||
+                (a.movement.id < b.movement.id ? 1 : a.movement.id > b.movement.id ? -1 : 0),
+        );
+        const start = (input.page - 1) * input.limit;
+        const items = ordered
+            .slice(start, start + input.limit)
+            .map(({ movement }) => ({ movement, posting: postingInfo(movement, card, today) }));
+
+        const adjacent = adjacentCycles(card, cutOffDate);
+        const delta = compareCivil(cutOffDate, current);
+        return {
+            account: card,
+            accountNames: new Map(accounts.map((account) => [account.id, account.name])),
+            cycle: {
+                ...range,
+                paymentDueDate: card.paymentDueDays === null ? null : addDays(cutOffDate, card.paymentDueDays),
+                status: delta < 0 ? "CLOSED" : delta === 0 ? "CURRENT" : "FUTURE",
+            },
+            previous: compareCivil(adjacent.previous, window.earliest) >= 0 ? adjacent.previous : null,
+            next: compareCivil(adjacent.next, window.latest) <= 0 ? adjacent.next : null,
+            totals,
+            projected,
+            items,
+            total: real.length,
+        };
+    }
+
+    private currentCycle(card: CycleAccount, today: CivilDate): CivilDate {
+        const cycle = statementCutOffFor(card, today);
+        if (cycle === null) throw new Error("a card with cutOffDay always has a statement cycle");
+        return cycle.cutOffDate;
+    }
+
+    private navigationWindow(card: CycleAccount, current: CivilDate): { earliest: CivilDate; latest: CivilDate } {
+        let earliest = current;
+        for (let step = 0; step < CYCLES_BACK; step += 1) earliest = previousCutOffDate(card.cutOffDay, earliest);
+        let latest = current;
+        for (let step = 0; step < CYCLES_FORWARD; step += 1) {
+            latest = nextCutOffDate(card.cutOffDay, addDays(latest, 1));
+        }
+        return { earliest, latest };
+    }
+
+    private assertNavigable(
+        card: CycleAccount,
+        cutOffDate: CivilDate,
+        window: { earliest: CivilDate; latest: CivilDate },
+    ): void {
+        if (!isCutOffDate(card, cutOffDate)) {
+            throw new FieldValidationError("cutOffDate", "cutOffDate must be a cut-off date of the account");
+        }
+        if (compareCivil(cutOffDate, window.earliest) < 0 || compareCivil(cutOffDate, window.latest) > 0) {
+            throw new FieldValidationError(
+                "cutOffDate",
+                `cutOffDate must be within ${String(CYCLES_BACK)} cycles back and ${String(CYCLES_FORWARD)} ahead of the current one`,
+            );
+        }
+    }
+
+    private async realMovements(
+        card: Account & CycleAccount,
+        range: CycleRange,
+    ): Promise<{ movement: Movement; effective: CivilDate }[]> {
+        const from = startOfCivilDay(addDays(range.start, -BAND_LOOKBACK_DAYS));
+        const toExclusive = startOfCivilDay(addDays(range.endExclusive, 1));
+        const band = await this.movementRepository.findByAccountsInBand(
+            [card.id],
+            from,
+            toExclusive,
+            MAX_CYCLE_MOVEMENTS + 1,
+        );
+        if (band.length > MAX_CYCLE_MOVEMENTS) {
+            throw new BusinessConflictError("cycle has too many movements to summarize");
+        }
+        return band
+            .filter((movement) => sameDay(cycleOfMovement(card, movement), range.cutOffDate))
+            .map((movement) => ({ movement, effective: effectiveDateOf(movement) }));
+    }
+
+    private totals(card: Account, real: readonly Movement[], projected: readonly ProjectedItem[]): CycleTotals {
+        let chargesInCents = 0;
+        let chargesCount = 0;
+        let creditsInCents = 0;
+        let creditsCount = 0;
+        for (const movement of real) {
+            const cents = movement.amount.amountInCents;
+            const isCharge =
+                movement.type === MovementType.EXPENSE ||
+                (movement.type === MovementType.TRANSFER && movement.accountId === card.id);
+            const isCredit =
+                movement.type === MovementType.INCOME ||
+                (movement.type === MovementType.TRANSFER && movement.destinationAccountId === card.id);
+            if (isCharge) {
+                chargesInCents += cents;
+                chargesCount += 1;
+            } else if (isCredit) {
+                creditsInCents += cents;
+                creditsCount += 1;
+            }
+        }
+        const projectedInCents = projected.reduce((sum, item) => sum + item.amountInCents, 0);
+        return {
+            chargesInCents,
+            chargesCount,
+            creditsInCents,
+            creditsCount,
+            projectedInCents,
+            projectedCount: projected.length,
+            cycleTotalInCents: chargesInCents + projectedInCents,
+        };
+    }
+
+    private async projectedItems(
+        card: Account & CycleAccount,
+        ownerUserId: string,
+        range: CycleRange,
+        today: CivilDate,
+    ): Promise<ProjectedItem[]> {
+        const items = [
+            ...(await this.projectedInstallments(card, range)),
+            ...(await this.projectedRecurring(card, ownerUserId, range, today)),
+        ];
+        return items.sort(
+            (a, b) => compareCivil(a.date, b.date) || (a.sourceId < b.sourceId ? -1 : a.sourceId > b.sourceId ? 1 : 0),
+        );
+    }
+
+    private async projectedInstallments(card: Account & CycleAccount, range: CycleRange): Promise<ProjectedItem[]> {
+        const purchases = await this.installmentPurchaseRepository.findActiveByAccounts([card.id]);
+        const items: ProjectedItem[] = [];
+        for (const purchase of purchases) {
+            let chargeDate = purchase.nextChargeDate;
+            if (chargeDate === null) continue;
+            const remaining = Math.min(purchase.remainingInstallments, MAX_PROJECTED_STEPS);
+            for (let step = 0; step < remaining; step += 1) {
+                const cycle = cycleOfInstallmentCharge(card, chargeDate);
+                const ahead = compareCivil(cycle, range.cutOffDate);
+                if (ahead > 0) break;
+                if (ahead === 0) {
+                    const isLast = step === purchase.remainingInstallments - 1;
+                    items.push({
+                        kind: "INSTALLMENT",
+                        sourceId: purchase.id,
+                        description: purchase.description,
+                        date: chargeDate,
+                        amountInCents: isLast
+                            ? purchase.monthlyPayment.amountInCents - purchase.partialPaidInCents
+                            : purchase.monthlyPayment.amountInCents,
+                        installmentNumber: purchase.paidInstallments + 1 + step,
+                        totalInstallments: purchase.totalInstallments,
+                        occurrenceStatus: null,
+                    });
+                }
+                chargeDate = nextCutOffDate(card.cutOffDay, addDays(chargeDate, 1));
+            }
+        }
+        return items;
+    }
+
+    private async projectedRecurring(
+        card: Account & CycleAccount,
+        ownerUserId: string,
+        range: CycleRange,
+        today: CivilDate,
+    ): Promise<ProjectedItem[]> {
+        const payments = (await this.recurringPaymentRepository.findAllByUser(ownerUserId)).filter(
+            (payment) => payment.accountId === card.id,
+        );
+        if (payments.length === 0) return [];
+        // La fecha efectiva de una ocurrencia es la ocurrencia más sus días de proceso, así que el rango se corre igual.
+        const windows = payments.map((payment) => ({
+            payment,
+            from: addDays(range.start, -payment.processingDays),
+            toExclusive: addDays(range.endExclusive, -payment.processingDays),
+        }));
+        const earliest = windows.reduce((min, w) => (compareCivil(w.from, min) < 0 ? w.from : min), windows[0].from);
+        const latest = windows.reduce(
+            (max, w) => (compareCivil(w.toExclusive, max) > 0 ? w.toExclusive : max),
+            windows[0].toExclusive,
+        );
+        const confirmed = await this.recurringPaymentRepository.findConfirmedOccurrences(
+            payments.map((payment) => payment.id),
+            earliest,
+            latest,
+        );
+        const done = new Set(confirmed.map((entry) => `${entry.paymentId}:${civilToIso(entry.occurrenceDate)}`));
+        const items: ProjectedItem[] = [];
+        for (const { payment, from, toExclusive } of windows) {
+            for (const date of occurrencesBetween(payment.schedule, from, toExclusive)) {
+                if (done.has(`${payment.id}:${civilToIso(date)}`)) continue;
+                const cycle = statementCutOffFor(card, addDays(date, payment.processingDays));
+                if (cycle === null || !sameDay(cycle.cutOffDate, range.cutOffDate)) continue;
+                items.push({
+                    kind: "RECURRING_PAYMENT",
+                    sourceId: payment.id,
+                    description: payment.name,
+                    date,
+                    amountInCents: payment.amount.amountInCents,
+                    installmentNumber: null,
+                    totalInstallments: null,
+                    occurrenceStatus: daysBetween(today, date) < 0 ? "OVERDUE" : "UPCOMING",
+                });
+            }
+        }
+        return items;
+    }
+}

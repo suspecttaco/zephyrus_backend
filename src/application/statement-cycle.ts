@@ -1,0 +1,20 @@
+import type { CivilDate } from "../domain/civil-date.js";
+import type { Movement } from "../domain/entities/movement.js";
+import { cycleOfInstallmentCharge, type CycleAccount } from "../domain/statement-cycle.js";
+import { statementCutOffFor } from "../domain/statement-cutoff.js";
+import { todayIn } from "./business-date.js";
+
+// Depende del día civil de `date` en la zona de negocio, por eso vive aquí y no en el dominio.
+export function effectiveDateOf(movement: Pick<Movement, "date" | "postedDate">): CivilDate {
+    return movement.postedDate ?? todayIn(movement.date);
+}
+
+export function cycleOfMovement(
+    account: CycleAccount,
+    movement: Pick<Movement, "date" | "postedDate" | "installmentPurchaseId">,
+): CivilDate {
+    if (movement.installmentPurchaseId !== null) return cycleOfInstallmentCharge(account, todayIn(movement.date));
+    const cycle = statementCutOffFor(account, effectiveDateOf(movement));
+    if (cycle === null) throw new Error("cycleOfMovement requires an account with cutOffDay");
+    return cycle.cutOffDate;
+}
