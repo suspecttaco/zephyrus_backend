@@ -353,9 +353,18 @@ export class Account {
         }
     }
 
+    // Estado previo al cargo que falla: el cliente ve cuánto puede gastar aún, nunca el límite ni la reserva por separado.
+    private freeCreditInCents(): number {
+        if (!this.creditLimit) return 0;
+        return Math.max(
+            0,
+            this.creditLimit.amountInCents - this.usedCredit().amountInCents - this.reserved.amountInCents,
+        );
+    }
+
     private assertFitsLimit(used: Money, reserved: Money): void {
         if (this.creditLimit && used.add(reserved).isGreaterThan(this.creditLimit)) {
-            throw new CreditLimitExceededError(`account ${this.id} exceeds its credit limit`);
+            throw new CreditLimitExceededError(`account ${this.id} exceeds its credit limit`, this.freeCreditInCents());
         }
     }
 
@@ -381,7 +390,10 @@ export class Account {
     // Una tarjeta ya sobre el límite (por reserva de compras previas) se rehidrata: solo se frenan los aumentos de uso.
     private assertValidBalance(balance: Money): void {
         if (this.type !== AccountType.CREDIT && balance.isNegative()) {
-            throw new NegativeBalanceError(`account ${this.id} cannot have a negative balance`);
+            throw new NegativeBalanceError(
+                `account ${this.id} cannot have a negative balance`,
+                Math.max(0, this.balance.amountInCents),
+            );
         }
     }
 }

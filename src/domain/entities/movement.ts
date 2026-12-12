@@ -123,16 +123,19 @@ export class Movement {
         const destinationAccountId = props.destinationAccountId ?? null;
         if (props.type === MovementType.TRANSFER) {
             if (destinationAccountId === null) {
-                throw new InvalidTransferError("a transfer requires a destination account");
+                throw new InvalidTransferError("a transfer requires a destination account", "destinationAccountId");
             }
             if (destinationAccountId === props.accountId) {
-                throw new InvalidTransferError("source and destination accounts must be different");
+                throw new InvalidTransferError(
+                    "source and destination accounts must be different",
+                    "destinationAccountId",
+                );
             }
             if (props.category != null) {
-                throw new InvalidTransferError("a transfer cannot have a category");
+                throw new InvalidTransferError("a transfer cannot have a category", "category");
             }
         } else if (destinationAccountId !== null) {
-            throw new InvalidTransferError("only transfers can have a destination account");
+            throw new InvalidTransferError("only transfers can have a destination account", "destinationAccountId");
         }
 
         return new Movement({

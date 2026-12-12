@@ -5,8 +5,24 @@ export class DomainError extends Error {
     }
 }
 
-export class NegativeBalanceError extends DomainError {}
-export class CreditLimitExceededError extends DomainError {}
+export class NegativeBalanceError extends DomainError {
+    constructor(
+        message: string,
+        readonly availableInCents?: number,
+        options?: ErrorOptions,
+    ) {
+        super(message, options);
+    }
+}
+export class CreditLimitExceededError extends DomainError {
+    constructor(
+        message: string,
+        readonly availableInCents?: number,
+        options?: ErrorOptions,
+    ) {
+        super(message, options);
+    }
+}
 export class InvalidMovementAmountError extends DomainError {}
 export class ExpenseSplitMismatchError extends DomainError {}
 export class DuplicateGroupMembershipError extends DomainError {}
@@ -18,7 +34,16 @@ export class InvalidBudgetPeriodError extends DomainError {}
 export class UnauthorizedGroupActionError extends DomainError {}
 export class NotFoundError extends DomainError {}
 export class DomainValidationError extends DomainError {}
-export class InvalidTransferError extends DomainError {}
+export type InvalidTransferField = "destinationAccountId" | "category";
+export class InvalidTransferError extends DomainError {
+    constructor(
+        message: string,
+        readonly field?: InvalidTransferField,
+        options?: ErrorOptions,
+    ) {
+        super(message, options);
+    }
+}
 export class InvalidExpenseError extends DomainError {}
 export class EmailAlreadyRegisteredError extends DomainError {}
 export class InvalidCredentialsError extends DomainError {
