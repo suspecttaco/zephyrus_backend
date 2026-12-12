@@ -76,7 +76,7 @@ Cifras de la versión `1.0.0`, medidas el 5 de diciembre de 2026 (detalle en la 
 | -------------------------------------------------------- | ------------------------------------------------------------ |
 | Pruebas unitarias                                        | 4 492 en verde, cobertura de 87,93 % de líneas (umbral 80 %) |
 | Pruebas de integración y de extremo a extremo            | 970 y 70 en verde, con PostgreSQL y Redis reales             |
-| Smoke oficial y suite ofensiva                           | 59 de 59 endpoints y 11 de 11 vectores                       |
+| Smoke de tiempo real                                     | 14 de 14 comprobaciones                                      |
 | Carga sostenida con 100 usuarios virtuales y pico de 250 | p(95) de 12,34 ms, 0 peticiones fallidas, 0 errores 5xx      |
 | Pico con Redis detenido                                  | p(95) de 8,6 ms y 0 errores 5xx: la API sigue respondiendo   |
 

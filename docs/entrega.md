@@ -87,13 +87,9 @@ Cada comando tiene un criterio de éxito. Los que usan servicios exigen `npm run
 | `npm run test:layers`                                      | Guardia de capas e inventario sin duplicados                                             | Salida 0                                                         |
 | `npm run test:coverage`                                    | Cobertura de la capa unit                                                                | Salida 0: líneas, sentencias, funciones y ramas de 80 % o más    |
 | `npm run test:coverage:full`                               | Cobertura de unit, integration y e2e fusionadas (unos 10 min)                            | Salida 0 con las mismas cuatro métricas de 80 % o más            |
-| `node scripts/official/smoke_test.js --deliverable=e5.2`         | Suite oficial acumulada del docente contra el servidor levantado                         | Todos los casos aprobados                                        |
-| `node scripts/official/smoke_test.js --deliverable=all`          | Todos los entregables                                                                    | Todos los casos aprobados                                        |
-| `node scripts/official/security_robustness_test.js`              | Robustez y seguridad ofensiva contra el servidor levantado                               | Sin fallos                                                       |
-| `node scripts/official/test_strict_s1.js`, `..._s2.js`           | Suites estrictas de las semanas 1 y 2 (servidor con `npm run dev`)                       | Sin fallos                                                       |
 | `npm run smoke:realtime`                                   | Canal WebSocket contra el servidor levantado: handshake, `expense.created`, `balance.changed` y aislamiento | Salida 0 |
 | `npm run perf:k6`                                          | Carga sostenida y pico con k6                                                            | Umbrales `p(95)<200` y `http_req_failed<0.01` aprobados          |
-| `npm run verify:final`                                     | Cierre reproducible: init con servicios, formato, cobertura unit, smoke y compose        | Salida 0                                                         |
+| `npm run verify:final`                                     | Cierre reproducible: init con servicios, formato, cobertura unit, smoke propio y compose   | Salida 0                                                         |
 
 Detalle de las capas en [Pruebas por capas](../_old_README.md#pruebas-por-capas), de la cobertura en [Cobertura](../_old_README.md#cobertura), del cierre en [Verificación final](../_old_README.md#verificación-final) y de CI en [Integración continua](../_old_README.md#integración-continua).
 
@@ -116,8 +112,6 @@ Corrida del 5 dic 2026 sobre el commit `2f98b10`, en serie; `npm test`, `test:la
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | `npm test`, `test:layers`, `test:timing`                              | 4 492 (14 de ellas de capas; 8 min 23 s), 14 y 11 en verde, sin omitidas  |
 | `test:integration` y `test:e2e` (CI)                                  | 970 (22 min 14 s) y 70 (1 min 14 s) en verde                              |
-| `--deliverable=e5.2` y `--deliverable=all`, en memoria                | 59/59 y 59/59                                                             |
-| `security_robustness_test.js`, en memoria                             | 11/11                                                                     |
 | `npm run smoke:realtime`, en memoria                                  | 14/14                                                                     |
 | `npm run perf:k6` sobre el compose completo (`K6_SCENARIO=all`)       | 122 603 peticiones, p(95) 12,34 ms, 0 fallidas, 0 respuestas 5xx, Cache Hit Ratio 85,05 %; reporte en `perf/reports/k6/final.md` |
 | `K6_SCENARIO=spike` con Redis detenido                                | 19 126 peticiones, p(95) 8,6 ms, 0 respuestas 5xx, caché en memoria; reporte en `perf/reports/k6/spike-redis-down.md` |

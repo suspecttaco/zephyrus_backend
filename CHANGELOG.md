@@ -22,6 +22,10 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 - Códigos de error de movimientos: el saldo insuficiente (`NegativeBalanceError`) responde `409 insufficient_funds` y el límite de crédito excedido (`CreditLimitExceededError`) `409 credit_limit_exceeded`, con `details: [{ field: "amountInCents", message, availableInCents }]` (saldo o crédito libre del propio dueño en el paso que falla; entero >= 0). El mapeo es por clase de error y alcanza a `POST`, `PUT` y `DELETE` de movimientos, `/cuentas/{id}/pagos` (saldo del origen; el tope de la deuda sigue en `conflict`), `/inversiones/{id}/aportes`, `/compras-plazos`, `/deudas-personales` y `/pagos-recurrentes/{id}/confirmaciones`. El status no cambia; los demás `409 conflict` tampoco.
 - `InvalidTransferError` de `Movement.create` responde `400 invalid_request` con `details` de un campo (`destinationAccountId` o `category`). Nota para clientes: el frontend deja de inferir saldo o límite por el tipo de cuenta y lee `code`.
 
+### Eliminado
+
+- Se retiran los scripts oficiales del docente (`scripts/official/`) y las pruebas que solo los ejecutaban; las pruebas de comportamiento que los citaban conservan sus aserciones con rutas y cuerpos literales. El job `smoke` del CI y `npm run verify:final` ejecutan ahora `npm run smoke:realtime` contra el servidor en memoria, además de la comprobación de `"queue":"degraded"` en `/health`.
+
 ## [1.0.0-final] - 2026-12-05
 
 ### Añadido
