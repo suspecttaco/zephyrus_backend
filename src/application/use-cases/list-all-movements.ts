@@ -3,11 +3,13 @@ import { NotFoundError } from "../../domain/errors.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import type { IMovementRepository, MovementsByAccountsQuery } from "../../domain/repositories/movement-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
+import { withTotals, type MovementTotalsView } from "../movement-totals.js";
 import type { RequestContext } from "../request-context.js";
 
 export interface AllMovementsResult {
     page: Page<Movement>;
     accountNames: ReadonlyMap<string, string>;
+    totals?: MovementTotalsView;
 }
 
 export class ListAllMovements {
@@ -20,6 +22,7 @@ export class ListAllMovements {
         context: RequestContext;
         accountIds?: readonly string[];
         query: MovementsByAccountsQuery;
+        includeTotals?: boolean;
     }): Promise<AllMovementsResult> {
         const owned = await this.accountRepository.findByUser(input.context.ownerUserId);
         const accountNames = new Map(owned.map((account) => [account.id, account.name]));
@@ -29,6 +32,7 @@ export class ListAllMovements {
         }
         const scope = input.accountIds ?? [...accountNames.keys()];
         const page = await this.movementRepository.searchByAccounts(scope, input.query);
-        return { page, accountNames };
+        if (input.includeTotals !== true) return { page, accountNames };
+        return { ...(await withTotals(this.movementRepository, scope, input.query, page)), accountNames };
     }
 }
