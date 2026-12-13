@@ -42,12 +42,17 @@ curl -s $BASE/grupos/<hogar>/mi-parte -H "authorization: Bearer $TOKEN"
 # Todos tus movimientos, o solo los de dos cuentas (50 por página, hasta 200)
 curl -s "$BASE/movimientos?accountIds=<debito>,<tarjeta>&limit=50" -H "authorization: Bearer $TOKEN"
 
+# Buscar por descripción (sin distinguir mayúsculas) y pedir los totales del filtro
+curl -s "$BASE/movimientos?q=super&includeTotals=true&from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z&limit=1" -H "authorization: Bearer $TOKEN"
+
 # El ciclo de corte en curso de una tarjeta y el siguiente, con proyecciones y total
 curl -s $BASE/cuentas/<tarjeta>/ciclos -H "authorization: Bearer $TOKEN"
 curl -s "$BASE/cuentas/<tarjeta>/ciclos?cutOffDate=2027-01-15" -H "authorization: Bearer $TOKEN"
 ```
 
 `GET /movimientos` pagina por offset con total (`page` y `limit`, hasta 200) y ordena siempre de forma estable; el offset se acota a 20 000 filas y se recorre más historia con `from` y `to`. Una transferencia sale una sola vez, con `accountName` y `destinationAccountName`, aunque aparece en la lista de las dos cuentas de `GET /accounts/{id}/movements`. `GET /cuentas/{id}/ciclos` solo aplica a tarjetas con día de corte: el ciclo se identifica por su fecha de corte (por omisión, el actual), trae los movimientos reales paginados, `projected` con las mensualidades futuras y los pagos recurrentes sin confirmar, `totals` con `cycleTotalInCents` (cargos más proyectados) y `previous` y `next` para navegar (24 ciclos atrás, 12 adelante). Un pago que el banco asienta después del corte, como el del 12 que se asienta el 16 con corte el 15, aparece como real en el ciclo del 15 del mes siguiente y no como proyectado.
+
+`q` busca esa subcadena de forma literal en la descripción (1 a 100 caracteres; no distingue mayúsculas pero sí acentos; `%`, `_` y `\` valen como texto) y se combina con AND con los demás filtros, tanto en `GET /movimientos` como en `GET /accounts/{id}/movements`. Con `includeTotals=true` la respuesta agrega `totals` (`incomeInCents`, `expenseInCents`, `transferInCents`, `netInCents` y los conteos de cada tipo) de todos los movimientos del filtro, no solo de la página: por ejemplo `q=super` con dos gastos de 25 000 y 9 900 centavos da `expenseInCents: 34900`, `netInCents: -34900` y `total: 2`. Una transferencia cuenta una vez y sin dirección; `total` es la suma de los tres conteos.
 
 Los montos viajan en centavos enteros, sin decimales flotantes. Los errores siempre llegan con el mismo formato `{ "error": { "code", "message", "details" } }`. El saldo insuficiente responde `409` con `insufficient_funds` y un cargo que supera el límite de una tarjeta, `409` con `credit_limit_exceeded`; ambos traen `details[0]` con `field: "amountInCents"` y `availableInCents` (el saldo o el crédito libre del propio dueño en el paso que falla). Las combinaciones inválidas de una transferencia responden `400 invalid_request` con `details` por campo (`destinationAccountId` o `category`). `conflict` queda para estado, duplicado y concurrencia; quien ramificaba por `code === "conflict"` en estos casos debe leer los códigos nuevos (el status no cambia).
 
