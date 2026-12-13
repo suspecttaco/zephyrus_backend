@@ -1,10 +1,9 @@
 import { civilToIso } from "../../domain/civil-date.js";
 import { cutOffInfo } from "../../domain/card-cutoff.js";
-import { AccountType } from "../../domain/enums.js";
-import { DomainValidationError } from "../../domain/errors.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../domain/repositories/installment-purchase-repository.js";
 import { todayIn } from "../business-date.js";
+import { cardDebtOf } from "../card-debt.js";
 import { installmentsDueAtCutOff } from "../installments-due.js";
 import { paymentInfo, type PaymentInfo } from "../payment-info.js";
 import { requireOwnedAccount } from "../require-owned-account.js";
@@ -42,12 +41,6 @@ export interface AccountSummary extends PaymentInfo {
     pendingInstallments: PendingInstallmentSummary[];
 }
 
-function safeSum(values: number[]): number {
-    const total = values.reduce((sum, value) => sum + value, 0);
-    if (!Number.isSafeInteger(total)) throw new DomainValidationError("summary totals exceed the safe integer range");
-    return total;
-}
-
 export class GetAccountSummary {
     constructor(
         private readonly accountRepository: IAccountRepository,
@@ -78,8 +71,10 @@ export class GetAccountSummary {
             }));
 
         const balanceInCents = account.currentBalance.amountInCents;
-        const installmentDebtInCents = safeSum(pendingInstallments.map((p) => p.remainingDebtInCents));
-        const isCredit = account.type === AccountType.CREDIT;
+        const { installmentDebtInCents, totalDebtInCents } = cardDebtOf(
+            account,
+            purchases.filter((purchase) => purchase.isActive),
+        );
         const today = todayIn(this.now());
         const cutOff = account.cutOffDay === null ? null : cutOffInfo(account.cutOffDay, today);
         return {
@@ -91,7 +86,7 @@ export class GetAccountSummary {
             creditLimitInCents: account.creditLimit ? account.creditLimit.amountInCents : null,
             availableCreditInCents: account.availableCredit ? account.availableCredit.amountInCents : null,
             installmentDebtInCents,
-            totalDebtInCents: isCredit ? safeSum([Math.max(balanceInCents, 0), installmentDebtInCents]) : 0,
+            totalDebtInCents,
             cutOffDay: account.cutOffDay,
             nextCutOffDate: cutOff ? cutOff.nextCutOffDate : null,
             daysUntilCutOff: cutOff ? cutOff.daysUntilCutOff : null,

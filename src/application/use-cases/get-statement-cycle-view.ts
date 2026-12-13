@@ -11,7 +11,6 @@ import type { IRecurringPaymentRepository } from "../../domain/repositories/recu
 import { compareCivil, occurrencesBetween } from "../../domain/recurring-schedule.js";
 import {
     adjacentCycles,
-    cycleOfInstallmentCharge,
     cycleRange,
     isCutOffDate,
     type CycleAccount,
@@ -20,6 +19,7 @@ import {
 import { statementCutOffFor } from "../../domain/statement-cutoff.js";
 import { todayIn } from "../business-date.js";
 import { startOfCivilDay } from "../month-range.js";
+import { scheduledInstallmentCharges } from "../installment-projection.js";
 import { postingInfo, type Posting } from "../posting-info.js";
 import type { RequestContext } from "../request-context.js";
 import { cycleOfMovement, effectiveDateOf } from "../statement-cycle.js";
@@ -29,8 +29,6 @@ export const CYCLES_FORWARD = 12;
 export const MAX_CYCLE_MOVEMENTS = 5000;
 // Un movimiento puede asentarse hasta 30 días después de su fecha de pago (MAX_POSTING_DELAY_DAYS).
 const BAND_LOOKBACK_DAYS = 30;
-// Tope defensivo: una compra a plazos no tiene más de 360 mensualidades.
-const MAX_PROJECTED_STEPS = 360;
 
 export type CycleStatus = "CLOSED" | "CURRENT" | "FUTURE";
 
@@ -252,34 +250,21 @@ export class GetStatementCycleView {
 
     private async projectedInstallments(card: Account & CycleAccount, range: CycleRange): Promise<ProjectedItem[]> {
         const purchases = await this.installmentPurchaseRepository.findActiveByAccounts([card.id]);
-        const items: ProjectedItem[] = [];
-        for (const purchase of purchases) {
-            let chargeDate = purchase.nextChargeDate;
-            if (chargeDate === null) continue;
-            const remaining = Math.min(purchase.remainingInstallments, MAX_PROJECTED_STEPS);
-            for (let step = 0; step < remaining; step += 1) {
-                const cycle = cycleOfInstallmentCharge(card, chargeDate);
+        return purchases.flatMap((purchase) =>
+            scheduledInstallmentCharges(card, purchase, ({ cycle }) => {
                 const ahead = compareCivil(cycle, range.cutOffDate);
-                if (ahead > 0) break;
-                if (ahead === 0) {
-                    const isLast = step === purchase.remainingInstallments - 1;
-                    items.push({
-                        kind: "INSTALLMENT",
-                        sourceId: purchase.id,
-                        description: purchase.description,
-                        date: chargeDate,
-                        amountInCents: isLast
-                            ? purchase.monthlyPayment.amountInCents - purchase.partialPaidInCents
-                            : purchase.monthlyPayment.amountInCents,
-                        installmentNumber: purchase.paidInstallments + 1 + step,
-                        totalInstallments: purchase.totalInstallments,
-                        occurrenceStatus: null,
-                    });
-                }
-                chargeDate = nextCutOffDate(card.cutOffDay, addDays(chargeDate, 1));
-            }
-        }
-        return items;
+                return ahead > 0 ? "stop" : ahead === 0 ? "include" : "skip";
+            }).map((charge): ProjectedItem => ({
+                kind: "INSTALLMENT",
+                sourceId: purchase.id,
+                description: purchase.description,
+                date: charge.chargeDate,
+                amountInCents: charge.amountInCents,
+                installmentNumber: charge.installmentNumber,
+                totalInstallments: charge.totalInstallments,
+                occurrenceStatus: null,
+            })),
+        );
     }
 
     private async projectedRecurring(
