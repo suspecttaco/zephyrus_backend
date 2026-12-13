@@ -153,7 +153,7 @@ void test("los parámetros inválidos responden 400 invalid_request sin eco del 
             "?from=2026-05-02T00:00:00Z&to=2026-05-02T00:00:00Z",
             "?from=2026-05-03T00:00:00Z&to=2026-05-02T00:00:00Z",
             "?groupId=x",
-            "?q=texto",
+            "?search=texto",
             "?Page=1",
         ];
         for (const query of invalid) {

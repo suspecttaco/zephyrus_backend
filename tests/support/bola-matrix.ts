@@ -137,7 +137,9 @@ function personalFinanceRows(): BolaRow[] {
             operation: "GET /accounts/{accountId}/movements",
             family: "personal",
             carriers: ["path"],
-            request: read((ids) => `${movements(ids)}?page=1&limit=1&sortBy=amountInCents&order=asc`),
+            request: read(
+                (ids) => `${movements(ids)}?page=1&limit=1&sortBy=amountInCents&order=asc&q=a&includeTotals=true`,
+            ),
             expect: OWN_ONLY(200),
             write: false,
             primary: "account",
@@ -146,7 +148,10 @@ function personalFinanceRows(): BolaRow[] {
             operation: "GET /movimientos",
             family: "personal",
             carriers: ["query"],
-            request: read((ids) => `/movimientos?accountIds=${ids.account}&limit=1&sortBy=amountInCents&order=asc`),
+            request: read(
+                (ids) =>
+                    `/movimientos?accountIds=${ids.account}&limit=1&sortBy=amountInCents&order=asc&q=a&includeTotals=true`,
+            ),
             expect: OWN_ONLY(200),
             write: false,
             primary: "account",

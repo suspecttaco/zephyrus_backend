@@ -256,7 +256,7 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 const second = await api.page(`${path}?limit=2&page=2`);
                 assert.deepEqual([second.page, second.limit, second.total, second.totalPages], [2, 2, 5, 3]);
                 assert.deepEqual((await api.page(`${path}?page=9`)).data, []);
-                for (const query of ["?limit=0", "?sortBy=fecha", "?type=income", "?page=1&page=2", "?q=x"]) {
+                for (const query of ["?limit=0", "?sortBy=fecha", "?type=income", "?page=1&page=2", "?search=x"]) {
                     const reply = await api.call("GET", `${path}${query}`);
                     assert.equal(reply.status, 400, query);
                     assert.equal((reply.body as { error: { code: string } }).error.code, "invalid_request");

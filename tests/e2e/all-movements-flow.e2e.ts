@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { todayIn } from "../../src/application/business-date.js";
 import { civilToIso } from "../../src/domain/civil-date.js";
 import { OPENAPI_OPERATIONS } from "../../src/presentation/openapi/openapi.js";
+import { E2E_NOW, fixedClockEnv } from "../support/e2e-clock.js";
 import { contracted, dropQueueKeys, prepareDatabase, startRealServer } from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
@@ -19,6 +20,7 @@ interface Person {
 
 type Json = Record<string, unknown>;
 
+// El servidor arranca con el reloj fijo en E2E_NOW: el ciclo, la mensualidad y la ocurrencia no dependen del día real.
 const run = randomUUID().slice(0, 8);
 const people: { ana?: Person; beto?: Person } = {};
 const state: { debit?: string; card?: string; savings?: string; transferId?: string; paymentId?: string } = {};
@@ -36,7 +38,7 @@ function known(value: string | undefined, label: string): string {
 
 before(async () => {
     await prepareDatabase();
-    server = await startRealServer();
+    server = await startRealServer(fixedClockEnv());
 });
 
 after(async () => {
@@ -108,7 +110,7 @@ void test("E2E movimientos paso 1: cuentas, gastos, transferencias, abono, compr
         totalInstallments: 3,
         monthlyPaymentInCents: 2_000,
     });
-    const today = todayIn(new Date());
+    const today = todayIn(E2E_NOW);
     const weekday = new Date(Date.UTC(today.year, today.month - 1, today.day)).getUTCDay() || 7;
     await create("/pagos-recurrentes", {
         name: "Gimnasio",
@@ -191,7 +193,7 @@ void test("E2E movimientos paso 3: el ciclo actual trae reales, la mensualidad y
     assert.ok(recurring);
     assert.deepEqual(
         [recurring.description, recurring.date, recurring.occurrenceStatus, recurring.amountInCents],
-        ["Gimnasio", civilToIso(todayIn(new Date())), "UPCOMING", 5_000],
+        ["Gimnasio", civilToIso(todayIn(E2E_NOW)), "UPCOMING", 5_000],
     );
     const totals = current.body.totals as Json;
     const projectedSum = projected.reduce((sum, item) => sum + Number(item.amountInCents), 0);
@@ -239,6 +241,89 @@ void test("E2E movimientos paso 4: 404 uniforme para el ajeno, 409 sin ciclo, 40
     assert.equal((await get(undefined, `/cuentas/${card}/ciclos`)).status, 401);
     assert.equal((await post(who("ana").token, "/movimientos", {})).status, 405);
     assert.equal((await post(who("ana").token, `/cuentas/${card}/ciclos`, {})).status, 405);
+});
+
+void test("E2E movimientos paso 5: busqueda por texto y totales contra PostgreSQL real", async () => {
+    const token = who("ana").token;
+    const savings = known(state.savings, "savings");
+    const income = (description: string, amountInCents: number, date: string) =>
+        create(`/accounts/${savings}/movements`, { type: "INCOME", amountInCents, description, date });
+    await income("Reembolso 100% real", 40_000, "2026-11-20T18:00:00.000Z");
+    await income("Regalo ñandú", 7_000, "2026-11-21T18:00:00.000Z");
+    await income("a_b ahorro", 1_000, "2026-11-22T18:00:00.000Z");
+    await income("C:\\dir backup", 500, "2026-11-23T18:00:00.000Z");
+    const search = async (query: string) => (await get(token, `/movimientos?${query}`)).body;
+    const names = (body: Json): unknown[] => rows(body).map((row) => row.description);
+
+    assert.deepEqual(names(await search("q=100%25")), ["Reembolso 100% real"]);
+    assert.deepEqual(names(await search("q=%C3%91AND%C3%9A")), ["Regalo ñandú"]);
+    assert.deepEqual(names(await search("q=_")), ["a_b ahorro"]);
+    assert.deepEqual(names(await search("q=%5C")), ["C:\\dir backup"]);
+    assert.deepEqual(names(await search("q=NOMINA")), ["Nomina"]);
+    assert.equal((await search("q=n%C3%B3mina")).total, 0);
+    const injection = await search(`q=${encodeURIComponent("'; DROP TABLE movements; --")}`);
+    assert.equal(injection.total, 0);
+    assert.equal((await search("q=%20SUPER%20")).total, 1);
+    assert.equal((await search("q=super")).total, 1);
+
+    const all = await search("includeTotals=true&limit=1");
+    assert.equal(all.total, 9);
+    assert.deepEqual(all.totals, {
+        incomeInCents: 148_500,
+        expenseInCents: 15_500,
+        transferInCents: 7_000,
+        netInCents: 133_000,
+        incomeCount: 5,
+        expenseCount: 2,
+        transferCount: 2,
+    });
+    const page2 = await search("includeTotals=true&limit=1&page=2");
+    assert.deepEqual(page2.totals, all.totals);
+
+    const ranged = await search("includeTotals=true&from=2026-11-21T00:00:00Z&to=2026-11-23T00:00:00Z");
+    assert.deepEqual(ranged.totals, {
+        incomeInCents: 8_000,
+        expenseInCents: 0,
+        transferInCents: 0,
+        netInCents: 8_000,
+        incomeCount: 2,
+        expenseCount: 0,
+        transferCount: 0,
+    });
+    assert.equal(ranged.total, 2);
+    const transfers = await search("includeTotals=true&type=TRANSFER");
+    assert.deepEqual([transfers.total, (transfers.totals as Json).transferCount], [2, 2]);
+    assert.equal((transfers.totals as Json).transferInCents, 7_000);
+    const combined = await search("includeTotals=true&q=%C3%91ANDU&type=INCOME&from=2026-11-01T00:00:00Z");
+    assert.equal(combined.total, 0);
+
+    const perAccount = await get(token, `/accounts/${savings}/movements?includeTotals=true&limit=1`);
+    assert.equal(perAccount.status, 200);
+    assert.equal(perAccount.body.total, 5);
+    assert.deepEqual(perAccount.body.totals, {
+        incomeInCents: 48_500,
+        expenseInCents: 0,
+        transferInCents: 5_000,
+        netInCents: 48_500,
+        incomeCount: 4,
+        expenseCount: 0,
+        transferCount: 1,
+    });
+    const found = await get(token, `/accounts/${savings}/movements?q=%C3%91AND%C3%9A&includeTotals=true`);
+    assert.deepEqual(names(found.body), ["Regalo ñandú"]);
+
+    const outsider = who("beto").token;
+    const foreign = await get(outsider, `/movimientos?accountIds=${savings}&q=ahorro&includeTotals=true`);
+    const ghost = await get(outsider, `/movimientos?accountIds=${randomUUID()}`);
+    assert.deepEqual([foreign.status, ghost.status], [404, 404]);
+    assert.deepEqual(foreign.body, ghost.body);
+    assert.equal((await get(outsider, `/accounts/${savings}/movements?q=ahorro&includeTotals=true`)).status, 404);
+    const empty = await get(outsider, "/movimientos?q=nomina&includeTotals=true");
+    assert.equal(empty.body.total, 0);
+    assert.equal((empty.body.totals as Json).incomeCount, 0);
+    assert.equal((await get(token, "/movimientos?q=")).status, 400);
+    assert.equal((await get(token, "/movimientos?includeTotals=1")).status, 400);
+    assert.equal(((await get(token, "/movimientos")).body as Json).total, 9);
 });
 
 void test("E2E movimientos: las dos rutas estan documentadas", () => {

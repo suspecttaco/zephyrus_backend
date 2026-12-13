@@ -507,6 +507,51 @@ void test("el listado global de movimientos de varias cuentas y su conteo no rec
     }
 });
 
+void test("la búsqueda por texto y los totales parten de las cuentas propias, sin recorrer movements y con q solo como parámetro", async () => {
+    const userIds = await seedSyntheticRows();
+    const own = await seedMovements();
+    await seedOtherUsersMovements(userIds);
+    const repos = createPostgresRepositories(observed);
+    const filters = [
+        { q: "sintét" },
+        { q: "SINTÉT", from: new Date("2026-01-10T00:00:00Z"), to: new Date("2026-01-20T00:00:00Z") },
+        { q: "%_\\'; DROP TABLE movements; --" },
+    ];
+    for (const filter of filters) {
+        captured = [];
+        const page = await repos.movementRepository.searchByAccounts(own, { page: 1, limit: 25, ...filter });
+        const select = selectFor("movements");
+        const count = captured.find((entry) => entry.query.includes("COUNT(") && entry.query.includes('"movements"'));
+        const matches = filter !== filters[2];
+        // Sin coincidencias en la primera página el repositorio omite el conteo.
+        assert.equal(count !== undefined, matches, "conteo capturado solo cuando hay coincidencias");
+        for (const statement of matches && count ? [select, count] : [select]) {
+            assert.match(statement.query, /ILIKE \$\d+ ESCAPE/);
+            assert.doesNotMatch(statement.query, /sint|DROP/i);
+            assert.doesNotMatch(await explain(statement), NO_SEQ_SCAN, JSON.stringify(filter));
+        }
+        assert.ok(
+            captured.some((entry) =>
+                entry.parameters.some(
+                    (value) => typeof value === "string" && value.includes(filter.q.replace(/[\\%_]/g, "\\$&")),
+                ),
+            ),
+        );
+        assert.equal(page.total > 25, matches);
+
+        captured = [];
+        const totals = await repos.movementRepository.totals(own, filter);
+        const aggregations = captured.filter((entry) => entry.query.includes("SUM("));
+        assert.equal(aggregations.length, 1, "los totales son una sola agregación");
+        assert.equal(captured.length, 1);
+        assert.doesNotMatch(aggregations[0].query, /LIMIT|OFFSET|ORDER BY/);
+        assert.match(aggregations[0].query, /ILIKE \$\d+ ESCAPE/);
+        assert.doesNotMatch(aggregations[0].query, /sint|DROP/i);
+        assert.doesNotMatch(await explain(aggregations[0]), NO_SEQ_SCAN, JSON.stringify(filter));
+        assert.equal(totals.incomeCount + totals.expenseCount > 0, matches);
+    }
+});
+
 void test("la banda de fechas de la vista por ciclo usa los indices de la cuenta y no recorre movements en secuencia", async () => {
     const userIds = await seedSyntheticRows();
     const own = await seedMovements();

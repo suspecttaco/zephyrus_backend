@@ -19,6 +19,7 @@ function recordingRepository(inner: IMovementRepository): { repository: IMovemen
             return inner.search(id, query);
         },
         searchByAccounts: (ids, byAccounts) => inner.searchByAccounts(ids, byAccounts),
+        totals: (ids, filter) => inner.totals(ids, filter),
         findByAccountsInBand: (ids, from, to, limit) => inner.findByAccountsInBand(ids, from, to, limit),
         searchIncomingTransfers: (id, incoming) => inner.searchIncomingTransfers(id, incoming),
         findIdsByCollectionIds: (ids) => inner.findIdsByCollectionIds(ids),
@@ -48,9 +49,10 @@ void test("pasa la consulta al puerto con el id de la cuenta propia y devuelve s
     const { repository, calls } = recordingRepository(repos.movementRepository);
     const useCase = new ListAccountMovements(repository, repos.accountRepository);
 
-    const page = await useCase.execute({ accountId: account.id, context: demoContext(), query });
+    const { page, totals } = await useCase.execute({ accountId: account.id, context: demoContext(), query });
 
     assert.deepEqual(calls, [[account.id, query]]);
+    assert.equal(totals, undefined);
     assert.equal(page.total, 3);
     assert.deepEqual(
         page.items.map((movement) => movement.amount.amountInCents),

@@ -69,8 +69,8 @@ void test("R5: type, category, from y to validan sus valores y from debe ser ant
 });
 
 void test("R5: cualquier otro parametro o llave repetida se rechaza", () => {
-    assert.deepEqual(failure({ q: "algo" }), [{ field: "q", message: "Unknown field." }]);
-    assert.deepEqual(failure({ includeTotals: "true" }), [{ field: "includeTotals", message: "Unknown field." }]);
+    assert.deepEqual(failure({ search: "algo" }), [{ field: "search", message: "Unknown field." }]);
+    assert.deepEqual(failure({ totals: "true" }), [{ field: "totals", message: "Unknown field." }]);
     assert.equal(failure({ sortBy: "amount" })[0].field, "sortBy");
 });
 

@@ -258,7 +258,7 @@ void test("R4: una pagina fuera de rango responde 200 vacia con el total; limit 
             (await app.call("GET", `${ALL}?from=2026-12-02T00:00:00Z&to=2026-12-01T00:00:00Z`, ana)).status,
             400,
         );
-        assert.equal((await app.call("GET", `${ALL}?q=x`, ana)).status, 400);
+        assert.equal((await app.call("GET", `${ALL}?search=x`, ana)).status, 400);
         assert.equal(
             (await app.call("GET", `${ALL}?accountIds=${randomUUID()},${randomUUID()}&accountIds=x`, ana)).status,
             400,

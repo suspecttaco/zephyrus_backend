@@ -803,6 +803,210 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                     });
                 }));
 
+            void test("q busca la subcadena literal sin distinguir mayúsculas, con acentos, comodines, barra, comilla y vacíos", () =>
+                withBackend(async ({ accountRepository, movementRepository }) => {
+                    const account = newAccount();
+                    const outside = newAccount();
+                    for (const item of [account, outside]) await accountRepository.save(item);
+                    const descriptions = [
+                        "Nómina diciembre",
+                        "NÓMINA extra",
+                        "Ñandú",
+                        "100% real",
+                        "a_b",
+                        "axb",
+                        "C:\\dir\\x",
+                        "O'Brien",
+                        "'; DROP TABLE movements; --",
+                        "",
+                        "super Walmart",
+                    ];
+                    const saved = new Map<string, string>();
+                    for (const [index, description] of descriptions.entries()) {
+                        const movement = Movement.create({
+                            id: randomUUID(),
+                            accountId: account.id,
+                            type: MovementType.EXPENSE,
+                            amountInCents: 100 + index,
+                            category: MovementCategory.GROCERIES,
+                            description,
+                            date: new Date(`2026-05-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`),
+                        });
+                        saved.set(description, movement.id);
+                        await movementRepository.save(movement);
+                    }
+                    await movementRepository.save(
+                        Movement.create({
+                            id: randomUUID(),
+                            accountId: outside.id,
+                            type: MovementType.EXPENSE,
+                            amountInCents: 1,
+                            category: MovementCategory.GROCERIES,
+                            description: "nómina ajena",
+                            date: new Date("2026-05-01T00:00:00.000Z"),
+                        }),
+                    );
+                    const found = async (q: string, ids: string[] = [account.id]) =>
+                        (
+                            await movementRepository.searchByAccounts(ids, { page: 1, limit: 50, order: "asc", q })
+                        ).items.map((movement) => movement.description);
+                    const single = async (q: string) =>
+                        (
+                            await movementRepository.search(account.id, { page: 1, limit: 50, order: "asc", q })
+                        ).items.map((movement) => movement.description);
+
+                    assert.deepEqual(await found("nómina"), ["Nómina diciembre", "NÓMINA extra"]);
+                    assert.deepEqual(await single("nómina"), ["Nómina diciembre", "NÓMINA extra"]);
+                    assert.deepEqual(await found("extra"), ["NÓMINA extra"]);
+                    assert.deepEqual(await found("SUPER"), ["super Walmart"]);
+                    assert.deepEqual(await found("mart"), ["super Walmart"]);
+                    assert.deepEqual(await found("ñANDÚ"), ["Ñandú"]);
+                    assert.deepEqual(await found("%"), ["100% real"]);
+                    assert.deepEqual(await found("_"), ["a_b"]);
+                    assert.deepEqual(await found("a_b"), ["a_b"]);
+                    assert.deepEqual(await found("\\"), ["C:\\dir\\x"]);
+                    assert.deepEqual(await found("o'brien"), ["O'Brien"]);
+                    assert.deepEqual(await found("'; DROP TABLE movements; --"), ["'; DROP TABLE movements; --"]);
+                    assert.deepEqual(await found("nomina"), []);
+                    assert.deepEqual(await found("zzz"), []);
+                    assert.equal(
+                        (await movementRepository.searchByAccounts([account.id], { page: 1, limit: 50 })).total,
+                        descriptions.length,
+                    );
+                    const combined = await movementRepository.searchByAccounts([account.id], {
+                        page: 1,
+                        limit: 50,
+                        q: "nómina",
+                        from: new Date("2026-05-02T00:00:00.000Z"),
+                    });
+                    assert.deepEqual(
+                        combined.items.map((movement) => movement.description),
+                        ["NÓMINA extra"],
+                    );
+                    assert.equal(combined.total, 1);
+                }));
+
+            void test("totals suma y cuenta por tipo con el mismo filtro, cuenta la transferencia una vez y da ceros sin coincidencias", () =>
+                withBackend(async ({ accountRepository, movementRepository }) => {
+                    const first = newAccount();
+                    const second = newAccount();
+                    const outside = newAccount();
+                    for (const account of [first, second, outside]) await accountRepository.save(account);
+                    const make = (props: {
+                        accountId: string;
+                        type: MovementType;
+                        cents: number;
+                        date: string;
+                        description?: string;
+                        destinationAccountId?: string;
+                    }) =>
+                        Movement.create({
+                            id: randomUUID(),
+                            accountId: props.accountId,
+                            destinationAccountId: props.destinationAccountId,
+                            type: props.type,
+                            amountInCents: props.cents,
+                            category: props.type === MovementType.TRANSFER ? null : MovementCategory.GROCERIES,
+                            description: props.description ?? "m",
+                            date: new Date(props.date),
+                        });
+                    const movements = [
+                        make({
+                            accountId: first.id,
+                            type: MovementType.INCOME,
+                            cents: 100_000,
+                            date: "2026-05-01T00:00:00.000Z",
+                            description: "Nómina",
+                        }),
+                        make({
+                            accountId: first.id,
+                            type: MovementType.EXPENSE,
+                            cents: 25_000,
+                            date: "2026-05-02T00:00:00.000Z",
+                            description: "Super Walmart",
+                        }),
+                        make({
+                            accountId: second.id,
+                            type: MovementType.EXPENSE,
+                            cents: 9_900,
+                            date: "2026-05-03T00:00:00.000Z",
+                            description: "super barrio",
+                        }),
+                        make({
+                            accountId: first.id,
+                            type: MovementType.TRANSFER,
+                            cents: 30_000,
+                            date: "2026-05-04T00:00:00.000Z",
+                            destinationAccountId: second.id,
+                        }),
+                        make({
+                            accountId: outside.id,
+                            type: MovementType.TRANSFER,
+                            cents: 700,
+                            date: "2026-05-05T00:00:00.000Z",
+                            destinationAccountId: first.id,
+                        }),
+                        make({
+                            accountId: outside.id,
+                            type: MovementType.EXPENSE,
+                            cents: 5_000_000,
+                            date: "2026-05-06T00:00:00.000Z",
+                            description: "super ajeno",
+                        }),
+                    ];
+                    for (const movement of movements) await movementRepository.save(movement);
+                    const both = [first.id, second.id];
+
+                    assert.deepEqual(await movementRepository.totals(both, {}), {
+                        incomeInCents: 100_000,
+                        expenseInCents: 34_900,
+                        transferInCents: 30_700,
+                        incomeCount: 1,
+                        expenseCount: 2,
+                        transferCount: 2,
+                    });
+                    assert.deepEqual(await movementRepository.totals(both, { q: "SUPER" }), {
+                        incomeInCents: 0,
+                        expenseInCents: 34_900,
+                        transferInCents: 0,
+                        incomeCount: 0,
+                        expenseCount: 2,
+                        transferCount: 0,
+                    });
+                    assert.deepEqual(await movementRepository.totals(both, { type: MovementType.TRANSFER }), {
+                        incomeInCents: 0,
+                        expenseInCents: 0,
+                        transferInCents: 30_700,
+                        incomeCount: 0,
+                        expenseCount: 0,
+                        transferCount: 2,
+                    });
+                    const ranged = await movementRepository.totals([second.id], {
+                        from: new Date("2026-05-03T00:00:00.000Z"),
+                        to: new Date("2026-05-04T00:00:00.000Z"),
+                    });
+                    assert.deepEqual([ranged.expenseInCents, ranged.expenseCount, ranged.transferCount], [9_900, 1, 0]);
+                    const crossing = await movementRepository.totals([second.id], {});
+                    assert.deepEqual([crossing.transferInCents, crossing.transferCount], [30_000, 1]);
+                    const empty = {
+                        incomeInCents: 0,
+                        expenseInCents: 0,
+                        transferInCents: 0,
+                        incomeCount: 0,
+                        expenseCount: 0,
+                        transferCount: 0,
+                    };
+                    assert.deepEqual(await movementRepository.totals(both, { q: "no existe" }), empty);
+                    assert.deepEqual(await movementRepository.totals([], {}), empty);
+                    assert.deepEqual(await movementRepository.totals([NOT_A_UUID, randomUUID()], {}), empty);
+                    const searched = await movementRepository.searchByAccounts(both, {
+                        page: 1,
+                        limit: 50,
+                        q: "super",
+                    });
+                    assert.equal(searched.total, 2);
+                }));
+
             void test("findByAccountsInBand acota por [from, to), ordena por fecha e inserción y respeta el tope", () =>
                 withBackend(async ({ accountRepository, movementRepository }) => {
                     const card = newAccount();
