@@ -10,6 +10,17 @@ export interface MovementListFilter {
     category?: MovementCategory;
     from?: Date;
     to?: Date;
+    // Subcadena literal de la descripción, sin distinguir mayúsculas; ya viene validada por la capa de presentación.
+    q?: string;
+}
+
+export interface MovementTotals {
+    incomeInCents: number;
+    expenseInCents: number;
+    transferInCents: number;
+    incomeCount: number;
+    expenseCount: number;
+    transferCount: number;
 }
 
 export interface MovementSearchQuery extends PageQuery, SortQuery<MovementSortField>, MovementListFilter {}
@@ -27,6 +38,8 @@ export interface IMovementRepository {
     search(accountId: string, query: MovementSearchQuery): Promise<Page<Movement>>;
     // Una transferencia con ambas cuentas en el alcance se devuelve una sola vez.
     searchByAccounts(accountIds: readonly string[], query: MovementsByAccountsQuery): Promise<Page<Movement>>;
+    // Una sola agregación sobre el mismo predicado que searchByAccounts, sin paginar; ids inválidos o vacíos dan ceros.
+    totals(accountIds: readonly string[], filter: MovementListFilter): Promise<MovementTotals>;
     // Movimientos con date en [from, toExclusive) de esas cuentas (origen o destino), por date y orden de inserción
     // ascendentes, a lo sumo `limit`.
     findByAccountsInBand(
