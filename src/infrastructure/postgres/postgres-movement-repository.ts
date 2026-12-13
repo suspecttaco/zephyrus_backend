@@ -6,13 +6,16 @@ import type {
     MovementListFilter,
     MovementSearchQuery,
     MovementSortField,
+    MovementTotals,
     MovementsByAccountsQuery,
 } from "../../domain/repositories/movement-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
 import type { SelectQueryBuilder } from "typeorm";
+import { containsPattern } from "./like.js";
 import { applyOrder, pageWithTotal } from "./pagination.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toMovement, toMovementRow } from "./row-mappers.js";
+import { toSafeInteger } from "./safe-integer.js";
 import { movementSchema, type MovementRow } from "./schemas/index.js";
 import { isUuid } from "./uuid.js";
 
@@ -28,6 +31,30 @@ function applyFilter(builder: SelectQueryBuilder<MovementRow>, filter: MovementL
     if (filter.category !== undefined) builder.andWhere("movement.category = :category", { category: filter.category });
     if (filter.from !== undefined) builder.andWhere("movement.date >= :from", { from: filter.from });
     if (filter.to !== undefined) builder.andWhere("movement.date < :to", { to: filter.to });
+    // `q` viaja siempre como parámetro enlazado y con los comodines escapados.
+    if (filter.q !== undefined) {
+        builder.andWhere("movement.description ILIKE :q ESCAPE '\\'", { q: containsPattern(filter.q) });
+    }
+}
+
+const TOTALS_SELECT: readonly (readonly [string, string])[] = [
+    ["income", `COALESCE(SUM(movement.amount_cents) FILTER (WHERE movement.type = '${MovementType.INCOME}'), 0)`],
+    ["expense", `COALESCE(SUM(movement.amount_cents) FILTER (WHERE movement.type = '${MovementType.EXPENSE}'), 0)`],
+    ["transfer", `COALESCE(SUM(movement.amount_cents) FILTER (WHERE movement.type = '${MovementType.TRANSFER}'), 0)`],
+    ["income_count", `COUNT(*) FILTER (WHERE movement.type = '${MovementType.INCOME}')`],
+    ["expense_count", `COUNT(*) FILTER (WHERE movement.type = '${MovementType.EXPENSE}')`],
+    ["transfer_count", `COUNT(*) FILTER (WHERE movement.type = '${MovementType.TRANSFER}')`],
+];
+
+function emptyTotals(): MovementTotals {
+    return {
+        incomeInCents: 0,
+        expenseInCents: 0,
+        transferInCents: 0,
+        incomeCount: 0,
+        expenseCount: 0,
+        transferCount: 0,
+    };
 }
 
 export class PostgresMovementRepository extends PostgresRepository implements IMovementRepository {
@@ -87,6 +114,27 @@ export class PostgresMovementRepository extends PostgresRepository implements IM
                 query.order ?? "desc",
             );
             return pageWithTotal(ordered, query, toMovement);
+        });
+    }
+
+    totals(accountIds: readonly string[], filter: MovementListFilter): Promise<MovementTotals> {
+        const ids = accountIds.filter(isUuid);
+        if (ids.length === 0) return Promise.resolve(emptyTotals());
+        return this.guard(async () => {
+            const builder = this.inAccounts(ids);
+            applyFilter(builder, filter);
+            const [[firstAlias, firstExpression], ...rest] = TOTALS_SELECT;
+            builder.select(firstExpression, firstAlias);
+            for (const [alias, expression] of rest) builder.addSelect(expression, alias);
+            const row = await builder.getRawOne<Record<string, string | null>>();
+            return {
+                incomeInCents: toSafeInteger(row?.income),
+                expenseInCents: toSafeInteger(row?.expense),
+                transferInCents: toSafeInteger(row?.transfer),
+                incomeCount: toSafeInteger(row?.income_count),
+                expenseCount: toSafeInteger(row?.expense_count),
+                transferCount: toSafeInteger(row?.transfer_count),
+            };
         });
     }
 

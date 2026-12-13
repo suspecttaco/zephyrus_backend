@@ -1,12 +1,13 @@
 import type { Movement } from "../../domain/entities/movement.js";
 import { MovementType } from "../../domain/enums.js";
-import { UniqueConstraintViolationError } from "../../domain/errors.js";
+import { PersistenceError, UniqueConstraintViolationError } from "../../domain/errors.js";
 import type {
     IMovementRepository,
     IncomingTransferSearchQuery,
     MovementListFilter,
     MovementSearchQuery,
     MovementSortField,
+    MovementTotals,
     MovementsByAccountsQuery,
 } from "../../domain/repositories/movement-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
@@ -25,6 +26,7 @@ function matchesFilter(movement: Movement, filter: MovementListFilter): boolean 
     if (filter.category !== undefined && movement.category !== filter.category) return false;
     if (filter.from !== undefined && movement.date.getTime() < filter.from.getTime()) return false;
     if (filter.to !== undefined && movement.date.getTime() >= filter.to.getTime()) return false;
+    if (filter.q !== undefined && !movement.description.toLowerCase().includes(filter.q.toLowerCase())) return false;
     return true;
 }
 
@@ -59,6 +61,37 @@ export class InMemoryMovementRepository implements IMovementRepository, Snapshot
         const matching = this.inAccounts(accountIds).filter((movement) => matchesFilter(movement, query));
         const ordered = sortedBy(matching, SORT_KEYS[query.sortBy ?? "date"], query.order ?? "desc");
         return Promise.resolve(paginate(ordered, query));
+    }
+
+    totals(accountIds: readonly string[], filter: MovementListFilter): Promise<MovementTotals> {
+        const totals: MovementTotals = {
+            incomeInCents: 0,
+            expenseInCents: 0,
+            transferInCents: 0,
+            incomeCount: 0,
+            expenseCount: 0,
+            transferCount: 0,
+        };
+        for (const movement of this.inAccounts(accountIds)) {
+            if (!matchesFilter(movement, filter)) continue;
+            const cents = movement.amount.amountInCents;
+            if (movement.type === MovementType.INCOME) {
+                totals.incomeInCents += cents;
+                totals.incomeCount += 1;
+            } else if (movement.type === MovementType.EXPENSE) {
+                totals.expenseInCents += cents;
+                totals.expenseCount += 1;
+            } else {
+                totals.transferInCents += cents;
+                totals.transferCount += 1;
+            }
+        }
+        for (const sum of [totals.incomeInCents, totals.expenseInCents, totals.transferInCents]) {
+            if (!Number.isSafeInteger(sum)) {
+                return Promise.reject(new PersistenceError("aggregated amount is outside the safe integer range"));
+            }
+        }
+        return Promise.resolve(totals);
     }
 
     findByAccountsInBand(

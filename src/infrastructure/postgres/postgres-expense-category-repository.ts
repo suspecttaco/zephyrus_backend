@@ -5,16 +5,12 @@ import type {
     IExpenseCategoryRepository,
 } from "../../domain/repositories/expense-category-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
+import { escapeLike } from "./like.js";
 import { applyOrder, pageWithTotal } from "./pagination.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toExpenseCategory, toExpenseCategoryRow } from "./row-mappers.js";
 import { expenseCategorySchema } from "./schemas/index.js";
 import { isUuid } from "./uuid.js";
-
-// Los comodines de LIKE se escapan para que `q` sea siempre una subcadena literal.
-function escapeLike(text: string): string {
-    return text.replace(/[\\%_]/g, (character) => `\\${character}`);
-}
 
 const SORT_COLUMNS: Readonly<Record<CategorySortField, string>> = {
     id: "c.id",
