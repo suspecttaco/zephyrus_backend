@@ -2,6 +2,7 @@ import { AccountType, MovementCategory, MovementType } from "../../domain/enums.
 import { createAccountSchema, updateAccountSchema } from "../schemas/account-schemas.js";
 import { cardPaymentListQuerySchema, createCardPaymentSchema } from "../schemas/card-payment-schemas.js";
 import { createMovementSchema, movementListQuerySchema, updateMovementSchema } from "../schemas/movement-schemas.js";
+import { MOVEMENT_TOTALS_SCHEMA, SEARCH_TOTALS_NOTE, pageWithTotals } from "./movement-totals.js";
 import { pageOf, toOpenApiSchema } from "./openapi.js";
 import type { DocumentedOperation } from "./openapi.js";
 
@@ -170,7 +171,7 @@ export function personalFinanceOperations(): DocumentedOperation[] {
             path: MOVEMENTS,
             operationId: "listAccountMovements",
             summary: "Listar los movimientos de una cuenta propia",
-            description: `Página de movimientos de la cuenta con la forma { data, page, limit, total, totalPages }. Orden por defecto: date descendente, con desempate por orden de inserción; sortBy admite id, date, amountInCents y createdAt. Los filtros type, category, from y to se combinan con AND; from se incluye y to se excluye. Una transferencia aparece en la lista de ambas cuentas (origen y destino); \`GET /movimientos\` la devuelve una sola vez con los nombres de las dos cuentas. Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida responde 400 antes de comprobar la propiedad de la cuenta. ${NOT_FOUND_NOTE}`,
+            description: `Página de movimientos de la cuenta con la forma { data, page, limit, total, totalPages }. Orden por defecto: date descendente, con desempate por orden de inserción; sortBy admite id, date, amountInCents y createdAt. Los filtros type, category, from y to se combinan con AND; from se incluye y to se excluye. ${SEARCH_TOTALS_NOTE} Una transferencia aparece en la lista de ambas cuentas (origen y destino); \`GET /movimientos\` la devuelve una sola vez con los nombres de las dos cuentas. Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida responde 400 antes de comprobar la propiedad de la cuenta. ${NOT_FOUND_NOTE}`,
             success: { status: 200, schema: "MovementPage", description: "Página de movimientos de la cuenta" },
             errors: [400, 401, 404, 405],
             pathParams: ["accountId"],
@@ -448,7 +449,8 @@ export function personalFinanceSchemas(): Record<string, Json> {
         PendingInstallment: pendingInstallment,
         AccountList: { type: "array", items: { $ref: "#/components/schemas/Account" } },
         Movement: movement,
-        MovementPage: pageOf("Movement"),
+        MovementPage: pageWithTotals("Movement"),
+        MovementTotals: MOVEMENT_TOTALS_SCHEMA,
         InstallmentPurchase: purchase,
         CreateAccountRequest: toOpenApiSchema(createAccountSchema),
         UpdateAccountRequest: toOpenApiSchema(updateAccountSchema),

@@ -10,7 +10,7 @@ import { getAuthenticatedContext } from "../authenticate.js";
 import { asyncHandler } from "../http.js";
 import { parseBody, parseSearchQuery } from "../request-validation.js";
 import { createMovementSchema, movementListQuerySchema, updateMovementSchema } from "../schemas/movement-schemas.js";
-import { serializeMovement, serializePage } from "../serializers.js";
+import { serializeMovement, serializeMovementTotals, serializePage } from "../serializers.js";
 import { routeParams } from "../route-params.js";
 import { accountMovementParams, accountParams } from "../schemas/param-schemas.js";
 
@@ -29,19 +29,21 @@ export class MovementsController {
     constructor(private readonly deps: MovementsControllerDependencies) {}
 
     list = asyncHandler(async (req: Request, res: Response) => {
-        const { page, limit, sortBy, order, type, category, from, to } = parseSearchQuery(
+        const { page, limit, sortBy, order, type, category, from, to, q, includeTotals } = parseSearchQuery(
             movementListQuerySchema,
             req.query,
         );
         const result = await this.deps.listAccountMovements.execute({
             ...routeParams(accountParams, req),
             context: getAuthenticatedContext(req),
-            query: { page, limit, sortBy, order, type, category, from, to },
+            query: { page, limit, sortBy, order, type, category, from, to, q },
+            includeTotals,
         });
-        const marks = await this.marks(result.items);
-        res.status(200).json(
-            serializePage(result, { page, limit }, (movement) => serializeMovement(movement, marks.get(movement.id))),
+        const marks = await this.marks(result.page.items);
+        const body = serializePage(result.page, { page, limit }, (movement) =>
+            serializeMovement(movement, marks.get(movement.id)),
         );
+        res.status(200).json(result.totals ? { ...body, totals: serializeMovementTotals(result.totals) } : body);
     });
 
     get = asyncHandler(async (req: Request, res: Response) => {

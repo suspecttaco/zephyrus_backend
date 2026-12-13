@@ -5,7 +5,8 @@ import {
     globalMovementListQuerySchema,
 } from "../schemas/all-movements-schemas.js";
 import { statementCycleQuerySchema } from "../schemas/statement-cycle-schemas.js";
-import { pageOf, toOpenApiSchema } from "./openapi.js";
+import { SEARCH_TOTALS_NOTE, pageWithTotals } from "./movement-totals.js";
+import { toOpenApiSchema } from "./openapi.js";
 import type { DocumentedOperation } from "./openapi.js";
 
 type Json = Record<string, unknown>;
@@ -57,7 +58,7 @@ export function allMovementsOperations(): DocumentedOperation[] {
             tag: "Movimientos",
             public: false,
             summary: "Listar los movimientos de todas las cuentas propias (o de las indicadas)",
-            description: `Página { data, page, limit, total, totalPages } con los movimientos cuyo origen o destino está en las cuentas del usuario; \`accountIds\` (1 a 20 ids distintos separados por comas, sin distinguir mayúsculas) acota el alcance. ${TRANSFER_NOTE} Cada item trae todos los campos de Movement más \`accountName\` y \`destinationAccountName\` (null si no es transferencia) con el nombre vigente. Orden por omisión: \`date\` descendente; \`sortBy\` admite id, date, amountInCents y createdAt, y el empate se resuelve siempre por orden de inserción en la misma dirección, de modo que dos páginas consecutivas no repiten ni omiten movimientos si no hay escrituras entre medias. \`limit\` por omisión 50 y máximo 200 (el listado por cuenta conserva 20 y 100); \`page\` hasta 10000, pero la ventana de offset está acotada: si \`(page - 1) * limit\` supera 20000 responde 400 con \`details[0].field = "page"\` y se recorre más historia acotando con \`from\` y \`to\`. No hay cursor: la paginación es por offset con total. Los filtros type, category, from (incluido) y to (excluido) se combinan con AND. Orden de comprobación: 400 de consulta antes que 404 de propiedad. ${NOT_FOUND_NOTE} Solo lectura: no escribe, no emite eventos ni auditoría.`,
+            description: `Página { data, page, limit, total, totalPages } con los movimientos cuyo origen o destino está en las cuentas del usuario; \`accountIds\` (1 a 20 ids distintos separados por comas, sin distinguir mayúsculas) acota el alcance. ${TRANSFER_NOTE} Cada item trae todos los campos de Movement más \`accountName\` y \`destinationAccountName\` (null si no es transferencia) con el nombre vigente. Orden por omisión: \`date\` descendente; \`sortBy\` admite id, date, amountInCents y createdAt, y el empate se resuelve siempre por orden de inserción en la misma dirección, de modo que dos páginas consecutivas no repiten ni omiten movimientos si no hay escrituras entre medias. \`limit\` por omisión 50 y máximo 200 (el listado por cuenta conserva 20 y 100); \`page\` hasta 10000, pero la ventana de offset está acotada: si \`(page - 1) * limit\` supera 20000 responde 400 con \`details[0].field = "page"\` y se recorre más historia acotando con \`from\` y \`to\`. No hay cursor: la paginación es por offset con total. Los filtros type, category, from (incluido) y to (excluido) se combinan con AND. ${SEARCH_TOTALS_NOTE} Orden de comprobación: 400 de consulta antes que 404 de propiedad. ${NOT_FOUND_NOTE} Solo lectura: no escribe, no emite eventos ni auditoría.`,
             success: {
                 status: 200,
                 schema: "GlobalMovementPage",
@@ -123,7 +124,7 @@ export function allMovementsSchemas(): Record<string, Json> {
                 }),
             ],
         },
-        GlobalMovementPage: pageOf("GlobalMovement"),
+        GlobalMovementPage: pageWithTotals("GlobalMovement"),
         CycleMovement: {
             allOf: [
                 { $ref: "#/components/schemas/GlobalMovement" },

@@ -4,6 +4,7 @@ import { civilToIso } from "../domain/civil-date.js";
 import type { RecurringOccurrence } from "../application/use-cases/recurring-payments/list-recurring-payment-occurrences.js";
 import type { RecurringPaymentConfirmation } from "../application/use-cases/recurring-payments/confirm-recurring-payment.js";
 import type { RecurringPaymentView } from "../application/use-cases/recurring-payments/recurring-payment-rules.js";
+import type { MovementTotalsView } from "../application/movement-totals.js";
 import type { Posting } from "../application/posting-info.js";
 import type {
     CycleMovement,
@@ -512,6 +513,28 @@ export function serializePage<T, D>(
         limit: query.limit,
         total: page.total,
         totalPages: Math.ceil(page.total / query.limit),
+    };
+}
+
+export interface MovementTotalsDto {
+    incomeInCents: number;
+    expenseInCents: number;
+    transferInCents: number;
+    netInCents: number;
+    incomeCount: number;
+    expenseCount: number;
+    transferCount: number;
+}
+
+export function serializeMovementTotals(totals: MovementTotalsView): MovementTotalsDto {
+    return {
+        incomeInCents: totals.incomeInCents,
+        expenseInCents: totals.expenseInCents,
+        transferInCents: totals.transferInCents,
+        netInCents: totals.netInCents,
+        incomeCount: totals.incomeCount,
+        expenseCount: totals.expenseCount,
+        transferCount: totals.transferCount,
     };
 }
 

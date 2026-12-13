@@ -31,3 +31,22 @@ export const monthField: z.ZodType<MonthFilter> = z
     .refine((filter) => filter.year === undefined || (filter.year >= MIN_YEAR && filter.year <= MAX_YEAR));
 
 export const pendingField: z.ZodType<boolean> = z.enum(["true", "false"]).transform((value) => value === "true");
+
+export const booleanQueryField: z.ZodType<boolean> = z.enum(["true", "false"]).transform((value) => value === "true");
+
+const SEARCH_TEXT_MAX_LENGTH = 100;
+// NUL haría fallar a PostgreSQL con un 5xx; el resto de controles no son texto buscable.
+function hasControlCharacter(value: string): boolean {
+    for (let index = 0; index < value.length; index += 1) {
+        const code = value.charCodeAt(index);
+        if (code <= 0x1f || code === 0x7f) return true;
+    }
+    return false;
+}
+
+export const searchTextField: z.ZodType<string> = z
+    .string()
+    .trim()
+    .min(1)
+    .max(SEARCH_TEXT_MAX_LENGTH)
+    .refine((value) => !hasControlCharacter(value), { params: { reason: "control_characters" } });

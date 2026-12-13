@@ -15,6 +15,7 @@ const CUSTOM_MESSAGES: Record<string, string> = {
     split_duplicate_user: "Each user may appear only once.",
     month_excludes_range: "Cannot be combined with from or to.",
     range_order: "Must be earlier than to.",
+    control_characters: "Must not contain control characters.",
     range_pair: "from and to must be provided together.",
     range_too_long: "The range cannot exceed 366 days.",
     pending_excludes_status: "Cannot be combined with status.",

@@ -4,7 +4,7 @@ import { normalizeId } from "../../domain/identifiers.js";
 import { dateField } from "./entity-fields.js";
 import { MOVEMENT_SORTABLE } from "./movement-schemas.js";
 import { queryInteger } from "./query-schemas.js";
-import { sortFields } from "./search-fields.js";
+import { booleanQueryField, searchTextField, sortFields } from "./search-fields.js";
 
 export const GLOBAL_MOVEMENTS_DEFAULT_LIMIT = 50;
 export const GLOBAL_MOVEMENTS_MAX_LIMIT = 200;
@@ -31,6 +31,8 @@ export const globalMovementListQuerySchema = z
         from: dateField.optional(),
         to: dateField.optional(),
         accountIds: accountIdsField.optional(),
+        q: searchTextField.optional(),
+        includeTotals: booleanQueryField.default(false),
         ...sortFields(MOVEMENT_SORTABLE, { sortBy: "date", order: "desc" }),
     })
     .superRefine((query, ctx) => {

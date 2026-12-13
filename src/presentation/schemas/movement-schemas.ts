@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MovementCategory, MovementType } from "../../domain/enums.js";
 import { TEXT_MAX_LENGTH, amountField, civilDateField, dateField, pageShape, uuidField } from "./entity-fields.js";
-import { sortFields } from "./search-fields.js";
+import { booleanQueryField, searchTextField, sortFields } from "./search-fields.js";
 
 // La descripción puede ir vacía: así la aceptaba el contrato vigente de movimientos.
 const descriptionField = z.string().max(TEXT_MAX_LENGTH);
@@ -36,6 +36,8 @@ export const movementListQuerySchema = z
         category: z.enum(MovementCategory).optional(),
         from: dateField.optional(),
         to: dateField.optional(),
+        q: searchTextField.optional(),
+        includeTotals: booleanQueryField.default(false),
         ...sortFields(MOVEMENT_SORTABLE, { sortBy: "date", order: "desc" }),
     })
     .refine((query) => query.from === undefined || query.to === undefined || query.from < query.to, {
