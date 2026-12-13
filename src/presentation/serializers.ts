@@ -1,3 +1,4 @@
+import type { DashboardSummary } from "../application/use-cases/dashboard/dashboard-types.js";
 import type { MyShareLine } from "../domain/my-share.js";
 import type { MyShareSummary } from "../application/use-cases/my-share/get-my-share.js";
 import { civilToIso } from "../domain/civil-date.js";
@@ -1609,4 +1610,25 @@ export interface LocaleDto {
 
 export function serializeLocale(locale: SupportedLocale): LocaleDto {
     return { code: locale.code, name: locale.name };
+}
+
+export type DashboardSummaryDto = Omit<DashboardSummary, "generatedAt" | "recentMovements" | "monthMovements"> & {
+    generatedAt: string;
+    recentMovements: GlobalMovementDto[];
+    monthMovements: MovementTotalsDto;
+};
+
+export function serializeDashboardSummary(
+    summary: DashboardSummary,
+    marks: ReadonlyMap<string, MovementMarks>,
+): DashboardSummaryDto {
+    const { recentMovements, monthMovements, generatedAt, ...rest } = summary;
+    return {
+        generatedAt: generatedAt.toISOString(),
+        ...rest,
+        recentMovements: recentMovements.page.items.map((movement) =>
+            serializeGlobalMovement(movement, marks.get(movement.id), recentMovements.accountNames),
+        ),
+        monthMovements: serializeMovementTotals(monthMovements),
+    };
 }

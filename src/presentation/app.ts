@@ -88,6 +88,7 @@ import { addCategoryRoutes } from "./routes/category-routes.js";
 import { addPublicCatalogRoutes } from "./routes/catalog-routes.js";
 import { addExpenseRoutes } from "./routes/expense-routes.js";
 import { addGroupBalanceRoutes } from "./routes/group-balance-routes.js";
+import { addDashboardRoutes } from "./routes/dashboard-routes.js";
 import { addMyShareRoutes } from "./routes/my-share-routes.js";
 import { addGroupRoutes } from "./routes/group-routes.js";
 import { addParticipationRoutes } from "./routes/participation-routes.js";
@@ -203,6 +204,7 @@ import { GetGroup } from "../application/use-cases/groups/get-group.js";
 import type { TrustProxySetting } from "../application/trust-proxy-setting.js";
 import { GetGroupLedger } from "../application/use-cases/get-group-ledger.js";
 import { GetGroupLedgerPage } from "../application/use-cases/groups/get-group-ledger-view.js";
+import { GetDashboardSummary } from "../application/use-cases/dashboard/get-dashboard-summary.js";
 import { GetMyShare } from "../application/use-cases/my-share/get-my-share.js";
 import { GetMyShareDetail } from "../application/use-cases/my-share/get-my-share-detail.js";
 import { passThroughGroupViewCache } from "../application/group-view-cache.js";
@@ -862,6 +864,30 @@ export function createApp(deps: AppDependencies): Express {
     addMyShareRoutes(protectedRouter, {
         getMyShare: new GetMyShare(myShareSources, deps.now),
         getMyShareDetail: new GetMyShareDetail(myShareSources),
+    });
+    addDashboardRoutes(protectedRouter, {
+        getDashboardSummary: new GetDashboardSummary(
+            {
+                accounts: deps.accountRepository,
+                installments: deps.installmentPurchaseRepository,
+                users: userRepository,
+                myShare: myShareSources,
+                cardCutoffs: accountUseCases.listCardCutoffs,
+                debtSummary: new GetDebtSummary(
+                    deps.personalDebtRepository,
+                    deps.contactRepository,
+                    deps.accountRepository,
+                ),
+                allMovements: new ListAllMovements(deps.movementRepository, deps.accountRepository),
+                occurrences: new ListRecurringPaymentOccurrences(
+                    deps.recurringPaymentRepository,
+                    deps.accountRepository,
+                    deps.now,
+                ),
+            },
+            deps.now,
+        ),
+        marker: movementMarker,
     });
     addCategoryRoutes(protectedRouter, {
         listCategories: new ListCategories(categories),

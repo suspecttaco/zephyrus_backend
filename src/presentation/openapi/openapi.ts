@@ -42,6 +42,7 @@ import {
     updateSettlementSchema,
 } from "../schemas/settlement-schemas.js";
 import { allMovementsOperations, allMovementsSchemas } from "./all-movements.js";
+import { dashboardOperations, dashboardSchemas } from "./dashboard.js";
 import { auditOperations, auditSchemas } from "./audit.js";
 import { eventOperations, eventSchemas } from "./events.js";
 import { investmentOperations, investmentSchemas } from "./investments.js";
@@ -88,6 +89,7 @@ export type OperationTag =
     | "Categorías"
     | "Cuentas"
     | "Movimientos"
+    | "Tablero"
     | "Compras a meses"
     | "Gastos"
     | "Participaciones"
@@ -977,6 +979,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     ...myShareOperations(),
     ...personalFinanceOperations(),
     ...allMovementsOperations(),
+    ...dashboardOperations(),
     ...installmentPurchaseOperations(),
     ...notificationOperations(),
     ...eventOperations(),
@@ -1246,6 +1249,7 @@ function buildEntitySchemas(): Record<string, Json> {
         ...notificationSchemas(),
         ...personalFinanceSchemas(),
         ...allMovementsSchemas(),
+        ...dashboardSchemas(),
         ...installmentPurchaseSchemas(),
         ...eventSchemas(),
         ...auditSchemas(),
@@ -1578,6 +1582,11 @@ export function buildOpenApiDocument(): OpenApiDocument {
             { name: "Categorías", description: "Catálogo de categorías de gasto" },
             { name: "Cuentas", description: "Cuentas personales del usuario autenticado" },
             { name: "Movimientos", description: "Ingresos, gastos y transferencias de una cuenta propia" },
+            {
+                name: "Tablero",
+                description:
+                    "Resumen de solo lectura del usuario: cuentas, lo que debe y le deben, movimientos recientes y próximos pagos",
+            },
             { name: "Compras a meses", description: "Compras a meses sin intereses de una cuenta propia" },
             { name: "Gastos", description: "Gastos del hogar y su reparto" },
             { name: "Participaciones", description: "Parte de cada usuario en un gasto" },
