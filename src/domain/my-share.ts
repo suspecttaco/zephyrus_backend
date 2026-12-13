@@ -103,3 +103,66 @@ export function summarizeMyShare(lines: readonly MyShareLine[]): MyShareTotals {
     });
     return { netInCents: owedToMeInCents - iOweInCents, iOweInCents, owedToMeInCents, counterparties, byOrigin };
 }
+
+export const MY_SHARE_CONCEPTS = ["LOAN", "HOUSEHOLD_EXPENSE", "SETTLEMENT"] as const;
+
+export type MyShareConcept = (typeof MY_SHARE_CONCEPTS)[number];
+
+export interface ConceptTotals {
+    concept: MyShareConcept;
+    owedToMeInCents: number;
+    iOweInCents: number;
+    netInCents: number;
+    lineCount: number;
+}
+
+export interface CounterpartyBreakdown {
+    netInCents: number;
+    byConcept: ConceptTotals[];
+}
+
+export function conceptOfOrigin(origin: MyShareOrigin): MyShareConcept {
+    switch (origin) {
+        case "EXPENSE":
+        case "SHOPPING_LIST":
+        case "UTILITY":
+        case "HOUSEHOLD_DEBT":
+            return "HOUSEHOLD_EXPENSE";
+        case "LOAN":
+            return "LOAN";
+        case "PAYMENT":
+            return "SETTLEMENT";
+    }
+}
+
+export function breakdownByConcept(lines: readonly MyShareLine[]): ConceptTotals[] {
+    return MY_SHARE_CONCEPTS.map((concept) => {
+        const own = lines.filter((line) => conceptOfOrigin(line.origin) === concept);
+        const owedToMeInCents = own
+            .filter((line) => line.direction === "owed_to_me")
+            .reduce((sum, line) => sum + line.amountInCents, 0);
+        const iOweInCents = own
+            .filter((line) => line.direction === "i_owe")
+            .reduce((sum, line) => sum + line.amountInCents, 0);
+        return {
+            concept,
+            owedToMeInCents,
+            iOweInCents,
+            netInCents: owedToMeInCents - iOweInCents,
+            lineCount: own.length,
+        };
+    });
+}
+
+export function breakdownByCounterparty(lines: readonly MyShareLine[]): Map<string, CounterpartyBreakdown> {
+    const grouped = new Map<string, MyShareLine[]>();
+    for (const line of lines)
+        grouped.set(line.counterpartyUserId, [...(grouped.get(line.counterpartyUserId) ?? []), line]);
+    const nets = netsByCounterparty(lines);
+    return new Map(
+        [...grouped].map(([userId, own]) => [
+            userId,
+            { netInCents: nets.get(userId) ?? 0, byConcept: breakdownByConcept(own) },
+        ]),
+    );
+}
