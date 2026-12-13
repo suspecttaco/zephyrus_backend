@@ -414,6 +414,11 @@ async function installmentPurchasesFlow(): Promise<void> {
         await app.call("GET", `${cutoffs}?dias=-1`, world.ana);
         await app.call("GET", cutoffs);
         await app.call("POST", cutoffs, world.ana, {});
+        const dashboard = "/api/v1/tablero";
+        await app.call("GET", dashboard, world.ana);
+        await app.call("GET", `${dashboard}?recentLimit=0`, world.ana);
+        await app.call("GET", dashboard);
+        await app.call("POST", dashboard, world.ana, {});
     });
 }
 

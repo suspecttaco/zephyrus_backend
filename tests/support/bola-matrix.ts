@@ -247,6 +247,14 @@ function personalFinanceRows(): BolaRow[] {
             write: false,
         },
         {
+            operation: "GET /tablero",
+            family: "personal",
+            carriers: [],
+            request: () => ({ path: "/tablero" }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
             operation: "GET /cuentas/{id}/resumen",
             family: "personal",
             carriers: ["path"],
