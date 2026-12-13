@@ -2931,6 +2931,58 @@
       "event": []
     },
     {
+      "id": "f7151ac0-476e-4547-8222-69efb073b539",
+      "name": "Tablero",
+      "description": {
+        "content": "Resumen de solo lectura del usuario: cuentas, lo que debe y le deben, movimientos recientes y próximos pagos",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "134cc9d6-e8f6-48e2-8a99-9fbd69aad101",
+          "name": "Tablero de resumen del usuario: cuentas, lo que debe, lo que le deben, movimientos y próximos pagos",
+          "request": {
+            "description": "Resumen del solicitante en una sola llamada y en centavos enteros (objeto simple, sin `{ data }`). Solo lo suyo: cuentas, hogares de los que es miembro y contactos propios; ni el administrador global ve datos ajenos y no se acepta ningún id. `accounts` usa la misma fórmula que el bloque `personal` de GET /reportes/balance. `owes.month.totalInCents` es lo que vence en el mes civil actual: cada tarjeta aporta su saldo por pagar (`max(saldo, 0)`) si su fecha límite de pago (la ventana abierta o, si ya cerró, la siguiente) cae en el mes o si no tiene fecha límite, más `iOweInCents` de los hogares (sin fecha límite, exigible ya). `owes.persons` y `owed.persons` son otro corte de los mismos importes por contraparte, no se suman al total del mes; el neto de una persona no compensa entre hogares, así que cada cifra coincide con GET /grupos/{id}/mi-parte de su hogar. `kind` USER es un co-miembro (`id` = userId) y CONTACT un contacto propio (`id` = contactId); no se fusionan. Privacidad: `name` de un USER es solo `User.name` y solo si sigue siendo miembro de un hogar donde hay saldo con esa persona; si no, null. Nunca se devuelven correos ni roles. `owed.personalDebtsInCents` es lo que resta de las deudas personales activas (GET /deudas-personales/resumen). `netInCents` = `owed.totalInCents` - `owes.month.totalInCents`: cifra orientativa (lo que le deben hoy contra lo que vence este mes). `upcoming.items` ordena por fecha límite (CARD_PAYMENT, INSTALLMENT, RECURRING_PAYMENT y, al final y sin fecha, DEBT: las deudas de hogar y préstamos no tienen fecha límite en el modelo); vencidos hasta 30 días atrás siempre entran, máximo 50 y `truncated` lo avisa. `owes.households` y `owed.households` incluyen a lo sumo los 20 hogares más antiguos del usuario (`householdsTruncated`). `recentMovements` son los movimientos más recientes de todas sus cuentas (como GET /movimientos) y `monthMovements` los totales del mes civil actual. No es una instantánea: los bloques son lecturas sin transacción común y `reconciled` es false si algún hogar no cuadró tras los reintentos. Solo lectura: no escribe, no emite eventos ni auditoría y no usa caché.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tablero",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tablero"
+              ],
+              "query": [
+                {
+                  "key": "recentLimit",
+                  "value": "10",
+                  "disabled": true
+                },
+                {
+                  "key": "upcomingDays",
+                  "value": "30",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
       "id": "48387a91-eef4-4d34-83ce-b5e5f849fbef",
       "name": "Compras a meses",
       "description": {
