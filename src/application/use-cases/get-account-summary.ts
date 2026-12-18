@@ -5,6 +5,8 @@ import type { IInstallmentPurchaseRepository } from "../../domain/repositories/i
 import type { IPersonalDebtRepository } from "../../domain/repositories/personal-debt-repository.js";
 import { indexActiveDebts } from "../../domain/own-vs-owed.js";
 import { todayIn } from "../business-date.js";
+import { fixedTimeZoneResolver } from "../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../time-zone-resolver.js";
 import { cardDebtOf } from "../card-debt.js";
 import { installmentsDueAtCutOff } from "../installments-due.js";
 import { ownVsOwedOf } from "../own-vs-owed.js";
@@ -52,6 +54,7 @@ export class GetAccountSummary {
         private readonly installmentPurchaseRepository: IInstallmentPurchaseRepository,
         private readonly personalDebtRepository: Pick<IPersonalDebtRepository, "findActiveByCreditor">,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     // Tres lecturas sin bloqueo ni transaccion: el resumen puede ver el estado previo o el posterior a una escritura, nunca uno invalido.
@@ -83,7 +86,7 @@ export class GetAccountSummary {
             purchases.filter((purchase) => purchase.isActive),
         );
         const ownVsOwed = ownVsOwedOf(account, indexActiveDebts(debts), totalDebtInCents);
-        const today = todayIn(this.now());
+        const today = todayIn(this.now(), await this.zones.forUser(account.userId));
         const cutOff = account.cutOffDay === null ? null : cutOffInfo(account.cutOffDay, today);
         return {
             accountId: account.id,

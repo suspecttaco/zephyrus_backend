@@ -7,7 +7,9 @@ import type { IGroupRepository } from "../../../domain/repositories/group-reposi
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import type { IReportDataRepository } from "../../../domain/repositories/report-data-repository.js";
 import { authorizeReportAccess } from "../../guards/authorize-report-access.js";
-import { BUSINESS_TIME_ZONE, monthOf, monthRange } from "../../month-range.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
+import { monthOf, monthRange } from "../../month-range.js";
 import type { MonthFilter } from "../../month-range.js";
 import { MAX_REPORT_FACTS } from "../../report-period.js";
 import type { AuthenticatedContext } from "../../request-context.js";
@@ -57,6 +59,7 @@ export interface GetMonthlyReportDependencies {
     installmentPurchases: IInstallmentPurchaseRepository;
     maxFacts?: number;
     now?: () => Date;
+    zones?: TimeZoneResolver;
 }
 
 function safeSum(values: number[]): number {
@@ -83,7 +86,8 @@ export class GetMonthlyReport {
         groupId?: string;
     }): Promise<MonthlyReport> {
         const now = (this.deps.now ?? (() => new Date()))();
-        const range = monthRange(input.month ?? monthOf(now), now);
+        const zone = await (this.deps.zones ?? fixedTimeZoneResolver()).forUser(input.context.ownerUserId);
+        const range = monthRange(input.month ?? monthOf(now, zone), now, zone);
         const group = input.groupId
             ? (await authorizeReportAccess(this.deps, input.context, input.groupId)).group
             : null;
@@ -126,12 +130,12 @@ export class GetMonthlyReport {
 
         const netInCents = safeSum([totals.totalIncomeInCents, -totals.totalExpensesInCents]);
         const netAfterReimbursementsInCents = safeSum([netInCents, totals.reimbursementsInCents]);
-        const { year, month } = monthOf(range.from);
+        const { year, month } = monthOf(range.from, zone);
         return {
             month: `${String(year)}-${String(month).padStart(2, "0")}`,
             from: range.from,
             to: range.to,
-            timeZone: BUSINESS_TIME_ZONE,
+            timeZone: zone,
             totalIncomeInCents: totals.totalIncomeInCents,
             totalExpensesInCents: totals.totalExpensesInCents,
             netInCents,

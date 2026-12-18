@@ -45,8 +45,9 @@ export function postingInfo(
     movement: Pick<Movement, "date" | "postedDate">,
     account: Pick<Account, "type" | "cutOffDay" | "cutOffDayPurchaseCycle" | "paymentDueDays">,
     today: CivilDate,
+    timeZone: string,
 ): Posting {
-    const paidDate = todayIn(movement.date);
+    const paidDate = todayIn(movement.date, timeZone);
     const postedDate = movement.postedDate ?? paidDate;
     return {
         status: daysBetween(today, postedDate) > 0 ? "IN_PROCESS" : "POSTED",
@@ -56,10 +57,10 @@ export function postingInfo(
     };
 }
 
-// El rango depende del día civil de `date` en la zona de negocio, por eso vive aquí y no en el dominio.
-export function assertPostedDateRange(date: Date, postedDate: CivilDate | null | undefined): void {
+// El rango depende del día civil de `date` en la zona del usuario, por eso vive aquí y no en el dominio.
+export function assertPostedDateRange(date: Date, postedDate: CivilDate | null | undefined, timeZone: string): void {
     if (postedDate === null || postedDate === undefined) return;
-    const delay = daysBetween(todayIn(date), postedDate);
+    const delay = daysBetween(todayIn(date, timeZone), postedDate);
     if (delay < 0) throw new DomainValidationError("postedDate cannot precede the payment date");
     if (delay > MAX_POSTING_DELAY_DAYS) {
         throw new DomainValidationError(
@@ -68,6 +69,6 @@ export function assertPostedDateRange(date: Date, postedDate: CivilDate | null |
     }
 }
 
-export function defaultPostedDate(date: Date, processingDays: number): CivilDate | null {
-    return processingDays === 0 ? null : addDays(todayIn(date), processingDays);
+export function defaultPostedDate(date: Date, processingDays: number, timeZone: string): CivilDate | null {
+    return processingDays === 0 ? null : addDays(todayIn(date, timeZone), processingDays);
 }

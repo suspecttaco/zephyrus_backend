@@ -8,6 +8,8 @@ import type { IMovementRepository } from "../../domain/repositories/movement-rep
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import { DomainEventType } from "../../domain/domain-event-types.js";
 import { todayIn } from "../business-date.js";
+import { fixedTimeZoneResolver } from "../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../time-zone-resolver.js";
 import { lockAccounts } from "../guards/lock-accounts.js";
 import { noopDomainEventRecorder } from "../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../domain-event-recorder.js";
@@ -27,6 +29,7 @@ export class PayInstallment {
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
         private readonly debtSync: InstallmentDebtSync = noInstallmentDebtSync,
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: { purchaseId: string; context?: RequestContext }): Promise<Movement> {
@@ -41,7 +44,7 @@ export class PayInstallment {
             const before = installmentPurchaseSnapshot(purchase);
 
             const instant = this.now();
-            const today = todayIn(instant);
+            const today = todayIn(instant, await this.zones.forUser(account.userId));
             const effectiveDay = account.cutOffDay ?? purchase.chargeDay;
             // Una compra previa a N42 sin calendario se trata como con el ciclo en curso sin cargar.
             if (purchase.nextChargeDate === null) {

@@ -6,6 +6,8 @@ import type { MovementCategory, RecurringFrequency } from "../../../domain/enums
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IRecurringPaymentRepository } from "../../../domain/repositories/recurring-payment-repository.js";
 import { todayIn } from "../../business-date.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { recurringPaymentSnapshot } from "../../event-snapshots.js";
@@ -36,16 +38,18 @@ export class CreateRecurringPayment {
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: { context: RequestContext; payment: RecurringPaymentInput }): Promise<RecurringPaymentView> {
         const { context, payment: fields } = input;
+        const zone = await this.zones.forUser(context.ownerUserId);
         return this.unitOfWork.run(async () => {
             // El bloqueo va antes del conteo: así ninguna alta concurrente lo ve viejo.
             await this.payments.lockOwner(context.ownerUserId);
             await assertCapacity(this.payments, context.ownerUserId);
             const now = this.now();
-            const today = todayIn(now);
+            const today = todayIn(now, zone);
             const account = await requireOwnedAccount(this.accounts, fields.accountId, context.ownerUserId);
             // La baja de la cuenta toma esta misma fila: no puede borrarla entre esta lectura y el alta.
             await lockAccounts(this.accounts, [account.id]);

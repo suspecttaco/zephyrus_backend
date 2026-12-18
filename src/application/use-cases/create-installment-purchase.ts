@@ -5,7 +5,10 @@ import { DomainValidationError, NotFoundError } from "../../domain/errors.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../domain/repositories/installment-purchase-repository.js";
 import { DomainEventType } from "../../domain/domain-event-types.js";
+import { DEFAULT_TIME_ZONE } from "../../domain/time-zone-catalog.js";
 import { todayIn } from "../business-date.js";
+import { fixedTimeZoneResolver } from "../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../time-zone-resolver.js";
 import { lockAccounts } from "../guards/lock-accounts.js";
 import { noopDomainEventRecorder } from "../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../domain-event-recorder.js";
@@ -21,6 +24,7 @@ export class CreateInstallmentPurchase {
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly accountRepository?: IAccountRepository,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: {
@@ -37,7 +41,7 @@ export class CreateInstallmentPurchase {
             const account = this.accountRepository
                 ? (await lockAccounts(this.accountRepository, [fields.accountId])).get(fields.accountId)
                 : undefined;
-            const today = todayIn(this.now());
+            const today = todayIn(this.now(), account ? await this.zones.forUser(account.userId) : DEFAULT_TIME_ZONE);
             const purchase = InstallmentPurchase.create({
                 id: randomUUID(),
                 ...fields,

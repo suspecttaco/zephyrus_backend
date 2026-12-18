@@ -1,5 +1,3 @@
-export const BUSINESS_TIME_ZONE = "America/Mexico_City";
-
 export interface MonthFilter {
     year?: number;
     month: number;
@@ -38,10 +36,7 @@ function zoneOffsetAt(instant: number, timeZone: string): number {
 }
 
 // Una pasada basta salvo al cruzar un cambio de horario; la segunda corrige el desfase del instante candidato.
-export function startOfCivilDay(
-    date: { year: number; month: number; day: number },
-    timeZone: string = BUSINESS_TIME_ZONE,
-): Date {
+export function startOfCivilDay(date: { year: number; month: number; day: number }, timeZone: string): Date {
     const wallClock = Date.UTC(date.year, date.month - 1, date.day);
     let instant = wallClock - zoneOffsetAt(wallClock, timeZone);
     instant = wallClock - zoneOffsetAt(instant, timeZone);
@@ -56,16 +51,12 @@ function currentYear(now: Date, timeZone: string): number {
     return new Date(wallClockAsUtc(now.getTime(), timeZone)).getUTCFullYear();
 }
 
-export function monthOf(instant: Date, timeZone: string = BUSINESS_TIME_ZONE): { year: number; month: number } {
+export function monthOf(instant: Date, timeZone: string): { year: number; month: number } {
     const wall = new Date(wallClockAsUtc(instant.getTime(), timeZone));
     return { year: wall.getUTCFullYear(), month: wall.getUTCMonth() + 1 };
 }
 
-export function monthRange(
-    filter: MonthFilter,
-    now: Date,
-    timeZone: string = BUSINESS_TIME_ZONE,
-): { from: Date; to: Date } {
+export function monthRange(filter: MonthFilter, now: Date, timeZone: string): { from: Date; to: Date } {
     if (!Number.isInteger(filter.month) || filter.month < 1 || filter.month > 12) {
         throw new RangeError("month must be an integer between 1 and 12");
     }

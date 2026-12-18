@@ -11,6 +11,8 @@ import type { INotificationRepository } from "../../../domain/repositories/notif
 import { todayIn } from "../../business-date.js";
 import { installmentsDueAtCutOff } from "../../installments-due.js";
 import { ack, nack } from "../../job-queue.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import type { JobHandler } from "../../job-queue.js";
 
 export interface CardCutoffReminderDeps {
@@ -18,6 +20,7 @@ export interface CardCutoffReminderDeps {
     notifications: INotificationRepository;
     purchases: IInstallmentPurchaseRepository;
     now?: () => Date;
+    zones?: TimeZoneResolver;
     ids?: () => string;
 }
 
@@ -26,6 +29,7 @@ export interface CardCutoffReminderDeps {
 export function createCardCutoffReminderHandler(deps: CardCutoffReminderDeps): JobHandler {
     const now = deps.now ?? (() => new Date());
     const ids = deps.ids ?? randomUUID;
+    const zones = deps.zones ?? fixedTimeZoneResolver();
     return async (job) => {
         const { accountId, cutOffDate } = job.data;
         if (
@@ -39,10 +43,11 @@ export function createCardCutoffReminderHandler(deps: CardCutoffReminderDeps): J
         const account = await deps.accounts.findById(accountId);
         if (account?.type !== AccountType.CREDIT || account.cutOffDay === null) return ack();
         const instant = now();
-        const info = cutOffInfo(account.cutOffDay, todayIn(instant));
+        const today = todayIn(instant, await zones.forUser(account.userId));
+        const info = cutOffInfo(account.cutOffDay, today);
         if (info.nextCutOffDate !== cutOffDate) return ack();
         const cutOff = parseCivilIso(cutOffDate);
-        const due = installmentsDueAtCutOff(account, await deps.purchases.findByAccount(account.id), todayIn(instant));
+        const due = installmentsDueAtCutOff(account, await deps.purchases.findByAccount(account.id), today);
         const statement = account.currentBalance.amountInCents + due;
         if (statement <= 0) return ack();
         const paymentDueDate =

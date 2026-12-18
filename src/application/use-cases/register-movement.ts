@@ -8,12 +8,15 @@ import type { MovementCategory } from "../../domain/enums.js";
 import type { IMovementRepository } from "../../domain/repositories/movement-repository.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import { DomainEventType } from "../../domain/domain-event-types.js";
+import { DEFAULT_TIME_ZONE } from "../../domain/time-zone-catalog.js";
 import { lockAccounts } from "../guards/lock-accounts.js";
 import { noopDomainEventRecorder } from "../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../domain-event-recorder.js";
 import { movementEventPayload, movementSnapshot } from "../event-snapshots.js";
 import type { RequestContext } from "../request-context.js";
 import { assertPostedDateRange } from "../posting-info.js";
+import { fixedTimeZoneResolver } from "../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../time-zone-resolver.js";
 import { directUnitOfWork } from "../unit-of-work.js";
 import type { UnitOfWork } from "../unit-of-work.js";
 
@@ -23,6 +26,7 @@ export class RegisterMovement {
         private readonly accountRepository: IAccountRepository,
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: {
@@ -42,7 +46,12 @@ export class RegisterMovement {
         recurring?: { paymentId: string; occurrenceDate: CivilDate };
     }): Promise<Movement> {
         const date = input.date ?? new Date();
-        assertPostedDateRange(date, input.postedDate);
+        if (input.postedDate !== null && input.postedDate !== undefined) {
+            const ownerId =
+                input.context?.ownerUserId ?? (await this.accountRepository.findById(input.accountId))?.userId;
+            const zone = ownerId === undefined ? DEFAULT_TIME_ZONE : await this.zones.forUser(ownerId);
+            assertPostedDateRange(date, input.postedDate, zone);
+        }
         return this.unitOfWork.run(async () => {
             const seen = await this.accountRepository.findById(input.accountId);
             if (!seen) throw new NotFoundError("account not found");

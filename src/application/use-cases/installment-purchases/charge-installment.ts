@@ -7,6 +7,8 @@ import type { IAccountRepository } from "../../../domain/repositories/account-re
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../../domain/repositories/movement-repository.js";
 import { todayIn } from "../../business-date.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import type { DomainEventDraft, DomainEventRecorder } from "../../domain-event-recorder.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import { installmentPurchaseSnapshot } from "../../event-snapshots.js";
@@ -31,6 +33,7 @@ export class ChargeInstallment {
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly debtSync: InstallmentDebtSync = noInstallmentDebtSync,
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     execute(input: { purchaseId: string; installmentNumber: number; now: Date }): Promise<ChargeInstallmentResult> {
@@ -41,7 +44,8 @@ export class ChargeInstallment {
             if (account === null) return { charged: 0 };
             if (input.installmentNumber !== purchase.paidInstallments + 1) return { charged: 0 };
 
-            const today = todayIn(input.now);
+            const zone = await this.zones.forUser(account.userId);
+            const today = todayIn(input.now, zone);
             const effectiveDay = account.cutOffDay ?? purchase.chargeDay;
             const events: DomainEventDraft[] = [];
             const charges: Movement[] = [];
@@ -57,7 +61,7 @@ export class ChargeInstallment {
                     type: MovementType.EXPENSE,
                     amountInCents: purchase.nextChargeAmount.amountInCents,
                     description: `Installment charge ${String(number)}/${String(purchase.totalInstallments)}: ${purchase.description}`,
-                    date: startOfCivilDay(chargeDate),
+                    date: startOfCivilDay(chargeDate, zone),
                     installmentPurchaseId: purchase.id,
                     installmentNumber: number,
                 });

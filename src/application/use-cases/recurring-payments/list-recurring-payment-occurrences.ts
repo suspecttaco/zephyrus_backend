@@ -8,6 +8,8 @@ import type { Page } from "../../../domain/repositories/pagination.js";
 import type { IRecurringPaymentRepository } from "../../../domain/repositories/recurring-payment-repository.js";
 import { compareCivil, occurrencesBetween } from "../../../domain/recurring-schedule.js";
 import { todayIn } from "../../business-date.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { requireOwnedRecurringPayment } from "./recurring-payment-rules.js";
 import { requireOwnedAccount } from "../../require-owned-account.js";
 import { postingInfo } from "../../posting-info.js";
@@ -35,6 +37,7 @@ export class ListRecurringPaymentOccurrences {
         private readonly payments: IRecurringPaymentRepository,
         private readonly accounts: Pick<IAccountRepository, "findByUser" | "findById">,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: {
@@ -58,7 +61,8 @@ export class ListRecurringPaymentOccurrences {
         if (input.accountId !== undefined) {
             await requireOwnedAccount(this.accounts, input.accountId, input.context.ownerUserId);
         }
-        const today = todayIn(this.now());
+        const zone = await this.zones.forUser(input.context.ownerUserId);
+        const today = todayIn(this.now(), zone);
         const owned = await this.payments.findAllByUser(input.context.ownerUserId);
         const selected =
             input.paymentId === undefined ? owned : owned.filter((payment) => payment.id === input.paymentId);
@@ -96,7 +100,7 @@ export class ListRecurringPaymentOccurrences {
                     category: movement.category,
                     status: "CONFIRMED",
                     movementId: movement.id,
-                    posting: account ? postingInfo(movement, account, today) : null,
+                    posting: account ? postingInfo(movement, account, today, zone) : null,
                 });
             }
         }

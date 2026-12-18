@@ -7,6 +7,8 @@ import type { IAccountRepository } from "../../../domain/repositories/account-re
 import type { IRecurringPaymentRepository } from "../../../domain/repositories/recurring-payment-repository.js";
 import { isOccurrence, nextOccurrenceOnOrAfter, compareCivil } from "../../../domain/recurring-schedule.js";
 import { todayIn } from "../../business-date.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { assertPostedDateRange, defaultPostedDate, postingInfo } from "../../posting-info.js";
 import type { Posting } from "../../posting-info.js";
 import type { RequestContext } from "../../request-context.js";
@@ -28,6 +30,7 @@ export class ConfirmRecurringPayment {
         private readonly registerMovement: RegisterMovement,
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: {
@@ -42,8 +45,9 @@ export class ConfirmRecurringPayment {
         const { context } = input;
         const now = this.now();
         const paidAt = input.paidAt ?? now;
-        assertPostedDateRange(paidAt, input.postedDate);
-        const today = todayIn(now);
+        const zone = await this.zones.forUser(context.ownerUserId);
+        assertPostedDateRange(paidAt, input.postedDate, zone);
+        const today = todayIn(now, zone);
 
         return this.unitOfWork.run(async () => {
             await requireOwnedRecurringPayment(this.payments, input.paymentId, context.ownerUserId);
@@ -70,7 +74,9 @@ export class ConfirmRecurringPayment {
             }
 
             const postedDate =
-                input.postedDate === undefined ? defaultPostedDate(paidAt, payment.processingDays) : input.postedDate;
+                input.postedDate === undefined
+                    ? defaultPostedDate(paidAt, payment.processingDays, zone)
+                    : input.postedDate;
             const movement = await this.registerMovement.execute({
                 accountId: payment.accountId,
                 type: MovementType.EXPENSE,
@@ -84,7 +90,7 @@ export class ConfirmRecurringPayment {
             });
             const account = await this.accounts.findById(movement.accountId);
             if (!account) throw new NotFoundError("account not found");
-            return { movement, posting: postingInfo(movement, account, today), account };
+            return { movement, posting: postingInfo(movement, account, today, zone), account };
         });
     }
 }

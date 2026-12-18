@@ -6,6 +6,8 @@ import type { IGroupRepository } from "../../../domain/repositories/group-reposi
 import type { ExpenseSortField } from "../../../domain/repositories/expense-repository.js";
 import type { Page, PageQuery, SortQuery } from "../../../domain/repositories/pagination.js";
 import { monthRange } from "../../month-range.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import type { MonthFilter } from "../../month-range.js";
 import { authorizeInGroup } from "../../guards/authorize-in-group.js";
 import type { AuthenticatedContext } from "../../request-context.js";
@@ -29,6 +31,7 @@ export class ListExpenses {
         private readonly expenses: IExpenseRepository,
         private readonly participations: IExpenseParticipationRepository,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: ListExpensesInput): Promise<Page<ExpenseWithParticipations>> {
@@ -39,7 +42,9 @@ export class ListExpenses {
             groups: this.groups,
             memberships: this.memberships,
         });
-        const range = input.month ? monthRange(input.month, this.now()) : { from: input.from, to: input.to };
+        const range = input.month
+            ? monthRange(input.month, this.now(), await this.zones.forUser(input.context.ownerUserId))
+            : { from: input.from, to: input.to };
         const page = await this.expenses.search({
             ...input.query,
             groupId: group.id,

@@ -11,6 +11,7 @@ import { noInstallmentDebtSync } from "./installment-debt-sync.js";
 import { SyncDebtsForPurchase } from "./use-cases/personal-debts/sync-debts-for-purchase.js";
 import { ChargeInstallment } from "./use-cases/installment-purchases/charge-installment.js";
 import type { UnitOfWork } from "./unit-of-work.js";
+import type { TimeZoneResolver } from "./time-zone-resolver.js";
 
 export interface InstallmentChargeWiring {
     purchases: IInstallmentPurchaseRepository;
@@ -23,6 +24,7 @@ export interface InstallmentChargeWiring {
     debts?: IPersonalDebtRepository;
     bus?: DomainEventBus;
     clock?: () => Date;
+    zones?: TimeZoneResolver;
 }
 
 // Mismo recorder transaccional que la app (evento y asiento de auditoría en la misma transacción), para server y worker.
@@ -44,5 +46,6 @@ export function createChargeInstallment(wiring: InstallmentChargeWiring): Charge
         wiring.unitOfWork,
         recorder,
         debtSync,
+        wiring.zones,
     );
 }

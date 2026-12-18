@@ -19,12 +19,12 @@ const EMPTY_TOTALS: MovementTotalsView = {
     transferCount: 0,
 };
 
-// Las fronteras del mes salen de la zona de negocio: un movimiento cerca de la medianoche cuenta en el mes civil correcto.
+// Las fronteras del mes salen de la zona del usuario: un movimiento cerca de la medianoche cuenta en el mes civil correcto.
 export async function loadDashboardMovements(
     listAllMovements: Pick<ListAllMovements, "execute">,
-    input: { context: RequestContext; recentLimit: number; today: CivilDate; now: Date },
+    input: { context: RequestContext; recentLimit: number; today: CivilDate; now: Date; zone: string },
 ): Promise<DashboardMovements> {
-    const { from, to } = monthRange({ year: input.today.year, month: input.today.month }, input.now);
+    const { from, to } = monthRange({ year: input.today.year, month: input.today.month }, input.now, input.zone);
     const [recent, month] = await Promise.all([
         listAllMovements.execute({
             context: input.context,

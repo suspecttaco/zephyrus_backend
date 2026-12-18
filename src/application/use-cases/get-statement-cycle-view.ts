@@ -26,6 +26,8 @@ import {
 } from "../../domain/statement-cycle.js";
 import { statementCutOffFor } from "../../domain/statement-cutoff.js";
 import { todayIn } from "../business-date.js";
+import { fixedTimeZoneResolver } from "../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../time-zone-resolver.js";
 import { startOfCivilDay } from "../month-range.js";
 import { scheduledInstallmentCharges } from "../installment-projection.js";
 import { safeSum } from "../safe-sum.js";
@@ -103,6 +105,7 @@ export class GetStatementCycleView {
         >,
         private readonly personalDebtRepository: Pick<IPersonalDebtRepository, "findActiveByCreditor">,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: {
@@ -118,7 +121,8 @@ export class GetStatementCycleView {
         if (card === undefined) throw new NotFoundError("account not found");
         if (!hasCycle(card)) throw new BusinessConflictError("account has no statement cycle");
 
-        const today = todayIn(this.now());
+        const zone = await this.zones.forUser(owner);
+        const today = todayIn(this.now(), zone);
         const current = this.currentCycle(card, today);
         const cutOffDate = input.cutOffDate ?? current;
         const window = this.navigationWindow(card, current);
@@ -126,7 +130,7 @@ export class GetStatementCycleView {
 
         const range = cycleRange(card, cutOffDate);
         const [real, scheduled, debts] = await Promise.all([
-            this.realMovements(card, range),
+            this.realMovements(card, range, zone),
             this.projectedItems(card, owner, range, today),
             this.personalDebtRepository.findActiveByCreditor(owner),
         ]);
@@ -157,7 +161,7 @@ export class GetStatementCycleView {
         const start = (input.page - 1) * input.limit;
         const items = ordered
             .slice(start, start + input.limit)
-            .map(({ movement }) => ({ movement, posting: postingInfo(movement, card, today) }));
+            .map(({ movement }) => ({ movement, posting: postingInfo(movement, card, today, zone) }));
 
         const adjacent = adjacentCycles(card, cutOffDate);
         return {
@@ -212,9 +216,10 @@ export class GetStatementCycleView {
     private async realMovements(
         card: Account & CycleAccount,
         range: CycleRange,
+        zone: string,
     ): Promise<{ movement: Movement; effective: CivilDate }[]> {
-        const from = startOfCivilDay(addDays(range.start, -BAND_LOOKBACK_DAYS));
-        const toExclusive = startOfCivilDay(addDays(range.endExclusive, 1));
+        const from = startOfCivilDay(addDays(range.start, -BAND_LOOKBACK_DAYS), zone);
+        const toExclusive = startOfCivilDay(addDays(range.endExclusive, 1), zone);
         const band = await this.movementRepository.findByAccountsInBand(
             [card.id],
             from,
@@ -225,8 +230,8 @@ export class GetStatementCycleView {
             throw new BusinessConflictError("cycle has too many movements to summarize");
         }
         return band
-            .filter((movement) => sameDay(cycleOfMovement(card, movement), range.cutOffDate))
-            .map((movement) => ({ movement, effective: effectiveDateOf(movement) }));
+            .filter((movement) => sameDay(cycleOfMovement(card, movement, zone), range.cutOffDate))
+            .map((movement) => ({ movement, effective: effectiveDateOf(movement, zone) }));
     }
 
     private totals(

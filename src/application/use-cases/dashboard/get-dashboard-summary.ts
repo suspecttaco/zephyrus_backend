@@ -6,6 +6,8 @@ import type { IPersonalDebtRepository } from "../../../domain/repositories/perso
 import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
 import { indexActiveDebts } from "../../../domain/own-vs-owed.js";
 import { todayIn } from "../../business-date.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import { safeSum } from "../../safe-sum.js";
 import type { ListAllMovements } from "../list-all-movements.js";
@@ -41,6 +43,7 @@ export class GetDashboardSummary {
     constructor(
         private readonly deps: DashboardDependencies,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: {
@@ -49,7 +52,8 @@ export class GetDashboardSummary {
         upcomingDays: number;
     }): Promise<DashboardSummary> {
         const generatedAt = this.now();
-        const today = todayIn(generatedAt);
+        const zone = await this.zones.forUser(input.context.ownerUserId);
+        const today = todayIn(generatedAt, zone);
         const month = civilToIso(today).slice(0, 7);
         const userId = input.context.ownerUserId.toLowerCase();
         const accounts = await this.deps.accounts.findByUser(userId);
@@ -66,6 +70,7 @@ export class GetDashboardSummary {
                 recentLimit: input.recentLimit,
                 today,
                 now: generatedAt,
+                zone,
             }),
             this.deps.occurrences.execute({
                 context: input.context,

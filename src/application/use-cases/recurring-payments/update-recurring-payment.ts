@@ -3,6 +3,8 @@ import { NotFoundError } from "../../../domain/errors.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IRecurringPaymentRepository } from "../../../domain/repositories/recurring-payment-repository.js";
 import { todayIn } from "../../business-date.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { recurringPaymentSnapshot } from "../../event-snapshots.js";
@@ -22,6 +24,7 @@ export class UpdateRecurringPayment {
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: {
@@ -30,6 +33,7 @@ export class UpdateRecurringPayment {
         payment: RecurringPaymentInput;
     }): Promise<RecurringPaymentView> {
         const { context, payment: fields } = input;
+        const zone = await this.zones.forUser(context.ownerUserId);
         return this.unitOfWork.run(async () => {
             await requireOwnedRecurringPayment(this.payments, input.paymentId, context.ownerUserId);
             // El pago se bloquea antes que las cuentas, igual que al confirmar, y se relee: otra edición o baja pudo
@@ -64,7 +68,7 @@ export class UpdateRecurringPayment {
                 before: recurringPaymentSnapshot(current),
                 after: recurringPaymentSnapshot(updated),
             });
-            const [view] = await withNextDueDates(this.payments, [updated], todayIn(now));
+            const [view] = await withNextDueDates(this.payments, [updated], todayIn(now, zone));
             return view;
         });
     }

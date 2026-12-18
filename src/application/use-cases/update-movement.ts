@@ -17,6 +17,8 @@ import type { DomainEventRecorder } from "../domain-event-recorder.js";
 import { movementEventPayload, movementSnapshot } from "../event-snapshots.js";
 import type { RequestContext } from "../request-context.js";
 import { assertPostedDateRange } from "../posting-info.js";
+import { fixedTimeZoneResolver } from "../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../time-zone-resolver.js";
 import { directUnitOfWork } from "../unit-of-work.js";
 import type { UnitOfWork } from "../unit-of-work.js";
 
@@ -39,6 +41,7 @@ export class UpdateMovement {
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly debts: Pick<IPersonalDebtRepository, "findByMovementIds">,
         private readonly recurringPayments?: Pick<IRecurringPaymentRepository, "findByIdForUpdate">,
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: {
@@ -47,7 +50,10 @@ export class UpdateMovement {
         context: RequestContext;
         edit: MovementEditInput;
     }): Promise<Movement> {
-        assertPostedDateRange(input.edit.date, input.edit.postedDate);
+        if (input.edit.postedDate !== null && input.edit.postedDate !== undefined) {
+            const zone = await this.zones.forUser(input.context.ownerUserId);
+            assertPostedDateRange(input.edit.date, input.edit.postedDate, zone);
+        }
         return this.unitOfWork.run(async () => {
             const seen = await this.movementRepository.findById(input.movementId);
             if (!seen) {

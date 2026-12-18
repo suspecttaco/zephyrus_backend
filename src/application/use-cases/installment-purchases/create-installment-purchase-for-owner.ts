@@ -7,6 +7,8 @@ import { NotFoundError, UnprocessableEntityError } from "../../../domain/errors.
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import { todayIn } from "../../business-date.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { installmentPurchaseSnapshot } from "../../event-snapshots.js";
@@ -23,9 +25,10 @@ export class CreateInstallmentPurchaseForOwner {
         private readonly unitOfWork: UnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
-    execute(input: {
+    async execute(input: {
         context: AuthenticatedContext;
         accountId: string;
         description: string;
@@ -34,6 +37,7 @@ export class CreateInstallmentPurchaseForOwner {
         monthlyPaymentInCents: number;
     }): Promise<InstallmentPurchase> {
         const { context, ...fields } = input;
+        const zone = await this.zones.forUser(context.ownerUserId);
         return this.unitOfWork.run(async () => {
             this.assertUsable(await this.accounts.findById(fields.accountId), context);
 
@@ -42,7 +46,7 @@ export class CreateInstallmentPurchaseForOwner {
             this.assertUsable(account, context);
 
             // El día de cargo sigue al corte de la tarjeta; sin corte manda el día del alta (se ajusta en meses cortos).
-            const today = todayIn(this.now());
+            const today = todayIn(this.now(), zone);
             const purchase = InstallmentPurchase.create({
                 id: randomUUID(),
                 ...fields,

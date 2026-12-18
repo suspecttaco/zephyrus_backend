@@ -33,38 +33,47 @@ export interface ExecutiveSection {
 export interface ExecutiveDocument {
     title: string;
     generatedAtMs: number;
+    timeZone: string;
     subtitle: string[];
     sections: ExecutiveSection[];
 }
 
-const TIME_ZONE = "America/Mexico_City";
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
 const NO_DATA = "Sin datos en el periodo";
 
-const dateFormatter = new Intl.DateTimeFormat("en-US", {
-    timeZone: TIME_ZONE,
-    hourCycle: "h23",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-});
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 
-function wallClock(ms: number): Record<string, string> {
+function dateFormatterFor(timeZone: string): Intl.DateTimeFormat {
+    let formatter = dateFormatters.get(timeZone);
+    if (!formatter) {
+        formatter = new Intl.DateTimeFormat("en-US", {
+            timeZone,
+            hourCycle: "h23",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+        });
+        dateFormatters.set(timeZone, formatter);
+    }
+    return formatter;
+}
+
+function wallClock(ms: number, timeZone: string): Record<string, string> {
     const parts: Record<string, string> = {};
-    for (const part of dateFormatter.formatToParts(new Date(ms))) parts[part.type] = part.value;
+    for (const part of dateFormatterFor(timeZone).formatToParts(new Date(ms))) parts[part.type] = part.value;
     return parts;
 }
 
-export function formatDateMx(ms: number): string {
-    const { day, month, year } = wallClock(ms);
+export function formatDate(ms: number, timeZone: string): string {
+    const { day, month, year } = wallClock(ms, timeZone);
     return `${day}/${month}/${year}`;
 }
 
-export function formatDateTimeMx(ms: number): string {
-    const { hour, minute } = wallClock(ms);
-    return `${formatDateMx(ms)} ${hour}:${minute}`;
+export function formatDateTime(ms: number, timeZone: string): string {
+    const { hour, minute } = wallClock(ms, timeZone);
+    return `${formatDate(ms, timeZone)} ${hour}:${minute}`;
 }
 
 export function formatCents(cents: number): string {
@@ -85,8 +94,8 @@ export function formatMonthLabel(month: string): string {
 }
 
 // Un `to` exclusivo a medianoche local se muestra como el día anterior.
-export function formatPeriod(period: { fromMs: number; toMs: number }): string {
-    return `${formatDateMx(period.fromMs)} al ${formatDateMx(period.toMs - 1)}`;
+export function formatPeriod(period: { fromMs: number; toMs: number }, timeZone: string): string {
+    return `${formatDate(period.fromMs, timeZone)} al ${formatDate(period.toMs - 1, timeZone)}`;
 }
 
 const CONTROL_OR_INVALID_XML = /[\p{Cc}\p{Cs}\p{Noncharacter_Code_Point}]/gu;
@@ -169,10 +178,10 @@ export function buildExecutiveDocument(data: ExecutiveReportData): ExecutiveDocu
                 type: "facts",
                 rows: [
                     { label: "Hogar", value: data.group.name, kind: "text" },
-                    { label: "Periodo", value: formatPeriod(data.period), kind: "text" },
+                    { label: "Periodo", value: formatPeriod(data.period, data.timeZone), kind: "text" },
                     {
                         label: "Generado",
-                        value: `${formatDateTimeMx(data.generatedAtMs)} (${TIME_ZONE})`,
+                        value: `${formatDateTime(data.generatedAtMs, data.timeZone)} (${data.timeZone})`,
                         kind: "text",
                     },
                     { label: "Gasto total", value: summary.totalInCents, kind: "money" },
@@ -291,8 +300,8 @@ export function buildExecutiveDocument(data: ExecutiveReportData): ExecutiveDocu
                 ],
                 rows: budget.rows.map((row) => [
                     row.categoryName,
-                    formatDateMx(row.periodStartMs),
-                    formatDateMx(row.periodEndMs - 1),
+                    formatDate(row.periodStartMs, data.timeZone),
+                    formatDate(row.periodEndMs - 1, data.timeZone),
                     row.limitInCents,
                     row.consumedInCents,
                     row.remainingInCents,
@@ -482,10 +491,11 @@ export function buildExecutiveDocument(data: ExecutiveReportData): ExecutiveDocu
     return {
         title: "Reporte ejecutivo del hogar",
         generatedAtMs: data.generatedAtMs,
+        timeZone: data.timeZone,
         subtitle: [
             `Hogar: ${data.group.name}`,
-            `Periodo: ${formatPeriod(data.period)}`,
-            `Generado: ${formatDateTimeMx(data.generatedAtMs)} (${TIME_ZONE})`,
+            `Periodo: ${formatPeriod(data.period, data.timeZone)}`,
+            `Generado: ${formatDateTime(data.generatedAtMs, data.timeZone)} (${data.timeZone})`,
         ],
         sections: [resumen, balanceSection, distributionSection, budgetSection, analyticsSection, debtsSection],
     };

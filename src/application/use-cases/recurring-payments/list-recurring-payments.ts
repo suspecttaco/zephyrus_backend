@@ -5,6 +5,8 @@ import type {
     RecurringPaymentSearchQuery,
 } from "../../../domain/repositories/recurring-payment-repository.js";
 import { todayIn } from "../../business-date.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import type { RequestContext } from "../../request-context.js";
 import { requireOwnedAccount } from "../../require-owned-account.js";
 import { withNextDueDates } from "./recurring-payment-rules.js";
@@ -15,6 +17,7 @@ export class ListRecurringPayments {
         private readonly payments: IRecurringPaymentRepository,
         private readonly accounts: Pick<IAccountRepository, "findById">,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: {
@@ -26,6 +29,10 @@ export class ListRecurringPayments {
             await requireOwnedAccount(this.accounts, input.query.accountId, input.context.ownerUserId);
         }
         const page = await this.payments.search({ ...input.query, userId: input.context.ownerUserId });
-        return { items: await withNextDueDates(this.payments, page.items, todayIn(this.now())), total: page.total };
+        const zone = await this.zones.forUser(input.context.ownerUserId);
+        return {
+            items: await withNextDueDates(this.payments, page.items, todayIn(this.now(), zone)),
+            total: page.total,
+        };
     }
 }

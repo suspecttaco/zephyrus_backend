@@ -6,6 +6,8 @@ import type { IGroupRepository } from "../../../domain/repositories/group-reposi
 import type { Page, PageQuery, SortQuery } from "../../../domain/repositories/pagination.js";
 import { authorizeInGroup } from "../../guards/authorize-in-group.js";
 import { monthRange } from "../../month-range.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import type { MonthFilter } from "../../month-range.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 
@@ -23,6 +25,7 @@ export class ListBudgets {
         private readonly memberships: IGroupMembershipRepository,
         private readonly budgets: IBudgetRepository,
         private readonly now: () => Date = () => new Date(),
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: ListBudgetsInput): Promise<Page<Budget>> {
@@ -33,7 +36,9 @@ export class ListBudgets {
             groups: this.groups,
             memberships: this.memberships,
         });
-        const range = input.month ? monthRange(input.month, this.now()) : {};
+        const range = input.month
+            ? monthRange(input.month, this.now(), await this.zones.forUser(input.context.ownerUserId))
+            : {};
         return this.budgets.search({ ...input.query, groupId: group.id, categoryId: input.categoryId, ...range });
     }
 }

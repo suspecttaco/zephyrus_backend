@@ -10,6 +10,8 @@ import { MAX_EXPORT_BYTES, MAX_EXPORT_ROWS } from "../../report-period.js";
 import type { ReportPeriod } from "../../report-period.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import { monthOf } from "../../month-range.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import type { GetAnalyticsReport } from "./get-analytics-report.js";
 import type { GetBalanceReport } from "./get-balance-report.js";
 import type { GetBudgetReport } from "./get-budget-report.js";
@@ -35,6 +37,7 @@ export interface ExportExecutiveReportDependencies {
     maxRows?: number;
     maxBytes?: number;
     now?: () => Date;
+    zones?: TimeZoneResolver;
 }
 
 const TASK_BY_FORMAT = {
@@ -43,18 +46,16 @@ const TASK_BY_FORMAT = {
     csv: "reports.export-csv",
 } as const;
 
-// Día local de America/Mexico_City, igual que el resto de fechas del reporte; `to` es exclusivo.
-function localDay(instant: Date): string {
-    const { year, month } = monthOf(instant);
-    const day = Number(
-        new Intl.DateTimeFormat("en-US", { timeZone: "America/Mexico_City", day: "numeric" }).format(instant),
-    );
+// Día civil en la zona del usuario, igual que el resto de fechas del reporte; `to` es exclusivo.
+function localDay(instant: Date, timeZone: string): string {
+    const { year, month } = monthOf(instant, timeZone);
+    const day = Number(new Intl.DateTimeFormat("en-US", { timeZone, day: "numeric" }).format(instant));
     return `${String(year)}${String(month).padStart(2, "0")}${String(day).padStart(2, "0")}`;
 }
 
-export function exportFileName(period: ReportPeriod, format: ExportFormat): string {
+export function exportFileName(period: ReportPeriod, format: ExportFormat, timeZone: string): string {
     const last = new Date(period.to.getTime() - 1);
-    return `reporte-ejecutivo-${localDay(period.from)}-${localDay(last)}.${format}`;
+    return `reporte-ejecutivo-${localDay(period.from, timeZone)}-${localDay(last, timeZone)}.${format}`;
 }
 
 export class ExportExecutiveReport {
@@ -75,6 +76,7 @@ export class ExportExecutiveReport {
         format: ExportFormat;
     }): Promise<ExportedReport> {
         const generatedAtMs = this.now().getTime();
+        const timeZone = await (this.deps.zones ?? fixedTimeZoneResolver()).forUser(input.context.ownerUserId);
         const { group } = await authorizeReportAccess(this.deps, input.context, input.groupId);
         const query = { context: input.context, groupId: group.id, period: input.period };
         const [balance, distribution, budget, analytics] = await Promise.all([
@@ -92,6 +94,7 @@ export class ExportExecutiveReport {
         const data: ExecutiveReportData = {
             group: { name: group.name },
             generatedAtMs,
+            timeZone,
             period: { fromMs: input.period.from.getTime(), toMs: input.period.to.getTime() },
             memberNames,
             balance: {
@@ -135,7 +138,7 @@ export class ExportExecutiveReport {
         if (countExportRows(data) > this.maxRows) throw new UnprocessableEntityError("report_too_large");
         const { bytes } = await this.deps.computePool.run(TASK_BY_FORMAT[input.format], data);
         if (bytes.length > this.maxBytes) throw new UnprocessableEntityError("report_too_large");
-        return { format: input.format, bytes, fileName: exportFileName(input.period, input.format) };
+        return { format: input.format, bytes, fileName: exportFileName(input.period, input.format, timeZone) };
     }
 
     // Solo User.name y solo de miembros actuales, nunca el correo: quien dejó el hogar conserva su registro de usuario

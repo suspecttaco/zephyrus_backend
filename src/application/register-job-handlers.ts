@@ -5,6 +5,7 @@ import type { ISettlementHistoryRepository } from "../domain/repositories/settle
 import type { ISettlementRepository } from "../domain/repositories/settlement-repository.js";
 import { CARD_CUTOFF_JOB } from "./card-cutoff-job.js";
 import { INSTALLMENT_CHARGE_JOB } from "./installment-charge-job.js";
+import type { TimeZoneResolver } from "./time-zone-resolver.js";
 import type { JobWorker } from "./job-queue.js";
 import { NOTIFICATION_JOB } from "./settlement-observers/queue-notification-observer.js";
 import { createInstallmentChargeHandler } from "./use-cases/installment-purchases/process-installment-charge.js";
@@ -20,6 +21,7 @@ export interface JobHandlerDeps {
     purchases: IInstallmentPurchaseRepository;
     charge: Pick<ChargeInstallment, "execute">;
     now?: () => Date;
+    zones?: TimeZoneResolver;
 }
 
 export function registerJobHandlers(worker: JobWorker, deps: JobHandlerDeps): void {

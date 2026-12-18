@@ -9,6 +9,8 @@ import { passThroughReportCache } from "../../report-cache.js";
 import type { ReportCache } from "../../report-cache.js";
 import { calendarMonths, MAX_REPORT_FACTS } from "../../report-period.js";
 import type { ReportPeriod } from "../../report-period.js";
+import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
+import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { AnalyticsReport } from "./report-types.js";
 import { assertWithinFactLimit, factLimit } from "./report-support.js";
@@ -22,6 +24,7 @@ export interface GetAnalyticsReportDependencies {
     reportCache?: ReportCache;
     maxFacts?: number;
     now?: () => Date;
+    zones?: TimeZoneResolver;
 }
 
 // Lo que se cachea: milisegundos y sin asOf, para sobrevivir al viaje por JSON de Redis.
@@ -34,8 +37,10 @@ export class GetAnalyticsReport {
     private readonly reportCache: ReportCache;
     private readonly maxFacts: number;
     private readonly now: () => Date;
+    private readonly zones: TimeZoneResolver;
 
     constructor(private readonly deps: GetAnalyticsReportDependencies) {
+        this.zones = deps.zones ?? fixedTimeZoneResolver();
         this.reportCache = deps.reportCache ?? passThroughReportCache;
         this.maxFacts = deps.maxFacts ?? MAX_REPORT_FACTS;
         this.now = deps.now ?? (() => new Date());
@@ -47,8 +52,11 @@ export class GetAnalyticsReport {
         period: ReportPeriod;
     }): Promise<AnalyticsReport> {
         const { group } = await authorizeReportAccess(this.deps, input.context, input.groupId);
-        const core = await this.reportCache.read({ groupId: group.id, report: "analytics", period: input.period }, () =>
-            this.compute(group.id, input.period),
+        const zone = await this.zones.forUser(input.context.ownerUserId);
+        // Los meses de la serie dependen de la zona: sin ella en la clave, dos zonas compartirían el mismo cálculo.
+        const core = await this.reportCache.read(
+            { groupId: group.id, report: `analytics:${zone}`, period: input.period },
+            () => this.compute(group.id, input.period, zone),
         );
         const { analytics, debts } = core;
         return {
@@ -67,14 +75,15 @@ export class GetAnalyticsReport {
         };
     }
 
-    private async compute(groupId: string, period: ReportPeriod): Promise<AnalyticsCore> {
-        const [analytics, debts] = await Promise.all([this.analytics(groupId, period), this.debts(groupId)]);
+    private async compute(groupId: string, period: ReportPeriod, zone: string): Promise<AnalyticsCore> {
+        const [analytics, debts] = await Promise.all([this.analytics(groupId, period, zone), this.debts(groupId)]);
         return { analytics, debts };
     }
 
     private async analytics(
         groupId: string,
         period: ReportPeriod,
+        zone: string,
     ): Promise<ComputeOutput<"reports.household-analytics">> {
         const limit = factLimit(this.maxFacts);
         const now = this.now().getTime();
@@ -86,7 +95,7 @@ export class GetAnalyticsReport {
         assertWithinFactLimit(expenses, this.maxFacts);
         assertWithinFactLimit(shares, this.maxFacts);
         return this.deps.computePool.run("reports.household-analytics", {
-            months: calendarMonths(period).map((month) => ({
+            months: calendarMonths(period, zone).map((month) => ({
                 month: month.month,
                 fromMs: month.from.getTime(),
                 toMs: month.to.getTime(),

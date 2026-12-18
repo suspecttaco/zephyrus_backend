@@ -11,6 +11,7 @@ export type AnalyticsDebts = ComputeOutput<"reports.simplified-debts">;
 export interface ExecutiveReportData {
     group: { name: string };
     generatedAtMs: number;
+    timeZone: string;
     period: { fromMs: number; toMs: number };
     memberNames: { userId: string; name: string | null }[];
     balance: {
