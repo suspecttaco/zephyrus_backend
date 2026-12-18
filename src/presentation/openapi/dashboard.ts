@@ -57,6 +57,7 @@ const DESCRIPTION =
     "Resumen del solicitante en una sola llamada y en centavos enteros (objeto simple, sin `{ data }`). Solo lo suyo: cuentas, hogares de los que es miembro y contactos propios; ni el administrador global ve datos ajenos y no se acepta ningún id. " +
     "`accounts` usa la misma fórmula que el bloque `personal` de GET /reportes/balance. " +
     "`owes.month.totalInCents` es lo que vence en el mes civil actual: cada tarjeta aporta su saldo por pagar (`max(saldo, 0)`) si su fecha límite de pago (la ventana abierta o, si ya cerró, la siguiente) cae en el mes o si no tiene fecha límite, más `iOweInCents` de los hogares (sin fecha límite, exigible ya). " +
+    "Cada tarjeta de `owes.cards` y cada elemento de `accounts.items` trae `owedToMeInCents` (lo que otras personas aún te deben de las deudas personales ACTIVE ligadas a la cuenta, pendiente hoy) y `ownShareInCents` (`max(0, totalDebtInCents - owedToMeInCents)` en tarjetas; `null` en débito y efectivo); son informativas, no cambian `usedCreditInCents`, `creditUtilizationPercent` ni `owes.month`, no se suman a `owed.*` y el cliente segmenta la barra de uso y suma la cabecera. " +
     "`owes.persons` y `owed.persons` son otro corte de los mismos importes por contraparte, no se suman al total del mes; el neto de una persona no compensa entre hogares, así que cada cifra coincide con GET /grupos/{id}/mi-parte de su hogar. `kind` USER es un co-miembro (`id` = userId) y CONTACT un contacto propio (`id` = contactId); no se fusionan. " +
     "Privacidad: `name` de un USER es solo `User.name` y solo si sigue siendo miembro de un hogar donde hay saldo con esa persona; si no, null. Nunca se devuelven correos ni roles. " +
     "`owed.personalDebtsInCents` es lo que resta de las deudas personales activas (GET /deudas-personales/resumen). `netInCents` = `owed.totalInCents` - `owes.month.totalInCents`: cifra orientativa (lo que le deben hoy contra lo que vence este mes). " +
@@ -140,6 +141,12 @@ export function dashboardSchemas(): Record<string, Json> {
         totalDebtInCents: CENTS,
         installmentsDueAtCutOffInCents: CENTS,
         dueThisMonthInCents: CENTS,
+        owedToMeInCents: {
+            ...CENTS,
+            description:
+                "Lo que otras personas aún te deben de las deudas personales ACTIVE ligadas a esta cuenta (gastos, compras a plazos y préstamos de efectivo), lo pendiente hoy: suma de lo que resta de cada deuda; las liquidadas, las canceladas y las de otra cuenta, otro usuario u hogar no cuentan. Es informativo: no cambia ninguna otra cifra y no se suma a owed.*. Las lecturas no forman una instantánea.",
+        },
+        ownShareInCents: { ...CENTS, description: "max(0, totalDebtInCents - owedToMeInCents), con piso en 0." },
     });
     const upcomingItem = object({
         kind: { type: "string", enum: ["CARD_PAYMENT", "INSTALLMENT", "RECURRING_PAYMENT", "DEBT"] },
@@ -181,6 +188,16 @@ export function dashboardSchemas(): Record<string, Json> {
                 creditLimitInCents: nullable({ type: "integer" }),
                 usedCreditInCents: nullable({ type: "integer" }),
                 availableCreditInCents: nullable(SIGNED_CENTS),
+                owedToMeInCents: {
+                    ...CENTS,
+                    description:
+                        "Lo que otras personas aún te deben de las deudas personales ACTIVE ligadas a esta cuenta (gastos, compras a plazos y préstamos de efectivo), lo pendiente hoy: suma de lo que resta de cada deuda; las liquidadas, las canceladas y las de otra cuenta, otro usuario u hogar no cuentan. Es informativo: no cambia ninguna otra cifra y no se suma a owed.*. Las lecturas no forman una instantánea.",
+                },
+                ownShareInCents: nullable({
+                    ...CENTS,
+                    description:
+                        "Tu parte de la deuda de la tarjeta: max(0, totalDebtInCents - owedToMeInCents), con piso en 0. null en DEBIT y CASH: no hay parte propia ni se resta el saldo.",
+                }),
             }),
         },
     });

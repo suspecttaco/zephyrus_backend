@@ -75,7 +75,7 @@ export function allMovementsOperations(): DocumentedOperation[] {
             tag: "Cuentas",
             public: false,
             summary: "Vista de un ciclo de corte de una tarjeta propia, con proyecciones y total",
-            description: `Solo tarjetas CREDIT con \`cutOffDay\`; otra cuenta propia responde 409 \`conflict\`. Sin \`cutOffDate\` devuelve el ciclo actual (el que contiene hoy). Un ciclo se identifica por su fecha de corte: con NEXT cubre [corte anterior, corte) y con CLOSING (corte anterior, corte]; \`startDate\` y \`endDate\` son el primer y el último día civil de fechas efectivas (inclusivos). Un movimiento real cuenta al ciclo de \`statementCutOffFor\` sobre su fecha efectiva (\`postedDate\` o, si no hay, el día civil de \`date\`); una mensualidad cuenta al ciclo que cierra en su fecha de cargo. \`data\` son los movimientos reales del ciclo (como en GET /movimientos, más \`posting\`), paginados; \`projected\` lista sin paginar las mensualidades futuras de compras a plazos activas y las ocurrencias sin confirmar de pagos recurrentes con cargo a la tarjeta (cuyo corte sale de la fecha de la ocurrencia más \`processingDays\`); una mensualidad ya cargada y una ocurrencia ya confirmada son movimientos reales y no se proyectan. \`totals\` cubre todo el ciclo, no solo la página: cargos (EXPENSE y transferencias salientes), créditos (INCOME y transferencias entrantes, que no se restan), proyectados y \`cycleTotalInCents\` = cargos + proyectados. \`previous\` y \`next\` son las fechas de corte vecinas o null fuera de la ventana de navegación: 24 ciclos hacia atrás y 12 hacia adelante desde el ciclo actual. Un \`cutOffDate\` que no sea día de corte de la tarjeta o salga de la ventana responde 400 con \`details[0].field = "cutOffDate"\`; un ciclo con más de 5000 movimientos responde 409. Orden: 400 de consulta, 404, 409 y 400 del ciclo. ${NOT_FOUND_NOTE} Solo lectura.`,
+            description: `Solo tarjetas CREDIT con \`cutOffDay\`; otra cuenta propia responde 409 \`conflict\`. Sin \`cutOffDate\` devuelve el ciclo actual (el que contiene hoy). Un ciclo se identifica por su fecha de corte: con NEXT cubre [corte anterior, corte) y con CLOSING (corte anterior, corte]; \`startDate\` y \`endDate\` son el primer y el último día civil de fechas efectivas (inclusivos). Un movimiento real cuenta al ciclo de \`statementCutOffFor\` sobre su fecha efectiva (\`postedDate\` o, si no hay, el día civil de \`date\`); una mensualidad cuenta al ciclo que cierra en su fecha de cargo. \`data\` son los movimientos reales del ciclo (como en GET /movimientos, más \`posting\`), paginados; \`projected\` lista sin paginar las mensualidades futuras de compras a plazos activas y las ocurrencias sin confirmar de pagos recurrentes con cargo a la tarjeta (cuyo corte sale de la fecha de la ocurrencia más \`processingDays\`); una mensualidad ya cargada y una ocurrencia ya confirmada son movimientos reales y no se proyectan. \`totals\` cubre todo el ciclo, no solo la página: cargos (EXPENSE y transferencias salientes), créditos (INCOME y transferencias entrantes, que no se restan), proyectados y \`cycleTotalInCents\` = cargos + proyectados; además \`owedFromChargesInCents\`, \`owedFromProjectedInCents\` y \`owedToMeInCents\` (lo que otras personas aún te deben de tus deudas personales ACTIVE ligadas a los cargos y mensualidades del ciclo, pendiente hoy, informativo) y \`ownShareInCents\` (cycleTotalInCents menos lo por cobrar, con piso en 0; null en ciclos CLOSED). Las deudas se leen sin bloqueo ni instantánea. \`previous\` y \`next\` son las fechas de corte vecinas o null fuera de la ventana de navegación: 24 ciclos hacia atrás y 12 hacia adelante desde el ciclo actual. Un \`cutOffDate\` que no sea día de corte de la tarjeta o salga de la ventana responde 400 con \`details[0].field = "cutOffDate"\`; un ciclo con más de 5000 movimientos responde 409. Orden: 400 de consulta, 404, 409 y 400 del ciclo. ${NOT_FOUND_NOTE} Solo lectura.`,
             success: {
                 status: 200,
                 schema: "StatementCycleView",
@@ -102,6 +102,11 @@ export function allMovementsSchemas(): Record<string, Json> {
         installmentNumber: { type: "integer", nullable: true },
         totalInstallments: { type: "integer", nullable: true },
         occurrenceStatus: { type: "string", enum: ["OVERDUE", "UPCOMING", null], nullable: true },
+        owedToMeInCents: {
+            ...CENTS,
+            description:
+                "Lo que otras personas aún te deben de esta mensualidad (cuota de ese número en las deudas ACTIVE de la compra, sin pasar de amountInCents); 0 en un pago recurrente.",
+        },
         projected: { type: "boolean", enum: [true] },
     });
     const totals = object({
@@ -112,6 +117,26 @@ export function allMovementsSchemas(): Record<string, Json> {
         projectedInCents: CENTS,
         projectedCount: { type: "integer" },
         cycleTotalInCents: { ...CENTS, description: "chargesInCents + projectedInCents." },
+        owedFromChargesInCents: {
+            ...CENTS,
+            description:
+                "Lo que aún te deben de los cargos reales del ciclo: por cada cargo, lo que resta de las deudas ACTIVE ligadas a él (movimiento o mensualidad cargada), sin pasar del monto del cargo.",
+        },
+        owedFromProjectedInCents: {
+            ...CENTS,
+            description: "Suma de owedToMeInCents de las mensualidades de projected; los pagos recurrentes aportan 0.",
+        },
+        owedToMeInCents: {
+            ...CENTS,
+            description:
+                "owedFromChargesInCents + owedFromProjectedInCents. Es lo pendiente hoy, también en ciclos CLOSED y FUTURE: en un ciclo CLOSED se rotula «Aun te deben de este ciclo». Informativo: no cambia cycleTotalInCents ni se suma a owed.*; igual en todas las páginas.",
+        },
+        ownShareInCents: {
+            ...CENTS,
+            nullable: true,
+            description:
+                "max(0, cycleTotalInCents - owedToMeInCents), con piso en 0, en ciclos CURRENT y FUTURE; null en un ciclo CLOSED, que no lleva tu parte.",
+        },
     });
     const cutOffRef = object({ cutOffDate: CIVIL_DATE });
     return {

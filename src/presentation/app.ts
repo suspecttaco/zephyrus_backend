@@ -429,7 +429,12 @@ export function createApp(deps: AppDependencies): Express {
     const accountUseCases = {
         listAccounts: new ListAccounts(deps.accountRepository),
         getAccount: new GetAccount(deps.accountRepository),
-        getAccountSummary: new GetAccountSummary(deps.accountRepository, deps.installmentPurchaseRepository, deps.now),
+        getAccountSummary: new GetAccountSummary(
+            deps.accountRepository,
+            deps.installmentPurchaseRepository,
+            deps.personalDebtRepository,
+            deps.now,
+        ),
         listCardCutoffs: new ListCardCutoffs(deps.accountRepository, deps.installmentPurchaseRepository, deps.now),
         registerCardPayment: new RegisterCardPayment(
             deps.movementRepository,
@@ -616,6 +621,7 @@ export function createApp(deps: AppDependencies): Express {
             deps.movementRepository,
             deps.installmentPurchaseRepository,
             deps.recurringPaymentRepository,
+            deps.personalDebtRepository,
             deps.now,
         ),
         marker: movementMarker,
@@ -870,6 +876,7 @@ export function createApp(deps: AppDependencies): Express {
             {
                 accounts: deps.accountRepository,
                 installments: deps.installmentPurchaseRepository,
+                debts: deps.personalDebtRepository,
                 users: userRepository,
                 myShare: myShareSources,
                 cardCutoffs: accountUseCases.listCardCutoffs,

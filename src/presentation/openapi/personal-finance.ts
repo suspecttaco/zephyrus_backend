@@ -108,7 +108,7 @@ export function personalFinanceOperations(): DocumentedOperation[] {
             path: "/cuentas/{id}/resumen",
             operationId: "getAccountSummary",
             summary: "Resumen de una cuenta propia: saldo, crédito disponible, deuda total y próximas parcialidades",
-            description: `En una tarjeta (CREDIT), balanceInCents es la deuda ya cargada (negativa si hay saldo a favor, que se muestra en balanceInFavorInCents); installmentDebtInCents es la reserva: la deuda restante de las compras a plazos activas aún no cargada; totalDebtInCents = max(balanceInCents, 0) + installmentDebtInCents, por lo que cargar una mensualidad no la cambia; availableCreditInCents = límite - max(saldo, 0) - reserva. En DEBIT y CASH totalDebtInCents es 0 y los campos de crédito son null. nextCutOffDate y daysUntilCutOff dan el próximo corte (null sin cutOffDay; ver GET /cuentas/cortes). paymentDueDays, nextPaymentDueDate, currentPaymentDueDate y daysUntilPaymentDue describen la ventana de pago tras el corte (null sin paymentDueDays; ver GET /cuentas/cortes). pendingInstallments lista solo compras activas, por fecha de alta y luego por id; nextInstallmentsTotalInCents suma lo que se cargará en el próximo corte (compras con nextChargeDate no posterior a él, cada una por su nextChargeAmountInCents); la deuda restante de una compra descuenta el abono parcial de un adelanto por monto. Es una lectura sin caché: la cuenta y las compras se leen sin bloqueo, no en una instantánea transaccional. No acepta parámetros de consulta (400). ${NOT_FOUND_NOTE}`,
+            description: `En una tarjeta (CREDIT), balanceInCents es la deuda ya cargada (negativa si hay saldo a favor, que se muestra en balanceInFavorInCents); installmentDebtInCents es la reserva: la deuda restante de las compras a plazos activas aún no cargada; totalDebtInCents = max(balanceInCents, 0) + installmentDebtInCents, por lo que cargar una mensualidad no la cambia; availableCreditInCents = límite - max(saldo, 0) - reserva. En DEBIT y CASH totalDebtInCents es 0 y los campos de crédito son null. nextCutOffDate y daysUntilCutOff dan el próximo corte (null sin cutOffDay; ver GET /cuentas/cortes). paymentDueDays, nextPaymentDueDate, currentPaymentDueDate y daysUntilPaymentDue describen la ventana de pago tras el corte (null sin paymentDueDays; ver GET /cuentas/cortes). pendingInstallments lista solo compras activas, por fecha de alta y luego por id; nextInstallmentsTotalInCents suma lo que se cargará en el próximo corte (compras con nextChargeDate no posterior a él, cada una por su nextChargeAmountInCents); la deuda restante de una compra descuenta el abono parcial de un adelanto por monto. owedToMeInCents suma lo que otras personas aún te deben de tus deudas personales ACTIVE ligadas a la cuenta (incluye préstamos de efectivo en DEBIT y CASH) y ownShareInCents = max(0, totalDebtInCents - owedToMeInCents) solo en CREDIT (null en DEBIT y CASH, sin restar el saldo); ambas son informativas y no cambian las demás cifras. Es una lectura sin caché: la cuenta, las compras y las deudas se leen sin bloqueo, no en una instantánea transaccional. No acepta parámetros de consulta (400). ${NOT_FOUND_NOTE}`,
             success: { status: 200, schema: "AccountSummary", description: "Resumen de la cuenta" },
             errors: [400, 401, 404, 405],
             pathParams: ["id"],
@@ -388,6 +388,19 @@ export function personalFinanceSchemas(): Record<string, Json> {
             daysUntilPaymentDue: DAYS_UNTIL_PAYMENT_DUE,
             nextInstallmentsTotalInCents: { type: "integer", minimum: 0 },
             pendingInstallments: { type: "array", items: { $ref: "#/components/schemas/PendingInstallment" } },
+            owedToMeInCents: {
+                type: "integer",
+                minimum: 0,
+                description:
+                    "Lo que otras personas aún te deben de las deudas personales ACTIVE ligadas a esta cuenta (gastos, compras a plazos y préstamos de efectivo), lo pendiente hoy: suma de lo que resta de cada deuda; las liquidadas, las canceladas y las de otra cuenta, otro usuario u hogar no cuentan. Es informativo: no cambia ninguna otra cifra y no se suma a owed.*. Las lecturas no forman una instantánea.",
+            },
+            ownShareInCents: {
+                type: "integer",
+                minimum: 0,
+                nullable: true,
+                description:
+                    "Tu parte de la deuda de la tarjeta: max(0, totalDebtInCents - owedToMeInCents), con piso en 0. null en DEBIT y CASH: no hay parte propia ni se resta el saldo.",
+            },
         }),
         additionalProperties: false,
     };

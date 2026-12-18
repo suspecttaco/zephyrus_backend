@@ -117,6 +117,8 @@ export interface AccountSummaryDto {
     daysUntilPaymentDue: number | null;
     nextInstallmentsTotalInCents: number;
     pendingInstallments: PendingInstallmentDto[];
+    owedToMeInCents: number;
+    ownShareInCents: number | null;
 }
 
 export interface CardCutoffDto {
@@ -311,6 +313,8 @@ export function serializeAccountSummary(summary: AccountSummary): AccountSummary
             startDate: row.startDate.toISOString(),
             nextChargeDate: row.nextChargeDate,
         })),
+        owedToMeInCents: summary.owedToMeInCents,
+        ownShareInCents: summary.ownShareInCents,
     };
 }
 
@@ -371,6 +375,7 @@ export interface ProjectedItemDto {
     installmentNumber: number | null;
     totalInstallments: number | null;
     occurrenceStatus: ProjectedItem["occurrenceStatus"];
+    owedToMeInCents: number;
     projected: true;
 }
 
@@ -442,6 +447,7 @@ export function serializeStatementCycleView(
             installmentNumber: item.installmentNumber,
             totalInstallments: item.totalInstallments,
             occurrenceStatus: item.occurrenceStatus,
+            owedToMeInCents: item.owedToMeInCents,
             projected: true,
         })),
         ...page,
