@@ -250,6 +250,11 @@ export class PersonalDebt {
         });
     }
 
+    pendingOfInstallment(number: number): number {
+        const installment = this.installmentPlan().find((entry) => entry.number === number);
+        return installment === undefined ? 0 : installment.amountInCents - installment.collectedInCents;
+    }
+
     get dueNowInCents(): number {
         if (!this.isActive) return 0;
         if (!this.isInstallment) return this.remainingInCents;
