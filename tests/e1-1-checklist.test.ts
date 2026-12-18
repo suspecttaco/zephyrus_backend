@@ -206,6 +206,7 @@ void test("todas las rutas de autenticación y de usuarios viven bajo /api/v1", 
             "/api/v1/usuarios/:id",
             "/api/v1/usuarios/:id/preferencias",
             "/api/v1/usuarios/:id/rol",
+            "/api/v1/zonas-horarias",
         ]);
         const others = paths.filter((route) => !route.startsWith("/api/v1"));
         for (const route of others) {

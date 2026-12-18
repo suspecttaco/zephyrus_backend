@@ -25,7 +25,7 @@ void test("R12: before y after llevan solo la lista blanca de valores efectivos"
         await world.set(world.ana, { currency: "USD" });
         const [{ event }] = await app.repos.eventRepository.readAfter(0, 10);
         for (const state of [event.before, event.after]) {
-            assert.deepEqual(Object.keys(state ?? {}).sort(), ["currency", "locale", "theme", "userId"]);
+            assert.deepEqual(Object.keys(state ?? {}).sort(), ["currency", "locale", "theme", "timeZone", "userId"]);
         }
         assert.equal((event.before as Record<string, unknown>).currency, "MXN");
         assert.equal((event.after as Record<string, unknown>).currency, "USD");

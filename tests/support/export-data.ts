@@ -12,6 +12,7 @@ export function emptyData(): ExecutiveReportData {
     return {
         group: { name: "Casa" },
         generatedAtMs: GENERATED_MS,
+        timeZone: "America/Mexico_City",
         period: { fromMs: FROM_MS, toMs: TO_MS },
         memberNames: [],
         balance: { expenseCount: 0, expensesInCents: 0, totalOwedInCents: 0, members: [] },
@@ -55,6 +56,7 @@ export function sampleData(): ExecutiveReportData {
     return {
         group: { name: "Casa Ñandú" },
         generatedAtMs: GENERATED_MS,
+        timeZone: "America/Mexico_City",
         period: { fromMs: FROM_MS, toMs: TO_MS },
         memberNames: [
             { userId: ANA, name: "Ana Pérez" },

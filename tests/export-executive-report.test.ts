@@ -17,6 +17,7 @@ import { countedReports, exporterFor, recordingPool, seedExportData } from "./su
 import { readPdfText, readXlsx } from "./support/export-readers.js";
 import { REPORT_RANGE } from "./support/report-facts.js";
 import { NOW, reportsWorld } from "./support/reports-world.js";
+import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 
 const period = REPORT_RANGE;
 
@@ -163,6 +164,7 @@ void test("R4: el payload de la tarea no lleva cuentas, saldos personales ni cor
         "group",
         "memberNames",
         "period",
+        "timeZone",
     ]);
     const text = JSON.stringify(payload);
     assert.doesNotMatch(text, /Cuenta Privada Secreta|987654|@example\.test|passwordHash|email/i);
@@ -219,21 +221,21 @@ void test("R11: nombre de archivo con fechas locales, rango que cruza año y to 
         from: new Date("2026-06-01T06:00:00Z"),
         to: new Date("2026-12-01T06:00:00Z"),
     };
-    assert.equal(exportFileName(june, "pdf"), "reporte-ejecutivo-20260601-20261130.pdf");
-    assert.equal(exportFileName(june, "xlsx"), "reporte-ejecutivo-20260601-20261130.xlsx");
+    assert.equal(exportFileName(june, "pdf", DEFAULT_TIME_ZONE), "reporte-ejecutivo-20260601-20261130.pdf");
+    assert.equal(exportFileName(june, "xlsx", DEFAULT_TIME_ZONE), "reporte-ejecutivo-20260601-20261130.xlsx");
     const crossing: ReportPeriod = {
         from: new Date("2026-11-01T06:00:00Z"),
         to: new Date("2027-02-01T06:00:00Z"),
     };
-    assert.equal(exportFileName(crossing, "pdf"), "reporte-ejecutivo-20261101-20270131.pdf");
+    assert.equal(exportFileName(crossing, "pdf", DEFAULT_TIME_ZONE), "reporte-ejecutivo-20261101-20270131.pdf");
     const exact: ReportPeriod = { from: new Date("2026-11-15T06:00:00Z"), to: new Date("2026-11-20T06:00:00Z") };
-    assert.equal(exportFileName(exact, "xlsx"), "reporte-ejecutivo-20261115-20261119.xlsx");
+    assert.equal(exportFileName(exact, "xlsx", DEFAULT_TIME_ZONE), "reporte-ejecutivo-20261115-20261119.xlsx");
     const lateUtc: ReportPeriod = { from: new Date("2026-12-01T05:30:00Z"), to: new Date("2026-12-05T03:00:00Z") };
-    assert.equal(exportFileName(lateUtc, "pdf"), "reporte-ejecutivo-20261130-20261204.pdf");
+    assert.equal(exportFileName(lateUtc, "pdf", DEFAULT_TIME_ZONE), "reporte-ejecutivo-20261130-20261204.pdf");
     for (const name of [
-        exportFileName(june, "pdf"),
-        exportFileName(crossing, "xlsx"),
-        exportFileName(lateUtc, "pdf"),
+        exportFileName(june, "pdf", DEFAULT_TIME_ZONE),
+        exportFileName(crossing, "xlsx", DEFAULT_TIME_ZONE),
+        exportFileName(lateUtc, "pdf", DEFAULT_TIME_ZONE),
     ]) {
         assert.match(name, /^[a-z0-9.-]+$/);
     }
@@ -281,7 +283,7 @@ void test("R2/R4: el CSV llega a cada rol y al administrador global con el nombr
         assert.equal(csv.fileName, "reporte-ejecutivo-20261101-20261130.csv");
     }
     const june: ReportPeriod = { from: new Date("2026-06-01T06:00:00Z"), to: new Date("2026-12-01T06:00:00Z") };
-    assert.equal(exportFileName(june, "csv"), "reporte-ejecutivo-20260601-20261130.csv");
+    assert.equal(exportFileName(june, "csv", DEFAULT_TIME_ZONE), "reporte-ejecutivo-20260601-20261130.csv");
 });
 
 void test("R4: el CSV de un no miembro es Forbidden sin encolar; admin global con hogar inexistente es NotFound", async () => {

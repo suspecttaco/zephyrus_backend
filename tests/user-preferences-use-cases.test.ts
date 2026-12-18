@@ -63,6 +63,7 @@ function spyOn(repository: IUserPreferencesRepository) {
             calls.push("lockForUpdate");
             return repository.lockForUpdate(id);
         },
+        findTimeZones: (ids) => repository.findTimeZones(ids),
         save: (preferences) => {
             calls.push("save");
             return repository.save(preferences);
@@ -78,7 +79,12 @@ function spyOn(repository: IUserPreferencesRepository) {
 void test("R1: un usuario sin fila lee los valores por defecto y la lectura no persiste nada", async () => {
     const { get, context, user, repos } = await setup();
     const preferences = await get.execute({ context, userId: user.id });
-    assert.deepEqual(preferences.effective(), { currency: "MXN", theme: "LIGHT", locale: "es-MX" });
+    assert.deepEqual(preferences.effective(), {
+        currency: "MXN",
+        theme: "LIGHT",
+        locale: "es-MX",
+        timeZone: "America/Mexico_City",
+    });
     assert.equal(preferences.updatedAt, null);
     assert.equal((await repos.eventRepository.readAfter(0, 10)).length, 0);
     assert.deepEqual((await repos.userPreferencesRepository.findByUser(user.id)).explicit, {});
@@ -157,8 +163,20 @@ void test("R12: el cambio registra user_preferences.updated como último efecto 
     assert.equal(event.groupId, null);
     assert.equal(event.actorId, user.id);
     assert.deepEqual(event.payload, { changed: ["currency", "theme"] });
-    assert.deepEqual(event.before, { userId: user.id, currency: "MXN", theme: "LIGHT", locale: "es-MX" });
-    assert.deepEqual(event.after, { userId: user.id, currency: "USD", theme: "DARK", locale: "es-MX" });
+    assert.deepEqual(event.before, {
+        userId: user.id,
+        currency: "MXN",
+        theme: "LIGHT",
+        locale: "es-MX",
+        timeZone: "America/Mexico_City",
+    });
+    assert.deepEqual(event.after, {
+        userId: user.id,
+        currency: "USD",
+        theme: "DARK",
+        locale: "es-MX",
+        timeZone: "America/Mexico_City",
+    });
 });
 
 void test("R12: fijar el valor que ya era el defecto cuenta como cambio y reiniciar lo quita de changed solo si ya estaba ausente", async () => {
@@ -233,7 +251,12 @@ void test("R10: un valor guardado que ya no es válido se lee como el defecto y 
         UserPreferences.restore({ userId: user.id, raw: { currency: "JPY", theme: "DARK" }, updatedAt: T0 }),
     );
     const read = await get.execute({ context, userId: user.id });
-    assert.deepEqual(read.effective(), { currency: "MXN", theme: "DARK", locale: "es-MX" });
+    assert.deepEqual(read.effective(), {
+        currency: "MXN",
+        theme: "DARK",
+        locale: "es-MX",
+        timeZone: "America/Mexico_City",
+    });
     const saved = await update.execute({ context, userId: user.id, changes: { locale: "en-US" } });
     assert.deepEqual(saved.explicit, { theme: "DARK", locale: "en-US" });
 });

@@ -11,6 +11,7 @@ import type { IAccountRepository } from "../../src/domain/repositories/account-r
 import type { IInstallmentPurchaseRepository } from "../../src/domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../src/domain/repositories/movement-repository.js";
 import type { INotificationRepository } from "../../src/domain/repositories/notification-repository.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
 export const ACTORS = ["owner", "member", "reader", "stranger", "admin", "anonymous"] as const;
 export type Actor = (typeof ACTORS)[number];
@@ -274,7 +275,7 @@ async function seedHousehold(
         paymentDueDays: 20,
     });
     // Comprada «ayer» con su reserva: pagar el ciclo en curso es posible hoy sin depender del dia real.
-    const yesterday = addDays(todayIn(new Date()), -1);
+    const yesterday = addDays(todayIn(new Date(), DEFAULT_TIME_ZONE), -1);
     const purchase = InstallmentPurchase.create({
         id: randomUUID(),
         accountId: card.id,

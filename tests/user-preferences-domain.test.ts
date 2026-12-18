@@ -12,7 +12,12 @@ void test("R5: sin preferencias guardadas los valores efectivos son los de por d
     assert.equal(empty.userId, USER);
     assert.equal(empty.updatedAt, null);
     assert.deepEqual(empty.explicit, {});
-    assert.deepEqual(empty.effective(), { currency: "MXN", theme: "LIGHT", locale: "es-MX" });
+    assert.deepEqual(empty.effective(), {
+        currency: "MXN",
+        theme: "LIGHT",
+        locale: "es-MX",
+        timeZone: "America/Mexico_City",
+    });
     assert.deepEqual(DEFAULT_PREFERENCES, empty.effective());
 });
 
@@ -24,7 +29,12 @@ void test("R3: apply fusiona solo las claves enviadas y marca updatedAt con el r
 
     const second = first.preferences.apply({ theme: Theme.DARK, locale: "en-US" }, T1);
     assert.deepEqual(second.changed, ["locale", "theme"]);
-    assert.deepEqual(second.preferences.effective(), { currency: "USD", theme: "DARK", locale: "en-US" });
+    assert.deepEqual(second.preferences.effective(), {
+        currency: "USD",
+        theme: "DARK",
+        locale: "en-US",
+        timeZone: "America/Mexico_City",
+    });
     assert.equal(second.preferences.updatedAt, T1);
     assert.deepEqual(first.preferences.explicit, { currency: "USD" });
 });
@@ -81,7 +91,12 @@ void test("R10: restore ignora claves desconocidas, valores retirados del catál
         updatedAt: T0,
     });
     assert.deepEqual(restored.explicit, { theme: "DARK" });
-    assert.deepEqual(restored.effective(), { currency: "MXN", theme: "DARK", locale: "es-MX" });
+    assert.deepEqual(restored.effective(), {
+        currency: "MXN",
+        theme: "DARK",
+        locale: "es-MX",
+        timeZone: "America/Mexico_City",
+    });
     assert.equal(restored.updatedAt, T0);
     for (const raw of [null, undefined, "x", 7, [], ["USD"], true]) {
         assert.deepEqual(UserPreferences.restore({ userId: USER, raw, updatedAt: null }).explicit, {});

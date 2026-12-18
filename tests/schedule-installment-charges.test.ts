@@ -4,7 +4,10 @@ import { INSTALLMENT_CHARGE_JOB, installmentChargeJobId } from "../src/applicati
 import { ScheduleInstallmentCharges } from "../src/application/use-cases/installment-purchases/schedule-installment-charges.js";
 import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import type { IInstallmentPurchaseRepository } from "../src/domain/repositories/installment-purchase-repository.js";
+import { PreferencesTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 import { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
+import { UserPreferences } from "../src/domain/entities/user-preferences.js";
+import type { IAccountRepository } from "../src/domain/repositories/account-repository.js";
 import { PurchaseCycle } from "../src/domain/enums.js";
 import { RecordingQueue, at, cutoffWorld } from "./support/card-cutoff-support.js";
 
@@ -190,4 +193,77 @@ void test("R7, H1: inicializar una compra heredada no pisa un pagar confirmado e
     assert.equal(stored.paidInstallments, 1);
     assert.equal((await repos.movementRepository.findByAccount(account.id)).length, 1);
     assert.deepEqual(stored.nextChargeDate, { year: 2027, month: 1, day: 15 });
+});
+
+async function zonedSetup() {
+    const world = await setup();
+    const lookups = { owners: 0, zones: 0 };
+    const accounts = world.repos.accountRepository;
+    const countingAccounts: IAccountRepository = {
+        findById: (id) => accounts.findById(id),
+        findByUser: (id) => accounts.findByUser(id),
+        findForUpdate: (ids) => accounts.findForUpdate(ids),
+        findCreditWithCutOff: (query) => accounts.findCreditWithCutOff(query),
+        findOwnerIds: (ids) => {
+            lookups.owners += 1;
+            return accounts.findOwnerIds(ids);
+        },
+        save: (account) => accounts.save(account),
+        delete: (id) => accounts.delete(id),
+    };
+    const resolver = new PreferencesTimeZoneResolver({
+        findByUser: (id) => world.repos.userPreferencesRepository.findByUser(id),
+        findTimeZones: (ids) => {
+            lookups.zones += 1;
+            return world.repos.userPreferencesRepository.findTimeZones(ids);
+        },
+    });
+    const scheduler = new ScheduleInstallmentCharges(
+        world.repos.installmentPurchaseRepository,
+        countingAccounts,
+        world.queue,
+        settings(),
+        undefined,
+        undefined,
+        resolver,
+    );
+    await world.repos.userPreferencesRepository.save(
+        UserPreferences.empty(world.DEMO_USER_ID).apply(
+            { timeZone: "America/Mazatlan" },
+            new Date("2026-12-01T00:00:00Z"),
+        ).preferences,
+    );
+    return { ...world, scheduler, lookups };
+}
+
+void test("N81 R8, R11: solo se encola la mensualidad cuyo dueno ya esta en el dia de cargo (23:59 y 00:00 de UTC-7 y UTC-6)", async () => {
+    const { card, queue, scheduler, purchase, DEMO_USER_ID, OTHER_USER_ID } = await zonedSetup();
+    const mazatlan = await purchase((await card(15, { userId: DEMO_USER_ID })).id, "2026-11-20");
+    const mexico = await purchase((await card(15, { userId: OTHER_USER_ID })).id, "2026-11-20");
+    const run = async (iso: string) => {
+        queue.recorded.length = 0;
+        await scheduler.execute({ now: new Date(iso) });
+        return queue.recorded.map((job) => job.data.purchaseId);
+    };
+    assert.deepEqual(await run("2026-12-15T05:59:00Z"), []);
+    assert.deepEqual(await run("2026-12-15T06:00:00Z"), [mexico.id]);
+    assert.deepEqual(await run("2026-12-15T06:59:00Z"), [mexico.id]);
+    assert.deepEqual((await run("2026-12-15T07:00:00Z")).sort(), [mazatlan.id, mexico.id].sort());
+});
+
+void test("N81 R11: el jobId lleva el dia civil del dueno y el reporte cuenta solo las vencidas en su zona", async () => {
+    const { card, queue, scheduler, purchase, DEMO_USER_ID } = await zonedSetup();
+    const due = await purchase((await card(15, { userId: DEMO_USER_ID })).id, "2026-11-20");
+    const report = await scheduler.execute({ now: new Date("2026-12-16T06:30:00Z") });
+    assert.deepEqual(report, { found: 1, enqueued: 1, duplicates: 0, failed: 0 });
+    assert.equal(queue.recorded[0].options?.jobId, installmentChargeJobId(due.id, 1, "2026-12-15"));
+});
+
+void test("N81 R11, R17: una lectura de duenos y otra de zonas por tanda, no por compra", async () => {
+    const { card, scheduler, purchase, lookups, DEMO_USER_ID, OTHER_USER_ID } = await zonedSetup();
+    const first = await card(15, { userId: DEMO_USER_ID });
+    const second = await card(15, { userId: OTHER_USER_ID });
+    for (let index = 0; index < 4; index += 1) await purchase(index % 2 === 0 ? first.id : second.id, "2026-11-20");
+    await scheduler.execute({ now: new Date("2026-12-16T18:00:00Z") });
+    assert.deepEqual(lookups, { owners: 1, zones: 1 });
 });

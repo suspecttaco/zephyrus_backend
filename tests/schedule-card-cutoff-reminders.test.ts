@@ -2,6 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CARD_CUTOFF_JOB, cardCutOffJobId } from "../src/application/card-cutoff-job.js";
 import { ScheduleCardCutoffReminders } from "../src/application/use-cases/notifications/schedule-card-cutoff-reminders.js";
+import { PreferencesTimeZoneResolver } from "../src/application/time-zone-resolver.js";
+import { UserPreferences } from "../src/domain/entities/user-preferences.js";
 import { AccountType } from "../src/domain/enums.js";
 import { RecordingQueue, at, cutoffWorld } from "./support/card-cutoff-support.js";
 
@@ -136,4 +138,66 @@ void test("R5: un fallo al leer cuentas sube al llamador (el temporizador lo reg
         settings(),
     );
     await assert.rejects(broken.execute({ now: at("2026-12-15") }), /db down/);
+});
+
+async function zonedSetup(batch = 200) {
+    const world = await setup(batch);
+    const lookups: string[][] = [];
+    const resolver = new PreferencesTimeZoneResolver({
+        findByUser: (id) => world.repos.userPreferencesRepository.findByUser(id),
+        findTimeZones: (ids) => {
+            lookups.push([...ids]);
+            return world.repos.userPreferencesRepository.findTimeZones(ids);
+        },
+    });
+    const scheduler = new ScheduleCardCutoffReminders(
+        world.repos.accountRepository,
+        world.queue,
+        settings(batch),
+        undefined,
+        resolver,
+    );
+    await world.repos.userPreferencesRepository.save(
+        UserPreferences.empty(world.DEMO_USER_ID).apply(
+            { timeZone: "America/Mazatlan" },
+            new Date("2026-12-01T00:00:00Z"),
+        ).preferences,
+    );
+    return { ...world, scheduler, lookups };
+}
+
+void test("N81 R11: la ventana se mide con el dia civil del dueno de cada tarjeta (23:59 y 00:00 de UTC-7 y UTC-6)", async () => {
+    const { card, queue, scheduler, OTHER_USER_ID, DEMO_USER_ID } = await zonedSetup();
+    const mazatlan = await card(16, { userId: DEMO_USER_ID });
+    const mexico = await card(16, { userId: OTHER_USER_ID });
+    const run = async (iso: string) => {
+        queue.recorded.length = 0;
+        await scheduler.execute({ now: new Date(iso) });
+        return queue.recorded.map((job) => job.data.accountId);
+    };
+    assert.deepEqual(await run("2026-12-13T05:59:00Z"), []);
+    assert.deepEqual(await run("2026-12-13T06:00:00Z"), [mexico.id]);
+    assert.deepEqual(await run("2026-12-13T06:59:00Z"), [mexico.id]);
+    assert.deepEqual((await run("2026-12-13T07:00:00Z")).sort(), [mazatlan.id, mexico.id].sort());
+});
+
+void test("N81 R11: a las 23:30 del dia de corte en UTC-7 la tarjeta aun corta hoy y la de UTC-6 ya espera al mes siguiente", async () => {
+    const { card, queue, scheduler, DEMO_USER_ID, OTHER_USER_ID } = await zonedSetup();
+    const mazatlan = await card(15, { userId: DEMO_USER_ID });
+    await card(15, { userId: OTHER_USER_ID });
+    await scheduler.execute({ now: new Date("2026-12-16T06:30:00Z") });
+    assert.deepEqual(
+        queue.recorded.map((job) => [job.data.accountId, job.data.cutOffDate, job.options?.jobId]),
+        [[mazatlan.id, "2026-12-15", cardCutOffJobId(mazatlan.id, "2026-12-15")]],
+    );
+});
+
+void test("N81 R11, R17: una lectura de zonas por tanda y ninguna por cuenta", async () => {
+    const { card, scheduler, lookups, DEMO_USER_ID, OTHER_USER_ID } = await zonedSetup(2);
+    for (let index = 0; index < 5; index += 1) {
+        await card(15, { userId: index % 2 === 0 ? DEMO_USER_ID : OTHER_USER_ID });
+    }
+    await scheduler.execute({ now: new Date("2026-12-14T18:00:00Z") });
+    assert.equal(lookups.length, 3);
+    for (const ids of lookups) assert.ok(ids.length <= 2);
 });

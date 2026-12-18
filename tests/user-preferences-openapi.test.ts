@@ -44,6 +44,7 @@ void test("R18: el documento declara las cuatro operaciones con tag, seguridad y
     ]);
     assert.deepEqual(codes(doc.paths["/monedas"].get), ["200", "400", "401", "405"]);
     assert.deepEqual(codes(doc.paths["/locales"].get), ["200", "400", "401", "405"]);
+    assert.deepEqual(codes(doc.paths["/zonas-horarias"].get), ["200", "400", "401", "405"]);
 });
 
 void test("R18: los esquemas declaran la forma exacta, los catálogos cerrados y un PATCH estricto", () => {
@@ -52,6 +53,7 @@ void test("R18: los esquemas declaran la forma exacta, los catálogos cerrados y
         "currency",
         "locale",
         "theme",
+        "timeZone",
         "updatedAt",
         "userId",
     ]);
@@ -65,6 +67,7 @@ void test("R18: los esquemas declaran la forma exacta, los catálogos cerrados y
         "currency",
         "locale",
         "theme",
+        "timeZone",
     ]);
     assert.deepEqual((schemas.Currency.required as string[]).sort(), ["code", "minorUnits", "name"]);
     assert.deepEqual((schemas.Locale.required as string[]).sort(), ["code", "name"]);

@@ -1047,12 +1047,14 @@ void test("R12: guardar preferencias emite un evento user_preferences.updated pe
             currency: "MXN",
             theme: "LIGHT",
             locale: "es-MX",
+            timeZone: "America/Mexico_City",
         });
         assert.deepEqual(event.after, {
             userId: world.ana.user.id,
             currency: "USD",
             theme: "LIGHT",
             locale: "es-MX",
+            timeZone: "America/Mexico_City",
         });
 
         const rejected = await emitted(app, async () => {

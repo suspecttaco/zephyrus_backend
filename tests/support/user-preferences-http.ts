@@ -7,12 +7,19 @@ import type { AppOverrides } from "./rbac-support.js";
 export const USERS = "/api/v1/usuarios";
 export const CURRENCIES = "/api/v1/monedas";
 export const LOCALES = "/api/v1/locales";
+export const TIME_ZONES = "/api/v1/zonas-horarias";
 // Mediodía en la zona de negocio: hoy es 2026-12-10 sin importar cuándo corra la prueba.
 export const FIXED_NOW = new Date("2026-12-10T18:00:00.000Z");
 
 export const preferencesPath = (userId: string): string => `${USERS}/${userId}/preferencias`;
 
-export const DEFAULT_BODY = { currency: "MXN", theme: "LIGHT", locale: "es-MX", updatedAt: null } as const;
+export const DEFAULT_BODY = {
+    currency: "MXN",
+    theme: "LIGHT",
+    locale: "es-MX",
+    timeZone: "America/Mexico_City",
+    updatedAt: null,
+} as const;
 
 export interface PreferencesClock {
     now: Date;

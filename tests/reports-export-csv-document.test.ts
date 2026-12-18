@@ -11,6 +11,7 @@ function tinyDocument(overrides: Partial<ExecutiveDocument["sections"][number]> 
     return {
         title: "T",
         generatedAtMs: 0,
+        timeZone: "America/Mexico_City",
         subtitle: [],
         sections: [{ sheetName: "S", title: "Seccion", blocks: [], ...overrides }],
     };

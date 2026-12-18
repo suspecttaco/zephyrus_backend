@@ -4,6 +4,7 @@ import { resolveReportPeriod } from "../src/application/report-period.js";
 import { parseSearchQuery } from "../src/presentation/request-validation.js";
 import { RequestValidationError } from "../src/presentation/http.js";
 import { reportQuerySchema } from "../src/presentation/schemas/report-schemas.js";
+import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 
 const GROUP = "11111111-1111-4111-8111-111111111111";
 
@@ -23,12 +24,12 @@ function rejection(query: unknown): { field: string; message: string }[] {
 }
 
 void test("R3: sin mes ni rango el periodo es el mes en curso de America/Mexico_City", () => {
-    assert.deepEqual(iso(resolveReportPeriod({}, new Date("2026-11-24T12:00:00Z"))), [
+    assert.deepEqual(iso(resolveReportPeriod({}, new Date("2026-11-24T12:00:00Z"), DEFAULT_TIME_ZONE)), [
         "2026-11-01T06:00:00.000Z",
         "2026-12-01T06:00:00.000Z",
     ]);
     // 1 ene 03:00Z todavia es 31 dic en Ciudad de Mexico
-    assert.deepEqual(iso(resolveReportPeriod({}, new Date("2026-01-01T03:00:00Z"))), [
+    assert.deepEqual(iso(resolveReportPeriod({}, new Date("2026-01-01T03:00:00Z"), DEFAULT_TIME_ZONE)), [
         "2025-12-01T06:00:00.000Z",
         "2026-01-01T06:00:00.000Z",
     ]);
@@ -36,17 +37,20 @@ void test("R3: sin mes ni rango el periodo es el mes en curso de America/Mexico_
 
 void test("R3: mes con y sin anio, y rango explicito", () => {
     const now = new Date("2026-11-24T12:00:00Z");
-    assert.deepEqual(iso(resolveReportPeriod({ month: { month: 3 } }, now)), [
+    assert.deepEqual(iso(resolveReportPeriod({ month: { month: 3 } }, now, DEFAULT_TIME_ZONE)), [
         "2026-03-01T06:00:00.000Z",
         "2026-04-01T06:00:00.000Z",
     ]);
-    assert.deepEqual(iso(resolveReportPeriod({ month: { year: 2025, month: 12 } }, now)), [
+    assert.deepEqual(iso(resolveReportPeriod({ month: { year: 2025, month: 12 } }, now, DEFAULT_TIME_ZONE)), [
         "2025-12-01T06:00:00.000Z",
         "2026-01-01T06:00:00.000Z",
     ]);
     const from = new Date("2026-01-10T00:00:00Z");
     const to = new Date("2026-02-10T00:00:00Z");
-    assert.deepEqual(iso(resolveReportPeriod({ from, to }, now)), [from.toISOString(), to.toISOString()]);
+    assert.deepEqual(iso(resolveReportPeriod({ from, to }, now, DEFAULT_TIME_ZONE)), [
+        from.toISOString(),
+        to.toISOString(),
+    ]);
 });
 
 void test("R3: la consulta valida normaliza grupo y acepta mes o la pareja from/to", () => {

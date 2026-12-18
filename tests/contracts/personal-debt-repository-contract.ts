@@ -20,6 +20,7 @@ import {
 import { UniqueConstraintViolationError } from "../../src/domain/errors.js";
 import { DEMO_USER_ID, OTHER_USER_ID } from "./fixtures.js";
 import type { ContractBackend, ContractRepositories } from "./repository-contract.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
 const NOT_A_UUID = "not-a-uuid";
 const PAGE = { page: 1, limit: 50 } as const;
@@ -51,7 +52,7 @@ export async function seedWorld(repos: ContractRepositories, userId = DEMO_USER_
         await repos.movementRepository.save(movement);
         return movement;
     };
-    const today = addDays(todayIn(new Date()), -1);
+    const today = addDays(todayIn(new Date(), DEFAULT_TIME_ZONE), -1);
     const purchase = InstallmentPurchase.create({
         id: randomUUID(),
         accountId: card.id,

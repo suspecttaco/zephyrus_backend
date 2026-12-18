@@ -21,7 +21,14 @@ void test("R1: un usuario sin fila recibe 200 con los valores por defecto, userI
         assert.equal(reply.status, 200);
         assert.deepEqual(reply.body, { userId: world.ana.user.id, ...DEFAULT_BODY });
         assert.equal(reply.headers.get("cache-control"), "no-store");
-        assert.deepEqual(Object.keys(reply.body).sort(), ["currency", "locale", "theme", "updatedAt", "userId"]);
+        assert.deepEqual(Object.keys(reply.body).sort(), [
+            "currency",
+            "locale",
+            "theme",
+            "timeZone",
+            "updatedAt",
+            "userId",
+        ]);
     });
 });
 
@@ -46,6 +53,7 @@ void test("R3: PATCH parcial fusiona solo lo enviado y el GET posterior lo refle
             currency: "USD",
             theme: "LIGHT",
             locale: "es-MX",
+            timeZone: "America/Mexico_City",
             updatedAt: FIXED_NOW.toISOString(),
         });
         world.advance(3_600_000);
@@ -55,6 +63,7 @@ void test("R3: PATCH parcial fusiona solo lo enviado y el GET posterior lo refle
             currency: "USD",
             theme: "DARK",
             locale: "pt-BR",
+            timeZone: "America/Mexico_City",
             updatedAt: "2026-12-10T19:00:00.000Z",
         });
         assert.deepEqual((await world.mine(world.ana)).body, second);
@@ -102,7 +111,7 @@ void test("R3: cuerpo vacío, clave desconocida, minúsculas, fuera de catálogo
     await withPreferencesWorld(async (world, app) => {
         const cases: [unknown, string | undefined][] = [
             [{}, undefined],
-            [{ timeZone: "UTC" }, undefined],
+            [{ timezone: "UTC" }, undefined],
             [{ currency: "USD", extra: 1 }, undefined],
             [{ currency: "mxn" }, "currency"],
             [{ currency: "JPY" }, "currency"],

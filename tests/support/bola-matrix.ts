@@ -452,6 +452,14 @@ function userPreferencesRows(): BolaRow[] {
             expect: AUTHENTICATED_OK,
             write: false,
         },
+        {
+            operation: "GET /zonas-horarias",
+            family: "catalog",
+            carriers: [],
+            request: () => ({ path: "/zonas-horarias" }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
     ];
 }
 

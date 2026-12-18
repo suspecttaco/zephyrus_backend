@@ -52,6 +52,7 @@ import { seedWorld as seedDebtWorld } from "./contracts/personal-debt-repository
 import { DEMO_USER_ID, seedFixtures } from "./contracts/fixtures.js";
 
 import { testFolio } from "./support/folio.js";
+import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 
 type Log = string[];
 
@@ -107,6 +108,7 @@ void test("un movimiento bloquea las cuentas antes de escribir y A hacia B y B h
             return accounts.findForUpdate(ids);
         },
         findCreditWithCutOff: (query) => accounts.findCreditWithCutOff(query),
+        findOwnerIds: (ids) => accounts.findOwnerIds(ids),
         save: (account) => accounts.save(account),
         delete: (id) => accounts.delete(id),
     };
@@ -209,6 +211,7 @@ void test("renombrar una cuenta conserva el saldo de la copia bloqueada aunque l
         findByUser: (userId) => repos.accountRepository.findByUser(userId),
         findForUpdate: () => Promise.resolve([fresh]),
         findCreditWithCutOff: (query) => repos.accountRepository.findCreditWithCutOff(query),
+        findOwnerIds: (ids) => repos.accountRepository.findOwnerIds(ids),
         save: (account) => {
             saved.push(account);
             return Promise.resolve();
@@ -238,7 +241,7 @@ void test("borrar una cuenta comprueba movimientos y saldo despues de bloquearla
 
 async function seedPurchase(repos: ReturnType<typeof createMemoryRepositories>, accountId: string) {
     const card = await repos.accountRepository.findById(accountId);
-    const today = addDays(todayIn(new Date()), -1);
+    const today = addDays(todayIn(new Date(), DEFAULT_TIME_ZONE), -1);
     const purchase = InstallmentPurchase.create({
         id: randomUUID(),
         accountId,
@@ -576,6 +579,7 @@ void test("un pago a tarjeta pide ambas cuentas en orden ascendente y bloquea an
             return accounts.findForUpdate(ids);
         },
         findCreditWithCutOff: (query) => accounts.findCreditWithCutOff(query),
+        findOwnerIds: (ids) => accounts.findOwnerIds(ids),
         save: (account) => accounts.save(account),
         delete: (id) => accounts.delete(id),
     };
@@ -735,7 +739,11 @@ void test("el cargo y el pago de una compra con deudas bloquean compra, cuenta y
         totalAmountInCents: 3_000,
         totalInstallments: 10,
         monthlyPaymentInCents: 300,
-        schedule: { chargeDay: 10, today: addDays(todayIn(new Date()), -1), cycle: PurchaseCycle.NEXT },
+        schedule: {
+            chargeDay: 10,
+            today: addDays(todayIn(new Date(), DEFAULT_TIME_ZONE), -1),
+            cycle: PurchaseCycle.NEXT,
+        },
     });
     await repos.installmentPurchaseRepository.save(second);
     const again = (await repos.accountRepository.findById(world.card.id))?.clone();

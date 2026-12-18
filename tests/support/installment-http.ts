@@ -8,6 +8,7 @@ import { AccountType, PurchaseCycle, UserRole } from "../../src/domain/enums.js"
 import { startEntitiesApp } from "./entities-support.js";
 import type { Actor, Body, EntitiesApp, Reply } from "./entities-support.js";
 import type { AppOverrides } from "./rbac-support.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
 // Reloj de negocio por defecto de estos mundos: 11 de diciembre de 2026 a mediodia en Ciudad de Mexico.
 export const DEFAULT_NOW = new Date("2026-12-11T18:00:00Z");
@@ -49,7 +50,7 @@ export async function installmentHttpWorld(app: EntitiesApp) {
     ) {
         const card = await app.repos.accountRepository.findById(accountId);
         // Comprada «ayer» respecto del reloj de la app: el primer cargo cae en el corte en curso.
-        const today = addDays(todayIn(at), -1);
+        const today = addDays(todayIn(at, DEFAULT_TIME_ZONE), -1);
         const seeded = InstallmentPurchase.create({
             id: randomUUID(),
             accountId,

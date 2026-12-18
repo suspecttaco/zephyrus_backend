@@ -18,7 +18,13 @@ import { seedCard, seedDebit } from "./support/card-payment-support.js";
 import { INSTALLMENT_PURCHASES, withInstallmentWorld } from "./support/installment-http.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
 import { RECURRING, paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
-import { CURRENCIES, LOCALES, preferencesPath, withPreferencesWorld } from "./support/user-preferences-http.js";
+import {
+    CURRENCIES,
+    LOCALES,
+    TIME_ZONES,
+    preferencesPath,
+    withPreferencesWorld,
+} from "./support/user-preferences-http.js";
 import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
 import { withMyShareWorld } from "./support/my-share-http.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
@@ -609,6 +615,8 @@ async function userPreferencesFlow(): Promise<void> {
         await world.get(world.ana, id, "?x=1");
         await app.call("GET", CURRENCIES, world.ana);
         await app.call("GET", LOCALES, world.ana);
+        await app.call("GET", TIME_ZONES, world.ana);
+        await app.call("GET", TIME_ZONES);
         await app.call("GET", CURRENCIES);
         await app.call("GET", preferencesPath(id));
     });

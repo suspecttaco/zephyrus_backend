@@ -11,6 +11,7 @@ import { monthRange } from "../../src/application/month-range.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID } from "../contracts/fixtures.js";
 import { openParityApi } from "../contracts/entities-http-parity.js";
 import { connectTestDataSource, createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
 const OTHER_GROUP_ID = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const ROWS = 2_500;
@@ -184,7 +185,7 @@ async function assertUsesIndex(table: string, index: RegExp): Promise<void> {
 void test("las consultas nuevas de gastos por mes, categoría y orden son sargables sobre los índices existentes", async () => {
     await seedSyntheticRows();
     const repos = createPostgresRepositories(observed);
-    const { from, to } = monthRange({ year: 2026, month: 2 }, new Date("2026-06-01T00:00:00Z"));
+    const { from, to } = monthRange({ year: 2026, month: 2 }, new Date("2026-06-01T00:00:00Z"), DEFAULT_TIME_ZONE);
     const base = { page: 1, limit: 25, groupId: DEMO_GROUP_ID };
     const cases: [string, Parameters<typeof repos.expenseRepository.search>[0], RegExp][] = [
         ["grupo y mes", { ...base, from, to }, /ix_gastos_grupo_fecha|ix_gastos_reporte/],

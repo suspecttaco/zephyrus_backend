@@ -26,6 +26,7 @@ import { addDays } from "../../src/domain/civil-date.js";
 import { todayIn } from "../../src/application/business-date.js";
 import { DEMO_USER_ID, OTHER_USER_ID, seedFixtures } from "../contracts/fixtures.js";
 import { around } from "./loan-world.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
 export { around };
 
@@ -122,7 +123,7 @@ export async function installmentWorldOn(repos: ContractRepositories, wraps: Ins
         const totalInstallments = overrides.totalInstallments ?? 6;
         const monthlyPaymentInCents = overrides.monthlyPaymentInCents ?? 1_000;
         const card = await repos.accountRepository.findById(accountId);
-        const today = addDays(todayIn(now()), -1);
+        const today = addDays(todayIn(now(), DEFAULT_TIME_ZONE), -1);
         const purchase = InstallmentPurchase.create({
             id: randomUUID(),
             accountId,

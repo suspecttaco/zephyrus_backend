@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { CARD_CUTOFF_JOB } from "../src/application/card-cutoff-job.js";
 import type { JobContext, JobData, JobResult } from "../src/application/job-queue.js";
 import { createCardCutoffReminderHandler } from "../src/application/use-cases/notifications/process-card-cutoff-reminder.js";
+import { PreferencesTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 import { Account } from "../src/domain/entities/account.js";
+import { UserPreferences } from "../src/domain/entities/user-preferences.js";
 import { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
 import { AccountType, MovementType, NotificationType, PurchaseCycle } from "../src/domain/enums.js";
 import { Money } from "../src/domain/value-objects/money.js";
@@ -295,4 +297,58 @@ void test("R10: la ultima mensualidad con abono parcial avisa por lo que falta, 
     const [notification] = await inbox();
     assert.equal(notification.amountInCents, 100);
     assert.ok(notification.message.includes("Mensualidades por cargar en este corte: $1.00."));
+});
+
+void test("N81 R11, R14: un job encolado se revalida con la zona vigente: el mismo instante avisa en UTC-7 y se descarta en UTC-6", async () => {
+    const world = await cutoffWorld();
+    const instant = new Date("2026-12-16T06:30:00Z");
+    const handler = createCardCutoffReminderHandler({
+        accounts: world.repos.accountRepository,
+        purchases: world.repos.installmentPurchaseRepository,
+        notifications: world.repos.notificationRepository,
+        now: () => instant,
+        zones: new PreferencesTimeZoneResolver(world.repos.userPreferencesRepository),
+    });
+    const inbox = async () =>
+        (await world.repos.notificationRepository.search({ userId: world.DEMO_USER_ID, page: 1, limit: 50 })).items;
+    const account = await world.card(15, { spent: 10_000 });
+
+    assert.deepEqual(await handler(jobOf({ accountId: account.id, cutOffDate: "2026-12-15" })), ACK);
+    assert.equal((await inbox()).length, 0);
+
+    await world.repos.userPreferencesRepository.save(
+        UserPreferences.empty(world.DEMO_USER_ID).apply({ timeZone: "America/Mazatlan" }, instant).preferences,
+    );
+    assert.deepEqual(await handler(jobOf({ accountId: account.id, cutOffDate: "2026-12-15" })), ACK);
+    const [notification] = await inbox();
+    assert.equal(notification.cutOffDate, "2026-12-15");
+    assert.match(notification.message, /corta el 15\/12\/2026 \(hoy\)/);
+});
+
+void test("N81 R11: los dias que faltan salen del dia civil del dueno en los bordes 23:59 y 00:00 de UTC-7", async () => {
+    const world = await cutoffWorld();
+    let current = new Date("2026-12-14T06:59:00Z");
+    const handler = createCardCutoffReminderHandler({
+        accounts: world.repos.accountRepository,
+        purchases: world.repos.installmentPurchaseRepository,
+        notifications: world.repos.notificationRepository,
+        now: () => current,
+        zones: new PreferencesTimeZoneResolver(world.repos.userPreferencesRepository),
+    });
+    await world.repos.userPreferencesRepository.save(
+        UserPreferences.empty(world.DEMO_USER_ID).apply({ timeZone: "America/Mazatlan" }, current).preferences,
+    );
+    const before = await world.card(15, { spent: 10_000, name: "Antes" });
+    const after = await world.card(15, { spent: 10_000, name: "Despues" });
+    await handler(jobOf({ accountId: before.id, cutOffDate: "2026-12-15" }));
+    current = new Date("2026-12-14T07:00:00Z");
+    await handler(jobOf({ accountId: after.id, cutOffDate: "2026-12-15" }));
+    const { items } = await world.repos.notificationRepository.search({
+        userId: world.DEMO_USER_ID,
+        page: 1,
+        limit: 5,
+    });
+    const days = new Map(items.map((item) => [item.accountId, item.message]));
+    assert.match(days.get(before.id) ?? "", /\(en 2 días\)/);
+    assert.match(days.get(after.id) ?? "", /\(mañana\)|\(en 1 día\)/);
 });

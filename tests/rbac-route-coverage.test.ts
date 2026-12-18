@@ -173,6 +173,7 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/usuarios/:id",
         "/api/v1/usuarios/:id/preferencias",
         "/api/v1/usuarios/:id/rol",
+        "/api/v1/zonas-horarias",
     ]);
 });
 

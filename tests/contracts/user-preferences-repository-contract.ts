@@ -71,6 +71,16 @@ export function defineUserPreferencesRepositoryContract(
                 assert.equal(await lock("not-a-uuid"), null);
             }));
 
+        void test("N81 R11: findTimeZones devuelve solo la zona explicita de cada usuario, ignora ids inexistentes o no UUID y no consulta con lista vacia", () =>
+            withRepos(async (repos) => {
+                const { userPreferencesRepository: preferences } = repos;
+                await preferences.save(stored(DEMO_USER_ID, { timeZone: "America/Mazatlan" }));
+                await preferences.save(stored(OTHER_USER_ID, { theme: "DARK" }));
+                const found = await preferences.findTimeZones([DEMO_USER_ID, OTHER_USER_ID, GHOST, "not-a-uuid"]);
+                assert.deepEqual([...found.entries()], [[DEMO_USER_ID, "America/Mazatlan"]]);
+                assert.equal((await preferences.findTimeZones([])).size, 0);
+            }));
+
         void test("R13: deleteByUser borra solo la fila de ese usuario y es idempotente", () =>
             withRepos(async (repos) => {
                 const preferences = repos.userPreferencesRepository;

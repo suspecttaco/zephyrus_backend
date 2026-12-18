@@ -7,6 +7,7 @@ import { OPENAPI_OPERATIONS } from "../../src/presentation/openapi/openapi.js";
 import { contracted, dropQueueKeys, prepareDatabase, startRealServer } from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
 const API = "/api/v1";
 const RECURRING = `${API}/pagos-recurrentes`;
@@ -22,7 +23,7 @@ const people: { ana?: Person; beto?: Person } = {};
 const state: { debit?: string; card?: string; payment?: string; movement?: string } = {};
 
 // El servidor real usa el reloj real: el pago semanal cae el dia de la semana de hoy para que hoy sea su ocurrencia.
-const today = todayIn(new Date());
+const today = todayIn(new Date(), DEFAULT_TIME_ZONE);
 const todayIso = civilToIso(today);
 const isoWeekday = ((new Date(`${todayIso}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
 const settlesOn = civilToIso(addDays(today, 3));

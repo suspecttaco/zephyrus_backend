@@ -71,6 +71,7 @@ void test("E2E preferencias paso 2: lectura inicial con defectos y catálogos co
         currency: "MXN",
         theme: "LIGHT",
         locale: "es-MX",
+        timeZone: "America/Mexico_City",
         updatedAt: null,
     });
     const currencies = await call(who("beto"), "GET", `${API}/monedas`);
@@ -120,6 +121,40 @@ void test("E2E preferencias paso 5: el evento está en la bitácora propia y no 
     assert.equal(viaAdmin.body.total, 0);
     const audit = await call(who("admin"), "GET", `${API}/audit-logs?entidad=user_preferences`);
     assert.equal(audit.body.total, 0);
+});
+
+void test("E2E preferencias paso 5b (N81): la zona se guarda, se publica el catalogo y el dia de hoy del tablero sigue a cada usuario", async () => {
+    const zones = await call(who("beto"), "GET", `${API}/zonas-horarias`);
+    assert.equal(zones.status, 200);
+    const catalog = zones.body.data as { code: string; name: string }[];
+    assert.equal(catalog.length, 419);
+    assert.ok(catalog.some((zone) => zone.code === "America/Mazatlan" && zone.name === "Mazatlan"));
+    assert.equal((await call(undefined, "GET", `${API}/zonas-horarias`)).status, 401);
+
+    const saved = await call(who("ana"), "PATCH", mine("ana"), { timeZone: "Pacific/Kiritimati" });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.timeZone, "Pacific/Kiritimati");
+    const untouched = await call(who("beto"), "GET", mine("beto"));
+    assert.equal(untouched.body.timeZone, "America/Mexico_City");
+    assert.equal((await call(who("ana"), "PATCH", mine("ana"), { timeZone: "Mexico/General" })).status, 400);
+    assert.equal((await call(who("ana"), "PATCH", mine("ana"), { timeZone: "america/mexico_city" })).status, 400);
+
+    const dayIn = (zone: string): string =>
+        new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(
+            new Date(),
+        );
+    const todayOf = async (name: "ana" | "beto", zone: string): Promise<[string, Set<string>]> => {
+        const first = dayIn(zone);
+        const reported = String((await call(who(name), "GET", `${API}/tablero`)).body.today);
+        return [reported, new Set([first, dayIn(zone)])];
+    };
+    const [anaToday, anaDays] = await todayOf("ana", "Pacific/Kiritimati");
+    const [betoToday, betoDays] = await todayOf("beto", "America/Mexico_City");
+    assert.ok(anaDays.has(anaToday), `${anaToday} no esta en ${[...anaDays].join(",")}`);
+    assert.ok(betoDays.has(betoToday), `${betoToday} no esta en ${[...betoDays].join(",")}`);
+
+    const reset = await call(who("ana"), "PATCH", mine("ana"), { timeZone: null });
+    assert.equal(reset.body.timeZone, "America/Mexico_City");
 });
 
 void test("E2E preferencias paso 6: la baja del usuario borra la fila", async () => {

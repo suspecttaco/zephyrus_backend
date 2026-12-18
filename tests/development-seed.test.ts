@@ -55,6 +55,20 @@ void test("el seed deja el usuario demo y el administrador con el estado canóni
     assert.match(admin.passwordHash, /^\$2b\$/);
 });
 
+void test("N81 R15: el seed deja al administrador en America/Mazatlan y a los demas en la zona por defecto, sin pisar un cambio posterior", async () => {
+    const repos = await seeded();
+    const read = async (id: string) => (await repos.userPreferencesRepository.findByUser(id)).effective().timeZone;
+    assert.equal(await read(DEMO_ADMIN_USER_ID), "America/Mazatlan");
+    assert.equal(await read(DEMO_FIXTURE_USER_ID), "America/Mexico_City");
+    const changed = (await repos.userPreferencesRepository.findByUser(DEMO_ADMIN_USER_ID)).apply(
+        { timeZone: "UTC" },
+        new Date(),
+    ).preferences;
+    await repos.userPreferencesRepository.save(changed);
+    await seedDevelopmentData(seedTarget(repos));
+    assert.equal(await read(DEMO_ADMIN_USER_ID), "UTC");
+});
+
 void test("el seed devuelve los usuarios sembrados", async () => {
     const result = await seedDevelopmentData(seedTarget(createMemoryRepositories()));
     assert.deepEqual(result.users, [

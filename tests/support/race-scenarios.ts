@@ -22,6 +22,7 @@ import type { IInstallmentPurchaseRepository } from "../../src/domain/repositori
 import type { IMovementRepository } from "../../src/domain/repositories/movement-repository.js";
 import type { ISettlementHistoryRepository } from "../../src/domain/repositories/settlement-history-repository.js";
 import type { ISettlementRepository } from "../../src/domain/repositories/settlement-repository.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
 export type Body = Record<string, unknown>;
 
@@ -146,7 +147,7 @@ async function newPurchase(
 ): Promise<InstallmentPurchase> {
     const card = await h.repos.accountRepository.findById(accountId);
     assert.ok(card, "tarjeta inexistente");
-    const today = addDays(todayIn(new Date()), -daysAgo);
+    const today = addDays(todayIn(new Date(), DEFAULT_TIME_ZONE), -daysAgo);
     const purchase = InstallmentPurchase.create({
         id: randomUUID(),
         accountId,

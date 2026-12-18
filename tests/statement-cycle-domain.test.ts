@@ -13,6 +13,7 @@ import {
     type CycleAccount,
 } from "../src/domain/statement-cycle.js";
 import { statementCutOffFor } from "../src/domain/statement-cutoff.js";
+import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 
 const account = (cutOffDay: number, cycle: PurchaseCycle | null): CycleAccount => ({
     cutOffDay,
@@ -112,18 +113,18 @@ void test("R9: el corte 31 cae el ultimo dia de febrero, tambien en bisiesto", (
 void test("R9 caso real de N62: pago el 12 con asiento el 16 y corte 15 cuenta al ciclo del 15 de enero", () => {
     const card = account(15, PurchaseCycle.NEXT);
     const paid = movement("2026-12-12T18:00:00.000Z", { postedDate: day(2026, 12, 16) });
-    assert.equal(iso(cycleOfMovement(card, paid)), "2027-01-15");
-    assert.equal(iso(effectiveDateOf(paid)), "2026-12-16");
+    assert.equal(iso(cycleOfMovement(card, paid, DEFAULT_TIME_ZONE)), "2027-01-15");
+    assert.equal(iso(effectiveDateOf(paid, DEFAULT_TIME_ZONE)), "2026-12-16");
     const immediate = movement("2026-12-12T18:00:00.000Z");
-    assert.equal(iso(cycleOfMovement(card, immediate)), "2026-12-15");
+    assert.equal(iso(cycleOfMovement(card, immediate, DEFAULT_TIME_ZONE)), "2026-12-15");
 });
 
 void test("R9: una mensualidad en dia de corte con NEXT cuenta al ciclo que cierra, no al siguiente", () => {
     const card = account(15, PurchaseCycle.NEXT);
     const chargeDay = "2026-12-15T06:00:00.000Z";
     const installment = movement(chargeDay, { installmentPurchaseId: randomUUID() });
-    assert.equal(iso(cycleOfMovement(card, installment)), "2026-12-15");
-    assert.equal(iso(cycleOfMovement(card, movement(chargeDay))), "2027-01-15");
+    assert.equal(iso(cycleOfMovement(card, installment, DEFAULT_TIME_ZONE)), "2026-12-15");
+    assert.equal(iso(cycleOfMovement(card, movement(chargeDay), DEFAULT_TIME_ZONE)), "2027-01-15");
     assert.equal(iso(cycleOfInstallmentCharge(card, day(2026, 12, 15))), "2026-12-15");
     assert.equal(iso(cycleOfInstallmentCharge(card, day(2026, 12, 16))), "2027-01-15");
 });
@@ -131,8 +132,8 @@ void test("R9: una mensualidad en dia de corte con NEXT cuenta al ciclo que cier
 void test("R9: cycleOfMovement usa el dia civil de la zona de negocio, no el de UTC, cerca de medianoche", () => {
     const card = account(15, PurchaseCycle.CLOSING);
     const lateNight = movement("2026-12-16T05:30:00.000Z");
-    assert.equal(iso(effectiveDateOf(lateNight)), "2026-12-15");
-    assert.equal(iso(cycleOfMovement(card, lateNight)), "2026-12-15");
+    assert.equal(iso(effectiveDateOf(lateNight, DEFAULT_TIME_ZONE)), "2026-12-15");
+    assert.equal(iso(cycleOfMovement(card, lateNight, DEFAULT_TIME_ZONE)), "2026-12-15");
     const morning = movement("2026-12-16T06:30:00.000Z");
-    assert.equal(iso(cycleOfMovement(card, morning)), "2027-01-15");
+    assert.equal(iso(cycleOfMovement(card, morning, DEFAULT_TIME_ZONE)), "2027-01-15");
 });

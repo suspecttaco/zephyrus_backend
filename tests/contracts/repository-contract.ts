@@ -455,6 +455,23 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                     );
                 }));
 
+            void test("N81 R11: findOwnerIds devuelve el dueno de cada cuenta pedida en una sola lectura y omite ids ajenos o no UUID", () =>
+                withBackend(async ({ accountRepository }) => {
+                    const mine = newAccount();
+                    const theirs = newAccount({ userId: OTHER_USER_ID });
+                    await accountRepository.save(mine);
+                    await accountRepository.save(theirs);
+                    const owners = await accountRepository.findOwnerIds([mine.id, theirs.id, randomUUID(), NOT_A_UUID]);
+                    assert.deepEqual(
+                        [...owners.entries()].sort(),
+                        [
+                            [mine.id, DEMO_USER_ID],
+                            [theirs.id, OTHER_USER_ID],
+                        ].sort(),
+                    );
+                    assert.equal((await accountRepository.findOwnerIds([])).size, 0);
+                }));
+
             void test("findCreditWithCutOff devuelve tarjetas con corte de todos los usuarios, por id y por lotes", () =>
                 withBackend(async ({ accountRepository }) => {
                     const credits = [

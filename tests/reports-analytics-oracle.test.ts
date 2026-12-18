@@ -7,6 +7,7 @@ import type { Body } from "./support/entities-support.js";
 import { addExpense, addShare } from "./support/report-facts.js";
 import { reportsHttpWorld } from "./support/reports-http.js";
 import { NOW, reportsWorld } from "./support/reports-world.js";
+import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 
 const MONTHS = ["2026-08", "2026-09", "2026-10"];
 
@@ -42,7 +43,7 @@ void test("R3/R6/R8: por mes y por persona coincide con un oraculo escrito sobre
     const report = await w.analytics.execute({
         context: w.people.member,
         groupId: DEMO_GROUP_ID,
-        period: resolveAnalyticsPeriod({}, NOW),
+        period: resolveAnalyticsPeriod({}, NOW, DEFAULT_TIME_ZONE),
     });
     for (const month of MONTHS) {
         const paid = new Map<string, number>();

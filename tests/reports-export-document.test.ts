@@ -4,8 +4,8 @@ import {
     buildExecutiveDocument,
     countExportRows,
     formatCents,
-    formatDateMx,
-    formatDateTimeMx,
+    formatDate,
+    formatDateTime,
     formatMonthLabel,
     formatPercent,
     sanitizeText,
@@ -41,10 +41,20 @@ void test("R7: porcentajes con dos decimales y meses abreviados en español", ()
 
 void test("R7: las fechas caen en el día local de America/Mexico_City", () => {
     const lateLocal = Date.parse("2026-12-01T05:30:00Z");
-    assert.equal(formatDateMx(lateLocal), "30/11/2026");
-    assert.equal(formatDateTimeMx(lateLocal), "30/11/2026 23:30");
-    assert.equal(formatDateMx(Date.parse("2026-12-01T06:00:00Z")), "01/12/2026");
-    assert.equal(formatDateTimeMx(Date.parse("2026-11-25T19:45:00Z")), "25/11/2026 13:45");
+    assert.equal(formatDate(lateLocal, "America/Mexico_City"), "30/11/2026");
+    assert.equal(formatDateTime(lateLocal, "America/Mexico_City"), "30/11/2026 23:30");
+    assert.equal(formatDate(Date.parse("2026-12-01T06:00:00Z"), "America/Mexico_City"), "01/12/2026");
+    assert.equal(formatDateTime(Date.parse("2026-11-25T19:45:00Z"), "America/Mexico_City"), "25/11/2026 13:45");
+});
+
+void test("N81 R12: las fechas y el rotulo siguen la zona del usuario (UTC-7)", () => {
+    const lateLocal = Date.parse("2026-12-01T06:30:00Z");
+    assert.equal(formatDate(lateLocal, "America/Mazatlan"), "30/11/2026");
+    assert.equal(formatDateTime(lateLocal, "America/Mazatlan"), "30/11/2026 23:30");
+    assert.equal(formatDate(lateLocal, "America/Mexico_City"), "01/12/2026");
+    const document = buildExecutiveDocument({ ...sampleData(), timeZone: "America/Mazatlan" });
+    assert.equal(document.subtitle[2], "Generado: 25/11/2026 12:45 (America/Mazatlan)");
+    assert.equal(document.timeZone, "America/Mazatlan");
 });
 
 void test("R2/R7: el encabezado muestra el último día incluido del periodo exclusivo", () => {

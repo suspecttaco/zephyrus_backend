@@ -27,8 +27,9 @@ void test("R3: null es válido por campo y cuenta como clave presente; {} no lo 
     assert.equal(ok({}), false);
 });
 
-void test("R3: es estricto: cualquier clave desconocida se rechaza, incluida timeZone", () => {
-    assert.equal(ok({ timeZone: "UTC" }), false);
+void test("R3: es estricto: cualquier clave desconocida se rechaza", () => {
+    assert.equal(ok({ timezone: "UTC" }), false);
+    assert.equal(ok({ time_zone: "UTC" }), false);
     assert.equal(ok({ currency: "USD", userId: "x" }), false);
     assert.equal(ok({ currency: "USD", updatedAt: null }), false);
 });
@@ -49,4 +50,13 @@ void test("R3: el rechazo apunta al campo inválido en issues", () => {
         result.error.issues.map((issue) => issue.path[0]),
         ["currency", "locale"],
     );
+});
+
+void test("N81 R2: timeZone solo admite los codigos exactos del catalogo y acepta null", () => {
+    assert.equal(ok({ timeZone: "UTC" }), true);
+    assert.equal(ok({ timeZone: "America/Mazatlan" }), true);
+    assert.deepEqual(updateUserPreferencesSchema.parse({ timeZone: null }), { timeZone: null });
+    for (const value of ["utc", "UTC-7", "US/Pacific", "America/Mexico_City ", "", 1, true, [], {}]) {
+        assert.equal(ok({ timeZone: value }), false, JSON.stringify(value));
+    }
 });

@@ -1,16 +1,47 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUSINESS_TIME_ZONE, monthRange } from "../src/application/month-range.js";
+import { monthOf, monthRange, startOfCivilDay } from "../src/application/month-range.js";
 
 const NOW = new Date("2026-06-15T12:00:00Z");
 
-function range(filter: Parameters<typeof monthRange>[0], now = NOW, timeZone?: string) {
+function range(filter: Parameters<typeof monthRange>[0], now = NOW, timeZone = "America/Mexico_City") {
     const { from, to } = monthRange(filter, now, timeZone);
     return [from.toISOString(), to.toISOString()];
 }
 
-void test("la zona de negocio es America/Mexico_City", () => {
-    assert.equal(BUSINESS_TIME_ZONE, "America/Mexico_City");
+void test("N81 R5: el mes cambia en la medianoche de cada zona (23:59 y 00:00)", () => {
+    const monthIn = (instant: string, zone: string) => monthOf(new Date(instant), zone);
+    assert.deepEqual(monthIn("2026-12-01T05:59:00Z", "America/Mexico_City"), { year: 2026, month: 11 });
+    assert.deepEqual(monthIn("2026-12-01T06:00:00Z", "America/Mexico_City"), { year: 2026, month: 12 });
+    assert.deepEqual(monthIn("2026-12-01T06:59:00Z", "America/Phoenix"), { year: 2026, month: 11 });
+    assert.deepEqual(monthIn("2026-12-01T07:00:00Z", "America/Phoenix"), { year: 2026, month: 12 });
+});
+
+void test("N81 R5: el rango del mes arranca a las 00:00 de la zona del usuario", () => {
+    assert.deepEqual(range({ year: 2026, month: 12 }, NOW, "America/Phoenix"), [
+        "2026-12-01T07:00:00.000Z",
+        "2027-01-01T07:00:00.000Z",
+    ]);
+    assert.deepEqual(range({ year: 2026, month: 12 }, NOW, "America/Mazatlan"), [
+        "2026-12-01T07:00:00.000Z",
+        "2027-01-01T07:00:00.000Z",
+    ]);
+    assert.equal(
+        startOfCivilDay({ year: 2026, month: 12, day: 15 }, "America/Phoenix").toISOString(),
+        "2026-12-15T07:00:00.000Z",
+    );
+});
+
+void test("N81 R5: sin mes explícito el año en curso sale de la zona (31 dic 23:30 UTC-7 aún es el año viejo)", () => {
+    const instant = new Date("2027-01-01T06:30:00Z");
+    assert.deepEqual(range({ month: 12 }, instant, "America/Phoenix"), [
+        "2026-12-01T07:00:00.000Z",
+        "2027-01-01T07:00:00.000Z",
+    ]);
+    assert.deepEqual(range({ month: 12 }, instant, "America/Mexico_City"), [
+        "2027-12-01T06:00:00.000Z",
+        "2028-01-01T06:00:00.000Z",
+    ]);
 });
 
 void test("enero cubre desde las 00:00 locales y diciembre cierra en el primer instante del año siguiente", () => {
@@ -76,6 +107,6 @@ void test("la zona es inyectable: en UTC los límites caen a medianoche UTC", ()
 
 void test("un mes fuera de 1 a 12 o no entero lanza RangeError", () => {
     for (const month of [0, 13, -1, 1.5, Number.NaN]) {
-        assert.throws(() => monthRange({ year: 2026, month }, NOW), RangeError, String(month));
+        assert.throws(() => monthRange({ year: 2026, month }, NOW, "America/Mexico_City"), RangeError, String(month));
     }
 });

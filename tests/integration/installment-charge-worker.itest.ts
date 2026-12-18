@@ -6,7 +6,9 @@ import { createChargeInstallment } from "../../src/application/installment-charg
 import { INSTALLMENT_CHARGE_JOB, installmentChargeJobId } from "../../src/application/installment-charge-job.js";
 import { registerJobHandlers } from "../../src/application/register-job-handlers.js";
 import { ScheduleInstallmentCharges } from "../../src/application/use-cases/installment-purchases/schedule-installment-charges.js";
+import { PreferencesTimeZoneResolver } from "../../src/application/time-zone-resolver.js";
 import { Account } from "../../src/domain/entities/account.js";
+import { UserPreferences } from "../../src/domain/entities/user-preferences.js";
 import { InstallmentPurchase } from "../../src/domain/entities/installment-purchase.js";
 import { AccountType, PurchaseCycle } from "../../src/domain/enums.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
@@ -266,6 +268,60 @@ redisTest(
             const after = await counts(card.id);
             assert.deepEqual([after.movements, after.events, after.audits], [0, 0, 0]);
             assert.equal((await queue.stats()).failed, 0);
+        } finally {
+            await worker.stop();
+            await queue.close();
+            await obliterate(config);
+        }
+    },
+);
+
+redisTest(
+    "N81 R11: barrido y handler comparten reloj y zonas: a las 23:30 del dia 15 en UTC-7 la mensualidad vence en Mazatlan y aun no en Mexico",
+    async () => {
+        const repos = await freshRepos();
+        const config = testQueueConfig(randomPrefix());
+        const watcher = new ConnectionWatcher(() => undefined);
+        const queue = new BullMqJobQueue(config, enabledRedis(), watcher);
+        const worker = newWorker(config, watcher);
+        const zones = new PreferencesTimeZoneResolver(repos.userPreferencesRepository);
+        const clock = new Date("2026-12-16T06:30:00Z");
+        try {
+            const { card } = await seedPurchase(repos);
+            await repos.userPreferencesRepository.save(
+                UserPreferences.empty(DEMO_USER_ID).apply({ timeZone: "America/Mazatlan" }, clock).preferences,
+            );
+            const scheduler = new ScheduleInstallmentCharges(
+                repos.installmentPurchaseRepository,
+                repos.accountRepository,
+                queue,
+                { batch: 200, enqueueTimeoutMs: 2000 },
+                undefined,
+                undefined,
+                zones,
+            );
+            const charge = createChargeInstallment({
+                purchases: repos.installmentPurchaseRepository,
+                movements: repos.movementRepository,
+                accounts: repos.accountRepository,
+                events: repos.eventRepository,
+                auditLogs: repos.auditLogRepository,
+                unitOfWork: repos.unitOfWork,
+                zones,
+            });
+            registerJobHandlers(worker, { ...handlerDeps(repos), charge, now: () => clock, zones });
+            await worker.start();
+            assert.equal((await scheduler.execute({ now: clock })).enqueued, 1);
+            await until(async () => (await counts(card.id)).movements === 1);
+            const [row] = await dataSource.query<{ date: Date }[]>(`SELECT date FROM movements WHERE account_id = $1`, [
+                card.id,
+            ]);
+            assert.equal(row.date.toISOString(), "2026-12-15T07:00:00.000Z");
+
+            await repos.userPreferencesRepository.save(
+                UserPreferences.empty(DEMO_USER_ID).apply({ timeZone: "America/Mexico_City" }, clock).preferences,
+            );
+            assert.equal((await scheduler.execute({ now: new Date("2027-01-15T05:59:00Z") })).found, 0);
         } finally {
             await worker.stop();
             await queue.close();

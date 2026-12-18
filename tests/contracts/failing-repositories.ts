@@ -7,6 +7,7 @@ export function failOnAccountSave(inner: IAccountRepository, failOnId: string): 
         findByUser: (userId) => inner.findByUser(userId),
         findForUpdate: (ids) => inner.findForUpdate(ids),
         findCreditWithCutOff: (query) => inner.findCreditWithCutOff(query),
+        findOwnerIds: (ids) => inner.findOwnerIds(ids),
         save: (account: Account) =>
             account.id === failOnId
                 ? Promise.reject(new Error("injected failure on account save"))

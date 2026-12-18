@@ -31,6 +31,7 @@ import { AccountType, PurchaseCycle, UserRole } from "../src/domain/enums.js";
 import { todayIn } from "../src/application/business-date.js";
 import { addDays } from "../src/domain/civil-date.js";
 import { makeUser } from "./support/auth-support.js";
+import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 
 export { DEMO_FIXTURE_USER_ID };
 
@@ -87,7 +88,7 @@ const TEST_CUT_OFF_DAY = 10;
 const DAY_MS = 86_400_000;
 
 function offsetForRealDay(real: Date): number {
-    return todayIn(real).day === TEST_CUT_OFF_DAY ? DAY_MS : 0;
+    return todayIn(real, DEFAULT_TIME_ZONE).day === TEST_CUT_OFF_DAY ? DAY_MS : 0;
 }
 
 export async function startTestAppWith(
@@ -240,6 +241,10 @@ export class FailOnAccountSaveRepository implements IAccountRepository, Snapshot
         return this.inner.findCreditWithCutOff(query);
     }
 
+    findOwnerIds(accountIds: readonly string[]): Promise<Map<string, string>> {
+        return this.inner.findOwnerIds(accountIds);
+    }
+
     async save(account: AccountEntity): Promise<void> {
         if (account.id === this.failOnId) {
             throw new Error("injected failure on account save");
@@ -300,7 +305,7 @@ export async function seedInstallmentPurchase(
 ): Promise<InstallmentPurchase> {
     const card = await repos.accountRepository.findById(props.accountId);
     // Comprada «ayer»: el primer cargo cae en el corte en curso y pagar es posible hoy sin depender del dia real.
-    const today = addDays(todayIn(new Date()), -1);
+    const today = addDays(todayIn(new Date(), DEFAULT_TIME_ZONE), -1);
     const purchase = InstallmentPurchase.create({
         id: randomUUID(),
         accountId: props.accountId,

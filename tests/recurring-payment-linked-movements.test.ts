@@ -11,6 +11,7 @@ import { Account } from "../src/domain/entities/account.js";
 import { AccountType, MovementCategory, MovementType, PurchaseCycle, RecurringFrequency } from "../src/domain/enums.js";
 import { BusinessConflictError, DomainValidationError } from "../src/domain/errors.js";
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
+import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 
 const OWNER = "11111111-1111-4111-8111-111111111111";
 const context = { ownerUserId: OWNER };
@@ -110,7 +111,7 @@ void test("R10: corregir postedDate por PUT mueve el ciclo derivado sin guardarl
     const world = await setup();
     const corrected = await world.edit({ postedDate: d("2026-12-14") });
     assert.deepEqual(corrected.postedDate, d("2026-12-14"));
-    const posting = postingInfo(corrected, world.card, d("2026-12-20"));
+    const posting = postingInfo(corrected, world.card, d("2026-12-20"), DEFAULT_TIME_ZONE);
     assert.equal(posting.statement?.cutOffDate, "2026-12-15");
     assert.equal(posting.statement.shiftedToNextCycle, false);
     const omitted = await world.edit({ postedDate: undefined });

@@ -5,6 +5,7 @@ import { Movement } from "../src/domain/entities/movement.js";
 import { MovementType } from "../src/domain/enums.js";
 import { DomainValidationError } from "../src/domain/errors.js";
 import { assertPostedDateRange, defaultPostedDate } from "../src/application/posting-info.js";
+import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 
 const d = (iso: string): CivilDate => {
     const parsed = parseCivilIso(iso);
@@ -30,45 +31,45 @@ const make = (extra: Partial<Parameters<typeof Movement.create>[0]> = {}): Movem
 
 void test("R8: el rango acepta igual, +1 y +30 dias y rechaza +31 y -1", () => {
     assert.doesNotThrow(() => {
-        assertPostedDateRange(PAID, d("2026-12-12"));
+        assertPostedDateRange(PAID, d("2026-12-12"), DEFAULT_TIME_ZONE);
     });
     assert.doesNotThrow(() => {
-        assertPostedDateRange(PAID, d("2026-12-13"));
+        assertPostedDateRange(PAID, d("2026-12-13"), DEFAULT_TIME_ZONE);
     });
     assert.doesNotThrow(() => {
-        assertPostedDateRange(PAID, d("2027-01-11"));
+        assertPostedDateRange(PAID, d("2027-01-11"), DEFAULT_TIME_ZONE);
     });
     assert.throws(() => {
-        assertPostedDateRange(PAID, d("2027-01-12"));
+        assertPostedDateRange(PAID, d("2027-01-12"), DEFAULT_TIME_ZONE);
     }, DomainValidationError);
     assert.throws(() => {
-        assertPostedDateRange(PAID, d("2026-12-11"));
+        assertPostedDateRange(PAID, d("2026-12-11"), DEFAULT_TIME_ZONE);
     }, DomainValidationError);
 });
 
 void test("R8: null o ausente no se valida", () => {
     assert.doesNotThrow(() => {
-        assertPostedDateRange(PAID, null);
+        assertPostedDateRange(PAID, null, DEFAULT_TIME_ZONE);
     });
     assert.doesNotThrow(() => {
-        assertPostedDateRange(PAID, undefined);
+        assertPostedDateRange(PAID, undefined, DEFAULT_TIME_ZONE);
     });
 });
 
 void test("R8: el dia de pago cerca de medianoche usa la zona de negocio", () => {
     const lateEvening = new Date("2026-12-13T05:30:00.000Z");
     assert.doesNotThrow(() => {
-        assertPostedDateRange(lateEvening, d("2026-12-12"));
+        assertPostedDateRange(lateEvening, d("2026-12-12"), DEFAULT_TIME_ZONE);
     });
     assert.throws(() => {
-        assertPostedDateRange(lateEvening, d("2026-12-11"));
+        assertPostedDateRange(lateEvening, d("2026-12-11"), DEFAULT_TIME_ZONE);
     }, DomainValidationError);
-    assert.deepEqual(defaultPostedDate(lateEvening, 3), d("2026-12-15"));
+    assert.deepEqual(defaultPostedDate(lateEvening, 3, DEFAULT_TIME_ZONE), d("2026-12-15"));
 });
 
 void test("R8: sin demora el asiento por defecto es nulo", () => {
-    assert.equal(defaultPostedDate(PAID, 0), null);
-    assert.deepEqual(defaultPostedDate(PAID, 4), d("2026-12-16"));
+    assert.equal(defaultPostedDate(PAID, 0, DEFAULT_TIME_ZONE), null);
+    assert.deepEqual(defaultPostedDate(PAID, 4, DEFAULT_TIME_ZONE), d("2026-12-16"));
 });
 
 void test("R10: una transferencia no admite postedDate; ingreso y egreso si", () => {

@@ -18,8 +18,9 @@ import { DEMO_GROUP_ID, DEMO_USER_ID, OTHER_USER_ID } from "./contracts/fixtures
 import { addAccount, addExpense, addMovement, addShare } from "./support/report-facts.js";
 import { NOW, reportsWorld } from "./support/reports-world.js";
 import type { ReportsWorld } from "./support/reports-world.js";
+import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 
-const period = resolveAnalyticsPeriod({}, NOW);
+const period = resolveAnalyticsPeriod({}, NOW, DEFAULT_TIME_ZONE);
 const run = (w: ReportsWorld, context = w.people.member, window: ReportPeriod = period) =>
     w.analytics.execute({ context, groupId: DEMO_GROUP_ID, period: window });
 

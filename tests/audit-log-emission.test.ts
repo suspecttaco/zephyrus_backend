@@ -604,6 +604,7 @@ void test("R12: guardar preferencias escribe una entrada de auditoria personal, 
             currency: "USD",
             theme: "DARK",
             locale: "es-MX",
+            timeZone: "America/Mexico_City",
         });
         assert.deepEqual(
             keysDeep([entry.before, entry.after]).filter((key) => SENSITIVE.test(key)),

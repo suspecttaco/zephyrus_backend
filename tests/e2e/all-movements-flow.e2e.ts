@@ -8,6 +8,7 @@ import { E2E_NOW, fixedClockEnv } from "../support/e2e-clock.js";
 import { contracted, dropQueueKeys, prepareDatabase, startRealServer } from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
 const API = "/api/v1";
 
@@ -110,7 +111,7 @@ void test("E2E movimientos paso 1: cuentas, gastos, transferencias, abono, compr
         totalInstallments: 3,
         monthlyPaymentInCents: 2_000,
     });
-    const today = todayIn(E2E_NOW);
+    const today = todayIn(E2E_NOW, DEFAULT_TIME_ZONE);
     const weekday = new Date(Date.UTC(today.year, today.month - 1, today.day)).getUTCDay() || 7;
     await create("/pagos-recurrentes", {
         name: "Gimnasio",
@@ -193,7 +194,7 @@ void test("E2E movimientos paso 3: el ciclo actual trae reales, la mensualidad y
     assert.ok(recurring);
     assert.deepEqual(
         [recurring.description, recurring.date, recurring.occurrenceStatus, recurring.amountInCents],
-        ["Gimnasio", civilToIso(todayIn(E2E_NOW)), "UPCOMING", 5_000],
+        ["Gimnasio", civilToIso(todayIn(E2E_NOW, DEFAULT_TIME_ZONE)), "UPCOMING", 5_000],
     );
     const totals = current.body.totals as Json;
     const projectedSum = projected.reduce((sum, item) => sum + Number(item.amountInCents), 0);

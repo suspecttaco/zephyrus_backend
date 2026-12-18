@@ -42,8 +42,8 @@ void test("R9: los CHECK rechazan un valor que no es objeto y uno de más de 204
 
 void test("R9: no hay CHECK sobre claves ni valores: una clave futura se guarda sin migrar", async () => {
     const { repos } = await createPostgresBackend(dataSource);
-    await insertRow(DEMO_USER_ID, JSON.stringify({ timeZone: "UTC", currency: "ZZZ" }));
-    await insertRow(OTHER_USER_ID, JSON.stringify({ timeZone: "UTC", theme: "DARK" }));
+    await insertRow(DEMO_USER_ID, JSON.stringify({ firstWeekday: "MON", currency: "ZZZ" }));
+    await insertRow(OTHER_USER_ID, JSON.stringify({ firstWeekday: "MON", theme: "DARK" }));
     assert.deepEqual((await repos.userPreferencesRepository.findByUser(DEMO_USER_ID)).explicit, {});
     assert.deepEqual((await repos.userPreferencesRepository.findByUser(OTHER_USER_ID)).explicit, { theme: "DARK" });
 });
@@ -52,7 +52,12 @@ void test("R10: una fila con claves y valores inválidos se lee con los defectos
     const { repos } = await createPostgresBackend(dataSource);
     await insertRow(DEMO_USER_ID, JSON.stringify({ currency: "JPY", locale: "fr-FR", theme: "DARK", legacy: 1 }));
     const read = await repos.userPreferencesRepository.findByUser(DEMO_USER_ID);
-    assert.deepEqual(read.effective(), { currency: "MXN", theme: "DARK", locale: "es-MX" });
+    assert.deepEqual(read.effective(), {
+        currency: "MXN",
+        theme: "DARK",
+        locale: "es-MX",
+        timeZone: "America/Mexico_City",
+    });
     const now = new Date("2026-12-11T10:00:00.000Z");
     await repos.userPreferencesRepository.save(read.apply({ currency: "EUR" }, now).preferences);
     const rows = await dataSource.query<{ preferences: unknown }[]>(

@@ -35,6 +35,7 @@ void test("R19: el recorrido completo de las preferencias sobre el servidor real
                 currency: "USD",
                 theme: "DARK",
                 locale: "en-US",
+                timeZone: "America/Mexico_City",
                 updatedAt: "2026-12-11T15:01:00.000Z",
             });
             assert.deepEqual((await world.mine(world.ana)).body, saved.body);

@@ -6,7 +6,9 @@ import { CARD_CUTOFF_JOB, cardCutOffJobId } from "../../src/application/card-cut
 import { registerJobHandlers } from "../../src/application/register-job-handlers.js";
 import { noCharge } from "../support/no-charge.js";
 import { ScheduleCardCutoffReminders } from "../../src/application/use-cases/notifications/schedule-card-cutoff-reminders.js";
+import { PreferencesTimeZoneResolver } from "../../src/application/time-zone-resolver.js";
 import { Account } from "../../src/domain/entities/account.js";
+import { UserPreferences } from "../../src/domain/entities/user-preferences.js";
 import { AccountType, MovementType } from "../../src/domain/enums.js";
 import { Money } from "../../src/domain/value-objects/money.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
@@ -248,6 +250,49 @@ redisTest(
                 )[0].mensaje;
             assert.match(await messages(withDays.id), /tendrás 20 días para pagar, hasta el 04\/01\/2027\./);
             assert.match(await messages(edited.id), /tendrás 5 días para pagar, hasta el 20\/12\/2026\./);
+        } finally {
+            await worker.stop();
+            await queue.close();
+            await obliterate(config);
+        }
+    },
+);
+
+redisTest(
+    "N81 R11: barrido y handler comparten reloj y zonas: a las 23:30 del dia de corte en UTC-7 avisa a quien esta en Mazatlan y no a quien esta en Mexico",
+    async () => {
+        const repos = await freshRepos();
+        const config = testQueueConfig(randomPrefix());
+        const watcher = new ConnectionWatcher(() => undefined);
+        const queue = new BullMqJobQueue(config, enabledRedis(), watcher);
+        const worker = newWorker(config, watcher);
+        const zones = new PreferencesTimeZoneResolver(repos.userPreferencesRepository);
+        const clock = new Date("2026-12-16T06:30:00Z");
+        try {
+            await repos.userPreferencesRepository.save(
+                UserPreferences.empty(DEMO_USER_ID).apply({ timeZone: "America/Mazatlan" }, clock).preferences,
+            );
+            const mazatlan = await seedCard(repos, DEMO_USER_ID, 125_000, 15);
+            await seedCard(repos, OTHER_USER_ID, 4_000, 15);
+            const scheduler = new ScheduleCardCutoffReminders(
+                repos.accountRepository,
+                queue,
+                { leadDays: 0, batch: 200, enqueueTimeoutMs: 2000 },
+                undefined,
+                zones,
+            );
+            registerJobHandlers(worker, { ...handlerDeps(repos), now: () => clock, zones });
+            await worker.start();
+            assert.deepEqual(await scheduler.execute({ now: clock }), {
+                found: 1,
+                enqueued: 1,
+                duplicates: 0,
+                failed: 0,
+            });
+            await until(async () => (await reminders()).length === 1);
+            assert.deepEqual(await reminders(), [
+                { usuario_id: DEMO_USER_ID, cuenta_id: mazatlan.id, fecha_corte: "2026-12-15" },
+            ]);
         } finally {
             await worker.stop();
             await queue.close();

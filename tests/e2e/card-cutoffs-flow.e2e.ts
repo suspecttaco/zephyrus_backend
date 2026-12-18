@@ -7,6 +7,7 @@ import { OPENAPI_OPERATIONS } from "../../src/presentation/openapi/openapi.js";
 import { contracted, dropQueueKeys, prepareDatabase, startRealServer, until } from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
 const API = "/api/v1";
 const DAY_MS = 86_400_000;
@@ -67,7 +68,7 @@ const reminders = (token: string) =>
 void test("E2E cortes paso 1: dos tarjetas con corte en dos dias y el listado con su fecha", async () => {
     people.ana = await register("ana");
     people.beto = await register("beto");
-    const target = todayIn(new Date(Date.now() + 2 * DAY_MS));
+    const target = todayIn(new Date(Date.now() + 2 * DAY_MS), DEFAULT_TIME_ZONE);
     state.expectedDate = civilToIso(target);
     state.dueDate = civilToIso(addDays(target, PAYMENT_DUE_DAYS));
     const createCard = async (name: string, cutOffDay: number, paymentDueDays?: number) => {
