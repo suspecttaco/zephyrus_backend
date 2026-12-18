@@ -12,7 +12,7 @@ async function summaryWorld() {
     const world = await installmentWorld();
     const accounts = counting(world.repos.accountRepository);
     const purchases = counting(world.repos.installmentPurchaseRepository);
-    const useCase = new GetAccountSummary(accounts.repo, purchases.repo);
+    const useCase = new GetAccountSummary(accounts.repo, purchases.repo, world.now);
     const summary = (accountId: string, userId = OWNER_ID, role = UserRole.MEMBER) =>
         useCase.execute({ accountId, context: ctx(userId, role) });
     return { world, accounts, purchases, summary };

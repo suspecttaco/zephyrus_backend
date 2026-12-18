@@ -212,7 +212,7 @@ void test("R8: cards trae una fila por tarjeta propia, con y sin actividad, y co
     const dated = new Date(
         Math.max(...(await repos.movementRepository.findByAccount(active.id)).map((m) => m.date.getTime())),
     );
-    const summary = new GetAccountSummary(repos.accountRepository, repos.installmentPurchaseRepository);
+    const summary = new GetAccountSummary(repos.accountRepository, repos.installmentPurchaseRepository, world.now);
 
     const reportAtPayment = new GetMonthlyReport({
         accounts: repos.accountRepository,
