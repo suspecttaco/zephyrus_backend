@@ -94,6 +94,7 @@ function handlerDeps(repos: ReturnType<typeof createPostgresRepositories>) {
         accounts: repos.accountRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: noCharge,
+        now: () => NOW,
     };
 }
 
