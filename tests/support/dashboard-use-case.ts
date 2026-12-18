@@ -51,6 +51,7 @@ export function dashboardUseCase(
         {
             accounts: wrapped.accountRepository,
             installments: wrapped.installmentPurchaseRepository,
+            debts: wrapped.personalDebtRepository,
             users: wrapped.userRepository,
             myShare: {
                 groups: wrapped.groupRepository,

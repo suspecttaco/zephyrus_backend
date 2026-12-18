@@ -28,6 +28,7 @@ function viewOf(repos: MemoryRepositories) {
         repos.movementRepository,
         repos.installmentPurchaseRepository,
         repos.recurringPaymentRepository,
+        repos.personalDebtRepository,
         () => CYCLE_NOW,
     );
 }
@@ -154,6 +155,10 @@ void test("R12: totals cubre todo el ciclo con cargos, abono, reembolso y proyec
         projectedInCents: 1_500,
         projectedCount: 1,
         cycleTotalInCents: 5_700,
+        owedFromChargesInCents: 0,
+        owedFromProjectedInCents: 0,
+        owedToMeInCents: 0,
+        ownShareInCents: 5_700,
     };
     assert.deepEqual(first.totals, expected);
     assert.deepEqual(second.totals, expected);
@@ -187,6 +192,7 @@ void test("R10: una compra de 6 meses con 2 cargadas proyecta las 4 restantes, c
         installmentNumber: 3,
         totalInstallments: 6,
         occurrenceStatus: null,
+        owedToMeInCents: 0,
     });
     assert.equal((await run(repos, card.id, day(2027, 4, 15))).projected.length, 0);
 });
@@ -342,6 +348,7 @@ for (const others of [0, 50]) {
             movements.repo,
             purchases.repo,
             payments.repo,
+            repos.personalDebtRepository,
             () => CYCLE_NOW,
         );
         const result = await view.execute({ context: demoContext(), accountId: card.id, page: 1, limit: 50 });

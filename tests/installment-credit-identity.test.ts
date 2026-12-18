@@ -12,6 +12,7 @@ void test("R13, R25: limite = disponible + max(saldo, 0) + deuda a plazos tras c
     const summary = new GetAccountSummary(
         world.repos.accountRepository,
         world.repos.installmentPurchaseRepository,
+        world.repos.personalDebtRepository,
         world.now,
     );
     const register = new RegisterMovement(world.repos.movementRepository, world.repos.accountRepository);
@@ -60,6 +61,7 @@ void test("R7, R10: con adelanto por monto, cargo de la ultima parcial y cancela
     const summary = new GetAccountSummary(
         world.repos.accountRepository,
         world.repos.installmentPurchaseRepository,
+        world.repos.personalDebtRepository,
         world.now,
     );
     const card = await world.account(OWNER_ID, undefined, LIMIT);

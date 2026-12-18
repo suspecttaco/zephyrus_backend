@@ -121,6 +121,10 @@ void test("R17: los esquemas de la vista por ciclo declaran sus campos y referen
         "creditsCount",
         "creditsInCents",
         "cycleTotalInCents",
+        "owedFromChargesInCents",
+        "owedFromProjectedInCents",
+        "owedToMeInCents",
+        "ownShareInCents",
         "projectedCount",
         "projectedInCents",
     ]);
@@ -131,6 +135,7 @@ void test("R17: los esquemas de la vista por ciclo declaran sus campos y referen
         "installmentNumber",
         "kind",
         "occurrenceStatus",
+        "owedToMeInCents",
         "projected",
         "sourceId",
         "totalInstallments",

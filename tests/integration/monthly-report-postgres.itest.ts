@@ -179,7 +179,11 @@ void test("R15/R8: el reporte con PostgreSQL real coincide con el de memoria sob
         ].sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)),
     );
 
-    const summary = new GetAccountSummary(postgres.accountRepository, postgres.installmentPurchaseRepository);
+    const summary = new GetAccountSummary(
+        postgres.accountRepository,
+        postgres.installmentPurchaseRepository,
+        postgres.personalDebtRepository,
+    );
     for (const card of real.cards) {
         const expectedSummary = await summary.execute({ accountId: card.accountId, context: CONTEXT });
         assert.equal(card.balanceInCents, expectedSummary.balanceInCents, card.name);

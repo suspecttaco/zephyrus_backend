@@ -25,6 +25,8 @@ const SUMMARY_KEYS = [
     "nextCutOffDate",
     "nextInstallmentsTotalInCents",
     "nextPaymentDueDate",
+    "owedToMeInCents",
+    "ownShareInCents",
     "paymentDueDays",
     "pendingInstallments",
     "totalDebtInCents",
@@ -110,6 +112,8 @@ void test("R1/R3: tarjeta sin compras, DEBIT y CASH", async () => {
             daysUntilPaymentDue: null,
             nextInstallmentsTotalInCents: 0,
             pendingInstallments: [],
+            owedToMeInCents: 0,
+            ownShareInCents: 0,
         });
         const spend = await app.call("POST", `/api/v1/accounts/${card.id}/movements`, world.ana, {
             type: "EXPENSE",

@@ -68,6 +68,10 @@ void test("R8: forma exacta de la vista del ciclo actual con un movimiento, una 
             projectedInCents: 1_500,
             projectedCount: 1,
             cycleTotalInCents: 3_500,
+            owedFromChargesInCents: 0,
+            owedFromProjectedInCents: 0,
+            owedToMeInCents: 0,
+            ownShareInCents: 3_500,
         });
         assert.deepEqual(reply.body.projected, [
             {
@@ -79,6 +83,7 @@ void test("R8: forma exacta de la vista del ciclo actual con un movimiento, una 
                 installmentNumber: 3,
                 totalInstallments: 6,
                 occurrenceStatus: null,
+                owedToMeInCents: 0,
                 projected: true,
             },
         ]);

@@ -12,7 +12,7 @@ async function summaryWorld() {
     const world = await installmentWorld();
     const accounts = counting(world.repos.accountRepository);
     const purchases = counting(world.repos.installmentPurchaseRepository);
-    const useCase = new GetAccountSummary(accounts.repo, purchases.repo, world.now);
+    const useCase = new GetAccountSummary(accounts.repo, purchases.repo, world.repos.personalDebtRepository, world.now);
     const summary = (accountId: string, userId = OWNER_ID, role = UserRole.MEMBER) =>
         useCase.execute({ accountId, context: ctx(userId, role) });
     return { world, accounts, purchases, summary };
@@ -177,6 +177,7 @@ void test("R11: el resumen trae nextCutOffDate y daysUntilCutOff con el reloj in
     const useCase = new GetAccountSummary(
         world.repos.accountRepository,
         world.repos.installmentPurchaseRepository,
+        world.repos.personalDebtRepository,
         () => now,
     );
     const summary = (accountId: string) => useCase.execute({ accountId, context: ctx(OWNER_ID) });
@@ -197,6 +198,7 @@ void test("R11: el dia de corte de hoy da 0 dias y pasado el corte salta al mes 
         new GetAccountSummary(
             world.repos.accountRepository,
             world.repos.installmentPurchaseRepository,
+            world.repos.personalDebtRepository,
             () => new Date(iso),
         );
     const onCutOff = await at("2026-12-15T18:00:00Z").execute({ accountId: card.id, context: ctx(OWNER_ID) });
@@ -214,6 +216,7 @@ void test("R8/R9: el resumen calcula plazo y fecha limite con reloj inyectado y 
         new GetAccountSummary(
             world.repos.accountRepository,
             world.repos.installmentPurchaseRepository,
+            world.repos.personalDebtRepository,
             () => new Date(iso),
         );
     const read = async (iso: string) => {

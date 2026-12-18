@@ -48,6 +48,7 @@ export async function seedMovement(
         postedDate?: CivilDate;
         destinationAccountId?: string;
         installmentPurchaseId?: string;
+        installmentNumber?: number;
         recurring?: { paymentId: string; occurrenceDate: CivilDate };
         description?: string;
         createdAt?: Date;
@@ -66,7 +67,7 @@ export async function seedMovement(
         createdAt: props.createdAt,
         postedDate: props.postedDate ?? null,
         installmentPurchaseId: props.installmentPurchaseId ?? null,
-        installmentNumber: props.installmentPurchaseId === undefined ? null : 1,
+        installmentNumber: props.installmentNumber ?? (props.installmentPurchaseId === undefined ? null : 1),
         recurringPaymentId: props.recurring?.paymentId ?? null,
         occurrenceDate: props.recurring?.occurrenceDate ?? null,
     });

@@ -38,6 +38,8 @@ void test("R4: one row per card with cutoff, payment window, limit, debt and the
             "name",
             "nextCutOffDate",
             "nextPaymentDueDate",
+            "owedToMeInCents",
+            "ownShareInCents",
             "paymentDueDays",
             "totalDebtInCents",
             "usedCreditInCents",

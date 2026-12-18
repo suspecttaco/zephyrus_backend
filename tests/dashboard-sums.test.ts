@@ -34,6 +34,7 @@ void test("R18: the dashboard fails with the controlled domain error when the pe
         {
             accounts: { findByUser: () => Promise.resolve([]) },
             installments: { findActiveByAccounts: () => Promise.resolve([]) },
+            debts: { findActiveByCreditor: () => Promise.resolve([]) },
             users: { findById: () => Promise.resolve(null) },
             myShare: {
                 groups: { findByUser: () => Promise.resolve([]) },

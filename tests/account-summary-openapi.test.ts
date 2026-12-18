@@ -54,6 +54,8 @@ void test("R10: AccountSummary y PendingInstallment son estrictos y declaran los
         "nextCutOffDate",
         "nextInstallmentsTotalInCents",
         "nextPaymentDueDate",
+        "owedToMeInCents",
+        "ownShareInCents",
         "paymentDueDays",
         "pendingInstallments",
         "totalDebtInCents",

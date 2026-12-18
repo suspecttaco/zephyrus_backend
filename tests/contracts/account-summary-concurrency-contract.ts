@@ -44,6 +44,7 @@ export function defineAccountSummaryConcurrencyScenarios(
                 const useCase = new GetAccountSummary(
                     backend.world.repos.accountRepository,
                     backend.world.repos.installmentPurchaseRepository,
+                    backend.world.repos.personalDebtRepository,
                     backend.world.now,
                 );
                 await body(backend.world, (accountId) => useCase.execute({ accountId, context: ctx(OWNER_ID) }));
