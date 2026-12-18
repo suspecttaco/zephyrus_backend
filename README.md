@@ -17,6 +17,7 @@
 - **Todos tus movimientos y cada ciclo de tu tarjeta.** Un solo listado de las cuentas que elijas (la transferencia sale una vez, con el nombre de las dos cuentas) y, por tarjeta, la vista de un ciclo de corte con lo ya cargado, las mensualidades y los pagos recurrentes que aún vienen y el total que cobrará el estado de cuenta.
 - **Pagos recurrentes.** Recordatorios de tus pagos periódicos con calendario; confirmas cada uno cuando pagas y ves si el banco aún lo tiene «en proceso» y a qué corte de la tarjeta cuenta.
 - **Preferencias.** Moneda, tema e idioma regional guardados por usuario, solo de presentación: no convierten montos.
+- **Zona horaria por usuario.** Cada usuario elige su zona IANA (`timeZone`, `America/Mexico_City` por defecto) y con ella se calculan el día de hoy, los cortes y ciclos de tarjeta, las fechas límite de pago, las mensualidades, los pagos recurrentes y vencidos, el mes del tablero y de los reportes y las exportaciones. Una compra a las 23:30 locales cuenta como de ese día aunque en otra zona ya sea el siguiente.
 - **Reportes.** Resumen mensual por categoría, cuenta y persona; balance, distribución del gasto, gasto contra presupuesto y exportación a Excel, PDF y CSV.
 - **En vivo.** Los gastos nuevos y los cambios de balance llegan por WebSocket solo a los miembros del hogar correspondiente.
 
