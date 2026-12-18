@@ -48,6 +48,7 @@ import type { SettlementPayment } from "../domain/entities/settlement-payment.js
 import type { SettlementTransition } from "../domain/entities/settlement-transition.js";
 import type { SupportedCurrency } from "../domain/currency-catalog.js";
 import type { SupportedLocale } from "../domain/locale-catalog.js";
+import type { SupportedTimeZone } from "../domain/time-zone-catalog.js";
 import type { User } from "../domain/entities/user.js";
 import type { UserPreferences } from "../domain/entities/user-preferences.js";
 import type { Page } from "../domain/repositories/pagination.js";
@@ -1588,6 +1589,7 @@ export interface UserPreferencesDto {
     currency: string;
     theme: string;
     locale: string;
+    timeZone: string;
     updatedAt: string | null;
 }
 
@@ -1616,6 +1618,15 @@ export interface LocaleDto {
 
 export function serializeLocale(locale: SupportedLocale): LocaleDto {
     return { code: locale.code, name: locale.name };
+}
+
+export interface TimeZoneDto {
+    code: string;
+    name: string;
+}
+
+export function serializeTimeZone(zone: SupportedTimeZone): TimeZoneDto {
+    return { code: zone.code, name: zone.name };
 }
 
 export type DashboardSummaryDto = Omit<DashboardSummary, "generatedAt" | "recentMovements" | "monthMovements"> & {

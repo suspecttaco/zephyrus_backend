@@ -195,7 +195,7 @@ function buildLoginBody(): Json {
 const QUERY_DESCRIPTIONS: Record<string, string> = {
     grupo: "Identificador (UUID) del hogar.",
     categoria: "Identificador (UUID) de la categoría de gasto.",
-    mes: "Mes en la zona America/Mexico_City: AAAA-MM, o 1 a 12 (año en curso). Incompatible con from y to.",
+    mes: "Mes en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto): AAAA-MM, o 1 a 12 (año en curso). Incompatible con from y to.",
     pendiente:
         "true: liquidaciones sin verificar ni cancelar; false: verificadas o canceladas. Incompatible con status.",
     sortBy: "Campo de ordenamiento.",

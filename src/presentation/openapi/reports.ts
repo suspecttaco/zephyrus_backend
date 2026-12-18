@@ -34,11 +34,11 @@ function list(items: Json): Json {
 const FILTERS =
     "Filtros: `grupo` (UUID, obligatorio) y como máximo uno de `mes` (AAAA-MM o 1 a 12) o la pareja `from` + `to` (semiabierto [from, to), ISO 8601 con zona, máximo " +
     String(MAX_REPORT_RANGE_DAYS) +
-    " días). Sin `mes` ni rango el periodo es el mes en curso en America/Mexico_City.";
+    " días). Sin `mes` ni rango el periodo es el mes en curso en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto).";
 
 const ANALYTICS_FILTERS = FILTERS.replace(
-    "Sin `mes` ni rango el periodo es el mes en curso en America/Mexico_City.",
-    `Sin \`mes\` ni rango la ventana son los últimos ${String(ANALYTICS_DEFAULT_MONTHS)} meses calendario terminando en el mes en curso en America/Mexico_City (a diferencia de los demás reportes).`,
+    "Sin `mes` ni rango el periodo es el mes en curso en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto).",
+    `Sin \`mes\` ni rango la ventana son los últimos ${String(ANALYTICS_DEFAULT_MONTHS)} meses calendario terminando en el mes en curso en la zona del usuario (\`timeZone\` de sus preferencias; \`America/Mexico_City\` por defecto) (a diferencia de los demás reportes).`,
 );
 
 const ANALYTICS_PRIVACY =
@@ -77,7 +77,7 @@ const EXPORT_FILTERS = ANALYTICS_FILTERS.replace(
 const EXPORT_HEADERS = {
     "Content-Disposition": {
         description:
-            'attachment; filename="reporte-ejecutivo-AAAAMMDD-AAAAMMDD.<ext>": primer y último día incluido de la ventana en America/Mexico_City.',
+            'attachment; filename="reporte-ejecutivo-AAAAMMDD-AAAAMMDD.<ext>": primer y último día incluido de la ventana en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto).',
         schema: {
             type: "string",
             pattern: '^attachment; filename="reporte-ejecutivo-\\d{8}-\\d{8}\\.(xlsx|pdf|csv)"$',
@@ -100,7 +100,7 @@ const MONTHLY_ERRORS = [400, 401, 403, 404, 405, 422] as const;
 
 const MONTHLY_DESCRIPTION =
     "Filtros: `mes` (AAAA-MM o 1 a 12; sin él, el mes en curso) y `grupo` (UUID, opcional); cualquier otro parámetro responde 400. " +
-    "El mes es el calendario de America/Mexico_City, intervalo semiabierto [`from`, `to`) devuelto en UTC junto con `timeZone`. " +
+    "El mes es el calendario de la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto), intervalo semiabierto [`from`, `to`) devuelto en UTC junto con `timeZone`. " +
     "Solo cuentas propias del solicitante, también para el administrador global y el lector global; sin cuentas devuelve ceros y arreglos vacíos. " +
     "`totalIncomeInCents` suma los INCOME (salvo los cobros de deudas personales) y `totalExpensesInCents` los EXPENSE (salvo las salidas de préstamos de efectivo; incluidas las mensualidades de compras a plazos); las transferencias no suman a ninguno y `netInCents` es ingresos menos gastos. Un INCOME sobre una tarjeta cuenta como ingreso. Los cobros de deudas personales no son ingresos: el cobro de un gasto suma a `reimbursementsInCents` y la devolución de un préstamo de efectivo a `loanRepaymentsInCents`; la salida de un préstamo no es gasto y suma a `cashLoansInCents`; `netAfterReimbursementsInCents = netInCents + reimbursementsInCents` y `netCashInCents = netAfterReimbursementsInCents - cashLoansInCents + loanRepaymentsInCents` (la caja real). " +
     "`byCategory`: gastos por categoría de movimiento (sin categoría = OTHER), de mayor a menor. `byAccount`: ingresos y gastos de cada cuenta con actividad. " +
@@ -157,7 +157,7 @@ export function reportOperations(): DocumentedOperation[] {
             operationId: "getAnalyticsReport",
             summary:
                 "Analítica del gasto del hogar: serie mensual, promedios, tendencia, comparativa por miembro y gráfico de deudas",
-            description: `${ANALYTICS_FILTERS} \`series\`: una fila por mes calendario de America/Mexico_City que toca la ventana, con ceros en los meses sin gasto (\`changePercent\` es la variación del total respecto del mes anterior; null si el anterior es 0). Un mes es \`complete\` si cabe entero en la ventana y ya terminó; el mes en curso y los meses recortados por un rango libre no lo son. \`summary\`: promedio, mediana, mes mayor y menor sobre los meses completos, y media, p50, p90 (rango más cercano) y máximo por gasto sobre toda la ventana. \`trend\`: regresión lineal de mínimos cuadrados sobre los totales de los meses completos (mínimo 3 puntos; \`flat\` si la pendiente es menor al 5% de la media). \`members\`: pagado, debido (participaciones más la parte no asignada de lo que pagó, igual que distribucion-gastos), saldo y desglose por mes alineado con \`series\`; incluye a los miembros actuales y a quien tenga actividad en la ventana. \`debts\`: datos del gráfico de deudas netas simplificadas; es el estado vigente de saldos_cruzados, independiente de la ventana, e idéntico a GET /grupos/{id}/deudas en \`edges\`. Importes en centavos. ${ANALYTICS_PRIVACY}`,
+            description: `${ANALYTICS_FILTERS} \`series\`: una fila por mes calendario de la zona del usuario (\`timeZone\` de sus preferencias; \`America/Mexico_City\` por defecto) que toca la ventana, con ceros en los meses sin gasto (\`changePercent\` es la variación del total respecto del mes anterior; null si el anterior es 0). Un mes es \`complete\` si cabe entero en la ventana y ya terminó; el mes en curso y los meses recortados por un rango libre no lo son. \`summary\`: promedio, mediana, mes mayor y menor sobre los meses completos, y media, p50, p90 (rango más cercano) y máximo por gasto sobre toda la ventana. \`trend\`: regresión lineal de mínimos cuadrados sobre los totales de los meses completos (mínimo 3 puntos; \`flat\` si la pendiente es menor al 5% de la media). \`members\`: pagado, debido (participaciones más la parte no asignada de lo que pagó, igual que distribucion-gastos), saldo y desglose por mes alineado con \`series\`; incluye a los miembros actuales y a quien tenga actividad en la ventana. \`debts\`: datos del gráfico de deudas netas simplificadas; es el estado vigente de saldos_cruzados, independiente de la ventana, e idéntico a GET /grupos/{id}/deudas en \`edges\`. Importes en centavos. ${ANALYTICS_PRIVACY}`,
             success: {
                 status: 200,
                 schema: "AnalyticsReport",
@@ -257,7 +257,10 @@ export function reportSchemas(): Record<string, Json> {
                 month: { type: "string", pattern: "^\\d{4}-\\d{2}$" },
                 from: DATE_TIME,
                 to: DATE_TIME,
-                timeZone: { type: "string" },
+                timeZone: {
+                    type: "string",
+                    description: "Zona IANA del usuario (`timeZone` de sus preferencias) con la que se calculó el mes.",
+                },
                 totalIncomeInCents: CENTS,
                 totalExpensesInCents: CENTS,
                 netInCents: CENTS,

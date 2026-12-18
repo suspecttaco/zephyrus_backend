@@ -76,9 +76,11 @@ import { buildOpenApiDocument } from "./openapi/openapi.js";
 import { addProfileRoutes } from "./routes/profile-routes.js";
 import { addSessionRoutes } from "./routes/session-routes.js";
 import { addUserRoutes } from "./routes/user-routes.js";
+import { PreferencesTimeZoneResolver } from "../application/time-zone-resolver.js";
 import { addUserPreferencesRoutes } from "./routes/user-preferences-routes.js";
 import { GetUserPreferences } from "../application/use-cases/preferences/get-user-preferences.js";
 import { ListCurrencies } from "../application/use-cases/preferences/list-currencies.js";
+import { ListTimeZones } from "../application/use-cases/preferences/list-time-zones.js";
 import { ListLocales } from "../application/use-cases/preferences/list-locales.js";
 import { UpdateUserPreferences } from "../application/use-cases/preferences/update-user-preferences.js";
 import type { IUserPreferencesRepository } from "../domain/repositories/user-preferences-repository.js";
@@ -426,6 +428,7 @@ export function createApp(deps: AppDependencies): Express {
 
     app.use(createLegacyRouter());
 
+    const zones = new PreferencesTimeZoneResolver(deps.userPreferencesRepository);
     const accountUseCases = {
         listAccounts: new ListAccounts(deps.accountRepository),
         getAccount: new GetAccount(deps.accountRepository),
@@ -434,8 +437,14 @@ export function createApp(deps: AppDependencies): Express {
             deps.installmentPurchaseRepository,
             deps.personalDebtRepository,
             deps.now,
+            zones,
         ),
-        listCardCutoffs: new ListCardCutoffs(deps.accountRepository, deps.installmentPurchaseRepository, deps.now),
+        listCardCutoffs: new ListCardCutoffs(
+            deps.accountRepository,
+            deps.installmentPurchaseRepository,
+            deps.now,
+            zones,
+        ),
         registerCardPayment: new RegisterCardPayment(
             deps.movementRepository,
             deps.accountRepository,
@@ -460,6 +469,7 @@ export function createApp(deps: AppDependencies): Express {
         deps.accountRepository,
         unitOfWork,
         domainEvents,
+        zones,
     );
     const debtSync = new SyncDebtsForPurchase(deps.personalDebtRepository, domainEvents, deps.now);
     const debtViews = new PersonalDebtViewBuilder(deps.contactRepository, deps.accountRepository);
@@ -479,6 +489,7 @@ export function createApp(deps: AppDependencies): Express {
             domainEvents,
             deps.personalDebtRepository,
             deps.recurringPaymentRepository,
+            zones,
         ),
         deleteMovement: new DeleteMovement(
             deps.movementRepository,
@@ -497,6 +508,7 @@ export function createApp(deps: AppDependencies): Express {
             unitOfWork,
             domainEvents,
             deps.now,
+            zones,
         ),
         payInstallment: new PayInstallmentForOwner(
             deps.installmentPurchaseRepository,
@@ -509,6 +521,7 @@ export function createApp(deps: AppDependencies): Express {
                 domainEvents,
                 deps.now,
                 debtSync,
+                zones,
             ),
             unitOfWork,
         ),
@@ -623,6 +636,7 @@ export function createApp(deps: AppDependencies): Express {
             deps.recurringPaymentRepository,
             deps.personalDebtRepository,
             deps.now,
+            zones,
         ),
         marker: movementMarker,
     });
@@ -681,6 +695,7 @@ export function createApp(deps: AppDependencies): Express {
         ),
         listCurrencies: new ListCurrencies(),
         listLocales: new ListLocales(),
+        listTimeZones: new ListTimeZones(),
     });
     addGroupRoutes(protectedRouter, {
         listGroups: new ListGroups(groups),
@@ -761,14 +776,16 @@ export function createApp(deps: AppDependencies): Express {
             deps.recurringPaymentRepository,
             deps.accountRepository,
             deps.now,
+            zones,
         ),
-        getRecurringPayment: new GetRecurringPayment(deps.recurringPaymentRepository, deps.now),
+        getRecurringPayment: new GetRecurringPayment(deps.recurringPaymentRepository, deps.now, zones),
         createRecurringPayment: new CreateRecurringPayment(
             deps.recurringPaymentRepository,
             deps.accountRepository,
             unitOfWork,
             domainEvents,
             deps.now,
+            zones,
         ),
         updateRecurringPayment: new UpdateRecurringPayment(
             deps.recurringPaymentRepository,
@@ -776,12 +793,14 @@ export function createApp(deps: AppDependencies): Express {
             unitOfWork,
             domainEvents,
             deps.now,
+            zones,
         ),
         deleteRecurringPayment: new DeleteRecurringPayment(deps.recurringPaymentRepository, unitOfWork, domainEvents),
         listOccurrences: new ListRecurringPaymentOccurrences(
             deps.recurringPaymentRepository,
             deps.accountRepository,
             deps.now,
+            zones,
         ),
         confirmRecurringPayment: new ConfirmRecurringPayment(
             deps.recurringPaymentRepository,
@@ -789,6 +808,7 @@ export function createApp(deps: AppDependencies): Express {
             registerMovement,
             unitOfWork,
             deps.now,
+            zones,
         ),
     });
     addContactRoutes(protectedRouter, {
@@ -890,9 +910,11 @@ export function createApp(deps: AppDependencies): Express {
                     deps.recurringPaymentRepository,
                     deps.accountRepository,
                     deps.now,
+                    zones,
                 ),
             },
             deps.now,
+            zones,
         ),
         marker: movementMarker,
     });
@@ -914,7 +936,7 @@ export function createApp(deps: AppDependencies): Express {
         shoppingLists,
     );
     addExpenseRoutes(protectedRouter, {
-        listExpenses: new ListExpenses(groups, memberships, expenses, participations, deps.now),
+        listExpenses: new ListExpenses(groups, memberships, expenses, participations, deps.now, zones),
         getExpense: new GetExpense(expenseAccess, participations),
         createExpense,
         splitExpense: new SplitExpense(createExpense),
@@ -1018,7 +1040,7 @@ export function createApp(deps: AppDependencies): Express {
     });
     addAuditLogRoutes(protectedRouter, { listAuditLogs: new ListAuditLogs(deps.auditLogRepository) });
     addBudgetRoutes(protectedRouter, {
-        listBudgets: new ListBudgets(groups, memberships, budgets, deps.now),
+        listBudgets: new ListBudgets(groups, memberships, budgets, deps.now, zones),
         createBudget: new CreateBudget(groups, memberships, categories, budgets, unitOfWork),
     });
     const reportAccess = {
@@ -1044,7 +1066,7 @@ export function createApp(deps: AppDependencies): Express {
         categories,
     });
     const getBudgetReport = new GetBudgetReport({ ...reportAccess, budgets, categories });
-    const getAnalyticsReport = new GetAnalyticsReport({ ...reportAccess, crossBalances, now: deps.now });
+    const getAnalyticsReport = new GetAnalyticsReport({ ...reportAccess, crossBalances, now: deps.now, zones });
     addReportRoutes(protectedRouter, {
         getBalanceReport,
         getDistributionReport,
@@ -1058,6 +1080,7 @@ export function createApp(deps: AppDependencies): Express {
             installmentPurchases: deps.installmentPurchaseRepository,
             maxFacts: deps.reportMaxFacts,
             now: deps.now,
+            zones,
         }),
         exportExecutiveReport: new ExportExecutiveReport({
             groups,
@@ -1071,8 +1094,10 @@ export function createApp(deps: AppDependencies): Express {
             maxRows: deps.reportExportMaxRows,
             maxBytes: deps.reportExportMaxBytes,
             now: deps.now,
+            zones,
         }),
         now: deps.now,
+        zones,
     });
     app.use(protectedRouter);
 

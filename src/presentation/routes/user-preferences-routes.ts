@@ -23,4 +23,8 @@ export function addUserPreferencesRoutes(router: Router, deps: UserPreferencesCo
         .route("/api/v1/locales")
         .get(requirePermission(Permission.PROFILE_READ), noStore, rejectUnknownQuery, controller.listLocales)
         .all(requirePermission(Permission.PROFILE_READ), methodNotAllowed("GET", "HEAD"));
+    router
+        .route("/api/v1/zonas-horarias")
+        .get(requirePermission(Permission.PROFILE_READ), noStore, rejectUnknownQuery, controller.listTimeZones)
+        .all(requirePermission(Permission.PROFILE_READ), methodNotAllowed("GET", "HEAD"));
 }

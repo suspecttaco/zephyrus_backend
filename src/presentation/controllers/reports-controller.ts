@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { resolveAnalyticsPeriod, resolveReportPeriod } from "../../application/report-period.js";
 import type { ReportPeriod } from "../../application/report-period.js";
+import type { TimeZoneResolver } from "../../application/time-zone-resolver.js";
 import type {
     ExportExecutiveReport,
     ExportFormat,
@@ -36,31 +37,32 @@ export interface ReportsControllerDependencies {
     getMonthlyReport: GetMonthlyReport;
     exportExecutiveReport: ExportExecutiveReport;
     now?: () => Date;
+    zones: TimeZoneResolver;
 }
 
 export class ReportsController {
     constructor(private readonly deps: ReportsControllerDependencies) {}
 
     balance = asyncHandler(async (req: Request, res: Response) => {
-        const { context, groupId, period } = this.parse(req);
+        const { context, groupId, period } = await this.parse(req);
         const report = await this.deps.getBalanceReport.execute({ context, groupId, period });
         res.status(200).json({ data: serializeBalanceReport(report) });
     });
 
     distribution = asyncHandler(async (req: Request, res: Response) => {
-        const { context, groupId, period } = this.parse(req);
+        const { context, groupId, period } = await this.parse(req);
         const report = await this.deps.getDistributionReport.execute({ context, groupId, period });
         res.status(200).json({ data: serializeDistributionReport(report) });
     });
 
     budget = asyncHandler(async (req: Request, res: Response) => {
-        const { context, groupId, period } = this.parse(req);
+        const { context, groupId, period } = await this.parse(req);
         const report = await this.deps.getBudgetReport.execute({ context, groupId, period });
         res.status(200).json({ data: serializeBudgetReport(report) });
     });
 
     analytics = asyncHandler(async (req: Request, res: Response) => {
-        const { context, groupId, period } = this.parse(req, resolveAnalyticsPeriod);
+        const { context, groupId, period } = await this.parse(req, resolveAnalyticsPeriod);
         const report = await this.deps.getAnalyticsReport.execute({ context, groupId, period });
         res.status(200).json({ data: serializeAnalyticsReport(report) });
     });
@@ -80,7 +82,7 @@ export class ReportsController {
 
     private exportReport(format: ExportFormat) {
         return asyncHandler(async (req: Request, res: Response) => {
-            const { context, groupId, period } = this.parse(req, resolveAnalyticsPeriod);
+            const { context, groupId, period } = await this.parse(req, resolveAnalyticsPeriod);
             const file = await this.deps.exportExecutiveReport.execute({ context, groupId, period, format });
             res.status(200);
             res.setHeader("Content-Type", CONTENT_TYPES[format]);
@@ -90,10 +92,11 @@ export class ReportsController {
         });
     }
 
-    private parse(req: Request, resolve: typeof resolveReportPeriod = resolveReportPeriod) {
+    private async parse(req: Request, resolve: typeof resolveReportPeriod = resolveReportPeriod) {
         const context = getAuthenticatedContext(req);
         const { grupo, mes, from, to } = parseSearchQuery(reportQuerySchema, req.query);
-        const period: ReportPeriod = resolve({ month: mes, from, to }, (this.deps.now ?? (() => new Date()))());
+        const zone = await this.deps.zones.forUser(context.ownerUserId);
+        const period: ReportPeriod = resolve({ month: mes, from, to }, (this.deps.now ?? (() => new Date()))(), zone);
         return { context, groupId: grupo, period };
     }
 }

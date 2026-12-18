@@ -11,7 +11,11 @@ import type { DocumentedOperation } from "./openapi.js";
 type Json = Record<string, unknown>;
 
 const UUID = { type: "string", format: "uuid" };
-const CIVIL_DATE = { type: "string", format: "date", description: "Fecha civil YYYY-MM-DD en America/Mexico_City." };
+const CIVIL_DATE = {
+    type: "string",
+    format: "date",
+    description: "Fecha civil YYYY-MM-DD en la zona del usuario (`timeZone` de sus preferencias).",
+};
 const SIGNED_CENTS = { type: "integer", description: "Monto en centavos." };
 const CENTS = { type: "integer", minimum: 0, description: "Monto en centavos." };
 const CONCEPTS = ["LOAN", "HOUSEHOLD_EXPENSE", "SETTLEMENT", "PERSONAL_DEBT"];
