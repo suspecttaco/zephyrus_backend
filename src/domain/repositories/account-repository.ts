@@ -21,6 +21,8 @@ export interface IAccountRepository {
     findForUpdate(ids: readonly string[]): Promise<Account[]>;
     // Tarjetas con corte de todos los usuarios, ascendentes por id y sin bloqueo: es lectura de un barrido interno.
     findCreditWithCutOff(query: CutOffAccountBatchQuery): Promise<Account[]>;
+    // Dueño de cada cuenta existente, sin bloqueo: lectura de lote de los trabajos sin sesión.
+    findOwnerIds(accountIds: readonly string[]): Promise<Map<string, string>>;
     save(account: Account): Promise<void>;
     delete(id: string): Promise<void>;
 }

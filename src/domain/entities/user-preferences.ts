@@ -1,6 +1,7 @@
 import { DEFAULT_CURRENCY, isSupportedCurrency } from "../currency-catalog.js";
 import { DomainValidationError } from "../errors.js";
 import { DEFAULT_LOCALE, isSupportedLocale } from "../locale-catalog.js";
+import { DEFAULT_TIME_ZONE, isSupportedTimeZone } from "../time-zone-catalog.js";
 
 export const Theme = { LIGHT: "LIGHT", DARK: "DARK", SYSTEM: "SYSTEM" } as const;
 export type Theme = (typeof Theme)[keyof typeof Theme];
@@ -9,6 +10,7 @@ export interface PreferenceValues {
     currency: string;
     theme: Theme;
     locale: string;
+    timeZone: string;
 }
 
 export type PreferenceKey = keyof PreferenceValues;
@@ -19,15 +21,17 @@ export const DEFAULT_PREFERENCES: Readonly<PreferenceValues> = {
     currency: DEFAULT_CURRENCY,
     theme: Theme.LIGHT,
     locale: DEFAULT_LOCALE,
+    timeZone: DEFAULT_TIME_ZONE,
 };
 
 // Orden fijo: `changed` y el objeto guardado salen siempre en el mismo orden.
-const KEYS: readonly PreferenceKey[] = ["currency", "locale", "theme"];
+const KEYS: readonly PreferenceKey[] = ["currency", "locale", "theme", "timeZone"];
 
 const VALIDATORS: { readonly [K in PreferenceKey]: (value: unknown) => value is PreferenceValues[K] } = {
     currency: isSupportedCurrency,
     theme: (value): value is Theme => typeof value === "string" && (Object.values(Theme) as string[]).includes(value),
     locale: isSupportedLocale,
+    timeZone: isSupportedTimeZone,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -40,6 +44,7 @@ function sanitize(raw: unknown): ExplicitPreferences {
     if (VALIDATORS.currency(raw.currency)) explicit.currency = raw.currency;
     if (VALIDATORS.locale(raw.locale)) explicit.locale = raw.locale;
     if (VALIDATORS.theme(raw.theme)) explicit.theme = raw.theme;
+    if (VALIDATORS.timeZone(raw.timeZone)) explicit.timeZone = raw.timeZone;
     return explicit;
 }
 
