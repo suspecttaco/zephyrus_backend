@@ -40,6 +40,7 @@ import { installProcessHandlers } from "./infrastructure/process-handlers.js";
 import { serverShutdownSteps } from "./infrastructure/shutdown-steps.js";
 import { createChargeInstallment } from "./application/installment-charge-wiring.js";
 import { registerJobHandlers } from "./application/register-job-handlers.js";
+import { PreferencesTimeZoneResolver } from "./application/time-zone-resolver.js";
 import { DomainEventBus } from "./application/domain-event-bus.js";
 import { HouseholdProjectionRunner } from "./application/projections/household-projection-runner.js";
 import { loadProjectionConfig } from "./infrastructure/projections/projection-config.js";
@@ -267,6 +268,7 @@ async function main(): Promise<void> {
     projectionRunner.start();
 
     // El worker embebido no espera a Redis: si esta caido avisa y reintenta, y el API sigue en pie.
+    const zones = new PreferencesTimeZoneResolver(persistence.userPreferencesRepository);
     const worker = queueConfig.embeddedWorker ? queueRuntime.createWorker() : undefined;
     // El handler y el barrido leen de persistence, no de cache.repositories: el worker escribe fuera de la UoW cacheada.
     const background = worker
@@ -278,6 +280,7 @@ async function main(): Promise<void> {
               purchases: persistence.installmentPurchaseRepository,
               enqueueTimeoutMs: queueConfig.enqueueTimeoutMs,
               unitOfWork: persistence.unitOfWork,
+              zones,
           }).background
         : undefined;
     if (worker) {
@@ -287,6 +290,7 @@ async function main(): Promise<void> {
             notifications: persistence.notificationRepository,
             accounts: persistence.accountRepository,
             purchases: persistence.installmentPurchaseRepository,
+            zones,
             charge: createChargeInstallment({
                 purchases: persistence.installmentPurchaseRepository,
                 movements: persistence.movementRepository,
@@ -296,6 +300,7 @@ async function main(): Promise<void> {
                 unitOfWork: persistence.unitOfWork,
                 debts: persistence.personalDebtRepository,
                 bus: eventBus,
+                zones,
             }),
         });
         worker

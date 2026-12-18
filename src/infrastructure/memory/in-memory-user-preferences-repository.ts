@@ -21,6 +21,16 @@ export class InMemoryUserPreferencesRepository implements IUserPreferencesReposi
         return this.findByUser(id);
     }
 
+    findTimeZones(userIds: readonly string[]): Promise<Map<string, string>> {
+        const zones = new Map<string, string>();
+        for (const userId of userIds) {
+            const id = userId.toLowerCase();
+            const zone = this.store.get(id)?.explicit.timeZone;
+            if (zone !== undefined) zones.set(id, zone);
+        }
+        return Promise.resolve(zones);
+    }
+
     save(preferences: UserPreferences): Promise<void> {
         this.store.set(preferences.userId, preferences);
         return Promise.resolve();

@@ -60,6 +60,21 @@ export class PostgresAccountRepository extends PostgresRepository implements IAc
         });
     }
 
+    findOwnerIds(accountIds: readonly string[]): Promise<Map<string, string>> {
+        const ids = [...new Set(accountIds.filter(isUuid))];
+        if (ids.length === 0) return Promise.resolve(new Map<string, string>());
+        return this.guard(async () => {
+            const rows = await this.manager
+                .getRepository(accountSchema)
+                .createQueryBuilder("a")
+                .select("a.id", "id")
+                .addSelect("a.user_id", "userId")
+                .where("a.id = ANY(:ids)", { ids })
+                .getRawMany<{ id: string; userId: string }>();
+            return new Map<string, string>(rows.map((row) => [row.id, row.userId]));
+        });
+    }
+
     save(account: Account): Promise<void> {
         return this.guard(async () => {
             await this.manager.getRepository(accountSchema).upsert(toAccountRow(account), ["id"]);

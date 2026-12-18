@@ -6,6 +6,7 @@ import { createQueueRuntime } from "../../queue/create-queue-runtime.js";
 import { loadQueueConfig } from "../../queue/queue-config.js";
 import { loadNotificationConfig } from "../notification-config.js";
 import type { ReconcileReport } from "../../../application/use-cases/notifications/reconcile-notifications.js";
+import { PreferencesTimeZoneResolver } from "../../../application/time-zone-resolver.js";
 import { createNotificationBackground } from "../notification-runtime.js";
 
 export interface CliIo {
@@ -88,6 +89,7 @@ export async function runSweepCli(
             purchases: persistence.installmentPurchaseRepository,
             enqueueTimeoutMs: queueConfig.enqueueTimeoutMs,
             unitOfWork: persistence.unitOfWork,
+            zones: new PreferencesTimeZoneResolver(persistence.userPreferencesRepository),
             log: () => undefined,
         });
         io.out(JSON.stringify(await options.execute(background, deps.now())));

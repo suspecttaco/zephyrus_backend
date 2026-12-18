@@ -3,11 +3,14 @@ import { DEMO_FIXTURE_USER_ID } from "../../application/request-context.js";
 import type { UnitOfWork } from "../../application/unit-of-work.js";
 import { User } from "../../domain/entities/user.js";
 import { UserRole } from "../../domain/enums.js";
+import type { IUserPreferencesRepository } from "../../domain/repositories/user-preferences-repository.js";
 import type { IUserRepository } from "../../domain/repositories/user-repository.js";
 import { Email } from "../../domain/value-objects/email.js";
 import { ConfigError } from "../persistence-config.js";
 
 export const DEMO_ADMIN_USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+const MAZATLAN_USER_ID = DEMO_ADMIN_USER_ID;
 
 export class SeedNotAllowedError extends Error {
     constructor() {
@@ -38,11 +41,12 @@ export function loadSeedConfig(env: NodeJS.ProcessEnv): { password: string } {
 
 export async function seedDevelopmentData(target: {
     userRepository: IUserRepository;
+    userPreferencesRepository: IUserPreferencesRepository;
     unitOfWork: UnitOfWork;
     passwordHasher: PasswordHasher;
     password: string;
 }): Promise<{ users: { id: string; email: string; role: UserRole }[] }> {
-    const { userRepository, unitOfWork, passwordHasher, password } = target;
+    const { userRepository, userPreferencesRepository, unitOfWork, passwordHasher, password } = target;
 
     // Los hashes se calculan antes de abrir la unidad de trabajo para no retener una transacción durante el cómputo.
     const prepared: { canonical: (typeof CANONICAL_USERS)[number]; createdAt: Date; passwordHash: string }[] = [];
@@ -73,6 +77,13 @@ export async function seedDevelopmentData(target: {
                 }),
             );
             users.push({ id: canonical.id, email: canonical.email, role: canonical.role });
+        }
+        // Los demás usuarios quedan en la zona por defecto; uno en Mazatlán permite ver dos zonas en desarrollo.
+        const stored = await userPreferencesRepository.findByUser(MAZATLAN_USER_ID);
+        if (stored.explicit.timeZone === undefined) {
+            await userPreferencesRepository.save(
+                stored.apply({ timeZone: "America/Mazatlan" }, new Date()).preferences,
+            );
         }
         return { users };
     });

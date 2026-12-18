@@ -8,6 +8,7 @@ import { ScheduleInstallmentCharges } from "../../application/use-cases/installm
 import { ScheduleCardCutoffReminders } from "../../application/use-cases/notifications/schedule-card-cutoff-reminders.js";
 import { NotificationReconciler } from "../../application/use-cases/notifications/notification-reconciler.js";
 import { ReconcileNotifications } from "../../application/use-cases/notifications/reconcile-notifications.js";
+import type { TimeZoneResolver } from "../../application/time-zone-resolver.js";
 import type { UnitOfWork } from "../../application/unit-of-work.js";
 import { describeFailure } from "../describe-failure.js";
 
@@ -20,6 +21,7 @@ export interface NotificationBackgroundInput {
     enqueueTimeoutMs: number;
     unitOfWork?: UnitOfWork;
     now?: () => Date;
+    zones?: TimeZoneResolver;
     log?: (message: string) => void;
 }
 
@@ -83,6 +85,7 @@ export function createNotificationBackground(input: NotificationBackgroundInput)
         (name, error) => {
             logger.warn("notification_enqueue_failed", { sweep: "cutoffs", name, reason: describeFailure(error) });
         },
+        input.zones,
     );
     const cutoffScheduler = new NotificationReconciler({
         run: ({ stopping }) => cutoffs.execute({ now: now(), shouldStop: stopping }),
@@ -103,6 +106,7 @@ export function createNotificationBackground(input: NotificationBackgroundInput)
             });
         },
         input.unitOfWork,
+        input.zones,
     );
     const installmentChargeScheduler = new NotificationReconciler({
         run: ({ stopping }) => installmentCharges.execute({ now: now(), shouldStop: stopping }),

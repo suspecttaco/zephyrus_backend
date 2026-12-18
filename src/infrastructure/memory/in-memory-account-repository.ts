@@ -54,6 +54,15 @@ export class InMemoryAccountRepository implements IAccountRepository, SnapshotCa
         );
     }
 
+    findOwnerIds(accountIds: readonly string[]): Promise<Map<string, string>> {
+        const owners = new Map<string, string>();
+        for (const id of accountIds) {
+            const account = this.store.get(id.toLowerCase());
+            if (account) owners.set(account.id, account.userId);
+        }
+        return Promise.resolve(owners);
+    }
+
     save(account: Account): Promise<void> {
         this.store.set(account.id, account);
         return Promise.resolve();

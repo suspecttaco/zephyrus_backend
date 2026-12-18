@@ -1,4 +1,5 @@
 import { monthRange } from "../../src/application/month-range.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 import { SettlementStatus } from "../../src/domain/enums.js";
 import type { CategoryListQuery } from "../../src/domain/repositories/expense-category-repository.js";
 import type { ParticipationListQuery } from "../../src/domain/repositories/expense-participation-repository.js";
@@ -128,6 +129,7 @@ export function buildCatalog(
     const month = monthRange(
         { year: Number(fixtures.month.slice(0, 4)), month: Number(fixtures.month.slice(5)) },
         new Date("2026-01-01T00:00:00.000Z"),
+        DEFAULT_TIME_ZONE,
     );
     const entries: CatalogEntry[] = [];
     const add = (entry: Omit<CatalogEntry, "automated" | "planChecked"> & Partial<CatalogEntry>): void => {

@@ -1,4 +1,4 @@
-import { formatDateTimeMx, sanitizeText } from "../../../application/compute/reports/executive-document.js";
+import { formatDateTime, sanitizeText } from "../../../application/compute/reports/executive-document.js";
 import type { Block, Column, ExecutiveDocument } from "../../../application/compute/reports/executive-document.js";
 import { pdfText } from "./format.js";
 
@@ -167,9 +167,9 @@ function drawBlock(doc: Doc, cursor: Cursor, block: Block): void {
     }
 }
 
-function drawFooters(doc: Doc, generatedAtMs: number): void {
+function drawFooters(doc: Doc, generatedAtMs: number, timeZone: string): void {
     const { start, count } = doc.bufferedPageRange();
-    const generated = `Generado el ${formatDateTimeMx(generatedAtMs)}`;
+    const generated = `Generado el ${formatDateTime(generatedAtMs, timeZone)}`;
     for (let page = start; page < start + count; page += 1) {
         doc.switchToPage(page);
         // Escribir dentro del margen inferior abriría una página nueva: se anula mientras se pinta el pie.
@@ -226,7 +226,7 @@ export async function renderPdf(document: ExecutiveDocument): Promise<Uint8Array
         }
         cursor.y += 10;
     }
-    drawFooters(doc, document.generatedAtMs);
+    drawFooters(doc, document.generatedAtMs, document.timeZone);
     doc.end();
     await finished;
     return new Uint8Array(Buffer.concat(chunks));

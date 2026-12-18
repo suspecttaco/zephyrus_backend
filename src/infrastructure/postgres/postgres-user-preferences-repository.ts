@@ -17,6 +17,24 @@ export class PostgresUserPreferencesRepository extends PostgresRepository implem
         });
     }
 
+    findTimeZones(userIds: readonly string[]): Promise<Map<string, string>> {
+        const ids = [...new Set(userIds.map((id) => id.toLowerCase()).filter(isUuid))];
+        if (ids.length === 0) return Promise.resolve(new Map<string, string>());
+        return this.guard(async () => {
+            const rows = await this.manager
+                .getRepository(userPreferencesSchema)
+                .createQueryBuilder("p")
+                .where("p.user_id = ANY(:ids)", { ids })
+                .getMany();
+            const zones = new Map<string, string>();
+            for (const row of rows) {
+                const zone = toUserPreferences(row).explicit.timeZone;
+                if (zone !== undefined) zones.set(row.user_id.toLowerCase(), zone);
+            }
+            return zones;
+        });
+    }
+
     // Se bloquea la fila de `users`, no la de preferencias: así dos PATCH del mismo usuario se serializan aunque aún no
     // exista fila de preferencias, y una baja concurrente espera a que esta transacción termine (o la antecede y da null).
     lockForUpdate(userId: string): Promise<UserPreferences | null> {
