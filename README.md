@@ -1,6 +1,6 @@
 # Finanzas personales y compartidas
 
-[![CI](https://github.com/DesarrolloBackend-2026-402/23122722/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DesarrolloBackend-2026-402/23122722/actions/workflows/ci.yml)
+[![CI](https://github.com/suspecttaco/zephyrus_backend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/suspecttaco/zephyrus_backend/actions/workflows/ci.yml)
 
 **Un solo lugar para tus cuentas, tus tarjetas y los gastos de la casa.** Sistema de gestión de finanzas personales y compartidas para familias y compañeros de vivienda: reemplaza la hoja de cálculo con la que hoy se llevan las cuentas, los pagos a meses y quién le debe a quién.
 
