@@ -2,6 +2,7 @@ import { AccountType } from "../../../domain/enums.js";
 import type { CivilDate } from "../../../domain/civil-date.js";
 import type { Account } from "../../../domain/entities/account.js";
 import type { InstallmentPurchase } from "../../../domain/entities/installment-purchase.js";
+import { owedOfAccount, ownShareOf, type DebtIndex } from "../../../domain/own-vs-owed.js";
 import { cardDebtOf } from "../../card-debt.js";
 import { installmentsDueAtCutOff } from "../../installments-due.js";
 import { paymentInfo } from "../../payment-info.js";
@@ -30,6 +31,7 @@ export function buildDashboardCards(input: {
     cutoffs: readonly CardCutoff[];
     today: CivilDate;
     month: string;
+    debts: DebtIndex;
 }): DashboardCard[] {
     const cutoffOf = new Map(input.cutoffs.map((row) => [row.accountId, row]));
     const cards = input.accounts
@@ -38,6 +40,7 @@ export function buildDashboardCards(input: {
             const own = input.purchases.filter((purchase) => purchase.accountId === account.id);
             const debt = cardDebtOf(account, own);
             const cutoff = cutoffOf.get(account.id);
+            const owedToMeInCents = owedOfAccount(input.debts, account.id);
             const balanceInCents = account.currentBalance.amountInCents;
             const base = {
                 accountId: account.id,
@@ -46,6 +49,8 @@ export function buildDashboardCards(input: {
                 installmentDebtInCents: debt.installmentDebtInCents,
                 totalDebtInCents: debt.totalDebtInCents,
                 dueThisMonthInCents: 0,
+                owedToMeInCents,
+                ownShareInCents: ownShareOf(debt.totalDebtInCents, owedToMeInCents),
             };
             const card: DashboardCard = cutoff
                 ? {

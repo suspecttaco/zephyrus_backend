@@ -2,7 +2,9 @@ import { civilToIso, addDays } from "../../../domain/civil-date.js";
 import { AccountType } from "../../../domain/enums.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
+import type { IPersonalDebtRepository } from "../../../domain/repositories/personal-debt-repository.js";
 import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
+import { indexActiveDebts } from "../../../domain/own-vs-owed.js";
 import { todayIn } from "../../business-date.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import { safeSum } from "../../safe-sum.js";
@@ -25,6 +27,7 @@ import type { HouseholdDebts } from "./dashboard-upcoming.js";
 export interface DashboardDependencies {
     accounts: Pick<IAccountRepository, "findByUser">;
     installments: Pick<IInstallmentPurchaseRepository, "findActiveByAccounts">;
+    debts: Pick<IPersonalDebtRepository, "findActiveByCreditor">;
     users: Pick<IUserRepository, "findById">;
     myShare: MyShareDependencies;
     cardCutoffs: Pick<ListCardCutoffs, "execute">;
@@ -53,7 +56,7 @@ export class GetDashboardSummary {
         const creditIds = accounts
             .filter((account) => account.type === AccountType.CREDIT)
             .map((account) => account.id);
-        const [purchases, cutoffs, loaded, debtSummary, movements, occurrences] = await Promise.all([
+        const [purchases, cutoffs, loaded, debtSummary, movements, occurrences, activeDebts] = await Promise.all([
             this.deps.installments.findActiveByAccounts(creditIds),
             this.deps.cardCutoffs.execute({ context: input.context }),
             loadDashboardHouseholds(this.deps.myShare, userId),
@@ -71,9 +74,11 @@ export class GetDashboardSummary {
                 page: 1,
                 limit: Number.MAX_SAFE_INTEGER,
             }),
+            this.deps.debts.findActiveByCreditor(userId),
         ]);
 
-        const cards = buildDashboardCards({ accounts, purchases, cutoffs, today, month });
+        const debtIndex = indexActiveDebts(activeDebts);
+        const cards = buildDashboardCards({ accounts, purchases, cutoffs, today, month, debts: debtIndex });
         const installmentDebtInCents = safeSum(cards.map((card) => card.installmentDebtInCents));
         const names = await resolveUserNames(this.deps.users, loaded.households);
         const nameOf = (id: string): string | null => names.get(id) ?? null;
@@ -104,7 +109,12 @@ export class GetDashboardSummary {
             generatedAt,
             today: civilToIso(today),
             month,
-            accounts: buildDashboardAccounts(accounts, installmentDebtInCents),
+            accounts: buildDashboardAccounts(
+                accounts,
+                installmentDebtInCents,
+                debtIndex,
+                new Map(cards.map((card) => [card.accountId, card.ownShareInCents])),
+            ),
             owes: {
                 month: {
                     month,

@@ -6,8 +6,16 @@ import { AccountType, MovementType } from "../../domain/enums.js";
 import { BusinessConflictError, FieldValidationError, NotFoundError } from "../../domain/errors.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../domain/repositories/installment-purchase-repository.js";
+import type { IPersonalDebtRepository } from "../../domain/repositories/personal-debt-repository.js";
 import type { IMovementRepository } from "../../domain/repositories/movement-repository.js";
 import type { IRecurringPaymentRepository } from "../../domain/repositories/recurring-payment-repository.js";
+import {
+    indexActiveDebts,
+    owedOnCharge,
+    owedOnInstallment,
+    ownShareOf,
+    type DebtIndex,
+} from "../../domain/own-vs-owed.js";
 import { compareCivil, occurrencesBetween } from "../../domain/recurring-schedule.js";
 import {
     adjacentCycles,
@@ -20,6 +28,7 @@ import { statementCutOffFor } from "../../domain/statement-cutoff.js";
 import { todayIn } from "../business-date.js";
 import { startOfCivilDay } from "../month-range.js";
 import { scheduledInstallmentCharges } from "../installment-projection.js";
+import { safeSum } from "../safe-sum.js";
 import { postingInfo, type Posting } from "../posting-info.js";
 import type { RequestContext } from "../request-context.js";
 import { cycleOfMovement, effectiveDateOf } from "../statement-cycle.js";
@@ -41,6 +50,7 @@ export interface ProjectedItem {
     installmentNumber: number | null;
     totalInstallments: number | null;
     occurrenceStatus: "OVERDUE" | "UPCOMING" | null;
+    owedToMeInCents: number;
 }
 
 export interface CycleTotals {
@@ -51,6 +61,10 @@ export interface CycleTotals {
     projectedInCents: number;
     projectedCount: number;
     cycleTotalInCents: number;
+    owedFromChargesInCents: number;
+    owedFromProjectedInCents: number;
+    owedToMeInCents: number;
+    ownShareInCents: number | null;
 }
 
 export interface CycleMovement {
@@ -87,6 +101,7 @@ export class GetStatementCycleView {
             IRecurringPaymentRepository,
             "findAllByUser" | "findConfirmedOccurrences"
         >,
+        private readonly personalDebtRepository: Pick<IPersonalDebtRepository, "findActiveByCreditor">,
         private readonly now: () => Date = () => new Date(),
     ) {}
 
@@ -110,12 +125,27 @@ export class GetStatementCycleView {
         this.assertNavigable(card, cutOffDate, window);
 
         const range = cycleRange(card, cutOffDate);
-        const real = await this.realMovements(card, range);
-        const projected = await this.projectedItems(card, owner, range, today);
+        const [real, scheduled, debts] = await Promise.all([
+            this.realMovements(card, range),
+            this.projectedItems(card, owner, range, today),
+            this.personalDebtRepository.findActiveByCreditor(owner),
+        ]);
+        const index = indexActiveDebts(debts.filter((debt) => debt.creditorAccountId === card.id));
+        const projected = scheduled.map((item) => ({
+            ...item,
+            owedToMeInCents:
+                item.kind === "INSTALLMENT" && item.installmentNumber !== null
+                    ? owedOnInstallment(index, item.sourceId, item.installmentNumber, item.amountInCents)
+                    : 0,
+        }));
+        const delta = compareCivil(cutOffDate, current);
+        const status: CycleStatus = delta < 0 ? "CLOSED" : delta === 0 ? "CURRENT" : "FUTURE";
         const totals = this.totals(
             card,
             real.map((entry) => entry.movement),
             projected,
+            index,
+            status,
         );
 
         const ordered = [...real].sort(
@@ -130,14 +160,13 @@ export class GetStatementCycleView {
             .map(({ movement }) => ({ movement, posting: postingInfo(movement, card, today) }));
 
         const adjacent = adjacentCycles(card, cutOffDate);
-        const delta = compareCivil(cutOffDate, current);
         return {
             account: card,
             accountNames: new Map(accounts.map((account) => [account.id, account.name])),
             cycle: {
                 ...range,
                 paymentDueDate: card.paymentDueDays === null ? null : addDays(cutOffDate, card.paymentDueDays),
-                status: delta < 0 ? "CLOSED" : delta === 0 ? "CURRENT" : "FUTURE",
+                status,
             },
             previous: compareCivil(adjacent.previous, window.earliest) >= 0 ? adjacent.previous : null,
             next: compareCivil(adjacent.next, window.latest) <= 0 ? adjacent.next : null,
@@ -200,7 +229,14 @@ export class GetStatementCycleView {
             .map((movement) => ({ movement, effective: effectiveDateOf(movement) }));
     }
 
-    private totals(card: Account, real: readonly Movement[], projected: readonly ProjectedItem[]): CycleTotals {
+    private totals(
+        card: Account,
+        real: readonly Movement[],
+        projected: readonly ProjectedItem[],
+        index: DebtIndex,
+        status: CycleStatus,
+    ): CycleTotals {
+        const owedOnCharges: number[] = [];
         let chargesInCents = 0;
         let chargesCount = 0;
         let creditsInCents = 0;
@@ -216,12 +252,24 @@ export class GetStatementCycleView {
             if (isCharge) {
                 chargesInCents += cents;
                 chargesCount += 1;
+                owedOnCharges.push(
+                    owedOnCharge(index, {
+                        movementId: movement.id,
+                        amountInCents: cents,
+                        installmentPurchaseId: movement.installmentPurchaseId,
+                        installmentNumber: movement.installmentNumber,
+                    }),
+                );
             } else if (isCredit) {
                 creditsInCents += cents;
                 creditsCount += 1;
             }
         }
         const projectedInCents = projected.reduce((sum, item) => sum + item.amountInCents, 0);
+        const cycleTotalInCents = chargesInCents + projectedInCents;
+        const owedFromChargesInCents = safeSum(owedOnCharges);
+        const owedFromProjectedInCents = safeSum(projected.map((item) => item.owedToMeInCents));
+        const owedToMeInCents = safeSum([owedFromChargesInCents, owedFromProjectedInCents]);
         return {
             chargesInCents,
             chargesCount,
@@ -229,7 +277,12 @@ export class GetStatementCycleView {
             creditsCount,
             projectedInCents,
             projectedCount: projected.length,
-            cycleTotalInCents: chargesInCents + projectedInCents,
+            cycleTotalInCents,
+            owedFromChargesInCents,
+            owedFromProjectedInCents,
+            owedToMeInCents,
+            // Un ciclo cerrado no lleva «tu parte»: lo por cobrar es lo pendiente hoy, no lo que se debía entonces.
+            ownShareInCents: status === "CLOSED" ? null : ownShareOf(cycleTotalInCents, owedToMeInCents),
         };
     }
 
@@ -263,6 +316,7 @@ export class GetStatementCycleView {
                 installmentNumber: charge.installmentNumber,
                 totalInstallments: charge.totalInstallments,
                 occurrenceStatus: null,
+                owedToMeInCents: 0,
             })),
         );
     }
@@ -309,6 +363,7 @@ export class GetStatementCycleView {
                     installmentNumber: null,
                     totalInstallments: null,
                     occurrenceStatus: daysBetween(today, date) < 0 ? "OVERDUE" : "UPCOMING",
+                    owedToMeInCents: 0,
                 });
             }
         }

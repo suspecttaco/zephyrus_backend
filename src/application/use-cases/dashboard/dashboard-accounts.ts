@@ -1,4 +1,5 @@
 import type { Account } from "../../../domain/entities/account.js";
+import { owedOfAccount, type DebtIndex } from "../../../domain/own-vs-owed.js";
 import { personalBalance } from "../../compute/reports/personal-balance.js";
 import { safeSum } from "../../safe-sum.js";
 import type { DashboardAccounts, DashboardAccountsByType } from "./dashboard-types.js";
@@ -9,6 +10,8 @@ const TYPE_ORDER = ["DEBIT", "CASH", "CREDIT"] as const;
 export function buildDashboardAccounts(
     accounts: readonly Account[],
     installmentDebtInCents: number,
+    debts: DebtIndex,
+    ownShareOfCard: ReadonlyMap<string, number>,
 ): DashboardAccounts {
     const balance = personalBalance({
         accounts: accounts.map((account) => ({
@@ -54,6 +57,8 @@ export function buildDashboardAccounts(
             creditLimitInCents: row.creditLimitInCents,
             usedCreditInCents: row.usedCreditInCents,
             availableCreditInCents: row.availableCreditInCents,
+            owedToMeInCents: owedOfAccount(debts, row.id),
+            ownShareInCents: ownShareOfCard.get(row.id) ?? null,
         })),
     };
 }

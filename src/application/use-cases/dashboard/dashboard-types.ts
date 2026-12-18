@@ -26,6 +26,8 @@ export interface DashboardAccountItem {
     creditLimitInCents: number | null;
     usedCreditInCents: number | null;
     availableCreditInCents: number | null;
+    owedToMeInCents: number;
+    ownShareInCents: number | null;
 }
 
 export interface DashboardAccountsByType {
@@ -64,6 +66,8 @@ export interface DashboardCard {
     totalDebtInCents: number;
     installmentsDueAtCutOffInCents: number;
     dueThisMonthInCents: number;
+    owedToMeInCents: number;
+    ownShareInCents: number;
 }
 
 export interface DashboardMember {

@@ -2,9 +2,12 @@ import { civilToIso } from "../../domain/civil-date.js";
 import { cutOffInfo } from "../../domain/card-cutoff.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../domain/repositories/installment-purchase-repository.js";
+import type { IPersonalDebtRepository } from "../../domain/repositories/personal-debt-repository.js";
+import { indexActiveDebts } from "../../domain/own-vs-owed.js";
 import { todayIn } from "../business-date.js";
 import { cardDebtOf } from "../card-debt.js";
 import { installmentsDueAtCutOff } from "../installments-due.js";
+import { ownVsOwedOf } from "../own-vs-owed.js";
 import { paymentInfo, type PaymentInfo } from "../payment-info.js";
 import { requireOwnedAccount } from "../require-owned-account.js";
 import type { RequestContext } from "../request-context.js";
@@ -39,19 +42,23 @@ export interface AccountSummary extends PaymentInfo {
     daysUntilCutOff: number | null;
     nextInstallmentsTotalInCents: number;
     pendingInstallments: PendingInstallmentSummary[];
+    owedToMeInCents: number;
+    ownShareInCents: number | null;
 }
 
 export class GetAccountSummary {
     constructor(
         private readonly accountRepository: IAccountRepository,
         private readonly installmentPurchaseRepository: IInstallmentPurchaseRepository,
+        private readonly personalDebtRepository: Pick<IPersonalDebtRepository, "findActiveByCreditor">,
         private readonly now: () => Date = () => new Date(),
     ) {}
 
-    // Dos lecturas sin bloqueo ni transaccion: el resumen puede ver el estado previo o el posterior a una escritura, nunca uno invalido.
+    // Tres lecturas sin bloqueo ni transaccion: el resumen puede ver el estado previo o el posterior a una escritura, nunca uno invalido.
     async execute(input: { accountId: string; context: RequestContext }): Promise<AccountSummary> {
         const account = await requireOwnedAccount(this.accountRepository, input.accountId, input.context.ownerUserId);
         const purchases = await this.installmentPurchaseRepository.findByAccount(account.id);
+        const debts = await this.personalDebtRepository.findActiveByCreditor(input.context.ownerUserId);
         const pendingInstallments = purchases
             .filter((purchase) => purchase.isActive)
             .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
@@ -75,6 +82,7 @@ export class GetAccountSummary {
             account,
             purchases.filter((purchase) => purchase.isActive),
         );
+        const ownVsOwed = ownVsOwedOf(account, indexActiveDebts(debts), totalDebtInCents);
         const today = todayIn(this.now());
         const cutOff = account.cutOffDay === null ? null : cutOffInfo(account.cutOffDay, today);
         return {
@@ -93,6 +101,7 @@ export class GetAccountSummary {
             ...paymentInfo(account, today),
             nextInstallmentsTotalInCents: installmentsDueAtCutOff(account, purchases, today),
             pendingInstallments,
+            ...ownVsOwed,
         };
     }
 }
