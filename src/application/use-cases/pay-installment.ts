@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Movement } from "../../domain/entities/movement.js";
 import { MovementType } from "../../domain/enums.js";
 import { nextCutOffDate } from "../../domain/card-cutoff.js";
-import { BusinessConflictError, NotFoundError } from "../../domain/errors.js";
+import { InstallmentCycleChargedError, NotFoundError } from "../../domain/errors.js";
 import type { IInstallmentPurchaseRepository } from "../../domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../domain/repositories/movement-repository.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
@@ -19,6 +19,11 @@ import { noInstallmentDebtSync } from "../installment-debt-sync.js";
 import type { InstallmentDebtSync } from "../installment-debt-sync.js";
 import { directUnitOfWork } from "../unit-of-work.js";
 import type { UnitOfWork } from "../unit-of-work.js";
+
+const CONFLICT_MESSAGES = {
+    CYCLE_CHARGED: "the installment of the current cycle is already charged",
+    CHARGED_FOR_CLOSING_CYCLE: "an installment of this purchase was already charged for the cycle that closes today",
+} as const;
 
 export class PayInstallment {
     constructor(
@@ -49,8 +54,9 @@ export class PayInstallment {
             // Una compra previa a N42 sin calendario se trata como con el ciclo en curso sin cargar.
             if (purchase.nextChargeDate === null) {
                 purchase.initializeSchedule(nextCutOffDate(effectiveDay, today));
-            } else if (purchase.isCycleCharged(effectiveDay, today)) {
-                throw new BusinessConflictError("the installment of the current cycle is already charged");
+            } else {
+                const conflict = purchase.cycleChargeConflict(effectiveDay, today);
+                if (conflict) throw new InstallmentCycleChargedError(conflict, CONFLICT_MESSAGES[conflict]);
             }
 
             const movement = Movement.create({
