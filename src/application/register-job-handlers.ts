@@ -21,7 +21,7 @@ export interface JobHandlerDeps {
     purchases: IInstallmentPurchaseRepository;
     charge: Pick<ChargeInstallment, "execute">;
     now?: () => Date;
-    zones?: TimeZoneResolver;
+    zones: TimeZoneResolver;
 }
 
 export function registerJobHandlers(worker: JobWorker, deps: JobHandlerDeps): void {

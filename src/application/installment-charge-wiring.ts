@@ -24,7 +24,7 @@ export interface InstallmentChargeWiring {
     debts?: IPersonalDebtRepository;
     bus?: DomainEventBus;
     clock?: () => Date;
-    zones?: TimeZoneResolver;
+    zones: TimeZoneResolver;
 }
 
 // Mismo recorder transaccional que la app (evento y asiento de auditoría en la misma transacción), para server y worker.

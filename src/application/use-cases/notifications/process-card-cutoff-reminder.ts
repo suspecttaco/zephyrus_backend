@@ -11,7 +11,6 @@ import type { INotificationRepository } from "../../../domain/repositories/notif
 import { todayIn } from "../../business-date.js";
 import { installmentsDueAtCutOff } from "../../installments-due.js";
 import { ack, nack } from "../../job-queue.js";
-import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import type { JobHandler } from "../../job-queue.js";
 
@@ -20,7 +19,7 @@ export interface CardCutoffReminderDeps {
     notifications: INotificationRepository;
     purchases: IInstallmentPurchaseRepository;
     now?: () => Date;
-    zones?: TimeZoneResolver;
+    zones: TimeZoneResolver;
     ids?: () => string;
 }
 
@@ -29,7 +28,7 @@ export interface CardCutoffReminderDeps {
 export function createCardCutoffReminderHandler(deps: CardCutoffReminderDeps): JobHandler {
     const now = deps.now ?? (() => new Date());
     const ids = deps.ids ?? randomUUID;
-    const zones = deps.zones ?? fixedTimeZoneResolver();
+    const { zones } = deps;
     return async (job) => {
         const { accountId, cutOffDate } = job.data;
         if (

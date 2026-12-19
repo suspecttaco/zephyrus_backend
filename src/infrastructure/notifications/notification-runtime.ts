@@ -21,7 +21,7 @@ export interface NotificationBackgroundInput {
     enqueueTimeoutMs: number;
     unitOfWork?: UnitOfWork;
     now?: () => Date;
-    zones?: TimeZoneResolver;
+    zones: TimeZoneResolver;
     log?: (message: string) => void;
 }
 
