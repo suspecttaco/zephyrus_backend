@@ -125,6 +125,44 @@ void test("R14: advanceInstallments documenta ambas ramas, la regla de aplicacio
     assert.match(String(doc.paths["/compras-plazos/{id}/cancelar"].post.description), /abono parcial/);
 });
 
+void test("N80 R7 R11 R14: payInstallment documenta la ventana del dia del corte, la zona del usuario, los dos motivos del 409 y el 409 con details cumple el contrato", async () => {
+    const description = String(doc.paths["/compras-plazos/{id}/pagar"].post.description);
+    for (const fragment of [
+        "cutOffDayPurchaseCycle",
+        "paidInstallments",
+        "zona horaria del usuario",
+        "ciclo que cierra ese mismo día",
+        "advancedInstallments",
+        'details[0] = { field: "installmentPurchase", message }',
+        "the installment of the current cycle is already charged",
+        "an installment of this purchase was already charged for the cycle that closes today",
+        "Una compra cancelada o liquidada responde 409 sin `details`",
+    ]) {
+        assert.ok(description.includes(fragment), fragment);
+    }
+    const validator = createContractValidator(buildOpenApiDocument());
+    const recorder = recordResponses();
+    try {
+        await withInstallmentWorld(async (world) => {
+            const card = await world.card();
+            const id = String((await world.purchase(card.id)).id);
+            assert.equal((await world.pay(world.ana, id, {})).status, 200);
+            const again = await world.pay(world.ana, id, {});
+            assert.equal(again.status, 409);
+            assert.deepEqual((again.body.error as Json).details, [
+                {
+                    field: "installmentPurchase",
+                    message: "the installment of the current cycle is already charged",
+                },
+            ]);
+        });
+    } finally {
+        recorder.stop();
+    }
+    const statuses = recorder.responses.map((response) => validator.validate(response).status);
+    assert.ok(statuses.includes("409"));
+});
+
 void test("R16: las respuestas reales de cada ruta cumplen el contrato", async () => {
     const validator = createContractValidator(buildOpenApiDocument());
     const recorder = recordResponses();
