@@ -13,6 +13,7 @@ import {
     FieldValidationError,
     ForbiddenError,
     ForeignKeyViolationError,
+    InstallmentCycleChargedError,
     InvalidBudgetPeriodError,
     InvalidCredentialsError,
     InvalidInstallmentPurchaseError,
@@ -211,6 +212,9 @@ export function errorToResponse(error: unknown): ErrorResponse {
         return build(422, "unprocessable_entity");
     }
 
+    if (error instanceof InstallmentCycleChargedError) {
+        return build(409, "conflict", [{ field: "installmentPurchase", message: error.message }]);
+    }
     if (
         error instanceof BusinessConflictError ||
         error instanceof InvalidInstallmentPurchaseError ||
