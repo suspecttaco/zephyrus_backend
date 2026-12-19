@@ -1,11 +1,13 @@
 import { Money } from "../value-objects/money.js";
 import { nextCutOffDate } from "../card-cutoff.js";
-import { daysBetween, type CivilDate } from "../civil-date.js";
+import { addDays, daysBetween, type CivilDate } from "../civil-date.js";
 import type { PurchaseCycle } from "../enums.js";
 import { InvalidInstallmentPurchaseError } from "../errors.js";
 import { firstChargeDate, nextChargeDateAfter } from "../installment-schedule.js";
 
 export type InstallmentPurchaseStatus = "ACTIVE" | "SETTLED" | "CANCELLED";
+
+export type CycleChargeConflict = "CYCLE_CHARGED" | "CHARGED_FOR_CLOSING_CYCLE";
 
 export interface ChargeSchedule {
     chargeDay: number;
@@ -250,10 +252,21 @@ export class InstallmentPurchase {
         this._nextChargeDate = nextChargeDate;
     }
 
-    // «Una vez por ciclo»: la mensualidad del ciclo en curso ya está cargada si la próxima fecha cae después del próximo corte.
+    // El día del corte conviven el ciclo que cierra y el que abre: el que abre no tiene cargo previo solo si
+    // no se ha cargado ninguna mensualidad (paidInstallments === 0) y su fecha cae en el corte siguiente.
+    cycleChargeConflict(effectiveDay: number, today: CivilDate): CycleChargeConflict | null {
+        if (this._nextChargeDate === null) return null;
+        const closing = nextCutOffDate(effectiveDay, today);
+        if (daysBetween(closing, this._nextChargeDate) <= 0) return null;
+        if (daysBetween(today, closing) !== 0) return "CYCLE_CHARGED";
+        const opensToday =
+            this._paidInstallments === 0 &&
+            daysBetween(nextCutOffDate(effectiveDay, addDays(closing, 1)), this._nextChargeDate) <= 0;
+        return opensToday ? null : "CHARGED_FOR_CLOSING_CYCLE";
+    }
+
     isCycleCharged(effectiveDay: number, today: CivilDate): boolean {
-        if (this._nextChargeDate === null) return false;
-        return daysBetween(nextCutOffDate(effectiveDay, today), this._nextChargeDate) > 0;
+        return this.cycleChargeConflict(effectiveDay, today) !== null;
     }
 
     isChargeDue(today: CivilDate): boolean {

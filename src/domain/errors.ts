@@ -71,6 +71,14 @@ export class CashLoanNotCancellableError extends BusinessConflictError {}
 export class InvalidPersonalDebtTransitionError extends BusinessConflictError {}
 export class HouseholdDebtPaymentExceedsBalanceError extends BusinessConflictError {}
 export class InvalidHouseholdDebtTransitionError extends BusinessConflictError {}
+export class InstallmentCycleChargedError extends BusinessConflictError {
+    constructor(
+        readonly reason: "CYCLE_CHARGED" | "CHARGED_FOR_CLOSING_CYCLE",
+        message: string,
+    ) {
+        super(message);
+    }
+}
 export class DisputeAlreadyResolvedError extends BusinessConflictError {}
 export class UnauthenticatedError extends DomainError {}
 export class ForbiddenError extends DomainError {
