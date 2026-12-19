@@ -18,6 +18,7 @@ import { MovementType, PersonalDebtOrigin, PersonalDebtStatus } from "../../src/
 import { DEMO_USER_ID } from "./fixtures.js";
 import { seedWorld } from "./personal-debt-repository-contract.js";
 import type { ContractBackend, ContractRepositories } from "./repository-contract.js";
+import { fixedTimeZoneResolver } from "../../src/application/time-zone-resolver.js";
 
 const ctx: RequestContext = { ownerUserId: DEMO_USER_ID };
 
@@ -278,6 +279,7 @@ export function definePersonalDebtConcurrencyScenarios(
                 });
                 await repos.personalDebtRepository.save(debt);
                 const charge = createChargeInstallment({
+                    zones: fixedTimeZoneResolver(),
                     purchases: repos.installmentPurchaseRepository,
                     movements: repos.movementRepository,
                     accounts: repos.accountRepository,

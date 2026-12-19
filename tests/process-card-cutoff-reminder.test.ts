@@ -13,6 +13,7 @@ import { Money } from "../src/domain/value-objects/money.js";
 import type { Notification } from "../src/domain/entities/notification.js";
 import type { INotificationRepository } from "../src/domain/repositories/notification-repository.js";
 import { at, cutoffWorld } from "./support/card-cutoff-support.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 function jobOf(data: JobData): JobContext {
     return {
@@ -28,6 +29,7 @@ function jobOf(data: JobData): JobContext {
 async function setup(now = at("2026-12-12")) {
     const world = await cutoffWorld();
     const handler = createCardCutoffReminderHandler({
+        zones: fixedTimeZoneResolver(),
         accounts: world.repos.accountRepository,
         purchases: world.repos.installmentPurchaseRepository,
         notifications: world.repos.notificationRepository,
@@ -153,6 +155,7 @@ void test("R6: un fallo de persistencia se propaga para que la cola reintente", 
         },
     );
     const handler = createCardCutoffReminderHandler({
+        zones: fixedTimeZoneResolver(),
         accounts: world.repos.accountRepository,
         purchases: world.repos.installmentPurchaseRepository,
         notifications: flaky,

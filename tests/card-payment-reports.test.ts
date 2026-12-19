@@ -6,6 +6,7 @@ import type { JobContext } from "../src/application/job-queue.js";
 import type { Body } from "./support/entities-support.js";
 import type { CardPaymentWorld } from "./support/card-payment-http.js";
 import { withCardPaymentWorld } from "./support/card-payment-http.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 const CLOCK = { now: () => new Date("2026-11-24T18:00:00Z") };
 
@@ -103,6 +104,7 @@ void test("R9: el aviso de corte ya emitido no se retira y el pago total evita e
         });
         const handler = (now: string) =>
             createCardCutoffReminderHandler({
+                zones: fixedTimeZoneResolver(),
                 accounts: app.repos.accountRepository,
                 purchases: app.repos.installmentPurchaseRepository,
                 notifications: app.repos.notificationRepository,

@@ -5,6 +5,7 @@ import { createCardCutoffReminderHandler } from "../src/application/use-cases/no
 import { ScheduleCardCutoffReminders } from "../src/application/use-cases/notifications/schedule-card-cutoff-reminders.js";
 import { InMemoryJobWorker } from "../src/infrastructure/queue/memory-job-queue.js";
 import { RecordingQueue, cutoffWorld } from "./support/card-cutoff-support.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 const DAY_MS = 86_400_000;
 
@@ -17,6 +18,7 @@ async function runDays(from: string, days: number) {
     worker.register(
         CARD_CUTOFF_JOB,
         createCardCutoffReminderHandler({
+            zones: fixedTimeZoneResolver(),
             accounts: world.repos.accountRepository,
             purchases: world.repos.installmentPurchaseRepository,
             notifications: world.repos.notificationRepository,

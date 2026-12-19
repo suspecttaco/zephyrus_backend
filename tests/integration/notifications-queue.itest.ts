@@ -36,6 +36,7 @@ import {
     until,
 } from "../support/redis-queue-support.js";
 import { openTestDataSource, resetTables, resolveTestDatabase } from "./postgres-test-support.js";
+import { fixedTimeZoneResolver } from "../../src/application/time-zone-resolver.js";
 
 const JWT_SECRET = "notifications-queue-jwt-secret-0123456789-abcdef";
 const LISTENING = /"event":"server_started".*"port":(\d+)/;
@@ -221,6 +222,7 @@ redisTest(
             assert.equal(await countNotifications(), 0);
 
             registerJobHandlers(working, {
+                zones: fixedTimeZoneResolver(),
                 history: repos.settlementHistoryRepository,
                 settlements: repos.settlementRepository,
                 notifications: repos.notificationRepository,
@@ -259,6 +261,7 @@ redisTest("R7 R18: un payload invalido va a la DLQ con su motivo y sin reintento
     const worker = newWorker(config, watcher);
     try {
         registerJobHandlers(worker, {
+            zones: fixedTimeZoneResolver(),
             history: repos.settlementHistoryRepository,
             settlements: repos.settlementRepository,
             notifications: repos.notificationRepository,
@@ -295,6 +298,7 @@ redisTest(
         try {
             for (const worker of workers) {
                 registerJobHandlers(worker, {
+                    zones: fixedTimeZoneResolver(),
                     history: repos.settlementHistoryRepository,
                     settlements: repos.settlementRepository,
                     notifications: repos.notificationRepository,
@@ -386,6 +390,7 @@ redisTest(
             assert.equal(await countNotifications(), 0);
             for (const worker of workers) {
                 registerJobHandlers(worker, {
+                    zones: fixedTimeZoneResolver(),
                     history: repos.settlementHistoryRepository,
                     settlements: repos.settlementRepository,
                     notifications: repos.notificationRepository,
@@ -426,6 +431,7 @@ redisTest("R8: el cierre ordenado deja la cola cerrada y el worker detenido", as
     const queue = new BullMqJobQueue(config, enabledRedis(), watcher);
     const worker = newWorker(config, watcher);
     registerJobHandlers(worker, {
+        zones: fixedTimeZoneResolver(),
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: repos.notificationRepository,

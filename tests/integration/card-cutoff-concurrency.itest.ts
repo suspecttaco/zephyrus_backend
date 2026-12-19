@@ -11,6 +11,7 @@ import { Money } from "../../src/domain/value-objects/money.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
 import { DEMO_USER_ID, seedFixtures } from "../contracts/fixtures.js";
 import { openTestDataSource, resetTables } from "./postgres-test-support.js";
+import { fixedTimeZoneResolver } from "../../src/application/time-zone-resolver.js";
 
 let dataSource: DataSource;
 
@@ -46,6 +47,7 @@ void test("R8 R16: varios handlers simultaneos sobre el mismo job dejan una sola
     account.applyMovement(MovementType.EXPENSE, Money.fromCents(5_000));
     await repos.accountRepository.save(account);
     const handler = createCardCutoffReminderHandler({
+        zones: fixedTimeZoneResolver(),
         accounts: repos.accountRepository,
         purchases: repos.installmentPurchaseRepository,
         notifications: repos.notificationRepository,

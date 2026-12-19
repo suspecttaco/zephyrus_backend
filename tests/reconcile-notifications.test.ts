@@ -21,6 +21,7 @@ import { SettlementTransition } from "../src/domain/entities/settlement-transiti
 import { SettlementStatus } from "../src/domain/enums.js";
 import { InMemoryJobQueue, InMemoryJobWorker } from "../src/infrastructure/queue/memory-job-queue.js";
 import { settlementHousehold } from "./support/settlement-household.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 const SETTINGS = { reconcileGraceSeconds: 30, reconcileWindowHours: 24, reconcileBatch: 200, enqueueTimeoutMs: 100 };
 const policy = { maxAttempts: 3, baseMs: 10, maxMs: 100 };
@@ -42,6 +43,7 @@ async function setup(queue: InMemoryJobQueue = new InMemoryJobQueue({ policy, ma
     const { repos } = house;
     const worker = new InMemoryJobWorker(queue, { concurrency: 2, shutdownTimeoutMs: 1000 });
     registerJobHandlers(worker, {
+        zones: fixedTimeZoneResolver(),
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: repos.notificationRepository,

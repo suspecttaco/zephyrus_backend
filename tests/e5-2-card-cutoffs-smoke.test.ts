@@ -9,6 +9,7 @@ import { AccountType } from "../src/domain/enums.js";
 import { InMemoryJobQueue, InMemoryJobWorker } from "../src/infrastructure/queue/memory-job-queue.js";
 import type { Actor, Body } from "./support/entities-support.js";
 import { withInstallmentWorld } from "./support/installment-http.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 const CUTOFFS = "/api/v1/cuentas/cortes";
 
@@ -24,6 +25,7 @@ void test("R17: el flujo completo de cortes y avisos sobre el servidor real en m
             worker.register(
                 CARD_CUTOFF_JOB,
                 createCardCutoffReminderHandler({
+                    zones: fixedTimeZoneResolver(),
                     accounts: app.repos.accountRepository,
                     purchases: app.repos.installmentPurchaseRepository,
                     notifications: app.repos.notificationRepository,

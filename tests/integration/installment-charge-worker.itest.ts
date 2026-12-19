@@ -27,6 +27,7 @@ import {
     until,
 } from "../support/redis-queue-support.js";
 import { openTestDataSource, resetTables } from "./postgres-test-support.js";
+import { fixedTimeZoneResolver } from "../../src/application/time-zone-resolver.js";
 
 const NOW = new Date("2026-12-16T18:00:00Z");
 let skip: string | false = false;
@@ -89,12 +90,14 @@ async function seedPurchase(repos: Repos, installments = 6): Promise<{ card: Acc
 
 function handlerDeps(repos: Repos) {
     return {
+        zones: fixedTimeZoneResolver(),
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: repos.notificationRepository,
         accounts: repos.accountRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: createChargeInstallment({
+            zones: fixedTimeZoneResolver(),
             purchases: repos.installmentPurchaseRepository,
             movements: repos.movementRepository,
             accounts: repos.accountRepository,

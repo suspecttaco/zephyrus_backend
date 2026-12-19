@@ -9,6 +9,7 @@ import { workerShutdownSteps } from "../src/infrastructure/shutdown-steps.js";
 import { InMemoryJobQueue } from "../src/infrastructure/queue/memory-job-queue.js";
 import { seedInstallmentPurchase } from "./helpers.js";
 import { cutoffWorld } from "./support/card-cutoff-support.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
@@ -51,6 +52,7 @@ void test("R14: createNotificationBackground barre cortes y recuperacion y se de
     const logs: string[] = [];
     const config = { ...loadNotificationConfig({}), cutoffScanIntervalMs: 3_600_000 };
     const { background } = createNotificationBackground({
+        zones: fixedTimeZoneResolver(),
         config,
         queue,
         notifications: world.repos.notificationRepository,
@@ -91,6 +93,7 @@ void test("R14: un error de lectura de cuentas lo registra el barrido y no detie
         },
     );
     const { background, reconcile } = createNotificationBackground({
+        zones: fixedTimeZoneResolver(),
         config: loadNotificationConfig({}),
         queue,
         notifications: world.repos.notificationRepository,
@@ -147,6 +150,7 @@ void test("R7: el tercer barrido encola las mensualidades vencidas al arrancar y
         monthlyPaymentInCents: 1_000,
     });
     const { background } = createNotificationBackground({
+        zones: fixedTimeZoneResolver(),
         config: loadNotificationConfig({}),
         queue,
         notifications: world.repos.notificationRepository,

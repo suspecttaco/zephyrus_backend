@@ -20,6 +20,7 @@ import { buildJobContext } from "../src/infrastructure/queue/job-context.js";
 import { InMemoryJobQueue, InMemoryJobWorker } from "../src/infrastructure/queue/memory-job-queue.js";
 import { FakeClock } from "./support/fake-clock.js";
 import { settlementHousehold } from "./support/settlement-household.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 const { CALCULATED_PENDING, NOTIFIED, PAID_UNDER_REVIEW, VERIFIED_SETTLED } = SettlementStatus;
 
@@ -246,6 +247,7 @@ async function runWithQueue(failures: number, maxAttempts: number) {
     });
     const worker = new InMemoryJobWorker(queue, { concurrency: 1, shutdownTimeoutMs: 1000 });
     registerJobHandlers(worker, {
+        zones: fixedTimeZoneResolver(),
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: flaky(repos.notificationRepository, { remaining: failures }),

@@ -53,6 +53,7 @@ import { DEMO_USER_ID, seedFixtures } from "./contracts/fixtures.js";
 
 import { testFolio } from "./support/folio.js";
 import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 type Log = string[];
 
@@ -709,6 +710,7 @@ void test("el cargo y el pago de una compra con deudas bloquean compra, cuenta y
     reserved.reserveCredit(world.purchase.remainingDebt);
     await repos.accountRepository.save(reserved);
     const charge = createChargeInstallment({
+        zones: fixedTimeZoneResolver(),
         purchases: spy.purchases,
         movements: spy.movements,
         accounts: spy.accounts,

@@ -4,6 +4,7 @@ import { registerJobHandlers } from "../src/application/register-job-handlers.js
 import { noCharge } from "./support/no-charge.js";
 import type { JobHandler, JobWorker } from "../src/application/job-queue.js";
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 void test("R8: registerJobHandlers registra notification.settlement, notification.card-cutoff e installment.charge", () => {
     const registered: string[] = [];
@@ -16,6 +17,7 @@ void test("R8: registerJobHandlers registra notification.settlement, notificatio
     };
     const repos = createMemoryRepositories({ seedCatalog: false });
     registerJobHandlers(worker, {
+        zones: fixedTimeZoneResolver(),
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: repos.notificationRepository,

@@ -27,6 +27,7 @@ import {
     until,
 } from "../support/redis-queue-support.js";
 import { openTestDataSource, resetTables } from "./postgres-test-support.js";
+import { fixedTimeZoneResolver } from "../../src/application/time-zone-resolver.js";
 
 const NOW = new Date("2026-12-13T18:00:00Z");
 let skip: string | false = false;
@@ -90,6 +91,7 @@ const reminders = async (): Promise<{ usuario_id: string; cuenta_id: string; fec
 
 function handlerDeps(repos: ReturnType<typeof createPostgresRepositories>) {
     return {
+        zones: fixedTimeZoneResolver(),
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: repos.notificationRepository,

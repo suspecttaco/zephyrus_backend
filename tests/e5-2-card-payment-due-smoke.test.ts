@@ -6,6 +6,7 @@ import { ScheduleCardCutoffReminders } from "../src/application/use-cases/notifi
 import { InMemoryJobQueue, InMemoryJobWorker } from "../src/infrastructure/queue/memory-job-queue.js";
 import type { Body } from "./support/entities-support.js";
 import { withInstallmentWorld } from "./support/installment-http.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 const CUTOFFS = "/api/v1/cuentas/cortes";
 const ACCOUNTS = "/api/v1/accounts";
@@ -22,6 +23,7 @@ void test("R15: dias para pagar de punta a punta sobre el servidor real en memor
             worker.register(
                 CARD_CUTOFF_JOB,
                 createCardCutoffReminderHandler({
+                    zones: fixedTimeZoneResolver(),
                     accounts: app.repos.accountRepository,
                     purchases: app.repos.installmentPurchaseRepository,
                     notifications: app.repos.notificationRepository,

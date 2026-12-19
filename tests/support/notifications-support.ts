@@ -7,6 +7,7 @@ import { InMemoryJobQueue, InMemoryJobWorker } from "../../src/infrastructure/qu
 import type { AppOverrides } from "./rbac-support.js";
 import { startEntitiesApp } from "./entities-support.js";
 import type { EntitiesApp } from "./entities-support.js";
+import { fixedTimeZoneResolver } from "../../src/application/time-zone-resolver.js";
 
 export interface NotificationsApp extends EntitiesApp {
     queue: InMemoryJobQueue;
@@ -40,6 +41,7 @@ export async function startNotificationsApp(
         ...(typeof extra === "function" ? extra(repos) : extra),
     }));
     registerJobHandlers(worker, {
+        zones: fixedTimeZoneResolver(),
         history: app.repos.settlementHistoryRepository,
         settlements: app.repos.settlementRepository,
         notifications: app.repos.notificationRepository,

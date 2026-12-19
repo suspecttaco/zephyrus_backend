@@ -5,6 +5,7 @@ import { AccountType } from "../src/domain/enums.js";
 import type { Body } from "./support/entities-support.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
 import type { DebtWorld } from "./support/personal-debt-http.js";
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 const PURCHASES = "/api/v1/compras-plazos";
 
@@ -143,6 +144,7 @@ void test("R18: el cargo automatico sincroniza las cuotas y repetirlo no duplica
         const debt = await w.ok(w.create(w.ana, share(contact, bought.id, 1_000)));
         const { repos } = app;
         const charge = createChargeInstallment({
+            zones: fixedTimeZoneResolver(),
             purchases: repos.installmentPurchaseRepository,
             movements: repos.movementRepository,
             accounts: repos.accountRepository,

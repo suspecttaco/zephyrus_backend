@@ -15,6 +15,7 @@ import { InvalidInstallmentPurchaseError } from "../../src/domain/errors.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
 import { DEMO_USER_ID, seedFixtures } from "../contracts/fixtures.js";
 import { openTestDataSource, resetTables } from "./postgres-test-support.js";
+import { fixedTimeZoneResolver } from "../../src/application/time-zone-resolver.js";
 
 let dataSource: DataSource;
 
@@ -58,6 +59,7 @@ async function world() {
             now,
         ),
         charge: createChargeInstallment({
+            zones: fixedTimeZoneResolver(),
             purchases: repos.installmentPurchaseRepository,
             movements: repos.movementRepository,
             accounts: repos.accountRepository,
