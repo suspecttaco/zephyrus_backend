@@ -61,8 +61,10 @@ export function buildUpcoming(input: {
     const items: UpcomingItem[] = [];
 
     for (const card of input.cards) {
-        const deadline = card.currentPaymentDueDate ?? card.nextPaymentDueDate;
-        if (card.usedCreditInCents <= 0 || deadline === null || deadline > civilToIso(limit)) continue;
+        const statement = card.payableInCents !== null;
+        const deadline = statement ? card.statementDueDate : (card.currentPaymentDueDate ?? card.nextPaymentDueDate);
+        const amount = card.payableInCents ?? card.usedCreditInCents;
+        if (amount <= 0 || deadline === null || deadline > civilToIso(limit)) continue;
         const date = parseCivilIso(deadline);
         if (date === null) continue;
         items.push(
@@ -72,7 +74,7 @@ export function buildUpcoming(input: {
                 accountId: card.accountId,
                 accountName: card.name,
                 description: card.name,
-                amountInCents: card.usedCreditInCents,
+                amountInCents: amount,
                 installmentNumber: null,
                 totalInstallments: null,
             }),

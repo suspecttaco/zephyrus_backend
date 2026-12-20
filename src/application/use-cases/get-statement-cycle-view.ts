@@ -2,7 +2,7 @@ import { addDays, civilToIso, daysBetween, type CivilDate } from "../../domain/c
 import { nextCutOffDate, previousCutOffDate } from "../../domain/card-cutoff.js";
 import type { Account } from "../../domain/entities/account.js";
 import type { Movement } from "../../domain/entities/movement.js";
-import { AccountType, MovementType } from "../../domain/enums.js";
+import { AccountType } from "../../domain/enums.js";
 import { BusinessConflictError, FieldValidationError, NotFoundError } from "../../domain/errors.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../domain/repositories/installment-purchase-repository.js";
@@ -25,6 +25,7 @@ import {
     type CycleRange,
 } from "../../domain/statement-cycle.js";
 import { statementCutOffFor } from "../../domain/statement-cutoff.js";
+import { closedStatementOf, statementPayableOf } from "../../domain/statement-payable.js";
 import { todayIn } from "../business-date.js";
 import { fixedTimeZoneResolver } from "../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../time-zone-resolver.js";
@@ -34,6 +35,7 @@ import { safeSum } from "../safe-sum.js";
 import { postingInfo, type Posting } from "../posting-info.js";
 import type { RequestContext } from "../request-context.js";
 import { cycleOfMovement, effectiveDateOf } from "../statement-cycle.js";
+import { classifyCardMovement, loadStatementActivity, MAX_STATEMENT_MOVEMENTS } from "../statement-activity.js";
 
 export const CYCLES_BACK = 24;
 export const CYCLES_FORWARD = 12;
@@ -67,6 +69,9 @@ export interface CycleTotals {
     owedFromProjectedInCents: number;
     owedToMeInCents: number;
     ownShareInCents: number | null;
+    statementBalanceInCents: number | null;
+    statementPaidInCents: number | null;
+    payableInCents: number | null;
 }
 
 export interface CycleMovement {
@@ -144,13 +149,16 @@ export class GetStatementCycleView {
         }));
         const delta = compareCivil(cutOffDate, current);
         const status: CycleStatus = delta < 0 ? "CLOSED" : delta === 0 ? "CURRENT" : "FUTURE";
-        const totals = this.totals(
-            card,
-            real.map((entry) => entry.movement),
-            projected,
-            index,
-            status,
-        );
+        const totals = {
+            ...this.totals(
+                card,
+                real.map((entry) => entry.movement),
+                projected,
+                index,
+                status,
+            ),
+            ...(await this.closedStatementTotals(card, cutOffDate, today, zone)),
+        };
 
         const ordered = [...real].sort(
             (a, b) =>
@@ -178,6 +186,26 @@ export class GetStatementCycleView {
             projected,
             items,
             total: real.length,
+        };
+    }
+
+    private async closedStatementTotals(
+        card: Account & CycleAccount,
+        cutOffDate: CivilDate,
+        today: CivilDate,
+        zone: string,
+    ): Promise<Pick<CycleTotals, "statementBalanceInCents" | "statementPaidInCents" | "payableInCents">> {
+        const none = { statementBalanceInCents: null, statementPaidInCents: null, payableInCents: null };
+        if (!sameDay(cutOffDate, closedStatementOf(card, today).cutOffDate)) return none;
+        const activity = (
+            await loadStatementActivity(this.movementRepository, [card], today, zone, MAX_STATEMENT_MOVEMENTS)
+        )?.get(card.id);
+        if (activity === undefined) return none;
+        const payable = statementPayableOf({ balanceInCents: card.currentBalance.amountInCents, ...activity });
+        return {
+            statementBalanceInCents: payable.statementBalanceInCents,
+            statementPaidInCents: payable.statementPaidInCents,
+            payableInCents: payable.payableInCents,
         };
     }
 
@@ -240,7 +268,7 @@ export class GetStatementCycleView {
         projected: readonly ProjectedItem[],
         index: DebtIndex,
         status: CycleStatus,
-    ): CycleTotals {
+    ): Omit<CycleTotals, "statementBalanceInCents" | "statementPaidInCents" | "payableInCents"> {
         const owedOnCharges: number[] = [];
         let chargesInCents = 0;
         let chargesCount = 0;
@@ -248,13 +276,8 @@ export class GetStatementCycleView {
         let creditsCount = 0;
         for (const movement of real) {
             const cents = movement.amount.amountInCents;
-            const isCharge =
-                movement.type === MovementType.EXPENSE ||
-                (movement.type === MovementType.TRANSFER && movement.accountId === card.id);
-            const isCredit =
-                movement.type === MovementType.INCOME ||
-                (movement.type === MovementType.TRANSFER && movement.destinationAccountId === card.id);
-            if (isCharge) {
+            const kind = classifyCardMovement(card.id, movement);
+            if (kind === "CHARGE") {
                 chargesInCents += cents;
                 chargesCount += 1;
                 owedOnCharges.push(
@@ -265,7 +288,7 @@ export class GetStatementCycleView {
                         installmentNumber: movement.installmentNumber,
                     }),
                 );
-            } else if (isCredit) {
+            } else if (kind === "PAYMENT" || kind === "OTHER_CREDIT") {
                 creditsInCents += cents;
                 creditsCount += 1;
             }

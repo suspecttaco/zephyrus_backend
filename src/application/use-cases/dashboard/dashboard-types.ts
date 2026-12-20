@@ -68,6 +68,13 @@ export interface DashboardCard {
     dueThisMonthInCents: number;
     owedToMeInCents: number;
     ownShareInCents: number;
+    statementCutOffDate: string | null;
+    statementDueDate: string | null;
+    daysUntilStatementDue: number | null;
+    statementBalanceInCents: number | null;
+    statementPaidInCents: number | null;
+    payableInCents: number | null;
+    unbilledInCents: number | null;
 }
 
 export interface DashboardMember {
