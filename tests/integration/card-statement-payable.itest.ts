@@ -28,7 +28,7 @@ const tokenService = createJwtTokenService(testJwtConfig({ expiresInSeconds: 360
 let dataSource: DataSource;
 let running: RunningApp;
 let repos: ReturnType<typeof createPostgresRepositories>;
-let movementReads: Record<string, number>;
+let movementReads: Record<string, number | undefined>;
 
 before(async () => {
     dataSource = await openTestDataSource();
@@ -167,10 +167,10 @@ void test("R9 R11: several cards, a deferred posting, a cutoff-day installment a
     await spend(roja, 4_000, "2026-12-06T19:00:00Z");
     await spend(roja, 1_000, "2026-12-07T19:00:00Z");
 
-    const before = movementReads.findByAccountsInBand;
+    const before = movementReads.findByAccountsInBand ?? 0;
     const cutoffs = await get(token, "/api/v1/cuentas/cortes");
     assert.equal(cutoffs.status, 200);
-    assert.equal(movementReads.findByAccountsInBand - before, 1);
+    assert.equal((movementReads.findByAccountsInBand ?? 0) - before, 1);
     const rows = cutoffs.body as Row[];
     const byName = (name: string): Row => rows.find((row) => row.name === name) ?? assert.fail(name);
     assert.deepEqual(statement(byName("Azul")), [100_000, 40_000, 60_000, 38_000]);
@@ -180,7 +180,7 @@ void test("R9 R11: several cards, a deferred posting, a cutoff-day installment a
 
     const board = await get(token, "/api/v1/tablero");
     assert.equal(board.status, 200);
-    assert.equal(movementReads.findByAccountsInBand - before, 2);
+    assert.equal((movementReads.findByAccountsInBand ?? 0) - before, 2);
     const owes = (board.body as Row).owes as Row;
     // Verde cierra el 18 dic y vence el 7 ene: no entra en diciembre.
     assert.equal((owes.month as Row).cardsInCents, 60_000 + 4_000);
