@@ -60,7 +60,8 @@ function withBounds(query: Json): Json {
 const DESCRIPTION =
     "Resumen del solicitante en una sola llamada y en centavos enteros (objeto simple, sin `{ data }`). Solo lo suyo: cuentas, hogares de los que es miembro y contactos propios; ni el administrador global ve datos ajenos y no se acepta ningún id. " +
     "`accounts` usa la misma fórmula que el bloque `personal` de GET /reportes/balance. " +
-    "`owes.month.totalInCents` es lo que vence en el mes civil actual: cada tarjeta aporta su saldo por pagar (`max(saldo, 0)`) si su fecha límite de pago (la ventana abierta o, si ya cerró, la siguiente) cae en el mes o si no tiene fecha límite, más `iOweInCents` de los hogares (sin fecha límite, exigible ya). " +
+    "`owes.month.totalInCents` es lo que vence en el mes civil actual: cada tarjeta con día de corte aporta `payableInCents` (lo que falta por pagar de su último estado cerrado, sin los cargos posteriores al corte) si la fecha límite de ese estado es de este mes o anterior (un estado vencido sin pagar sigue siendo deuda) o si no tiene fecha límite; una tarjeta sin día de corte, o con `payableInCents` null, aporta su saldo por pagar `max(saldo, 0)` con la regla anterior. Se suman `iOweInCents` de los hogares (sin fecha límite, exigible ya). Cambio de compatibilidad: antes cada tarjeta aportaba su saldo completo; `usedCreditInCents` y `totalDebtInCents` siguen dando el saldo completo y la reserva. " +
+    "Cada tarjeta trae además el último estado cerrado (`statementCutOffDate`, `statementDueDate`, `daysUntilStatementDue`, `statementBalanceInCents`, `statementPaidInCents`, `payableInCents`, `unbilledInCents`; como GET /cuentas/cortes), todos null sin día de corte o si la franja de movimientos desborda el tope. " +
     "Cada tarjeta de `owes.cards` y cada elemento de `accounts.items` trae `owedToMeInCents` (lo que otras personas aún te deben de las deudas personales ACTIVE ligadas a la cuenta, pendiente hoy) y `ownShareInCents` (`max(0, totalDebtInCents - owedToMeInCents)` en tarjetas; `null` en débito y efectivo); son informativas, no cambian `usedCreditInCents`, `creditUtilizationPercent` ni `owes.month`, no se suman a `owed.*` y el cliente segmenta la barra de uso y suma la cabecera. " +
     "`owes.persons` y `owed.persons` son otro corte de los mismos importes por contraparte, no se suman al total del mes; el neto de una persona no compensa entre hogares, así que cada cifra coincide con GET /grupos/{id}/mi-parte de su hogar. `kind` USER es un co-miembro (`id` = userId) y CONTACT un contacto propio (`id` = contactId); no se fusionan. " +
     "Privacidad: `name` de un USER es solo `User.name` y solo si sigue siendo miembro de un hogar donde hay saldo con esa persona; si no, null. Nunca se devuelven correos ni roles. " +
@@ -144,7 +145,35 @@ export function dashboardSchemas(): Record<string, Json> {
         installmentDebtInCents: CENTS,
         totalDebtInCents: CENTS,
         installmentsDueAtCutOffInCents: CENTS,
-        dueThisMonthInCents: CENTS,
+        dueThisMonthInCents: {
+            ...CENTS,
+            description:
+                "Lo que esta tarjeta aporta a owes.month: payableInCents si statementDueDate es de este mes o anterior (o no tiene fecha); 0 si el estado vence en un mes posterior. Sin día de corte o con payableInCents null, el saldo completo bajo la regla anterior.",
+        },
+        statementCutOffDate: nullable({ ...CIVIL_DATE, description: "Corte del último estado cerrado." }),
+        statementDueDate: nullable({
+            ...CIVIL_DATE,
+            description: "Fecha límite del último estado cerrado; null sin paymentDueDays.",
+        }),
+        daysUntilStatementDue: nullable({
+            type: "integer",
+            description: "Días hasta statementDueDate; negativo si el estado ya venció.",
+        }),
+        statementBalanceInCents: nullable({ ...CENTS, description: "Saldo al corte del último estado cerrado." }),
+        statementPaidInCents: nullable({
+            ...CENTS,
+            description: "Pagado del estado con transferencias hacia la tarjeta posteriores al corte.",
+        }),
+        payableInCents: nullable({
+            ...CENTS,
+            description:
+                "Lo que falta por pagar del último estado cerrado, sin cargos posteriores al corte; nunca excede la deuda cargada.",
+        }),
+        unbilledInCents: nullable({
+            ...CENTS,
+            description:
+                "Deuda cargada aún fuera de un estado cerrado: payableInCents + unbilledInCents = usedCreditInCents.",
+        }),
         owedToMeInCents: {
             ...CENTS,
             description:
@@ -161,7 +190,11 @@ export function dashboardSchemas(): Record<string, Json> {
         dueDate: nullable(CIVIL_DATE),
         daysUntilDue: nullable({ type: "integer", description: "Negativo si está vencido; null sin fecha." }),
         overdue: { type: "boolean" },
-        amountInCents: CENTS,
+        amountInCents: {
+            ...CENTS,
+            description:
+                "Monto en centavos. En CARD_PAYMENT es payableInCents del último estado cerrado y dueDate su fecha límite (un estado en cero no genera item, y uno vencido sale con overdue); una tarjeta sin día de corte o con payableInCents null usa el saldo completo.",
+        },
         installmentNumber: nullable({ type: "integer" }),
         totalInstallments: nullable({ type: "integer" }),
     });
@@ -220,9 +253,16 @@ export function dashboardSchemas(): Record<string, Json> {
             owes: object({
                 month: object({
                     month: { type: "string", pattern: "^\\d{4}-\\d{2}$" },
-                    cardsInCents: CENTS,
+                    cardsInCents: {
+                        ...CENTS,
+                        description:
+                            "Suma de dueThisMonthInCents de las tarjetas: lo que falta por pagar de sus estados cerrados.",
+                    },
                     householdsInCents: CENTS,
-                    totalInCents: CENTS,
+                    totalInCents: {
+                        ...CENTS,
+                        description: "cardsInCents + householdsInCents.",
+                    },
                 }),
                 cards: { type: "array", items: { $ref: "#/components/schemas/DashboardCard" } },
                 households: { type: "array", items: { $ref: "#/components/schemas/DashboardHousehold" } },

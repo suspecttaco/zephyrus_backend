@@ -137,6 +137,13 @@ export interface CardCutoffDto {
     nextPaymentDueDate: string | null;
     currentPaymentDueDate: string | null;
     daysUntilPaymentDue: number | null;
+    statementCutOffDate: string | null;
+    statementDueDate: string | null;
+    daysUntilStatementDue: number | null;
+    statementBalanceInCents: number | null;
+    statementPaidInCents: number | null;
+    payableInCents: number | null;
+    unbilledInCents: number | null;
 }
 
 export interface MovementDto {
@@ -335,6 +342,13 @@ export function serializeCardCutoff(row: CardCutoff): CardCutoffDto {
         nextPaymentDueDate: row.nextPaymentDueDate,
         currentPaymentDueDate: row.currentPaymentDueDate,
         daysUntilPaymentDue: row.daysUntilPaymentDue,
+        statementCutOffDate: row.statementCutOffDate,
+        statementDueDate: row.statementDueDate,
+        daysUntilStatementDue: row.daysUntilStatementDue,
+        statementBalanceInCents: row.statementBalanceInCents,
+        statementPaidInCents: row.statementPaidInCents,
+        payableInCents: row.payableInCents,
+        unbilledInCents: row.unbilledInCents,
     };
 }
 

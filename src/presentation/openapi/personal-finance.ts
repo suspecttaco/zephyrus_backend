@@ -38,6 +38,51 @@ const DAYS_UNTIL_PAYMENT_DUE = {
     nullable: true,
     description: "Días que quedan hasta currentPaymentDueDate (0 = hoy es el último día); null con la ventana cerrada.",
 };
+const STATEMENT_NOTE =
+    " null en una tarjeta sin cutOffDay, si la franja de movimientos desborda el tope de cálculo o, en las fechas, sin paymentDueDays.";
+const STATEMENT_FIELDS: Record<string, Json> = {
+    statementCutOffDate: {
+        type: "string",
+        format: "date",
+        nullable: true,
+        description: `Fecha civil YYYY-MM-DD del último estado cerrado: el corte inmediatamente anterior al ciclo vigente de hoy (con NEXT el día del corte ya está cerrado; con CLOSING sigue abierto).${STATEMENT_NOTE}`,
+    },
+    statementDueDate: {
+        type: "string",
+        format: "date",
+        nullable: true,
+        description: `Fecha límite del último estado cerrado: statementCutOffDate + paymentDueDays.${STATEMENT_NOTE}`,
+    },
+    daysUntilStatementDue: {
+        type: "integer",
+        nullable: true,
+        description: `Días de hoy a statementDueDate; negativo si el estado ya venció sin pagarse.${STATEMENT_NOTE}`,
+    },
+    statementBalanceInCents: {
+        type: "integer",
+        minimum: 0,
+        nullable: true,
+        description: `Saldo al corte del último estado cerrado, con piso en 0.${STATEMENT_NOTE}`,
+    },
+    statementPaidInCents: {
+        type: "integer",
+        minimum: 0,
+        nullable: true,
+        description: `Lo pagado del estado con transferencias hacia la tarjeta posteriores al corte (un ingreso o reembolso no cuenta como pago), sin pasar de statementBalanceInCents.${STATEMENT_NOTE}`,
+    },
+    payableInCents: {
+        type: "integer",
+        minimum: 0,
+        nullable: true,
+        description: `Lo que falta por pagar del último estado cerrado: nunca incluye cargos posteriores al corte ni excede la deuda cargada max(balanceInCents, 0). Ejemplo: estado cerrado el 6 dic en cero y 182483 de cargos posteriores, saldo 182483 -> payableInCents 0 y unbilledInCents 182483.${STATEMENT_NOTE}`,
+    },
+    unbilledInCents: {
+        type: "integer",
+        minimum: 0,
+        nullable: true,
+        description: `Deuda cargada que aún no está en un estado cerrado (cargos posteriores al corte): payableInCents + unbilledInCents = max(balanceInCents, 0).${STATEMENT_NOTE}`,
+    },
+};
 const NULLABLE_DATE = { type: "string", format: "date", nullable: true, description: "Fecha civil YYYY-MM-DD." };
 
 function object(props: Record<string, Json>): Json {
@@ -94,7 +139,7 @@ export function personalFinanceOperations(): DocumentedOperation[] {
             path: "/cuentas/cortes",
             operationId: "listCardCutoffs",
             summary: "Listar los próximos cortes de las cuentas propias con fecha de corte",
-            description: `Arreglo sin paginar y sin envelope, con una fila por cuenta propia que tenga cutOffDay (de cualquier tipo), ordenado por nextCutOffDate y luego por name y accountId; [] si ninguna lo tiene. La fecha de hoy es la civil en la zona del usuario (\`timeZone\` de sus preferencias; \`America/Mexico_City\` por defecto): un corte que cae hoy es el próximo (daysUntilCutOff = 0) y un día 29, 30 o 31 en un mes corto se ajusta a su último día. dias (0 a 366) limita a las cuentas con daysUntilCutOff <= dias. Solo devuelve cuentas del propio usuario, también al administrador global y al lector (lista vacía si no tiene). Con paymentDueDays cada fila trae nextPaymentDueDate (próximo corte + paymentDueDays), currentPaymentDueDate y daysUntilPaymentDue (la ventana de pago del último corte anterior a hoy, abierta hasta su fecha límite inclusive; la misma zona del usuario); sin paymentDueDays (o en débito) los cuatro campos son null, y dias sigue filtrando solo por daysUntilCutOff. El aviso con plazo menciona los días y la fecha límite en su mensaje. Los avisos de pago con anticipación llegan a la bandeja como notificaciones CARD_CUTOFF_REMINDER (GET /notificaciones), una por tarjeta y fecha de corte. Cualquier otro parámetro de consulta, o dias inválido o repetido, responde 400.`,
+            description: `Arreglo sin paginar y sin envelope, con una fila por cuenta propia que tenga cutOffDay (de cualquier tipo), ordenado por nextCutOffDate y luego por name y accountId; [] si ninguna lo tiene. La fecha de hoy es la civil en la zona del usuario (\`timeZone\` de sus preferencias; \`America/Mexico_City\` por defecto): un corte que cae hoy es el próximo (daysUntilCutOff = 0) y un día 29, 30 o 31 en un mes corto se ajusta a su último día. dias (0 a 366) limita a las cuentas con daysUntilCutOff <= dias. Solo devuelve cuentas del propio usuario, también al administrador global y al lector (lista vacía si no tiene). Con paymentDueDays cada fila trae nextPaymentDueDate (próximo corte + paymentDueDays), currentPaymentDueDate y daysUntilPaymentDue (la ventana de pago del último corte anterior a hoy, abierta hasta su fecha límite inclusive; la misma zona del usuario); sin paymentDueDays (o en débito) los cuatro campos son null, y dias sigue filtrando solo por daysUntilCutOff. El aviso con plazo menciona los días y la fecha límite en su mensaje. Los avisos de pago con anticipación llegan a la bandeja como notificaciones CARD_CUTOFF_REMINDER (GET /notificaciones), una por tarjeta y fecha de corte. Cada fila trae además el último estado cerrado (statementCutOffDate, statementDueDate, daysUntilStatementDue) y lo que se debe por él: statementBalanceInCents (saldo al corte), statementPaidInCents (pagos posteriores al corte: solo las transferencias hacia la tarjeta; un ingreso o reembolso no es pago), payableInCents (lo que falta pagar de ese estado, sin cargos posteriores al corte) y unbilledInCents (lo cargado después del corte); los campos anteriores (balanceInCents, currentPaymentDueDate, nextPaymentDueDate...) no cambian. Se calcula con una sola lectura de movimientos para todas las tarjetas; si supera el tope, los siete campos son null. Cualquier otro parámetro de consulta, o dias inválido o repetido, responde 400.`,
             success: { status: 200, schema: "CardCutoffList", description: "Próximos cortes propios" },
             errors: [400, 401, 405],
             query: {
@@ -428,6 +473,7 @@ export function personalFinanceSchemas(): Record<string, Json> {
             nextPaymentDueDate: NEXT_PAYMENT_DUE_DATE,
             currentPaymentDueDate: CURRENT_PAYMENT_DUE_DATE,
             daysUntilPaymentDue: DAYS_UNTIL_PAYMENT_DUE,
+            ...STATEMENT_FIELDS,
         }),
         additionalProperties: false,
     };

@@ -131,6 +131,24 @@ export function allMovementsSchemas(): Record<string, Json> {
             description:
                 "owedFromChargesInCents + owedFromProjectedInCents. Es lo pendiente hoy, también en ciclos CLOSED y FUTURE: en un ciclo CLOSED se rotula «Aun te deben de este ciclo». Informativo: no cambia cycleTotalInCents ni se suma a owed.*; igual en todas las páginas.",
         },
+        statementBalanceInCents: {
+            ...CENTS,
+            nullable: true,
+            description:
+                "Solo en el último ciclo cerrado (el estado vigente por pagar): saldo al corte con piso en 0; null en los demás ciclos y si la franja desborda el tope.",
+        },
+        statementPaidInCents: {
+            ...CENTS,
+            nullable: true,
+            description:
+                "Solo en el último ciclo cerrado: pagos (transferencias hacia la tarjeta) posteriores al corte, sin pasar del saldo al corte; null en los demás ciclos.",
+        },
+        payableInCents: {
+            ...CENTS,
+            nullable: true,
+            description:
+                "Solo en el último ciclo cerrado: lo que falta por pagar de ese estado, sin cargos posteriores al corte (su fecha límite es cycle.paymentDueDate); null en los demás ciclos. Los demás totales no cambian.",
+        },
         ownShareInCents: {
             ...CENTS,
             nullable: true,

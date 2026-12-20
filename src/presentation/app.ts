@@ -442,6 +442,7 @@ export function createApp(deps: AppDependencies): Express {
         listCardCutoffs: new ListCardCutoffs(
             deps.accountRepository,
             deps.installmentPurchaseRepository,
+            deps.movementRepository,
             deps.now,
             zones,
         ),
