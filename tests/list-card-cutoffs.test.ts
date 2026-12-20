@@ -15,7 +15,9 @@ const OTHER = randomUUID();
 const NOW = new Date("2026-04-10T18:00:00Z");
 
 function setup() {
-    const { accountRepository, installmentPurchaseRepository } = createMemoryRepositories({ seedCatalog: false });
+    const { accountRepository, installmentPurchaseRepository, movementRepository } = createMemoryRepositories({
+        seedCatalog: false,
+    });
     const make = async (
         userId: string,
         name: string,
@@ -40,8 +42,9 @@ function setup() {
     return {
         accountRepository,
         installmentPurchaseRepository,
+        movementRepository,
         make,
-        useCase: new ListCardCutoffs(accountRepository, installmentPurchaseRepository, () => NOW),
+        useCase: new ListCardCutoffs(accountRepository, installmentPurchaseRepository, movementRepository, () => NOW),
     };
 }
 
@@ -65,15 +68,22 @@ void test("R3: tarjeta con dia 31 en abril corta el 30 y la fila trae saldo y li
             nextPaymentDueDate: null,
             currentPaymentDueDate: null,
             daysUntilPaymentDue: null,
+            statementCutOffDate: "2026-03-31",
+            statementDueDate: null,
+            daysUntilStatementDue: null,
+            statementBalanceInCents: 25_000,
+            statementPaidInCents: 0,
+            payableInCents: 25_000,
+            unbilledInCents: 0,
         },
     ]);
 });
 
 void test("R7: tarjeta con dias para pagar trae proxima fecha limite y ventana vigente con el reloj inyectado", async () => {
-    const { make, accountRepository, installmentPurchaseRepository } = setup();
+    const { make, accountRepository, installmentPurchaseRepository, movementRepository } = setup();
     const card = await make(ME, "Visa", AccountType.CREDIT, 5, 0, 20);
     const at = (iso: string) =>
-        new ListCardCutoffs(accountRepository, installmentPurchaseRepository, () => new Date(iso));
+        new ListCardCutoffs(accountRepository, installmentPurchaseRepository, movementRepository, () => new Date(iso));
     const payment = async (iso: string) => {
         const [row] = await at(iso).execute({ context: ctx(ME) });
         return [row.paymentDueDays, row.nextPaymentDueDate, row.currentPaymentDueDate, row.daysUntilPaymentDue];

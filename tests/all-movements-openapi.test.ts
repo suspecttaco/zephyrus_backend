@@ -125,8 +125,11 @@ void test("R17: los esquemas de la vista por ciclo declaran sus campos y referen
         "owedFromProjectedInCents",
         "owedToMeInCents",
         "ownShareInCents",
+        "payableInCents",
         "projectedCount",
         "projectedInCents",
+        "statementBalanceInCents",
+        "statementPaidInCents",
     ]);
     assert.deepEqual((schemas.ProjectedItem.required as string[]).sort(), [
         "amountInCents",

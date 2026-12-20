@@ -38,6 +38,7 @@ export function dashboardUseCase(
     repos: MemoryRepositories,
     now: Date,
     override: Partial<{ [K in Wired]: MemoryRepositories[K] }> = {},
+    maxStatementMovements?: number,
 ): { useCase: GetDashboardSummary; calls: Calls } {
     const calls: Calls = {};
     const wrapped = {} as { [K in Wired]: MemoryRepositories[K] };
@@ -70,7 +71,10 @@ export function dashboardUseCase(
             cardCutoffs: new ListCardCutoffs(
                 wrapped.accountRepository,
                 wrapped.installmentPurchaseRepository,
+                wrapped.movementRepository,
                 () => now,
+                undefined,
+                maxStatementMovements,
             ),
             debtSummary: new GetDebtSummary(
                 wrapped.personalDebtRepository,

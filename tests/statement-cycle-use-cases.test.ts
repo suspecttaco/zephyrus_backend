@@ -159,6 +159,9 @@ void test("R12: totals cubre todo el ciclo con cargos, abono, reembolso y proyec
         owedFromProjectedInCents: 0,
         owedToMeInCents: 0,
         ownShareInCents: 5_700,
+        statementBalanceInCents: null,
+        statementPaidInCents: null,
+        payableInCents: null,
     };
     assert.deepEqual(first.totals, expected);
     assert.deepEqual(second.totals, expected);

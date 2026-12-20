@@ -22,7 +22,7 @@ void test("R4: one row per card with cutoff, payment window, limit, debt and the
         const cards = await cardsOf(w);
         assert.deepEqual(
             cards.map((card) => card.accountId),
-            [verde.id, azul.id, roja.id],
+            [azul.id, verde.id, roja.id],
         );
         assert.deepEqual(Object.keys(cards[0]).sort(), [
             "accountId",
@@ -32,6 +32,7 @@ void test("R4: one row per card with cutoff, payment window, limit, debt and the
             "cutOffDay",
             "daysUntilCutOff",
             "daysUntilPaymentDue",
+            "daysUntilStatementDue",
             "dueThisMonthInCents",
             "installmentDebtInCents",
             "installmentsDueAtCutOffInCents",
@@ -40,11 +41,17 @@ void test("R4: one row per card with cutoff, payment window, limit, debt and the
             "nextPaymentDueDate",
             "owedToMeInCents",
             "ownShareInCents",
+            "payableInCents",
             "paymentDueDays",
+            "statementBalanceInCents",
+            "statementCutOffDate",
+            "statementDueDate",
+            "statementPaidInCents",
             "totalDebtInCents",
+            "unbilledInCents",
             "usedCreditInCents",
         ]);
-        const [green, blue, red] = cards;
+        const [blue, green, red] = cards;
         assert.deepEqual(
             [
                 green.cutOffDay,
@@ -65,7 +72,23 @@ void test("R4: one row per card with cutoff, payment window, limit, debt and the
                 blue.daysUntilPaymentDue,
                 blue.dueThisMonthInCents,
             ],
-            ["2026-12-15", 3, 20, null, "2027-01-04", null, 0],
+            ["2026-12-15", 3, 20, null, "2027-01-04", null, 350_000],
+        );
+        assert.deepEqual(
+            [
+                blue.statementCutOffDate,
+                blue.statementDueDate,
+                blue.daysUntilStatementDue,
+                blue.statementBalanceInCents,
+                blue.statementPaidInCents,
+                blue.payableInCents,
+                blue.unbilledInCents,
+            ],
+            ["2026-11-15", "2026-12-05", -7, 350_000, 0, 350_000, 0],
+        );
+        assert.deepEqual(
+            [green.statementCutOffDate, green.statementDueDate, green.daysUntilStatementDue, green.payableInCents],
+            ["2026-12-05", "2026-12-25", 13, 70_000],
         );
         assert.deepEqual(
             [blue.creditLimitInCents, blue.usedCreditInCents, blue.availableCreditInCents],
@@ -84,6 +107,18 @@ void test("R4: one row per card with cutoff, payment window, limit, debt and the
                 red.currentPaymentDueDate,
                 red.nextPaymentDueDate,
                 red.daysUntilPaymentDue,
+            ],
+            [null, null, null, null, null, null, null],
+        );
+        assert.deepEqual(
+            [
+                red.statementCutOffDate,
+                red.statementDueDate,
+                red.daysUntilStatementDue,
+                red.statementBalanceInCents,
+                red.statementPaidInCents,
+                red.payableInCents,
+                red.unbilledInCents,
             ],
             [null, null, null, null, null, null, null],
         );
@@ -115,6 +150,13 @@ void test("R4 R14: the cutoff fields equal GET /cuentas/cortes and the debts equ
                 "creditLimitInCents",
                 "availableCreditInCents",
                 "installmentsDueAtCutOffInCents",
+                "statementCutOffDate",
+                "statementDueDate",
+                "daysUntilStatementDue",
+                "statementBalanceInCents",
+                "statementPaidInCents",
+                "payableInCents",
+                "unbilledInCents",
             ]) {
                 assert.equal(dashboard[key], source[key], key);
             }

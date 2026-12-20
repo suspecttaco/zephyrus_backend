@@ -25,6 +25,9 @@ void test("R4 R5 R6: ciclo en curso con cargo comun, mensualidad cargada y mensu
             owedFromProjectedInCents: 20_000,
             owedToMeInCents: 140_000,
             ownShareInCents: 40_000,
+            statementBalanceInCents: null,
+            statementPaidInCents: null,
+            payableInCents: null,
         });
         const projected = body.projected as Row[];
         assert.deepEqual(

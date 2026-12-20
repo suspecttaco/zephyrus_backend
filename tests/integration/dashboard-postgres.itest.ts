@@ -194,9 +194,9 @@ void test("R17: the dashboard over PostgreSQL returns the memory example values 
     const owes = body.owes as Row;
     assert.deepEqual(owes.month, {
         month: "2026-12",
-        cardsInCents: 0,
+        cardsInCents: 350_000,
         householdsInCents: 80_000,
-        totalInCents: 80_000,
+        totalInCents: 430_000,
     });
     const cards = owes.cards as Row[];
     assert.deepEqual(
@@ -211,13 +211,13 @@ void test("R17: the dashboard over PostgreSQL returns the memory example values 
         [owed.householdsInCents, owed.personalDebtsInCents, owed.totalInCents],
         [120_000, 110_000, 230_000],
     );
-    assert.equal(body.netInCents, 150_000);
+    assert.equal(body.netInCents, -200_000);
     assert.equal(body.reconciled, true);
     assert.deepEqual(
         ((body.upcoming as Row).items as Row[]).map((item) => [item.kind, item.dueDate, item.amountInCents]),
         [
+            ["CARD_PAYMENT", "2026-12-05", 350_000],
             ["INSTALLMENT", "2026-12-15", 40_000],
-            ["CARD_PAYMENT", "2027-01-04", 350_000],
         ],
     );
     assert.equal((body.accounts as Row).creditUsedInCents, 350_000);

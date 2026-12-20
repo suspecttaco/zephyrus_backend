@@ -169,6 +169,10 @@ void test("E2E tablero paso 2: GET /tablero devuelve los valores esperados con l
         ["Visa e2e", 12_500, 6_000, 18_500, "2027-01-04", 0],
     );
     assert.deepEqual(owes.month, { month: "2026-12", cardsInCents: 0, householdsInCents: 0, totalInCents: 0 });
+    assert.deepEqual(
+        [card.statementCutOffDate, card.statementDueDate, card.payableInCents, card.unbilledInCents],
+        ["2026-11-15", "2026-12-05", 0, 12_500],
+    );
 
     const owed = body.owed as Json;
     assert.deepEqual([owed.householdsInCents, owed.personalDebtsInCents, owed.totalInCents], [14_000, 15_000, 29_000]);
@@ -189,7 +193,6 @@ void test("E2E tablero paso 2: GET /tablero devuelve los valores esperados con l
             ["RECURRING_PAYMENT", "2026-12-19", 5_000],
             ["RECURRING_PAYMENT", "2026-12-26", 5_000],
             ["RECURRING_PAYMENT", "2027-01-02", 5_000],
-            ["CARD_PAYMENT", "2027-01-04", 12_500],
             ["RECURRING_PAYMENT", "2027-01-09", 5_000],
         ],
     );

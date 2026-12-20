@@ -67,7 +67,7 @@ void test("R1 R11: the design example from the spec, end to end with the fixed c
         assert.deepEqual(
             (owes.cards as Row[]).map((card) => [card.accountId, card.dueThisMonthInCents]),
             [
-                [azul.id, 0],
+                [azul.id, 350_000],
                 [roja.id, 0],
             ],
         );
@@ -75,9 +75,9 @@ void test("R1 R11: the design example from the spec, end to end with the fixed c
         assert.equal((owes.cards as Row[])[0].currentPaymentDueDate, null);
         assert.deepEqual(owes.month, {
             month: "2026-12",
-            cardsInCents: 0,
+            cardsInCents: 350_000,
             householdsInCents: 80_000,
-            totalInCents: 80_000,
+            totalInCents: 430_000,
         });
         const [casa] = owes.households as Row[];
         assert.equal(casa.groupId, w.group.id);
@@ -99,15 +99,15 @@ void test("R1 R11: the design example from the spec, end to end with the fixed c
                 ["CONTACT", "Carlos", 110_000],
             ],
         );
-        assert.equal(body.netInCents, 150_000);
+        assert.equal(body.netInCents, -200_000);
 
         // Ana es acreedora neta en el hogar (+40000): el plan de pagos de /mi-parte no la lista como deudora.
         const upcoming = body.upcoming as Row;
         assert.deepEqual(
             (upcoming.items as Row[]).map((item) => [item.kind, item.dueDate, item.amountInCents]),
             [
+                ["CARD_PAYMENT", "2026-12-05", 350_000],
                 ["INSTALLMENT", "2026-12-15", 40_000],
-                ["CARD_PAYMENT", "2027-01-04", 350_000],
             ],
         );
     });

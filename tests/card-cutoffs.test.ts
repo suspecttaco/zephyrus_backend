@@ -20,12 +20,19 @@ const ROW_KEYS = [
     "cutOffDay",
     "daysUntilCutOff",
     "daysUntilPaymentDue",
+    "daysUntilStatementDue",
     "installmentsDueAtCutOffInCents",
     "name",
     "nextCutOffDate",
     "nextPaymentDueDate",
+    "payableInCents",
     "paymentDueDays",
+    "statementBalanceInCents",
+    "statementCutOffDate",
+    "statementDueDate",
+    "statementPaidInCents",
     "type",
+    "unbilledInCents",
 ];
 
 async function seed(
@@ -84,6 +91,13 @@ void test("R3: responde 200 con arreglo sin envelope, no-store, forma exacta y o
             nextPaymentDueDate: null,
             currentPaymentDueDate: null,
             daysUntilPaymentDue: null,
+            statementCutOffDate: null,
+            statementDueDate: null,
+            daysUntilStatementDue: null,
+            statementBalanceInCents: null,
+            statementPaidInCents: null,
+            payableInCents: null,
+            unbilledInCents: null,
         });
         assert.equal(list[1].creditLimitInCents, 100_000);
     }, clock);

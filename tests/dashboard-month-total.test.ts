@@ -7,10 +7,10 @@ type Row = Record<string, unknown>;
 
 const monthOf = async (w: DashboardWorld): Promise<Row> => ((await w.board(w.ana)).owes as Row).month as Row;
 
-void test("R5: a payment date inside the month counts the balance, one in the next month counts zero", async () => {
+void test("R6: a statement due inside the month counts its payable, one due in the next month counts zero", async () => {
     await withDashboardWorld(async (w) => {
         await w.card(w.ana, { name: "Este mes", cutOffDay: 5, debtInCents: 70_000 });
-        await w.card(w.ana, { name: "Proximo", cutOffDay: 15, debtInCents: 350_000 });
+        await w.card(w.ana, { name: "Proximo", cutOffDay: 12, debtInCents: 350_000 });
         assert.deepEqual(await monthOf(w), {
             month: "2026-12",
             cardsInCents: 70_000,
@@ -84,14 +84,14 @@ void test("R5: households add to the month total and persons are another cut of 
         const owes = body.owes as Row;
         assert.deepEqual(owes.month, {
             month: "2026-12",
-            cardsInCents: 70_000,
+            cardsInCents: 420_000,
             householdsInCents: 80_000,
-            totalInCents: 150_000,
+            totalInCents: 500_000,
         });
         assert.equal(
             (owes.persons as Row[]).reduce((sum, person) => sum + Number(person.iOweInCents), 0),
             80_000,
         );
-        assert.equal(body.netInCents, ((body.owed as Row).totalInCents as number) - 150_000);
+        assert.equal(body.netInCents, ((body.owed as Row).totalInCents as number) - 500_000);
     });
 });

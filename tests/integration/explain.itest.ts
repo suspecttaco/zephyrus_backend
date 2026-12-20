@@ -572,3 +572,23 @@ void test("la banda de fechas de la vista por ciclo usa los indices de la cuenta
     assert.doesNotMatch(plan, NO_SEQ_SCAN);
     assert.match(plan, /ix_movements_(account_date|account_id|destination_date|destination_account_id)/);
 });
+
+void test("la franja del estado cerrado con varias cuentas y hasta el ultimo instante registrable no recorre movements en secuencia", async () => {
+    const userIds = await seedSyntheticRows();
+    const own = await seedMovements();
+    await seedOtherUsersMovements(userIds);
+    const repos = createPostgresRepositories(observed);
+    captured = [];
+    const band = await repos.movementRepository.findByAccountsInBand(
+        own,
+        new Date("2026-01-10T00:00:00Z"),
+        new Date("9999-12-31T23:59:59.999Z"),
+        10_001,
+    );
+    assert.ok(band.length > 10);
+    const select = selectFor("movements");
+    assert.match(select.query, /ANY\(/);
+    const plan = await explain(select);
+    assert.doesNotMatch(plan, NO_SEQ_SCAN);
+    assert.match(plan, /ix_movements_(account_date|account_id|destination_date|destination_account_id)/);
+});

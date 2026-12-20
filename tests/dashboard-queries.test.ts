@@ -64,6 +64,7 @@ void test("R17: reads are constant in accounts, purchases, recurring payments an
     assert.deepEqual(large, small);
     assert.equal(small["movementRepository.searchByAccounts"], 2);
     assert.equal(small["movementRepository.totals"], 1);
+    assert.equal(small["movementRepository.findByAccountsInBand"], 1);
     assert.equal(small["recurringPaymentRepository.findAllByUser"], 1);
     assert.equal(small["recurringPaymentRepository.findConfirmedOccurrences"], 1);
     assert.equal(small["installmentPurchaseRepository.findActiveByAccounts"], 2);
@@ -93,4 +94,23 @@ void test("R17: household reads grow only with the number of households", async 
         assert.equal(calls.groupRepository.findByUser, 1);
         assert.equal(calls.groupMembershipRepository.findByUser, 1);
     });
+});
+
+void test("R11: the statement band is one read for one card and for six cards, and none without cards", async () => {
+    const reads = async (cards: number): Promise<number | undefined> => {
+        let count: number | undefined;
+        await withDashboardWorld(async (w) => {
+            for (let index = 0; index < cards; index += 1) {
+                const card = await w.card(w.ana, { name: `Tarjeta ${String(index)}`, debtInCents: 1_000 });
+                await seedMovement(w.repos, { accountId: card.id, date: "2026-12-05T18:00:00.000Z" });
+            }
+            const { useCase, calls } = dashboardUseCase(w.repos, DASHBOARD_NOW);
+            await useCase.execute({ context: contextOf(w.ana.user.id), recentLimit: 10, upcomingDays: 30 });
+            count = calls.movementRepository.findByAccountsInBand;
+        });
+        return count;
+    };
+    assert.equal(await reads(1), 1);
+    assert.equal(await reads(6), 1);
+    assert.equal(await reads(0), undefined);
 });

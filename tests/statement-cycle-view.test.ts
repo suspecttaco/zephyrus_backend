@@ -72,6 +72,9 @@ void test("R8: forma exacta de la vista del ciclo actual con un movimiento, una 
             owedFromProjectedInCents: 0,
             owedToMeInCents: 0,
             ownShareInCents: 3_500,
+            statementBalanceInCents: null,
+            statementPaidInCents: null,
+            payableInCents: null,
         });
         assert.deepEqual(reply.body.projected, [
             {

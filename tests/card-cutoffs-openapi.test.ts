@@ -54,12 +54,19 @@ void test("R15: CardCutoff es estricto y Notification gana los campos nulables y
         "cutOffDay",
         "daysUntilCutOff",
         "daysUntilPaymentDue",
+        "daysUntilStatementDue",
         "installmentsDueAtCutOffInCents",
         "name",
         "nextCutOffDate",
         "nextPaymentDueDate",
+        "payableInCents",
         "paymentDueDays",
+        "statementBalanceInCents",
+        "statementCutOffDate",
+        "statementDueDate",
+        "statementPaidInCents",
         "type",
+        "unbilledInCents",
     ]);
     const cutoffProperties = (schemas.CardCutoff as { properties: Record<string, Record<string, unknown>> }).properties;
     assert.deepEqual([cutoffProperties.paymentDueDays.minimum, cutoffProperties.paymentDueDays.maximum], [1, 28]);
