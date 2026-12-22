@@ -359,6 +359,10 @@ async function installmentPurchasesFlow(): Promise<void> {
         await world.list(world.ana, card.id);
         await app.call("GET", `${INSTALLMENT_PURCHASES}?cuenta=${card.id}&page=0`, world.ana);
         await world.list(world.beto, card.id);
+        await world.listAll(world.ana);
+        await world.summary(world.ana);
+        await world.summary(world.ana, "zzExtra=1");
+        await world.summary(undefined);
         await world.get(world.ana, id);
         await world.get(world.beto, id);
         await world.create(world.ana, card.id, { totalInstallments: 0 });

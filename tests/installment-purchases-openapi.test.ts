@@ -20,9 +20,10 @@ const codes = (method: string, path: string): string[] =>
         .filter((code) => code !== "default")
         .sort();
 
-void test("R16: el documento declara las seis operaciones de /compras-plazos con seguridad Bearer y conserva la inglesa", () => {
+void test("R16, N83 R10: el documento declara las siete operaciones de /compras-plazos con seguridad Bearer y conserva la inglesa", () => {
     assert.deepEqual(operations.map(key).sort(), [
         "GET /compras-plazos",
+        "GET /compras-plazos/resumen",
         "GET /compras-plazos/{id}",
         "POST /compras-plazos",
         "POST /compras-plazos/{id}/adelantar",
@@ -42,6 +43,7 @@ void test("R16: el documento declara las seis operaciones de /compras-plazos con
 void test("R16: en compras a plazos, los codigos documentados de cada operacion son los observables", () => {
     assert.deepEqual(codes("post", "/compras-plazos"), ["201", "400", "401", "403", "405", "409", "413", "415", "422"]);
     assert.deepEqual(codes("get", "/compras-plazos"), ["200", "400", "401", "404", "405"]);
+    assert.deepEqual(codes("get", "/compras-plazos/resumen"), ["200", "400", "401", "405"]);
     assert.deepEqual(codes("get", "/compras-plazos/{id}"), ["200", "400", "401", "404", "405"]);
     for (const action of ["pagar", "adelantar", "cancelar"]) {
         assert.deepEqual(codes("post", `/compras-plazos/{id}/${action}`), [
@@ -171,6 +173,8 @@ void test("R16: las respuestas reales de cada ruta cumplen el contrato", async (
             const card = await world.card();
             const id = String((await world.purchase(card.id)).id);
             await world.list(world.ana, card.id);
+            await world.listAll(world.ana);
+            await world.summary(world.ana);
             await world.get(world.ana, id);
             await world.pay(world.ana, id, {});
             await world.advance(world.ana, id, { count: 2 });

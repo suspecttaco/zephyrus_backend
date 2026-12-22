@@ -105,7 +105,7 @@ export function defineInstallmentPurchaseRepositoryContract(
         void test("R15: search sin orden explicito devuelve createdAt descendente con desempate por insercion", () =>
             withRepos(async (repos) => {
                 const { card, purchases } = await seed(repos, [1_000, 2_000, 3_000]);
-                const page = await repos.installmentPurchaseRepository.search({ ...PAGE, accountId: card.id });
+                const page = await repos.installmentPurchaseRepository.search({ ...PAGE, accountIds: [card.id] });
                 assert.equal(page.total, 3);
                 assert.deepEqual(
                     page.items.map((item) => item.id),
@@ -118,7 +118,7 @@ export function defineInstallmentPurchaseRepositoryContract(
                 const { card, purchases } = await seed(repos, [3_000, 1_000, 2_000]);
                 const byMonthlyAsc = await repos.installmentPurchaseRepository.search({
                     ...PAGE,
-                    accountId: card.id,
+                    accountIds: [card.id],
                     sortBy: "monthlyPaymentInCents",
                     order: "asc",
                 });
@@ -128,7 +128,7 @@ export function defineInstallmentPurchaseRepositoryContract(
                 );
                 const byTotalDesc = await repos.installmentPurchaseRepository.search({
                     ...PAGE,
-                    accountId: card.id,
+                    accountIds: [card.id],
                     sortBy: "totalAmountInCents",
                     order: "desc",
                 });
@@ -143,7 +143,7 @@ export function defineInstallmentPurchaseRepositoryContract(
                 const { card, purchases } = await seed(repos, [1_000, 1_000, 1_000]);
                 const asc = await repos.installmentPurchaseRepository.search({
                     ...PAGE,
-                    accountId: card.id,
+                    accountIds: [card.id],
                     sortBy: "monthlyPaymentInCents",
                     order: "asc",
                 });
@@ -153,7 +153,7 @@ export function defineInstallmentPurchaseRepositoryContract(
                 );
                 const desc = await repos.installmentPurchaseRepository.search({
                     ...PAGE,
-                    accountId: card.id,
+                    accountIds: [card.id],
                     sortBy: "monthlyPaymentInCents",
                     order: "desc",
                 });
@@ -166,7 +166,7 @@ export function defineInstallmentPurchaseRepositoryContract(
         void test("R15: search pagina con total estable y sin repetir elementos", () =>
             withRepos(async (repos) => {
                 const { card, purchases } = await seed(repos, [1_000, 2_000, 3_000, 4_000, 5_000]);
-                const query = { accountId: card.id, sortBy: "monthlyPaymentInCents", order: "asc" } as const;
+                const query = { accountIds: [card.id], sortBy: "monthlyPaymentInCents", order: "asc" } as const;
                 const first = await repos.installmentPurchaseRepository.search({ ...query, page: 1, limit: 2 });
                 const second = await repos.installmentPurchaseRepository.search({ ...query, page: 2, limit: 2 });
                 const third = await repos.installmentPurchaseRepository.search({ ...query, page: 3, limit: 2 });
@@ -188,15 +188,15 @@ export function defineInstallmentPurchaseRepositoryContract(
                 await repos.installmentPurchaseRepository.save(cancelled);
                 const active = await repos.installmentPurchaseRepository.search({
                     ...PAGE,
-                    accountId: card.id,
+                    accountIds: [card.id],
                     active: true,
                 });
                 const inactive = await repos.installmentPurchaseRepository.search({
                     ...PAGE,
-                    accountId: card.id,
+                    accountIds: [card.id],
                     active: false,
                 });
-                const all = await repos.installmentPurchaseRepository.search({ ...PAGE, accountId: card.id });
+                const all = await repos.installmentPurchaseRepository.search({ ...PAGE, accountIds: [card.id] });
                 assert.equal(active.total, 2);
                 assert.ok(active.items.every((item) => item.isActive));
                 assert.deepEqual(
@@ -210,12 +210,12 @@ export function defineInstallmentPurchaseRepositoryContract(
             withRepos(async (repos) => {
                 const mine = await seed(repos, [1_000, 2_000]);
                 const other = await seed(repos, [9_000]);
-                const page = await repos.installmentPurchaseRepository.search({ ...PAGE, accountId: mine.card.id });
+                const page = await repos.installmentPurchaseRepository.search({ ...PAGE, accountIds: [mine.card.id] });
                 assert.equal(page.total, 2);
                 assert.ok(page.items.every((item) => item.accountId === mine.card.id));
                 const otherPage = await repos.installmentPurchaseRepository.search({
                     ...PAGE,
-                    accountId: other.card.id,
+                    accountIds: [other.card.id],
                 });
                 assert.deepEqual(
                     otherPage.items.map((item) => item.id),
@@ -226,7 +226,7 @@ export function defineInstallmentPurchaseRepositoryContract(
         void test("R15: search con cuenta inexistente o mal formada no devuelve resultados", () =>
             withRepos(async (repos) => {
                 for (const accountId of [randomUUID(), NOT_A_UUID]) {
-                    const page = await repos.installmentPurchaseRepository.search({ ...PAGE, accountId });
+                    const page = await repos.installmentPurchaseRepository.search({ ...PAGE, accountIds: [accountId] });
                     assert.deepEqual(page, { items: [], total: 0 });
                 }
             }));
@@ -234,7 +234,7 @@ export function defineInstallmentPurchaseRepositoryContract(
         void test("R15: search devuelve copias con contadores, no el objeto almacenado", () =>
             withRepos(async (repos) => {
                 const { card, purchases } = await seed(repos, [1_000]);
-                const [found] = (await repos.installmentPurchaseRepository.search({ ...PAGE, accountId: card.id }))
+                const [found] = (await repos.installmentPurchaseRepository.search({ ...PAGE, accountIds: [card.id] }))
                     .items;
                 assert.ok(found);
                 found.chargeNext();
@@ -392,6 +392,158 @@ export function defineInstallmentPurchaseRepositoryContract(
                 assert.equal(await repos.installmentPurchaseRepository.findById(NOT_A_UUID), null);
                 assert.equal(await repos.installmentPurchaseRepository.findByIdForUpdate(NOT_A_UUID), null);
                 assert.deepEqual(await repos.installmentPurchaseRepository.findByAccount(NOT_A_UUID), []);
+            }));
+
+        function shaped(
+            accountId: string,
+            at: number,
+            props: { next: CivilDate | null; state?: "ACTIVE" | "SETTLED" | "CANCELLED" },
+        ): InstallmentPurchase {
+            const state = props.state ?? "ACTIVE";
+            return InstallmentPurchase.restore({
+                id: randomUUID(),
+                accountId,
+                description: `Compra ${String(at)}`,
+                totalAmount: Money.fromCents(6_000),
+                totalInstallments: 6,
+                paidInstallments: state === "SETTLED" ? 6 : 1,
+                advancedInstallments: 0,
+                monthlyPayment: Money.fromCents(1_000),
+                active: state === "ACTIVE",
+                chargeDay: 6,
+                nextChargeDate: state === "ACTIVE" ? props.next : null,
+                startDate: new Date(Date.UTC(2026, 9, 1, 0, 0, at)),
+                createdAt: new Date(Date.UTC(2026, 9, 1, 0, 0, at)),
+            });
+        }
+
+        async function seedOrdering(repos: ContractRepositories) {
+            const a = newCard();
+            const b = newCard();
+            const stranger = newCard();
+            for (const card of [a, b, stranger]) await repos.accountRepository.save(card);
+            const ordered = [
+                shaped(a.id, 1, { next: day(2027, 1, 6) }),
+                shaped(b.id, 2, { next: day(2027, 1, 18) }),
+                shaped(a.id, 3, { next: day(2027, 1, 18) }),
+                shaped(b.id, 4, { next: null }),
+                shaped(a.id, 5, { next: null, state: "SETTLED" }),
+                shaped(b.id, 6, { next: null, state: "CANCELLED" }),
+            ];
+            const foreign = shaped(stranger.id, 7, { next: day(2026, 12, 1) });
+            for (const purchase of [ordered[3], ordered[5], ordered[1], ordered[0], foreign, ordered[4], ordered[2]]) {
+                await repos.installmentPurchaseRepository.save(purchase);
+            }
+            return { a, b, stranger, ordered, foreign };
+        }
+
+        void test("N83 R4: sortBy nextChargeDate asc pone vigentes por fecha (sin fecha al final) y luego terminadas; desc es el inverso exacto", () =>
+            withRepos(async (repos) => {
+                const { a, b, ordered } = await seedOrdering(repos);
+                const accountIds = [b.id, a.id];
+                const ids = ordered.map((purchase) => purchase.id);
+                const asc = await repos.installmentPurchaseRepository.search({
+                    ...PAGE,
+                    accountIds,
+                    sortBy: "nextChargeDate",
+                    order: "asc",
+                });
+                assert.equal(asc.total, 6);
+                assert.deepEqual(
+                    asc.items.map((item) => item.id),
+                    ids,
+                );
+                const desc = await repos.installmentPurchaseRepository.search({
+                    ...PAGE,
+                    accountIds,
+                    sortBy: "nextChargeDate",
+                    order: "desc",
+                });
+                assert.deepEqual(
+                    desc.items.map((item) => item.id),
+                    [...ids].reverse(),
+                );
+            }));
+
+        void test("N83 R2, R4: paginar de a 1 y de a 4 por nextChargeDate recupera la misma secuencia sin repetir ni omitir", () =>
+            withRepos(async (repos) => {
+                const { a, b, ordered } = await seedOrdering(repos);
+                const expected = ordered.map((purchase) => purchase.id);
+                for (const [limit, pages] of [
+                    [1, 6],
+                    [4, 2],
+                ] as const) {
+                    const seen: string[] = [];
+                    for (let page = 1; page <= pages; page += 1) {
+                        const result = await repos.installmentPurchaseRepository.search({
+                            page,
+                            limit,
+                            accountIds: [a.id, b.id],
+                            sortBy: "nextChargeDate",
+                            order: "asc",
+                        });
+                        assert.equal(result.total, 6);
+                        seen.push(...result.items.map((item) => item.id));
+                    }
+                    assert.deepEqual(seen, expected);
+                }
+            }));
+
+        void test("N83 R1, R3: search con varias cuentas excluye las ajenas, aplica active y descarta ids mal formados", () =>
+            withRepos(async (repos) => {
+                const { a, b, stranger, ordered, foreign } = await seedOrdering(repos);
+                const both = await repos.installmentPurchaseRepository.search({
+                    ...PAGE,
+                    accountIds: [a.id, NOT_A_UUID, b.id],
+                });
+                assert.deepEqual(new Set(both.items.map((item) => item.id)), new Set(ordered.map((item) => item.id)));
+                const active = await repos.installmentPurchaseRepository.search({
+                    ...PAGE,
+                    accountIds: [a.id, b.id],
+                    active: true,
+                });
+                assert.equal(active.total, 4);
+                const finished = await repos.installmentPurchaseRepository.search({
+                    ...PAGE,
+                    accountIds: [a.id, b.id],
+                    active: false,
+                });
+                assert.deepEqual(finished.items.map((item) => item.id).sort(), [ordered[4].id, ordered[5].id].sort());
+                const only = await repos.installmentPurchaseRepository.search({ ...PAGE, accountIds: [stranger.id] });
+                assert.deepEqual(
+                    only.items.map((item) => item.id),
+                    [foreign.id],
+                );
+                assert.deepEqual(await repos.installmentPurchaseRepository.search({ ...PAGE, accountIds: [] }), {
+                    items: [],
+                    total: 0,
+                });
+                assert.deepEqual(
+                    await repos.installmentPurchaseRepository.search({ ...PAGE, accountIds: [NOT_A_UUID] }),
+                    { items: [], total: 0 },
+                );
+            }));
+
+        void test("N83 R12, R16: countByAccounts agrupa por cuenta y estado, omite cuentas sin compras y descarta ids mal formados", () =>
+            withRepos(async (repos) => {
+                const { a, b, stranger } = await seedOrdering(repos);
+                const empty = newCard();
+                await repos.accountRepository.save(empty);
+                const counts = await repos.installmentPurchaseRepository.countByAccounts([
+                    a.id,
+                    b.id,
+                    empty.id,
+                    NOT_A_UUID,
+                ]);
+                const key = (row: { accountId: string; active: boolean; count: number }) =>
+                    `${row.accountId}:${String(row.active)}:${String(row.count)}`;
+                assert.deepEqual(
+                    counts.map(key).sort(),
+                    [`${a.id}:true:2`, `${a.id}:false:1`, `${b.id}:true:2`, `${b.id}:false:1`].sort(),
+                );
+                assert.ok(counts.every((row) => row.accountId !== stranger.id && row.accountId !== empty.id));
+                assert.deepEqual(await repos.installmentPurchaseRepository.countByAccounts([]), []);
+                assert.deepEqual(await repos.installmentPurchaseRepository.countByAccounts([NOT_A_UUID]), []);
             }));
     });
 }

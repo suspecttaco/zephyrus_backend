@@ -159,7 +159,7 @@ void test("R2: cuerpo vacio, ambas claves o claves extra se rechazan nombrando l
     );
 });
 
-void test("R2, R8: la consulta exige cuenta, aplica los valores por defecto y rechaza activa invalida o claves desconocidas", () => {
+void test("R2, R8: la consulta valida cuenta, aplica los valores por defecto y rechaza activa invalida o claves desconocidas", () => {
     const parsed = parseSearchQuery(installmentPurchaseListQuerySchema, { cuenta: ACCOUNT });
     assert.equal(parsed.cuenta, ACCOUNT);
     assert.equal(parsed.sortBy, "createdAt");
@@ -174,13 +174,40 @@ void test("R2, R8: la consulta exige cuenta, aplica los valores por defecto y re
         true,
     );
     for (const query of [
-        {},
         { cuenta: "no-uuid" },
+        { cuenta: "" },
         { cuenta: ACCOUNT, activa: "si" },
         { cuenta: ACCOUNT, activa: "TRUE" },
         { cuenta: ACCOUNT, sortBy: "description" },
         { cuenta: ACCOUNT, otro: "1" },
         { cuenta: ACCOUNT, limit: "0" },
+    ]) {
+        assert.throws(() => parseSearchQuery(installmentPurchaseListQuerySchema, query), RequestValidationError);
+    }
+});
+
+void test("N83 R1, R2, R4, R9: cuenta es opcional, nextChargeDate es un sortBy valido y los limites no cambian", () => {
+    const global = parseSearchQuery(installmentPurchaseListQuerySchema, {});
+    assert.equal(global.cuenta, undefined);
+    assert.equal(global.page, 1);
+    assert.equal(global.limit, 20);
+    assert.equal(global.sortBy, "createdAt");
+    assert.equal(global.order, "desc");
+    const byNextCharge = parseSearchQuery(installmentPurchaseListQuerySchema, {
+        sortBy: "nextChargeDate",
+        order: "asc",
+        limit: "100",
+        page: "10000",
+    });
+    assert.equal(byNextCharge.sortBy, "nextChargeDate");
+    assert.equal(byNextCharge.order, "asc");
+    assert.equal(byNextCharge.limit, 100);
+    for (const query of [
+        { limit: "101" },
+        { page: "0" },
+        { page: "10001" },
+        { sortBy: "accountName" },
+        { cuenta: ACCOUNT, estado: "ACTIVE" },
     ]) {
         assert.throws(() => parseSearchQuery(installmentPurchaseListQuerySchema, query), RequestValidationError);
     }

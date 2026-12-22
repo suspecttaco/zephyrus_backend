@@ -41,15 +41,15 @@ void test("R8: el listado filtra por activa, ordena por defecto createdAt descen
 
     const all = await world.list(ctx(OWNER_ID), { accountId: card.id, query: PAGE });
     assert.deepEqual(
-        all.items.map((item) => item.id),
+        all.items.map((item) => item.purchase.id),
         [third.id, second.id, first.id],
     );
     const active = await world.list(ctx(OWNER_ID), { accountId: card.id, active: true, query: PAGE });
-    assert.deepEqual(active.items.map((item) => item.id).sort(), [first.id, third.id].sort());
+    assert.deepEqual(active.items.map((item) => item.purchase.id).sort(), [first.id, third.id].sort());
     assert.equal(active.total, 2);
     const inactive = await world.list(ctx(OWNER_ID), { accountId: card.id, active: false, query: PAGE });
     assert.deepEqual(
-        inactive.items.map((item) => item.id),
+        inactive.items.map((item) => item.purchase.id),
         [second.id],
     );
     const byMonthly = await world.list(ctx(OWNER_ID), {
@@ -57,7 +57,7 @@ void test("R8: el listado filtra por activa, ordena por defecto createdAt descen
         query: { page: 1, limit: 2, sortBy: "monthlyPaymentInCents", order: "asc" },
     });
     assert.deepEqual(
-        byMonthly.items.map((item) => item.monthlyPayment.amountInCents),
+        byMonthly.items.map((item) => item.purchase.monthlyPayment.amountInCents),
         [1_000, 2_000],
     );
     assert.equal(byMonthly.total, 3);
@@ -73,7 +73,7 @@ void test("R8, R9: el listado aisla por cuenta y rechaza cuentas ajenas o inexis
     await world.seedPurchase(foreign.id);
     const page = await world.list(ctx(OWNER_ID), { accountId: mine.id, query: PAGE });
     assert.deepEqual(
-        page.items.map((item) => item.id),
+        page.items.map((item) => item.purchase.id),
         [inMine.id],
     );
     for (const accountId of [foreign.id, world.newId(), "no-es-uuid"]) {

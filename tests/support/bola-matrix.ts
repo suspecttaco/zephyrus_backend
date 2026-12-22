@@ -239,6 +239,14 @@ function personalFinanceRows(): BolaRow[] {
             primary: "card",
         },
         {
+            operation: "GET /compras-plazos/resumen",
+            family: "personal",
+            carriers: [],
+            request: read(() => "/compras-plazos/resumen"),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
             operation: "GET /cuentas/cortes",
             family: "personal",
             carriers: [],

@@ -909,6 +909,28 @@ export const QUERY_CASES: readonly QueryCase[] = [
         expect: [404, 404, 404, 200, 404],
     },
     {
+        title: "GET /compras-plazos: sin cuenta solo lista las compras de tarjetas propias",
+        path: () => "/compras-plazos?limit=100",
+        expect: [200, 200, 200, 200, 200],
+        check: (body, actor, ids, foreign) => {
+            const mine = [ids.card];
+            const theirs = [foreign.card];
+            for (const item of dataOf(body)) {
+                const allowed = actor === "owner" ? mine : actor === "stranger" ? theirs : [];
+                assert.ok(allowed.includes(String(item.accountId)), `${actor}: ${String(item.accountId)}`);
+            }
+        },
+    },
+    {
+        title: "GET /compras-plazos/resumen: solo cuenta lo propio",
+        path: () => "/compras-plazos/resumen",
+        expect: [200, 200, 200, 200, 200],
+        check: (body, actor) => {
+            const { activePlans } = body as unknown as { activePlans: number };
+            assert.equal(activePlans, actor === "owner" || actor === "stranger" ? 1 : 0, actor);
+        },
+    },
+    {
         title: "GET /compras-plazos: cuenta inexistente",
         path: (_i, _f, ghost) => `/compras-plazos?cuenta=${ghost}`,
         expect: [404, 404, 404, 404, 404],

@@ -381,6 +381,8 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 plan({ totalAmountInCents: 4_000_000, totalInstallments: 2, monthlyPaymentInCents: 2_000_000 }),
             );
             await record("GET", `/api/v1/compras-plazos?cuenta=${card.id}`, owner);
+            await record("GET", `/api/v1/compras-plazos?cuenta=${stranger}`, owner);
+            await record("GET", "/api/v1/compras-plazos/resumen", owner);
             await record("GET", installments, owner);
             await record("POST", `${installments}/adelantar`, owner, { count: 1 });
             await record("POST", `${installments}/adelantar`, owner, { count: 5 });

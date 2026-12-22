@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { Account } from "../../src/domain/entities/account.js";
 import { InstallmentPurchase } from "../../src/domain/entities/installment-purchase.js";
-import { addDays } from "../../src/domain/civil-date.js";
+import { addDays, type CivilDate } from "../../src/domain/civil-date.js";
+import { Money } from "../../src/domain/value-objects/money.js";
 import { todayIn } from "../../src/application/business-date.js";
 import { AccountType, PurchaseCycle, UserRole } from "../../src/domain/enums.js";
 import { startEntitiesApp } from "./entities-support.js";
@@ -72,6 +73,63 @@ export async function installmentHttpWorld(app: EntitiesApp) {
         return seeded;
     }
 
+    async function namedCard(owner: Actor, name: string, type = AccountType.CREDIT) {
+        const account = Account.create({
+            id: randomUUID(),
+            userId: owner.user.id,
+            name,
+            type,
+            creditLimitInCents: type === AccountType.CREDIT ? 10_000_000 : undefined,
+            cutOffDay: type === AccountType.CREDIT ? 15 : undefined,
+        });
+        await app.repos.accountRepository.save(account);
+        return account;
+    }
+
+    // Fechas y estado fijos, sin pasar por el alta: el listado y el resumen solo leen.
+    async function seedPlan(
+        accountId: string,
+        props: {
+            next: CivilDate | null;
+            at?: number;
+            description?: string;
+            totalInstallments?: number;
+            monthlyPaymentInCents?: number;
+            paidInstallments?: number;
+            advancedInstallments?: number;
+            partialPaidInCents?: number;
+            state?: "ACTIVE" | "SETTLED" | "CANCELLED";
+        },
+    ): Promise<InstallmentPurchase> {
+        const state = props.state ?? "ACTIVE";
+        const totalInstallments = props.totalInstallments ?? 6;
+        const monthly = props.monthlyPaymentInCents ?? 1_000;
+        const created = new Date(Date.UTC(2026, 9, 1, 0, 0, props.at ?? 0));
+        const plan = InstallmentPurchase.restore({
+            id: randomUUID(),
+            accountId,
+            description: props.description ?? "Laptop",
+            totalAmount: Money.fromCents(totalInstallments * monthly),
+            totalInstallments,
+            paidInstallments: state === "SETTLED" ? totalInstallments : (props.paidInstallments ?? 0),
+            advancedInstallments: state === "SETTLED" ? 0 : (props.advancedInstallments ?? 0),
+            partialPaidInCents: props.partialPaidInCents ?? 0,
+            monthlyPayment: Money.fromCents(monthly),
+            active: state === "ACTIVE",
+            chargeDay: props.next?.day ?? 6,
+            nextChargeDate: state === "ACTIVE" ? props.next : null,
+            startDate: created,
+            createdAt: created,
+        });
+        await app.repos.installmentPurchaseRepository.save(plan);
+        return plan;
+    }
+
+    const listAll = (who: Actor | undefined, query = "") =>
+        app.call("GET", `${INSTALLMENT_PURCHASES}${query === "" ? "" : `?${query}`}`, who);
+    const summary = (who: Actor | undefined, query = "") =>
+        app.call("GET", `${INSTALLMENT_PURCHASES}/resumen${query === "" ? "" : `?${query}`}`, who);
+
     const purchaseBody = (accountId: string, overrides: Body = {}): Body => ({
         accountId,
         description: "Laptop",
@@ -111,6 +169,10 @@ export async function installmentHttpWorld(app: EntitiesApp) {
         lector,
         admin,
         card,
+        namedCard,
+        seedPlan,
+        listAll,
+        summary,
         seedPurchase,
         purchaseBody,
         create,

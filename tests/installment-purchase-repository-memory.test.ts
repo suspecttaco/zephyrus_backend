@@ -43,6 +43,6 @@ void test("R15: el rollback de la unidad de trabajo descarta compras guardadas d
             }),
         /falla/,
     );
-    const page = await repos.installmentPurchaseRepository.search({ accountId: card.id, page: 1, limit: 10 });
+    const page = await repos.installmentPurchaseRepository.search({ accountIds: [card.id], page: 1, limit: 10 });
     assert.equal(page.total, 0);
 });

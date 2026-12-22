@@ -205,7 +205,7 @@ void test("R2: la consulta sin cuenta, con cuenta invalida, con claves desconoci
     await withInstallmentWorld(async (world, app) => {
         const card = await world.card();
         for (const query of [
-            "",
+            "?cuenta=",
             "?cuenta=no-uuid",
             `?cuenta=${card.id}&otro=1`,
             `?cuenta=${card.id}&activa=si`,
