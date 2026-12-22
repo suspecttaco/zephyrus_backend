@@ -20,6 +20,10 @@ export function addInstallmentPurchaseRoutes(router: Router, deps: InstallmentPu
         .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.create)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD", "POST"));
     router
+        .route(`${INSTALLMENT_PURCHASE_PATH}/resumen`)
+        .get(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, controller.summary)
+        .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
+    router
         .route(`${INSTALLMENT_PURCHASE_PATH}/:id`)
         .get(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, controller.get)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));

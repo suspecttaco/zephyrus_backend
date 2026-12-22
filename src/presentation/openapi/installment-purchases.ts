@@ -9,6 +9,13 @@ import type { DocumentedOperation } from "./openapi.js";
 
 type Json = Record<string, unknown>;
 
+function object(props: Record<string, Json>): Json {
+    return { type: "object", required: Object.keys(props), properties: props };
+}
+
+const UUID = { type: "string", format: "uuid" };
+const COUNT_PAIR = { $ref: "#/components/schemas/InstallmentCountPair" };
+
 const BASE = "/compras-plazos";
 const NOT_FOUND_NOTE =
     "Una compra de otro usuario, una inexistente y un id mal formado responden igual (404), también al administrador global.";
@@ -41,8 +48,10 @@ export function installmentPurchaseOperations(): DocumentedOperation[] {
             method: "get",
             path: BASE,
             operationId: "listInstallmentPurchases",
-            summary: "Listar las compras a plazos de una cuenta propia, de la más nueva a la más vieja",
-            description: `\`cuenta\` es obligatoria; \`activa\` filtra por compras vigentes. La cuenta ajena o inexistente responde 404.`,
+            summary:
+                "Listar las compras a plazos de una tarjeta propia o de todas las propias, con el nombre de la tarjeta",
+            description:
+                "Con `cuenta` lista las compras de esa cuenta propia (ajena o inexistente responde 404 igual). Sin `cuenta` lista las de todas las cuentas de crédito del usuario autenticado y de ninguna otra, tampoco para el administrador global: sin tarjetas responde 200 con `data: []`, nunca 404. `activa=true` deja las vigentes y `activa=false` las liquidadas o canceladas. Paginación con `page` y `limit` (máximo 100) sobre el conjunto ya filtrado y ordenado. Orden por defecto: `createdAt` descendente, con y sin `cuenta`. `sortBy=nextChargeDate` con `order=asc` pone primero las vigentes por fecha del próximo cargo ascendente (las vigentes sin fecha, de datos previos, al final de las vigentes), después las terminadas; el desempate es el alta (`createdAt`) y su orden de registro, y `order=desc` es el inverso exacto. Cada elemento trae `accountName`, el nombre de su tarjeta.",
             success: {
                 status: 200,
                 schema: "InstallmentPurchasePage",
@@ -51,6 +60,22 @@ export function installmentPurchaseOperations(): DocumentedOperation[] {
             },
             errors: [400, 401, 404, 405],
             query: toOpenApiSchema(installmentPurchaseListQuerySchema),
+        },
+        {
+            ...common,
+            method: "get",
+            path: `${BASE}/resumen`,
+            operationId: "getInstallmentPurchasesSummary",
+            summary: "Resumen de las compras a plazos de todas las tarjetas propias",
+            description:
+                "Cifras globales sobre las compras vigentes de todas las cuentas de crédito del usuario autenticado (y de ninguna otra, tampoco para el administrador global); no admite parámetros y no depende de la paginación ni de los filtros del listado. Sin tarjetas o sin compras responde 200 con ceros y `null`, nunca 404. `totalDebtInCents` suma la deuda restante (con abono parcial) de las vigentes; `activePlans` y `activeCards` cuentan compras vigentes y tarjetas distintas con al menos una. Mensualidades del mes: `monthDueInCents` suma el próximo cargo de las vigentes cuya `nextChargeDate` es menor o igual al último día del mes calendario de hoy en la zona horaria del usuario (incluye cargos atrasados aún sin procesar y excluye las de datos previos sin calendario); `monthPlans` cuenta esas compras y `month` es `AAAA-MM`. Un cargo ya aplicado mueve la fecha al mes siguiente y deja de contar. `nextCharge` es el cargo más próximo (fecha, alta, id) y `followingCharge` el de la siguiente compra distinta, o `null`. `coveredInstallments` (pagadas más adelantadas) y `totalInstallments` suman solo vigentes. `counts` da compras y tarjetas distintas por filtro del listado: `active`, `finished` (liquidadas o canceladas) y `all`.",
+            success: {
+                status: 200,
+                schema: "InstallmentPurchaseSummary",
+                description: "Resumen global",
+                headers: NO_STORE,
+            },
+            errors: [400, 401, 405],
         },
         {
             ...common,
@@ -118,18 +143,51 @@ export function installmentPurchaseOperations(): DocumentedOperation[] {
 }
 
 export function installmentPurchaseSchemas(): Record<string, Json> {
+    const chargeRef = object({
+        purchaseId: UUID,
+        accountId: UUID,
+        accountName: { type: "string" },
+        description: { type: "string" },
+        date: { type: "string", format: "date", description: "Fecha civil YYYY-MM-DD del cargo." },
+        amountInCents: { type: "integer", minimum: 1 },
+    });
     return {
         InstallmentPurchasePage: {
             type: "object",
             required: ["data", "page", "limit", "total", "totalPages"],
             properties: {
-                data: { type: "array", items: { $ref: "#/components/schemas/InstallmentPurchase" } },
+                data: { type: "array", items: { $ref: "#/components/schemas/InstallmentPurchaseListItem" } },
                 page: { type: "integer" },
                 limit: { type: "integer" },
                 total: { type: "integer" },
                 totalPages: { type: "integer" },
             },
         },
+        InstallmentPurchaseListItem: {
+            description: "Compra a plazos con el nombre de su tarjeta; solo los elementos del listado lo llevan.",
+            allOf: [
+                { $ref: "#/components/schemas/InstallmentPurchase" },
+                object({ accountName: { type: "string", description: "Nombre de la cuenta (`accountId`)." } }),
+            ],
+        },
+        InstallmentChargeRef: chargeRef,
+        InstallmentCountPair: object({
+            purchases: { type: "integer", minimum: 0 },
+            cards: { type: "integer", minimum: 0, description: "Tarjetas distintas con al menos una de esas compras." },
+        }),
+        InstallmentPurchaseSummary: object({
+            totalDebtInCents: { type: "integer", minimum: 0 },
+            activePlans: { type: "integer", minimum: 0 },
+            activeCards: { type: "integer", minimum: 0 },
+            month: { type: "string", pattern: "^\\d{4}-\\d{2}$", description: "Mes calendario de hoy, AAAA-MM." },
+            monthDueInCents: { type: "integer", minimum: 0 },
+            monthPlans: { type: "integer", minimum: 0 },
+            nextCharge: { ...chargeRef, nullable: true },
+            followingCharge: { ...chargeRef, nullable: true },
+            coveredInstallments: { type: "integer", minimum: 0 },
+            totalInstallments: { type: "integer", minimum: 0 },
+            counts: object({ active: COUNT_PAIR, finished: COUNT_PAIR, all: COUNT_PAIR }),
+        }),
         CreateInstallmentPurchaseRequest: toOpenApiSchema(createInstallmentPurchaseSchema),
         AdvanceInstallmentsByCountRequest: { ...toOpenApiSchema(advanceByCountSchema), example: { count: 2 } },
         AdvanceInstallmentsByAmountRequest: {

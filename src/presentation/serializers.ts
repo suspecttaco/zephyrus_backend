@@ -205,6 +205,10 @@ export interface InstallmentPurchaseDto {
     createdAt: string;
 }
 
+export interface InstallmentPurchaseListItemDto extends InstallmentPurchaseDto {
+    accountName: string;
+}
+
 export interface InstallmentPaymentResultDto {
     purchase: InstallmentPurchaseDto;
     movement: MovementDto;
@@ -489,6 +493,13 @@ export function serializeInstallmentPurchase(purchase: InstallmentPurchase): Ins
         startDate: purchase.startDate.toISOString(),
         createdAt: purchase.createdAt.toISOString(),
     };
+}
+
+export function serializeInstallmentPurchaseListItem(item: {
+    purchase: InstallmentPurchase;
+    accountName: string;
+}): InstallmentPurchaseListItemDto {
+    return { ...serializeInstallmentPurchase(item.purchase), accountName: item.accountName };
 }
 
 export function serializeIssuedToken(token: IssuedToken): {

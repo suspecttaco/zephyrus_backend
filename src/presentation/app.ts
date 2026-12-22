@@ -21,6 +21,7 @@ import { AdvanceInstallments } from "../application/use-cases/advance-installmen
 import { PayInstallment } from "../application/use-cases/pay-installment.js";
 import { AdvanceInstallmentsForOwner } from "../application/use-cases/installment-purchases/advance-installments-for-owner.js";
 import { CreateInstallmentPurchaseForOwner } from "../application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
+import { GetInstallmentPurchasesSummary } from "../application/use-cases/installment-purchases/get-installment-purchases-summary.js";
 import { GetInstallmentPurchase } from "../application/use-cases/installment-purchases/get-installment-purchase.js";
 import { ListInstallmentPurchases } from "../application/use-cases/installment-purchases/list-installment-purchases.js";
 import { PayInstallmentForOwner } from "../application/use-cases/installment-purchases/pay-installment-for-owner.js";
@@ -544,6 +545,12 @@ export function createApp(deps: AppDependencies): Express {
         listInstallmentPurchases: new ListInstallmentPurchases(
             deps.installmentPurchaseRepository,
             deps.accountRepository,
+        ),
+        getInstallmentPurchasesSummary: new GetInstallmentPurchasesSummary(
+            deps.accountRepository,
+            deps.installmentPurchaseRepository,
+            deps.now,
+            zones,
         ),
         cancelInstallmentPurchase: new CancelInstallmentPurchase(
             deps.installmentPurchaseRepository,

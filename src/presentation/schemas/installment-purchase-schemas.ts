@@ -8,6 +8,7 @@ export const INSTALLMENT_PURCHASE_SORTABLE = [
     "startDate",
     "totalAmountInCents",
     "monthlyPaymentInCents",
+    "nextChargeDate",
 ] as const;
 
 export const MAX_INSTALLMENTS = 120;
@@ -42,7 +43,7 @@ export const advanceInstallmentsSchema = z.union([advanceByCountSchema, advanceB
 // pendingField parsea "true" | "false"; aquí significa «activa».
 export const installmentPurchaseListQuerySchema = z.strictObject({
     ...pageShape,
-    cuenta: uuidField,
+    cuenta: uuidField.optional(),
     activa: pendingField.optional(),
     ...sortFields(INSTALLMENT_PURCHASE_SORTABLE, { sortBy: "createdAt", order: "desc" }),
 });

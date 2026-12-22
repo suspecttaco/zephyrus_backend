@@ -5,6 +5,7 @@ import type { UnitOfWork } from "../../application/unit-of-work.js";
 import type { CancelInstallmentPurchase } from "../../application/use-cases/cancel-installment-purchase.js";
 import type { AdvanceInstallmentsForOwner } from "../../application/use-cases/installment-purchases/advance-installments-for-owner.js";
 import type { CreateInstallmentPurchaseForOwner } from "../../application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
+import type { GetInstallmentPurchasesSummary } from "../../application/use-cases/installment-purchases/get-installment-purchases-summary.js";
 import type { GetInstallmentPurchase } from "../../application/use-cases/installment-purchases/get-installment-purchase.js";
 import type { ListInstallmentPurchases } from "../../application/use-cases/installment-purchases/list-installment-purchases.js";
 import type { PayInstallmentForOwner } from "../../application/use-cases/installment-purchases/pay-installment-for-owner.js";
@@ -17,7 +18,12 @@ import {
     installmentPurchaseListQuerySchema,
 } from "../schemas/installment-purchase-schemas.js";
 import { cancelPurchaseSchema } from "../schemas/movement-schemas.js";
-import { serializeInstallmentPurchase, serializeMovement, serializePage } from "../serializers.js";
+import {
+    serializeInstallmentPurchase,
+    serializeInstallmentPurchaseListItem,
+    serializeMovement,
+    serializePage,
+} from "../serializers.js";
 import type { InstallmentPaymentResultDto } from "../serializers.js";
 import { routeParams } from "../route-params.js";
 import { idParams } from "../schemas/param-schemas.js";
@@ -28,6 +34,7 @@ export interface InstallmentPurchasesControllerDependencies {
     advanceInstallments: AdvanceInstallmentsForOwner;
     getInstallmentPurchase: GetInstallmentPurchase;
     listInstallmentPurchases: ListInstallmentPurchases;
+    getInstallmentPurchasesSummary: GetInstallmentPurchasesSummary;
     cancelInstallmentPurchase: CancelInstallmentPurchase;
     unitOfWork: UnitOfWork;
 }
@@ -58,7 +65,12 @@ export class InstallmentPurchasesController {
             active: activa,
             query,
         });
-        res.status(200).json(serializePage(result, query, serializeInstallmentPurchase));
+        res.status(200).json(serializePage(result, query, serializeInstallmentPurchaseListItem));
+    });
+
+    summary = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        res.status(200).json(await this.deps.getInstallmentPurchasesSummary.execute({ context }));
     });
 
     get = asyncHandler(async (req: Request, res: Response) => {

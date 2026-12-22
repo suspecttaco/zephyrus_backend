@@ -3115,11 +3115,11 @@
         },
         {
           "id": "dc33e33c-bf8b-400b-8f58-6b9764580df1",
-          "name": "Listar las compras a plazos de una cuenta propia, de la más nueva a la más vieja",
+          "name": "Listar las compras a plazos de una tarjeta propia o de todas las propias, con el nombre de la tarjeta",
           "request": {
-            "description": "`cuenta` es obligatoria; `activa` filtra por compras vigentes. La cuenta ajena o inexistente responde 404.",
+            "description": "Con `cuenta` lista las compras de esa cuenta propia (ajena o inexistente responde 404 igual). Sin `cuenta` lista las de todas las cuentas de crédito del usuario autenticado y de ninguna otra, tampoco para el administrador global: sin tarjetas responde 200 con `data: []`, nunca 404. `activa=true` deja las vigentes y `activa=false` las liquidadas o canceladas. Paginación con `page` y `limit` (máximo 100) sobre el conjunto ya filtrado y ordenado. Orden por defecto: `createdAt` descendente, con y sin `cuenta`. `sortBy=nextChargeDate` con `order=asc` pone primero las vigentes por fecha del próximo cargo ascendente (las vigentes sin fecha, de datos previos, al final de las vigentes), después las terminadas; el desempate es el alta (`createdAt`) y su orden de registro, y `order=desc` es el inverso exacto. Cada elemento trae `accountName`, el nombre de su tarjeta.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/compras-plazos?cuenta=00000000-0000-4000-8000-000000000001",
+              "raw": "{{baseUrl}}/api/v1/compras-plazos",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -3142,7 +3142,7 @@
                 {
                   "key": "cuenta",
                   "value": "00000000-0000-4000-8000-000000000001",
-                  "disabled": false
+                  "disabled": true
                 },
                 {
                   "key": "activa",
@@ -3160,6 +3160,37 @@
                   "disabled": true
                 }
               ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "7ad3a8a1-db89-441d-8bb6-cb479e25d379",
+          "name": "Resumen de las compras a plazos de todas las tarjetas propias",
+          "request": {
+            "description": "Cifras globales sobre las compras vigentes de todas las cuentas de crédito del usuario autenticado (y de ninguna otra, tampoco para el administrador global); no admite parámetros y no depende de la paginación ni de los filtros del listado. Sin tarjetas o sin compras responde 200 con ceros y `null`, nunca 404. `totalDebtInCents` suma la deuda restante (con abono parcial) de las vigentes; `activePlans` y `activeCards` cuentan compras vigentes y tarjetas distintas con al menos una. Mensualidades del mes: `monthDueInCents` suma el próximo cargo de las vigentes cuya `nextChargeDate` es menor o igual al último día del mes calendario de hoy en la zona horaria del usuario (incluye cargos atrasados aún sin procesar y excluye las de datos previos sin calendario); `monthPlans` cuenta esas compras y `month` es `AAAA-MM`. Un cargo ya aplicado mueve la fecha al mes siguiente y deja de contar. `nextCharge` es el cargo más próximo (fecha, alta, id) y `followingCharge` el de la siguiente compra distinta, o `null`. `coveredInstallments` (pagadas más adelantadas) y `totalInstallments` suman solo vigentes. `counts` da compras y tarjetas distintas por filtro del listado: `active`, `finished` (liquidadas o canceladas) y `all`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/compras-plazos/resumen",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "compras-plazos",
+                "resumen"
+              ],
+              "query": [],
               "variable": []
             },
             "header": [
