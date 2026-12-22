@@ -3,11 +3,17 @@ import type { CivilDate } from "../civil-date.js";
 import type { Page, PageQuery, SortQuery } from "./pagination.js";
 
 export type InstallmentPurchaseSortField =
-    "id" | "createdAt" | "startDate" | "totalAmountInCents" | "monthlyPaymentInCents";
+    "id" | "createdAt" | "startDate" | "totalAmountInCents" | "monthlyPaymentInCents" | "nextChargeDate";
 
 export interface InstallmentPurchaseSearchQuery extends PageQuery, SortQuery<InstallmentPurchaseSortField> {
-    accountId: string;
+    accountIds: readonly string[];
     active?: boolean;
+}
+
+export interface InstallmentPurchaseCount {
+    accountId: string;
+    active: boolean;
+    count: number;
 }
 
 export interface DueChargeQuery {
@@ -28,6 +34,8 @@ export interface IInstallmentPurchaseRepository {
     // Activas con nextChargeDate <= today, por id ascendente para paginar con cursor; si includeUnscheduled, también las
     // activas de datos previos sin calendario (el barrido las inicializa una sola vez).
     findDueForCharge(query: DueChargeQuery): Promise<InstallmentPurchase[]>;
+    // A lo sumo dos filas por cuenta (vigentes y terminadas); las cuentas sin compras no aparecen.
+    countByAccounts(accountIds: readonly string[]): Promise<InstallmentPurchaseCount[]>;
     search(query: InstallmentPurchaseSearchQuery): Promise<Page<InstallmentPurchase>>;
     save(purchase: InstallmentPurchase): Promise<void>;
 }

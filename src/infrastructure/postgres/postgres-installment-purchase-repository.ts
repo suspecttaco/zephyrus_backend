@@ -2,6 +2,7 @@ import type { InstallmentPurchase } from "../../domain/entities/installment-purc
 import type {
     DueChargeQuery,
     IInstallmentPurchaseRepository,
+    InstallmentPurchaseCount,
     InstallmentPurchaseSearchQuery,
     InstallmentPurchaseSortField,
 } from "../../domain/repositories/installment-purchase-repository.js";
@@ -13,7 +14,7 @@ import { toPurchase, toPurchaseRow } from "./row-mappers.js";
 import { installmentPurchaseSchema } from "./schemas/index.js";
 import { isUuid } from "./uuid.js";
 
-const SORT_COLUMNS: Readonly<Record<InstallmentPurchaseSortField, string>> = {
+const SORT_COLUMNS: Readonly<Record<Exclude<InstallmentPurchaseSortField, "nextChargeDate">, string>> = {
     id: "p.id",
     createdAt: "p.created_at",
     startDate: "p.start_date",
@@ -94,15 +95,46 @@ export class PostgresInstallmentPurchaseRepository
         });
     }
 
+    countByAccounts(accountIds: readonly string[]): Promise<InstallmentPurchaseCount[]> {
+        const valid = accountIds.filter(isUuid);
+        if (valid.length === 0) return Promise.resolve([]);
+        return this.guard(async () => {
+            const rows: { account_id: string; active: boolean; count: string }[] = await this.manager
+                .getRepository(installmentPurchaseSchema)
+                .createQueryBuilder("p")
+                .select("p.account_id", "account_id")
+                .addSelect("p.active", "active")
+                .addSelect("count(*)", "count")
+                .where("p.account_id = ANY(:accountIds::uuid[])", { accountIds: valid })
+                .groupBy("p.account_id")
+                .addGroupBy("p.active")
+                .getRawMany();
+            return rows.map((row) => ({ accountId: row.account_id, active: row.active, count: Number(row.count) }));
+        });
+    }
+
     search(query: InstallmentPurchaseSearchQuery): Promise<Page<InstallmentPurchase>> {
-        if (!isUuid(query.accountId)) return Promise.resolve({ items: [], total: 0 });
+        const valid = query.accountIds.filter(isUuid);
+        if (valid.length === 0) return Promise.resolve({ items: [], total: 0 });
         return this.guard(async () => {
             const builder = this.manager
                 .getRepository(installmentPurchaseSchema)
                 .createQueryBuilder("p")
-                .where("p.account_id = :accountId", { accountId: query.accountId });
+                .where("p.account_id = ANY(:accountIds::uuid[])", { accountIds: valid });
             if (query.active !== undefined) builder.andWhere("p.active = :active", { active: query.active });
-            applyOrder(builder, SORT_COLUMNS[query.sortBy ?? "createdAt"], "p.seq", query.order ?? "desc");
+            const sortBy = query.sortBy ?? "createdAt";
+            const order = query.order ?? "desc";
+            if (sortBy === "nextChargeDate") {
+                // Clave de vigentes primero y nulos al final en asc; en desc el inverso exacto.
+                const asc = order === "asc";
+                builder
+                    .orderBy("p.active", asc ? "DESC" : "ASC")
+                    .addOrderBy("p.next_charge_date", asc ? "ASC" : "DESC", asc ? "NULLS LAST" : "NULLS FIRST")
+                    .addOrderBy("p.created_at", asc ? "ASC" : "DESC")
+                    .addOrderBy("p.seq", asc ? "ASC" : "DESC");
+            } else {
+                applyOrder(builder, SORT_COLUMNS[sortBy], "p.seq", order);
+            }
             return pageWithTotal(builder, query, toPurchase);
         });
     }
