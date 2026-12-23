@@ -80,6 +80,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "RecurringPayments1793788200000",
             "SessionRefresh1793788260000",
             "UserPreferences1793788320000",
+            "CreateExpenseRequests1793788380000",
         ],
     );
 });
@@ -217,6 +218,7 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
         "ix_sesiones_refresco_expires",
         "ix_sesiones_refresco_family",
         "ix_sesiones_refresco_user",
+        "ix_solicitudes_gasto_gasto_id",
     ]);
 });
 

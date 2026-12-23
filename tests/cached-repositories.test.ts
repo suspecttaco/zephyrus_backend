@@ -323,6 +323,7 @@ void test("R6: una lectura en vuelo cuando llega una escritura no deja la entrad
         listByGroup: (group, range) => h.repos.expenseRepository.listByGroup(group, range),
         listInvolving: (group, user) => h.repos.expenseRepository.listInvolving(group, user),
         nextFolio: (group) => h.repos.expenseRepository.nextFolio(group),
+        sumAmounts: (filter) => h.repos.expenseRepository.sumAmounts(filter),
         save: (expense) => h.repos.expenseRepository.save(expense),
         softDelete: (id, at) => h.repos.expenseRepository.softDelete(id, at),
         async search(query) {
@@ -370,4 +371,23 @@ void test("R8: con Redis que lanza los listados responden con datos de la base y
     assert.equal(h.expenses.calls.search, 1);
     assert.equal(h.warnings.length, 1);
     assert.equal(h.layer.health(), "degraded");
+});
+
+void test("R8: sumAmounts se cachea por filtro y se invalida con save y softDelete como la lista", async () => {
+    const h = buildHarness();
+    const repo = h.layer.repositories.expenseRepository;
+    const expense = newExpense(GROUP_A);
+    await repo.save(expense);
+    const unit = expense.amount.amountInCents;
+    assert.equal(await repo.sumAmounts({ groupId: GROUP_A }), unit);
+    assert.equal(await repo.sumAmounts({ groupId: GROUP_A }), unit);
+    assert.equal(h.expenses.calls.sumAmounts, 1);
+    assert.equal(await repo.sumAmounts({ groupId: GROUP_A, paidBy: randomUUID() }), 0);
+    assert.equal(h.expenses.calls.sumAmounts, 2);
+
+    await repo.save(newExpense(GROUP_A));
+    assert.equal(await repo.sumAmounts({ groupId: GROUP_A }), unit * 2);
+    assert.equal(await repo.softDelete(expense.id, new Date()), true);
+    assert.equal(await repo.sumAmounts({ groupId: GROUP_A }), unit);
+    assert.equal(h.expenses.calls.sumAmounts, 4);
 });

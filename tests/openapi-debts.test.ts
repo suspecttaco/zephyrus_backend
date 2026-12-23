@@ -19,7 +19,7 @@ const keys = (value: unknown): string[] => Object.keys(value as Json).sort();
 void test("R15: las tres operaciones declaran los codigos reales y la advertencia de D5", () => {
     const split = doc.paths["/gastos/repartir"].post;
     assert.equal(split.operationId, "splitExpense");
-    assert.deepEqual(statuses(split), ["201", "400", "401", "403", "405", "409", "413", "415", "422"]);
+    assert.deepEqual(statuses(split), ["200", "201", "400", "401", "403", "405", "409", "413", "415", "422"]);
     assert.equal(split.responses["201"].content["application/json"].schema.$ref, "#/components/schemas/Expense");
 
     const balances = doc.paths["/grupos/{id}/balances"].get;

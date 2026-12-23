@@ -65,9 +65,9 @@ function listings(): Listing[] {
     ];
 }
 
-// Usuario autenticado, autorización (membresía y hogar o el recurso), datos y conteo; gastos suma una consulta de participaciones y otra por lote de las deudas del hogar.
+// Usuario autenticado, autorización (membresía y hogar o el recurso), datos y conteo; gastos suma la del total del periodo y una por lote de participaciones, de categorías y de deudas del hogar.
 const EXPECTED_STATEMENTS: Record<string, number> = {
-    gastos: 7,
+    gastos: 9,
     liquidaciones: 5,
     liquidacionpagos: 5,
     participaciongastos: 6,

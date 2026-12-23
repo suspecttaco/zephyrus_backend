@@ -79,6 +79,7 @@ const ALL_NAMES = [
     "RecurringPayments1793788200000",
     "SessionRefresh1793788260000",
     "UserPreferences1793788320000",
+    "CreateExpenseRequests1793788380000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -114,6 +115,7 @@ const DOMAIN_TABLES = [
     "rendimientos_inversion",
     "saldos_cruzados",
     "sesiones_refresco",
+    "solicitudes_gasto",
     "users",
 ];
 

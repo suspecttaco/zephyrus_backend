@@ -130,7 +130,7 @@ void test("users.role es text NOT NULL DEFAULT 'MEMBER' con ck_users_role que ad
     assert.match(check.definition, /role = ANY \(ARRAY\['HOUSEHOLD_ADMIN'::text, 'MEMBER'::text, 'READER'::text\]\)/);
 });
 
-void test("el esquema migrado contiene exactamente las treinta y cuatro tablas esperadas y ninguna de metadatos", async () => {
+void test("el esquema migrado contiene exactamente las treinta y cinco tablas esperadas y ninguna de metadatos", async () => {
     const tables = await dataSource.query<{ table_name: string }[]>(
         `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name`,
     );
@@ -171,6 +171,7 @@ void test("el esquema migrado contiene exactamente las treinta y cuatro tablas e
             "saldos_cruzados",
             "schema_migrations",
             "sesiones_refresco",
+            "solicitudes_gasto",
             "users",
         ],
     );

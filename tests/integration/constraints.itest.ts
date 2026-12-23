@@ -629,6 +629,20 @@ void test("borrar un usuario referenciado por cualquier tabla viola la FK corres
                     }),
                 ),
         ],
+        [
+            "fk_solicitudes_gasto_usuario",
+            async () => {
+                const expense = newExpense();
+                await repos.expenseRepository.save(expense);
+                await repos.expenseRequestRepository.save({
+                    userId: lone.id,
+                    key: "clave-gasto-0001",
+                    fingerprint: "x",
+                    expenseId: expense.id,
+                    createdAt: new Date(),
+                });
+            },
+        ],
     ];
     for (const [constraint, reference] of references) {
         await repos.userRepository.delete(lone.id);
@@ -637,7 +651,7 @@ void test("borrar un usuario referenciado por cualquier tabla viola la FK corres
         await expectDomainError(repos.userRepository.delete(lone.id), ForeignKeyViolationError, constraint);
         assert.ok(await repos.userRepository.findById(lone.id), constraint);
         await dataSource.query(
-            `TRUNCATE TABLE cobros_deuda_hogar, deudas_hogar, notificaciones, liquidacion_historial, liquidaciones, participaciones_gasto, gastos, miembros_grupo RESTART IDENTITY`,
+            `TRUNCATE TABLE cobros_deuda_hogar, deudas_hogar, notificaciones, liquidacion_historial, liquidaciones, participaciones_gasto, solicitudes_gasto, gastos, miembros_grupo RESTART IDENTITY`,
         );
         await dataSource.query(`DELETE FROM grupos_hogar WHERE creado_por = $1`, [lone.id]);
         await repos.groupMembershipRepository.save(

@@ -11,6 +11,7 @@ const EXPENSE_KEYS = [
     "groupId",
     "paidBy",
     "categoryId",
+    "categoryName",
     "shoppingListId",
     "description",
     "notes",

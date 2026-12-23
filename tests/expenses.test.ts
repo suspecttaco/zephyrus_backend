@@ -41,6 +41,7 @@ void test("crear un gasto responde 201 con el pagador solicitante, fecha y parti
         assert.deepEqual(Object.keys(reply.body).sort(), [
             "amountInCents",
             "categoryId",
+            "categoryName",
             "createdAt",
             "date",
             "debts",
@@ -105,7 +106,9 @@ void test("crear un gasto rechaza con 422 hogar o categoría inexistentes o elim
         assert.equal((await post(ana, {})).status, 422, "hogar eliminado");
         const reply = await post(admin, {});
         assert.equal(errorCode(reply), "unprocessable_entity");
-        assert.equal(reply.body.error && (reply.body.error as Body).details, undefined);
+        assert.deepEqual((reply.body.error as Body).details, [
+            { field: "groupId", reason: "group_deleted", message: "The household does not exist or was deleted." },
+        ]);
     });
 });
 

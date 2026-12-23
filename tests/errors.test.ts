@@ -124,7 +124,6 @@ const DOMAIN_TABLE: [string, number, ErrorCode][] = [
     ["DomainValidationError", 400, "invalid_request"],
     ["InvalidMovementAmountError", 400, "invalid_request"],
     ["InvalidTransferError", 400, "invalid_request"],
-    ["ExpenseSplitMismatchError", 422, "unprocessable_entity"],
     ["InvalidExpenseError", 422, "unprocessable_entity"],
     ["UnprocessableEntityError", 422, "unprocessable_entity"],
     ["InvalidLoanError", 400, "invalid_request"],
@@ -151,6 +150,23 @@ for (const [name, status, code] of DOMAIN_TABLE) {
         assert.deepEqual(result.body, envelope(code));
     });
 }
+
+void test("errorToResponse: ExpenseSplitMismatchError -> 422 con details split_mismatch y mensaje fijo", () => {
+    const result = errorToResponse(new (domainCtor("ExpenseSplitMismatchError"))("internal detail ana@example.com"));
+    assert.equal(result.status, 422);
+    assert.deepEqual(result.body, {
+        error: {
+            ...envelope("unprocessable_entity").error,
+            details: [
+                {
+                    field: "split",
+                    reason: "split_mismatch",
+                    message: "The shares do not add up to the required total.",
+                },
+            ],
+        },
+    });
+});
 
 void test("las subclases de persistencia extienden PersistenceError", () => {
     for (const ctor of [

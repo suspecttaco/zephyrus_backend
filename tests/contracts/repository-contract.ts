@@ -25,6 +25,7 @@ import type { IEventRepository } from "../../src/domain/repositories/event-repos
 import type { IExpenseCategoryRepository } from "../../src/domain/repositories/expense-category-repository.js";
 import type { IExpenseParticipationRepository } from "../../src/domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../../src/domain/repositories/expense-repository.js";
+import type { IExpenseRequestRepository } from "../../src/domain/repositories/expense-request-repository.js";
 import type { IHouseholdProjectionRepository } from "../../src/domain/repositories/household-projection-repository.js";
 import type { IGroupMembershipRepository } from "../../src/domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../src/domain/repositories/group-repository.js";
@@ -57,6 +58,7 @@ export interface ContractRepositories {
     expenseCategoryRepository: IExpenseCategoryRepository;
     expenseRepository: IExpenseRepository;
     expenseParticipationRepository: IExpenseParticipationRepository;
+    expenseRequestRepository: IExpenseRequestRepository;
     settlementRepository: ISettlementRepository;
     settlementHistoryRepository: ISettlementHistoryRepository;
     notificationRepository: INotificationRepository;
