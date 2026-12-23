@@ -168,6 +168,7 @@ import type { ICrossBalanceRepository } from "../domain/repositories/cross-balan
 import type { IExpenseCategoryRepository } from "../domain/repositories/expense-category-repository.js";
 import type { IExpenseParticipationRepository } from "../domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../domain/repositories/expense-repository.js";
+import type { IExpenseRequestRepository } from "../domain/repositories/expense-request-repository.js";
 import type { IGroupMembershipRepository } from "../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../domain/repositories/group-repository.js";
 import type { IInvestmentContributionRepository } from "../domain/repositories/investment-contribution-repository.js";
@@ -198,6 +199,7 @@ import { RenameCategory } from "../application/use-cases/categories/rename-categ
 import { SplitExpense } from "../application/use-cases/expenses/split-expense.js";
 import { CreateExpenseForGroup } from "../application/use-cases/expenses/create-expense-for-group.js";
 import { DeleteExpense } from "../application/use-cases/expenses/delete-expense.js";
+import { ExpenseCategoryViews } from "../application/use-cases/expenses/expense-category-views.js";
 import { GetExpense } from "../application/use-cases/expenses/get-expense.js";
 import { ListExpenses } from "../application/use-cases/expenses/list-expenses.js";
 import { UpdateExpense } from "../application/use-cases/expenses/update-expense.js";
@@ -313,6 +315,7 @@ export interface AppDependencies {
     expenseCategoryRepository: IExpenseCategoryRepository;
     expenseRepository: IExpenseRepository;
     expenseParticipationRepository: IExpenseParticipationRepository;
+    expenseRequestRepository: IExpenseRequestRepository;
     settlementRepository: ISettlementRepository;
     settlementHistoryRepository: ISettlementHistoryRepository;
     notificationRepository: INotificationRepository;
@@ -689,6 +692,7 @@ export function createApp(deps: AppDependencies): Express {
                 settlements,
                 sessions: refreshSessions,
                 preferences: deps.userPreferencesRepository,
+                expenseRequests: deps.expenseRequestRepository,
             },
             unitOfWork,
         ),
@@ -942,6 +946,7 @@ export function createApp(deps: AppDependencies): Express {
         unitOfWork,
         domainEvents,
         shoppingLists,
+        { requests: deps.expenseRequestRepository, expenses, participations },
     );
     addExpenseRoutes(protectedRouter, {
         listExpenses: new ListExpenses(groups, memberships, expenses, participations, deps.now, zones),
@@ -951,6 +956,7 @@ export function createApp(deps: AppDependencies): Express {
         updateExpense: new UpdateExpense(expenseAccess, categories, participations, ledger, unitOfWork, domainEvents),
         deleteExpense: new DeleteExpense(expenseAccess, participations, ledger, unitOfWork, domainEvents),
         expenseDebts: new ExpenseDebtViews(memberships, householdDebts),
+        expenseCategories: new ExpenseCategoryViews(categories),
     });
     addHouseholdDebtRoutes(protectedRouter, {
         createHouseholdDebt: new CreateHouseholdDebt(

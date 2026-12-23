@@ -2,6 +2,8 @@ import { createRequire } from "node:module";
 import { z } from "zod";
 import { GroupRole, SettlementStatus, UserRole } from "../../domain/enums.js";
 import { ERROR_MESSAGES } from "../http.js";
+import { EXPENSE_REJECTION_REASONS } from "../../domain/errors.js";
+import { IDEMPOTENCY_KEY_PATTERN } from "../schemas/personal-debt-schemas.js";
 import { REQUEST_ID_PATTERN } from "../../application/logging/request-scope.js";
 import {
     PASSWORD_MAX_BYTES,
@@ -404,7 +406,25 @@ const SPLIT_EXPENSE_OPERATION: DocumentedOperation = {
         "Reparte amountInCents con el método del mayor resto (equal, percentage en puntos base que suman 10000, shares o exact que suma el monto) y registra el gasto y sus participaciones de forma atómica, igual que POST /gastos. La suma de las partes es siempre el monto exacto.",
     public: false,
     success: { status: 201, schema: "Expense", description: "Gasto creado con las participaciones calculadas" },
+    replay: {
+        status: 200,
+        description: "Repetición idempotente: el gasto ya creado, en su estado actual",
+        headers: {
+            "Idempotent-Replayed": {
+                description: "Solo en la repetición de una petición con la misma Idempotency-Key (200): `true`.",
+                schema: { type: "string", enum: ["true"] },
+            },
+        },
+    },
     errors: [400, 401, 403, 405, 409, 413, 415, 422],
+    headerParams: [
+        {
+            name: "Idempotency-Key",
+            description:
+                "Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario y la comparten /gastos/repartir y /expenses/split.",
+            schema: { type: "string", pattern: IDEMPOTENCY_KEY_PATTERN.source, example: "gasto-hogar-0001" },
+        },
+    ],
     body: { $ref: "#/components/schemas/SplitExpenseRequest" },
 };
 
@@ -1152,6 +1172,10 @@ function buildEntitySchemas(): Record<string, Json> {
             groupId: UUID_SCHEMA,
             paidBy: UUID_SCHEMA,
             categoryId: UUID_SCHEMA,
+            categoryName: {
+                type: "string",
+                description: "Nombre vigente de la categoría; `Unknown` si no se puede resolver.",
+            },
             shoppingListId: {
                 ...UUID_SCHEMA,
                 nullable: true,
@@ -1177,7 +1201,14 @@ function buildEntitySchemas(): Record<string, Json> {
                 }),
             },
         }),
-        ExpensePage: pageOf("Expense"),
+        ExpensePage: object({
+            ...properties(pageOf("Expense")),
+            totalInCents: {
+                type: "integer",
+                minimum: 0,
+                description: "Suma en centavos de todos los gastos que cumplen los filtros, sin importar la página.",
+            },
+        }),
         Settlement: object({
             id: UUID_SCHEMA,
             groupId: UUID_SCHEMA,
@@ -1482,6 +1513,11 @@ function buildComponents(): OpenApiDocument["components"] {
                                         field: { type: "string" },
                                         message: { type: "string" },
                                         availableInCents: { type: "integer", minimum: 0 },
+                                        reason: {
+                                            type: "string",
+                                            enum: [...EXPENSE_REJECTION_REASONS],
+                                            description: "Causa del 422 en las escrituras de gastos.",
+                                        },
                                     },
                                 },
                             },

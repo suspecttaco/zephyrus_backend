@@ -1,13 +1,19 @@
 import type { Request, Response } from "express";
-import type { CreateExpenseForGroup } from "../../application/use-cases/expenses/create-expense-for-group.js";
+import type {
+    CreateExpenseForGroup,
+    ExpenseWithParticipations,
+} from "../../application/use-cases/expenses/create-expense-for-group.js";
+import type { ExpenseCategoryViews } from "../../application/use-cases/expenses/expense-category-views.js";
 import type { DeleteExpense } from "../../application/use-cases/expenses/delete-expense.js";
 import type { GetExpense } from "../../application/use-cases/expenses/get-expense.js";
 import type { ListExpenses } from "../../application/use-cases/expenses/list-expenses.js";
 import type { SplitExpense } from "../../application/use-cases/expenses/split-expense.js";
 import type { UpdateExpense } from "../../application/use-cases/expenses/update-expense.js";
 import type { ExpenseDebtViews } from "../../application/use-cases/household-debts/expense-debt-views.js";
+import type { AuthenticatedContext } from "../../application/request-context.js";
 import { getAuthenticatedContext } from "../authenticate.js";
 import { asyncHandler } from "../http.js";
+import { idempotencyKeyOf } from "../idempotency-key.js";
 import { parseBody, parseSearchQuery } from "../request-validation.js";
 import {
     createExpenseSchema,
@@ -27,6 +33,7 @@ export interface ExpensesControllerDependencies {
     updateExpense: UpdateExpense;
     deleteExpense: DeleteExpense;
     expenseDebts: ExpenseDebtViews;
+    expenseCategories: ExpenseCategoryViews;
 }
 
 export class ExpensesController {
@@ -47,32 +54,37 @@ export class ExpensesController {
             to,
             query: { page, limit, sortBy, order },
         });
-        const debts = await this.deps.expenseDebts.forExpenses(
-            context,
-            result.items.map((item) => item.expense),
-        );
-        res.status(200).json(
-            serializePage(result, { page, limit }, (item) => serializeExpense(item, debts.get(item.expense.id))),
-        );
+        const expenses = result.items.map((item) => item.expense);
+        const names = await this.deps.expenseCategories.namesFor(expenses);
+        const debts = await this.deps.expenseDebts.forExpenses(context, expenses);
+        res.status(200).json({
+            ...serializePage(result, { page, limit }, (item) =>
+                serializeExpense(item, names, debts.get(item.expense.id)),
+            ),
+            totalInCents: result.totalInCents,
+        });
     });
 
     get = asyncHandler(async (req: Request, res: Response) => {
         const context = getAuthenticatedContext(req);
         const result = await this.deps.getExpense.execute({ context, expenseId: routeParams(idParams, req).id });
-        const debts = await this.deps.expenseDebts.forExpenses(context, [result.expense]);
-        res.status(200).json(serializeExpense(result, debts.get(result.expense.id)));
+        res.status(200).json(await this.view(context, result));
     });
 
     create = asyncHandler(async (req: Request, res: Response) => {
         const context = getAuthenticatedContext(req);
         const body = parseBody(createExpenseSchema, req.body);
-        res.status(201).json(serializeExpense(await this.deps.createExpense.execute({ context, ...body })));
+        const result = await this.deps.createExpense.execute({ context, ...body });
+        res.status(201).json(await this.view(context, result));
     });
 
     split = asyncHandler(async (req: Request, res: Response) => {
         const context = getAuthenticatedContext(req);
         const body = parseBody(splitExpenseSchema, req.body);
-        res.status(201).json(serializeExpense(await this.deps.splitExpense.execute({ context, ...body })));
+        const idempotencyKey = idempotencyKeyOf(req);
+        const result = await this.deps.splitExpense.execute({ context, ...body, idempotencyKey });
+        if (result.replayed) res.setHeader("Idempotent-Replayed", "true");
+        res.status(result.replayed ? 200 : 201).json(await this.view(context, result));
     });
 
     update = asyncHandler(async (req: Request, res: Response) => {
@@ -83,8 +95,7 @@ export class ExpensesController {
             expenseId: routeParams(idParams, req).id,
             changes,
         });
-        const debts = await this.deps.expenseDebts.forExpenses(context, [result.expense]);
-        res.status(200).json(serializeExpense(result, debts.get(result.expense.id)));
+        res.status(200).json(await this.view(context, result));
     });
 
     remove = asyncHandler(async (req: Request, res: Response) => {
@@ -92,4 +103,10 @@ export class ExpensesController {
         await this.deps.deleteExpense.execute({ context, expenseId: routeParams(idParams, req).id });
         res.status(204).end();
     });
+
+    private async view(context: AuthenticatedContext, result: ExpenseWithParticipations) {
+        const names = await this.deps.expenseCategories.namesFor([result.expense]);
+        const debts = await this.deps.expenseDebts.forExpenses(context, [result.expense]);
+        return serializeExpense(result, names, debts.get(result.expense.id));
+    }
 }

@@ -167,6 +167,7 @@ async function main(): Promise<void> {
         expenseCategoryRepository: cache.repositories.expenseCategoryRepository,
         expenseRepository: cache.repositories.expenseRepository,
         expenseParticipationRepository: cache.repositories.expenseParticipationRepository,
+        expenseRequestRepository: persistence.expenseRequestRepository,
         settlementRepository: cache.repositories.settlementRepository,
         settlementHistoryRepository: persistence.settlementHistoryRepository,
         notificationRepository: persistence.notificationRepository,

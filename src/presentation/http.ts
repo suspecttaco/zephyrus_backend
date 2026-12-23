@@ -9,6 +9,8 @@ import {
     DomainValidationError,
     DuplicateGroupMembershipError,
     EmailAlreadyRegisteredError,
+    ExpenseRejectedError,
+    type ExpenseRejectionReason,
     ExpenseSplitMismatchError,
     FieldValidationError,
     ForbiddenError,
@@ -58,6 +60,7 @@ export interface ErrorDetail {
     field: string;
     message: string;
     availableInCents?: number;
+    reason?: ExpenseRejectionReason;
 }
 
 export interface ErrorBody {
@@ -149,6 +152,21 @@ const TRANSFER_FIELD_MESSAGES: Record<InvalidTransferField, string> = {
     category: "A transfer cannot have a category.",
 };
 
+// Mensajes fijos: el del error de dominio puede llevar montos.
+const EXPENSE_REJECTION_MESSAGES: Record<ExpenseRejectionReason, string> = {
+    split_mismatch: "The shares do not add up to the required total.",
+    unknown_category: "The category does not exist.",
+    not_a_member: "The user is not a member of the household.",
+    group_deleted: "The household does not exist or was deleted.",
+    unknown_shopping_list: "The shopping list does not exist in this household.",
+    split_required: "Changing the amount requires a new split.",
+    share_below_minimum: "Every share must be at least one cent.",
+};
+
+function expenseRejection(reason: ExpenseRejectionReason, field: string): ErrorResponse {
+    return build(422, "unprocessable_entity", [{ field, reason, message: EXPENSE_REJECTION_MESSAGES[reason] }]);
+}
+
 function fundsDetails(
     error: NegativeBalanceError | CreditLimitExceededError,
     message: string,
@@ -204,11 +222,9 @@ export function errorToResponse(error: unknown): ErrorResponse {
     if (error instanceof CreditLimitExceededError) {
         return build(409, "credit_limit_exceeded", fundsDetails(error, "The amount exceeds the available credit."));
     }
-    if (
-        error instanceof UnprocessableEntityError ||
-        error instanceof ExpenseSplitMismatchError ||
-        error instanceof InvalidExpenseError
-    ) {
+    if (error instanceof ExpenseRejectedError) return expenseRejection(error.reason, error.field);
+    if (error instanceof ExpenseSplitMismatchError) return expenseRejection("split_mismatch", error.field);
+    if (error instanceof UnprocessableEntityError || error instanceof InvalidExpenseError) {
         return build(422, "unprocessable_entity");
     }
 

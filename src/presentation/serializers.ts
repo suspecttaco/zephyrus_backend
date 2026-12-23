@@ -607,6 +607,7 @@ export interface ExpenseDto {
     groupId: string;
     paidBy: string;
     categoryId: string;
+    categoryName: string;
     shoppingListId: string | null;
     description: string;
     notes: string | null;
@@ -862,6 +863,7 @@ export function serializeParticipation(participation: ExpenseParticipation): Par
 
 export function serializeExpense(
     { expense, participations }: ExpenseWithParticipations,
+    categoryNames: ReadonlyMap<string, string>,
     debts: readonly HouseholdDebt[] = [],
 ): ExpenseDto {
     return {
@@ -870,6 +872,7 @@ export function serializeExpense(
         groupId: expense.groupId,
         paidBy: expense.paidBy,
         categoryId: expense.categoryId,
+        categoryName: categoryNames.get(expense.categoryId) ?? "Unknown",
         shoppingListId: expense.shoppingListId,
         description: expense.description,
         notes: expense.notes,
