@@ -31,6 +31,7 @@ interface MemoryJob {
     data: JobData;
     enqueuedAt: Date;
     attemptsMade: number;
+    releaseOnComplete: boolean;
     timer?: unknown;
 }
 
@@ -117,6 +118,7 @@ export class InMemoryJobQueue implements JobQueue {
             data: structuredClone(data),
             enqueuedAt: this.state.now(),
             attemptsMade: 0,
+            releaseOnComplete: options.releaseOnComplete === true,
         };
         if (options.delayMs !== undefined && options.delayMs > 0) {
             this.delay(job, options.delayMs);
@@ -157,6 +159,7 @@ export class InMemoryJobQueue implements JobQueue {
     retryDeadLetter(id: string): Promise<boolean> {
         const letter = this.state.deadLetters.get(id);
         if (letter === undefined) return Promise.resolve(false);
+        const releaseOnComplete = this.state.failed.get(id)?.job.releaseOnComplete === true;
         this.state.deadLetters.delete(id);
         this.state.failed.delete(id);
         this.state.waiting.push({
@@ -165,6 +168,7 @@ export class InMemoryJobQueue implements JobQueue {
             data: structuredClone(letter.data),
             enqueuedAt: this.state.now(),
             attemptsMade: 0,
+            releaseOnComplete,
         });
         this.state.wake();
         return Promise.resolve(true);
@@ -317,7 +321,7 @@ export class InMemoryJobWorker implements JobWorker {
         if (entry.abandoned) return;
         this.state.active.delete(job.id);
         if (result.outcome === "ack") {
-            this.state.markCompleted(job.id);
+            if (!job.releaseOnComplete) this.state.markCompleted(job.id);
             return;
         }
         this.fail(job, result.reason, result.retry);

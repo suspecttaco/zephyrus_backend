@@ -102,6 +102,7 @@ void test("R3: las opciones del trabajo fijan intentos, backoff personalizado y 
         removeOnFail: { age: 604_800 },
         stackTraceLimit: 0,
     });
+    assert.equal(jobOptions(config, { jobId: "a", releaseOnComplete: true }).removeOnComplete, true);
     assert.equal(deadLetterQueueName("jobs"), "jobs-dlq");
 });
 

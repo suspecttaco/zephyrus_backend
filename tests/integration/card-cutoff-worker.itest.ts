@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { DataSource } from "typeorm";
-import { CARD_CUTOFF_JOB, cardCutOffJobId } from "../../src/application/card-cutoff-job.js";
+import { CARD_CUTOFF_JOB } from "../../src/application/card-cutoff-job.js";
 import { registerJobHandlers } from "../../src/application/register-job-handlers.js";
 import { noCharge } from "../support/no-charge.js";
 import { ScheduleCardCutoffReminders } from "../../src/application/use-cases/notifications/schedule-card-cutoff-reminders.js";
@@ -113,7 +113,7 @@ redisTest(
         try {
             const mine = await seedCard(repos, DEMO_USER_ID, 125_000);
             const theirs = await seedCard(repos, OTHER_USER_ID, 4_000, 16);
-            await seedCard(repos, DEMO_USER_ID, 0, 15);
+            const idle = await seedCard(repos, DEMO_USER_ID, 0, 15);
             await seedCard(repos, DEMO_USER_ID, 9_000, 28);
             const scheduler = new ScheduleCardCutoffReminders(repos.accountRepository, queue, {
                 leadDays: 3,
@@ -139,20 +139,23 @@ redisTest(
                     { usuario_id: theirs.userId, cuenta_id: theirs.id, fecha_corte: "2026-12-16" },
                 ].sort((a, b) => (a.cuenta_id < b.cuenta_id ? -1 : 1)),
             );
-            const second = await scheduler.execute({ now: NOW });
-            assert.equal(second.failed, 0);
-            await sleep(400);
-            assert.equal((await reminders()).length, 2);
-            assert.equal(
-                (
-                    await queue.enqueue(
-                        CARD_CUTOFF_JOB,
-                        { accountId: mine.id, cutOffDate: "2026-12-15" },
-                        { jobId: cardCutOffJobId(mine.id, "2026-12-15") },
-                    )
-                ).duplicate,
-                true,
-            );
+            const spent = await repos.accountRepository.findById(idle.id);
+            assert.ok(spent);
+            spent.applyMovement(MovementType.EXPENSE, Money.fromCents(7_500));
+            await repos.accountRepository.save(spent);
+            for (let round = 0; round < 2; round += 1) {
+                assert.deepEqual(await scheduler.execute({ now: NOW }), {
+                    found: 3,
+                    enqueued: 3,
+                    duplicates: 0,
+                    failed: 0,
+                });
+                await until(async () => (await queue.stats()).waiting === 0 && (await queue.stats()).active === 0);
+                assert.deepEqual(
+                    (await reminders()).map((row) => row.cuenta_id),
+                    [mine.id, theirs.id, idle.id].sort(),
+                );
+            }
             const [message] = await dataSource.query<{ mensaje: string; monto_centavos: string }[]>(
                 `SELECT mensaje, monto_centavos FROM notificaciones WHERE cuenta_id = $1`,
                 [mine.id],

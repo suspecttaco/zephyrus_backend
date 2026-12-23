@@ -29,7 +29,7 @@ void test("R5: encola la tarjeta en el borde leadDays y no la de leadDays + 1, c
         {
             name: CARD_CUTOFF_JOB,
             data: { accountId: inside.id, cutOffDate: "2026-12-18" },
-            options: { jobId: cardCutOffJobId(inside.id, "2026-12-18") },
+            options: { jobId: cardCutOffJobId(inside.id, "2026-12-18"), releaseOnComplete: true },
         },
     ]);
     assert.equal(queue.recorded[0].options.jobId, `cutoff-${inside.id}-2026-12-18`);

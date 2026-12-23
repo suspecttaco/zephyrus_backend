@@ -308,6 +308,60 @@ export function defineJobQueueContract(
         },
     );
 
+    contractTest(`${label} releaseOnComplete libera el jobId solo al completarse`, async () => {
+        await scenario(async (harness) => {
+            const release = { jobId: "free", releaseOnComplete: true };
+            const duplicate = { id: "free", duplicate: true };
+            const hold = gate();
+            let runs = 0;
+            assert.equal((await harness.queue.enqueue("job", {}, release)).duplicate, false);
+            assert.deepEqual(await harness.queue.enqueue("job", {}, release), duplicate);
+            const worker = await started(harness, {
+                job: async () => {
+                    runs += 1;
+                    await hold.promise;
+                    return ack();
+                },
+            });
+            await waitFor(harness, () => runs === 1);
+            assert.deepEqual(await harness.queue.enqueue("job", {}, release), duplicate);
+            hold.open();
+            await waitForStats(harness, { active: 0, waiting: 0 });
+            assert.equal((await harness.queue.enqueue("job", {}, release)).duplicate, false);
+            await waitFor(harness, () => runs === 2);
+            await waitForStats(harness, { active: 0, waiting: 0 });
+
+            await harness.queue.enqueue("job", {}, { jobId: "kept" });
+            await waitFor(harness, () => runs === 3);
+            await waitForStats(harness, { active: 0, waiting: 0 });
+            assert.equal((await harness.queue.enqueue("job", {}, { jobId: "kept" })).duplicate, true);
+            await worker.stop();
+        });
+    });
+
+    contractTest(`${label} releaseOnComplete conserva la DLQ y sigue liberando tras retryDeadLetter`, async () => {
+        await scenario(async (harness) => {
+            const release = { jobId: "r1", releaseOnComplete: true };
+            let healthy = false;
+            let runs = 0;
+            const worker = await started(harness, {
+                job: () => {
+                    runs += 1;
+                    return healthy ? ack() : nack("down", { retry: false });
+                },
+            });
+            await harness.queue.enqueue("job", {}, release);
+            await waitForStats(harness, { deadLettered: 1, failed: 1 });
+            assert.deepEqual(await harness.queue.enqueue("job", {}, release), { id: "r1", duplicate: true });
+            healthy = true;
+            assert.equal(await harness.queue.retryDeadLetter("r1"), true);
+            await waitFor(harness, () => runs === 2);
+            await waitForStats(harness, { active: 0, waiting: 0, failed: 0, deadLettered: 0 });
+            assert.equal((await harness.queue.enqueue("job", {}, release)).duplicate, false);
+            await worker.stop();
+        });
+    });
+
     contractTest(`${label} R1: enqueue rechaza datos invalidos con InvalidJobError sin tocar la cola`, async () => {
         await scenario(async (harness) => {
             const cyclic: Record<string, unknown> = {};

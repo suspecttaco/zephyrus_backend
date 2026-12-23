@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { CARD_CUTOFF_JOB, cardCutOffJobId } from "../src/application/card-cutoff-job.js";
 import { createCardCutoffReminderHandler } from "../src/application/use-cases/notifications/process-card-cutoff-reminder.js";
 import { ScheduleCardCutoffReminders } from "../src/application/use-cases/notifications/schedule-card-cutoff-reminders.js";
+import { MovementType } from "../src/domain/enums.js";
+import { Money } from "../src/domain/value-objects/money.js";
 import { InMemoryJobWorker } from "../src/infrastructure/queue/memory-job-queue.js";
 import { RecordingQueue, cutoffWorld } from "./support/card-cutoff-support.js";
 import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
@@ -34,6 +36,8 @@ async function runDays(from: string, days: number) {
     return {
         ...world,
         queue,
+        scheduler,
+        worker,
         async advance() {
             const timeline: string[] = [];
             for (let index = 0; index < days; index += 1) {
@@ -110,5 +114,29 @@ void test("R8: con saldo cero durante toda la ventana no hay aviso", async () =>
         assert.deepEqual(await run.dates(), []);
     } finally {
         await run.stop();
+    }
+});
+
+void test("un barrido sin deuda no bloquea el aviso: tras el gasto, el siguiente barrido avisa una sola vez", async () => {
+    const world = await runDays("2026-12-13", 1);
+    try {
+        const card = await world.card(15);
+        const sweep = async () => {
+            const report = await world.scheduler.execute({ now: new Date("2026-12-13T18:00:00Z") });
+            await world.worker.drain();
+            return report;
+        };
+        assert.equal((await sweep()).enqueued, 1);
+        assert.deepEqual(await world.dates(), []);
+
+        card.applyMovement(MovementType.EXPENSE, Money.fromCents(12_500));
+        await world.repos.accountRepository.save(card);
+        assert.equal((await sweep()).enqueued, 1);
+        assert.deepEqual(await world.dates(), ["2026-12-15"]);
+
+        assert.equal((await sweep()).enqueued, 1);
+        assert.deepEqual(await world.dates(), ["2026-12-15"]);
+    } finally {
+        await world.stop();
     }
 });

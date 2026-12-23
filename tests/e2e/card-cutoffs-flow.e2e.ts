@@ -1,10 +1,18 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { cardCutOffJobId } from "../../src/application/card-cutoff-job.js";
 import { todayIn } from "../../src/application/business-date.js";
 import { addDays, civilToIso } from "../../src/domain/civil-date.js";
 import { OPENAPI_OPERATIONS } from "../../src/presentation/openapi/openapi.js";
-import { contracted, dropQueueKeys, prepareDatabase, startRealServer, until } from "../support/e2e-flow.js";
+import {
+    contracted,
+    dropQueueKeys,
+    prepareDatabase,
+    startRealServer,
+    until,
+    untilJobCompleted,
+} from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
 import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
@@ -85,6 +93,8 @@ void test("E2E cortes paso 1: dos tarjetas con corte en dos dias y el listado co
     };
     state.cleanId = await createCard("Sin deuda", target.day);
     state.cardId = await createCard("Visa e2e", target.day, PAYMENT_DUE_DAYS);
+    const cutoffJob = cardCutOffJobId(state.cardId, state.expectedDate);
+    await untilJobCompleted(server.queuePrefix, cutoffJob, "barrido de corte anterior al gasto");
     const spend = await contracted(server.base, "POST", `${API}/accounts/${state.cardId}/movements`, who("ana").token, {
         type: "EXPENSE",
         amountInCents: 12_500,

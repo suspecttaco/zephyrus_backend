@@ -109,7 +109,7 @@ void test("R17: el flujo completo de cortes y avisos sobre el servidor real en m
                 assert.equal(mine[0].settlementId, null);
                 assert.equal((await inbox(world.beto)).length, 1);
 
-                assert.equal((await sweep()).enqueued, 0);
+                assert.deepEqual(await sweep(), { found: 3, enqueued: 3, duplicates: 0, failed: 0 });
                 assert.equal((await inbox(world.ana)).length, 1);
                 const count = await app.call("GET", "/api/v1/notificaciones/unread-count", world.ana);
                 assert.equal(count.body.unreadCount, 1);

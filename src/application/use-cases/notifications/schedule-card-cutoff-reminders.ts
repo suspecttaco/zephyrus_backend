@@ -50,7 +50,8 @@ export class ScheduleCardCutoffReminders {
                     { accountId: account.id, cutOffDate: info.nextCutOffDate },
                     this.log,
                     enqueueTimeoutMs,
-                    { jobId: cardCutOffJobId(account.id, info.nextCutOffDate) },
+                    // El handler puede confirmar sin avisar (aún sin deuda): el siguiente barrido debe poder reencolar.
+                    { jobId: cardCutOffJobId(account.id, info.nextCutOffDate), releaseOnComplete: true },
                 );
                 if (outcome === "enqueued") report.enqueued += 1;
                 else if (outcome === "duplicate") report.duplicates += 1;

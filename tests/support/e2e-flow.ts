@@ -74,6 +74,19 @@ export async function dropQueueKeys(prefix: string): Promise<void> {
     }
 }
 
+// Un trabajo completado puede no conservarse: la prueba de que ya pasó queda en el flujo de eventos de la cola.
+export async function untilJobCompleted(prefix: string, jobId: string, label: string): Promise<void> {
+    const redis = new Redis(REDIS_URL, { maxRetriesPerRequest: 1 });
+    try {
+        await until(async () => {
+            const events = await redis.xrange(`${prefix}:jobs:events`, "-", "+");
+            return events.some(([, fields]) => fields.includes("completed") && fields.includes(jobId)) || undefined;
+        }, label);
+    } finally {
+        redis.disconnect();
+    }
+}
+
 const doc = buildOpenApiDocument();
 const validator = createContractValidator(doc);
 

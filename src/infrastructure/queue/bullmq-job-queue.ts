@@ -29,7 +29,10 @@ export function jobOptions(config: QueueConfig, options: EnqueueOptions = {}): J
         delay: options.delayMs,
         attempts: config.maxAttempts,
         backoff: { type: "custom" },
-        removeOnComplete: { age: COMPLETED_MAX_AGE_SECONDS, count: COMPLETED_MAX_COUNT },
+        removeOnComplete: options.releaseOnComplete === true || {
+            age: COMPLETED_MAX_AGE_SECONDS,
+            count: COMPLETED_MAX_COUNT,
+        },
         removeOnFail: { age: config.failedRetentionSeconds },
         // Sin pila en Redis: el motivo del fallo ya viaja saneado en failedReason.
         stackTraceLimit: 0,
@@ -124,8 +127,8 @@ export class BullMqJobQueue implements JobQueue {
             const letter = await this.deadLetterStore.get(id);
             if (letter === undefined) return false;
             // El original fallido conserva el jobId: hay que retirarlo antes de reencolar con intentos nuevos.
-            await this.removeFailedOriginal(id);
-            await this.queue.add(letter.name, letter.data, jobOptions(this.config, { jobId: id }));
+            const releaseOnComplete = await this.removeFailedOriginal(id);
+            await this.queue.add(letter.name, letter.data, jobOptions(this.config, { jobId: id, releaseOnComplete }));
             await this.deadLetterStore.remove(id);
             return true;
         });
@@ -140,9 +143,12 @@ export class BullMqJobQueue implements JobQueue {
         });
     }
 
-    private async removeFailedOriginal(id: string): Promise<void> {
+    private async removeFailedOriginal(id: string): Promise<boolean> {
         const original = await this.queue.getJob(id);
-        if (original !== undefined && (await original.isFailed())) await original.remove();
+        if (original === undefined || !(await original.isFailed())) return false;
+        const releaseOnComplete = original.opts.removeOnComplete === true;
+        await original.remove();
+        return releaseOnComplete;
     }
 
     close(): Promise<void> {

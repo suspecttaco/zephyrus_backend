@@ -6,6 +6,8 @@ export interface JobData extends Record<string, JsonValue> {}
 export interface EnqueueOptions {
     jobId?: string;
     delayMs?: number;
+    // Al completarse no se conserva el trabajo y su jobId queda libre; pendiente, en curso o en DLQ sigue deduplicando.
+    releaseOnComplete?: boolean;
 }
 
 export interface EnqueueReceipt {
