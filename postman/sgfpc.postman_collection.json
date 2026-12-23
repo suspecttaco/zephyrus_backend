@@ -3423,6 +3423,12 @@
             },
             "header": [
               {
+                "disabled": false,
+                "description": "Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario y la comparten /gastos/repartir y /expenses/split.",
+                "key": "Idempotency-Key",
+                "value": "gasto-hogar-0001"
+              },
+              {
                 "key": "Content-Type",
                 "value": "application/json"
               },
@@ -3946,6 +3952,12 @@
               "variable": []
             },
             "header": [
+              {
+                "disabled": false,
+                "description": "Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario y la comparten /gastos/repartir y /expenses/split.",
+                "key": "Idempotency-Key",
+                "value": "gasto-hogar-0001"
+              },
               {
                 "key": "Content-Type",
                 "value": "application/json"
