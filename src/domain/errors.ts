@@ -24,7 +24,14 @@ export class CreditLimitExceededError extends DomainError {
     }
 }
 export class InvalidMovementAmountError extends DomainError {}
-export class ExpenseSplitMismatchError extends DomainError {}
+export class ExpenseSplitMismatchError extends DomainError {
+    constructor(
+        message: string,
+        readonly field: "split" | "participants" = "split",
+    ) {
+        super(message);
+    }
+}
 export class DuplicateGroupMembershipError extends DomainError {}
 export class InvalidInstallmentPurchaseError extends DomainError {}
 export class InvalidLoanError extends DomainError {}
@@ -93,6 +100,25 @@ export class ForbiddenError extends DomainError {
 export class UnprocessableEntityError extends DomainError {}
 export class CollectionAccountRequiredError extends UnprocessableEntityError {}
 export class CashLoanAccountTypeError extends UnprocessableEntityError {}
+export const EXPENSE_REJECTION_REASONS = [
+    "split_mismatch",
+    "unknown_category",
+    "not_a_member",
+    "group_deleted",
+    "unknown_shopping_list",
+    "split_required",
+    "share_below_minimum",
+] as const;
+export type ExpenseRejectionReason = (typeof EXPENSE_REJECTION_REASONS)[number];
+export class ExpenseRejectedError extends UnprocessableEntityError {
+    constructor(
+        readonly reason: ExpenseRejectionReason,
+        readonly field: string,
+        message: string = reason,
+    ) {
+        super(message);
+    }
+}
 
 // Un campo concreto de la petición es ambiguo o falta: se responde 400 con `details` por campo.
 export class FieldValidationError extends DomainValidationError {

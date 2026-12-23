@@ -9,6 +9,8 @@ export interface CategoryListQuery extends PageQuery, SortQuery<CategorySortFiel
 
 export interface IExpenseCategoryRepository {
     findById(id: string): Promise<ExpenseCategory | null>;
+    // Las que no existan se omiten del resultado.
+    findByIds(ids: readonly string[]): Promise<ExpenseCategory[]>;
     findByName(name: string): Promise<ExpenseCategory | null>;
     list(query: CategoryListQuery): Promise<Page<ExpenseCategory>>;
     save(category: ExpenseCategory): Promise<void>;

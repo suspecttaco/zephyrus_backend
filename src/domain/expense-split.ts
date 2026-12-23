@@ -30,7 +30,7 @@ export function computeSplit(totalInCents: number, request: SplitRequest): Split
             const weights = request.participants.map((p) => ({ userId: p.userId, weight: p.basisPoints }));
             requirePositiveIntegers(weights);
             if (weights.reduce((sum, w) => sum + w.weight, 0) !== FULL_BASIS_POINTS) {
-                throw new ExpenseSplitMismatchError("the percentages must add up to 100%");
+                throw new ExpenseSplitMismatchError("the percentages must add up to 100%", "participants");
             }
             return allocate(totalInCents, weights);
         }
@@ -45,7 +45,7 @@ export function computeSplit(totalInCents: number, request: SplitRequest): Split
                 throw new InvalidExpenseError("every share must be a non-negative integer number of cents");
             }
             if (parts.reduce((sum, p) => sum + p.amountInCents, 0) !== totalInCents) {
-                throw new ExpenseSplitMismatchError("the shares must add up to the expense amount");
+                throw new ExpenseSplitMismatchError("the shares must add up to the expense amount", "participants");
             }
             return parts;
         }
