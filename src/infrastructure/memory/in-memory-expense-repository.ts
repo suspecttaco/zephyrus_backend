@@ -1,8 +1,10 @@
 import { Expense } from "../../domain/entities/expense.js";
+import { PersistenceError } from "../../domain/errors.js";
 import type {
     ExpenseRange,
     ExpenseSearchQuery,
     ExpenseSortField,
+    ExpenseSumFilter,
     IExpenseRepository,
 } from "../../domain/repositories/expense-repository.js";
 import type { Page, ReadOptions, SortQuery } from "../../domain/repositories/pagination.js";
@@ -40,6 +42,16 @@ export class InMemoryExpenseRepository implements IExpenseRepository, SnapshotCa
 
     search(query: ExpenseSearchQuery): Promise<Page<Expense>> {
         return Promise.resolve(paginate(this.matching(query), query));
+    }
+
+    sumAmounts(filter: ExpenseSumFilter): Promise<number> {
+        return attempt(() => {
+            const total = this.matching(filter).reduce((sum, expense) => sum + expense.amount.amountInCents, 0);
+            if (!Number.isSafeInteger(total)) {
+                throw new PersistenceError("aggregated amount is outside the safe integer range");
+            }
+            return total;
+        });
     }
 
     listByGroup(groupId: string, range: ExpenseRange = {}): Promise<Expense[]> {

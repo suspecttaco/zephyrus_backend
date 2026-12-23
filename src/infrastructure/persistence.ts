@@ -16,6 +16,7 @@ import type { IEventRepository } from "../domain/repositories/event-repository.j
 import type { IExpenseCategoryRepository } from "../domain/repositories/expense-category-repository.js";
 import type { IExpenseParticipationRepository } from "../domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../domain/repositories/expense-repository.js";
+import type { IExpenseRequestRepository } from "../domain/repositories/expense-request-repository.js";
 import type { IGroupMembershipRepository } from "../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../domain/repositories/group-repository.js";
 import type { IReportDataRepository } from "../domain/repositories/report-data-repository.js";
@@ -53,6 +54,7 @@ export interface Persistence {
     expenseCategoryRepository: IExpenseCategoryRepository;
     expenseRepository: IExpenseRepository;
     expenseParticipationRepository: IExpenseParticipationRepository;
+    expenseRequestRepository: IExpenseRequestRepository;
     settlementRepository: ISettlementRepository;
     settlementHistoryRepository: ISettlementHistoryRepository;
     notificationRepository: INotificationRepository;

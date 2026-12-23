@@ -1,3 +1,4 @@
+import { In } from "typeorm";
 import type { ExpenseCategory } from "../../domain/entities/expense-category.js";
 import type {
     CategoryListQuery,
@@ -24,6 +25,15 @@ export class PostgresExpenseCategoryRepository extends PostgresRepository implem
         return this.guard(async () => {
             const row = await this.manager.getRepository(expenseCategorySchema).findOne({ where: { id } });
             return row ? toExpenseCategory(row) : null;
+        });
+    }
+
+    findByIds(ids: readonly string[]): Promise<ExpenseCategory[]> {
+        const valid = [...new Set(ids)].filter(isUuid);
+        if (valid.length === 0) return Promise.resolve([]);
+        return this.guard(async () => {
+            const rows = await this.manager.getRepository(expenseCategorySchema).findBy({ id: In(valid) });
+            return rows.map(toExpenseCategory);
         });
     }
 

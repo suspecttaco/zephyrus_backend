@@ -21,6 +21,8 @@ export interface ReadRequest<T> {
     ttlMs: number;
     codec: Codec<T>;
     load: () => Promise<T>;
+    // Dato que acompaña a un listado: no marca la respuesta ni cuenta en la tasa de aciertos, que describen el listado.
+    auxiliary?: boolean;
 }
 
 export class CachedReader {
@@ -29,13 +31,15 @@ export class CachedReader {
     constructor(private readonly deps: CachedReaderDeps) {}
 
     async read<T>(request: ReadRequest<T>): Promise<T> {
-        const { store, counters, outcomes } = this.deps;
+        const { store } = this.deps;
         const { scope, codec } = request;
+        const counters = request.auxiliary ? undefined : this.deps.counters;
+        const outcomes = request.auxiliary ? undefined : this.deps.outcomes;
         const inTransaction = this.deps.tx.current();
         // Las guardas de negocio dentro de una transacción no son listados: no deben marcar la respuesta.
         const bypass = (): Promise<T> => {
-            counters.bypass += 1;
-            if (!inTransaction) outcomes.record("BYPASS");
+            if (counters) counters.bypass += 1;
+            if (!inTransaction) outcomes?.record("BYPASS");
             return request.load();
         };
 
@@ -44,7 +48,7 @@ export class CachedReader {
         try {
             digest = queryDigest(request.query);
         } catch {
-            counters.errors += 1;
+            this.deps.counters.errors += 1;
             return bypass();
         }
 
@@ -52,7 +56,7 @@ export class CachedReader {
         try {
             token = await store.token(scope, this.deps.tokenTtlMs);
         } catch {
-            counters.errors += 1;
+            this.deps.counters.errors += 1;
             return bypass();
         }
         const key = buildKey(request.entity, scope, token, digest);
@@ -61,18 +65,22 @@ export class CachedReader {
         if (cached !== undefined) {
             try {
                 const value = codec.decode(cached);
-                counters.hits += 1;
-                counters[originOfKey(key)].hits += 1;
-                outcomes.record("HIT");
+                if (counters) {
+                    counters.hits += 1;
+                    counters[originOfKey(key)].hits += 1;
+                }
+                outcomes?.record("HIT");
                 return value;
             } catch {
-                counters.errors += 1;
+                this.deps.counters.errors += 1;
             }
         }
 
-        counters.misses += 1;
-        counters[originOfKey(key)].misses += 1;
-        outcomes.record("MISS");
+        if (counters) {
+            counters.misses += 1;
+            counters[originOfKey(key)].misses += 1;
+        }
+        outcomes?.record("MISS");
         return codec.decode(await this.shared(key, { ...request, scope }, token));
     }
 

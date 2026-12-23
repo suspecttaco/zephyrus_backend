@@ -169,6 +169,15 @@ export const expensePageCodec = pageCodec(expenseToRaw, expenseFromRaw);
 export const settlementPageCodec = pageCodec(settlementToRaw, settlementFromRaw);
 export const categoryPageCodec = pageCodec(categoryToRaw, categoryFromRaw);
 
+export const sumCodec: Codec<number> = {
+    encode: (total) => JSON.stringify({ v: ENVELOPE_VERSION, total }),
+    decode(raw) {
+        const envelope = record(JSON.parse(raw));
+        if (envelope.v !== ENVELOPE_VERSION) throw new Error("unsupported cache entry version");
+        return integer(envelope, "total");
+    },
+};
+
 // Los resultados de reportes son datos planos (números, cadenas, arreglos y objetos): JSON los restituye idénticos.
 export function jsonCodec<T>(): Codec<T> {
     return {

@@ -3,11 +3,12 @@ import type { Page, ReadOptions } from "../../domain/repositories/pagination.js"
 import type {
     ExpenseRange,
     ExpenseSearchQuery,
+    ExpenseSumFilter,
     IExpenseRepository,
 } from "../../domain/repositories/expense-repository.js";
 import type { CacheInvalidator } from "./cache-invalidator.js";
 import type { CachedReader } from "./cached-reader.js";
-import { expensePageCodec } from "./entity-codecs.js";
+import { expensePageCodec, sumCodec } from "./entity-codecs.js";
 import { groupScope } from "./scopes.js";
 
 export class CachedExpenseRepository implements IExpenseRepository {
@@ -20,6 +21,19 @@ export class CachedExpenseRepository implements IExpenseRepository {
 
     findById(id: string, options?: ReadOptions): Promise<Expense | null> {
         return this.inner.findById(id, options);
+    }
+
+    sumAmounts(filter: ExpenseSumFilter): Promise<number> {
+        // Mismo alcance que las páginas: toda escritura que invalida la lista invalida también su total.
+        return this.reader.read({
+            entity: "expense",
+            scope: groupScope("exp", filter.groupId),
+            query: { ...filter, aggregate: "sum" },
+            ttlMs: this.ttlMs,
+            codec: sumCodec,
+            load: () => this.inner.sumAmounts(filter),
+            auxiliary: true,
+        });
     }
 
     listByGroup(groupId: string, range?: ExpenseRange): Promise<Expense[]> {

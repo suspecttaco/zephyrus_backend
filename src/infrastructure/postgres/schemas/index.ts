@@ -12,6 +12,7 @@ import { crossBalanceSchema } from "./cross-balance-schema.js";
 import { domainEventSchema } from "./domain-event-schema.js";
 import { expenseCategorySchema } from "./expense-category-schema.js";
 import { expenseParticipationSchema } from "./expense-participation-schema.js";
+import { expenseRequestSchema } from "./expense-request-schema.js";
 import { expenseSchema } from "./expense-schema.js";
 import { groupMembershipSchema } from "./group-membership-schema.js";
 import { groupSchema } from "./group-schema.js";
@@ -46,6 +47,7 @@ export {
     domainEventSchema,
     expenseCategorySchema,
     expenseParticipationSchema,
+    expenseRequestSchema,
     expenseSchema,
     groupMembershipSchema,
     groupSchema,
@@ -80,6 +82,7 @@ export type { CrossBalanceRow } from "./cross-balance-schema.js";
 export type { DomainEventRow } from "./domain-event-schema.js";
 export type { ExpenseCategoryRow } from "./expense-category-schema.js";
 export type { ExpenseParticipationRow } from "./expense-participation-schema.js";
+export type { ExpenseRequestRow } from "./expense-request-schema.js";
 export type { ExpenseRow } from "./expense-schema.js";
 export type { GroupMembershipRow } from "./group-membership-schema.js";
 export type { GroupRow } from "./group-schema.js";
@@ -110,6 +113,7 @@ export const entitySchemas = [
     expenseCategorySchema,
     expenseSchema,
     expenseParticipationSchema,
+    expenseRequestSchema,
     settlementSchema,
     budgetSchema,
     crossBalanceSchema,

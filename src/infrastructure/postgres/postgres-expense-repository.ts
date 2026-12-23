@@ -4,12 +4,14 @@ import type {
     ExpenseRange,
     ExpenseSearchQuery,
     ExpenseSortField,
+    ExpenseSumFilter,
     IExpenseRepository,
 } from "../../domain/repositories/expense-repository.js";
 import type { Page, ReadOptions, SortQuery } from "../../domain/repositories/pagination.js";
 import { applyOrder, pageWithTotal } from "./pagination.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toExpense, toExpenseRow } from "./row-mappers.js";
+import { toSafeInteger } from "./safe-integer.js";
 import { expenseSchema } from "./schemas/index.js";
 import { isUuid } from "./uuid.js";
 
@@ -51,6 +53,16 @@ export class PostgresExpenseRepository extends PostgresRepository implements IEx
                 query.order ?? "desc",
             );
             return pageWithTotal(builder, query, toExpense);
+        });
+    }
+
+    sumAmounts(filter: ExpenseSumFilter): Promise<number> {
+        if (this.hasMalformedFilter(filter)) return Promise.resolve(0);
+        return this.guard(async () => {
+            const row = await this.filtered(filter)
+                .select("SUM(e.monto_centavos)", "total")
+                .getRawOne<{ total: string | null }>();
+            return toSafeInteger(row?.total);
         });
     }
 

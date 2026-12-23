@@ -21,6 +21,10 @@ export class CachedExpenseCategoryRepository implements IExpenseCategoryReposito
         return this.inner.findById(id);
     }
 
+    findByIds(ids: readonly string[]): Promise<ExpenseCategory[]> {
+        return this.inner.findByIds(ids);
+    }
+
     findByName(name: string): Promise<ExpenseCategory | null> {
         return this.inner.findByName(name);
     }

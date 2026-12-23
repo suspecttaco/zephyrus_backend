@@ -36,6 +36,14 @@ export class InMemoryExpenseCategoryRepository implements IExpenseCategoryReposi
         return Promise.resolve(category ? copy(category) : null);
     }
 
+    findByIds(ids: readonly string[]): Promise<ExpenseCategory[]> {
+        const found = [...new Set(ids)].flatMap((id) => {
+            const category = this.store.get(id);
+            return category ? [copy(category)] : [];
+        });
+        return Promise.resolve(found);
+    }
+
     findByName(name: string): Promise<ExpenseCategory | null> {
         const wanted = name.toLowerCase();
         const category = this.store.values().find((stored) => stored.name.toLowerCase() === wanted);

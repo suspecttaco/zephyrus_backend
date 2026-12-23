@@ -15,6 +15,7 @@ import { InMemoryEventRepository } from "./in-memory-event-repository.js";
 import { InMemoryExpenseCategoryRepository } from "./in-memory-expense-category-repository.js";
 import { InMemoryExpenseParticipationRepository } from "./in-memory-expense-participation-repository.js";
 import { InMemoryExpenseRepository } from "./in-memory-expense-repository.js";
+import { InMemoryExpenseRequestRepository } from "./in-memory-expense-request-repository.js";
 import { InMemoryGroupMembershipRepository } from "./in-memory-group-membership-repository.js";
 import { InMemoryHouseholdProjectionRepository } from "./in-memory-household-projection-repository.js";
 import { InMemoryGroupRepository } from "./in-memory-group-repository.js";
@@ -60,6 +61,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     const expenseRepository = new InMemoryExpenseRepository();
     const expenseParticipationRepository = new InMemoryExpenseParticipationRepository(expenseRepository);
     expenseRepository.attachParticipations(expenseParticipationRepository);
+    const expenseRequestRepository = new InMemoryExpenseRequestRepository();
     const settlementRepository = new InMemorySettlementRepository();
     const settlementHistoryRepository = new InMemorySettlementHistoryRepository();
     const notificationRepository = new InMemoryNotificationRepository(settlementHistoryRepository);
@@ -101,6 +103,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         expenseCategoryRepository,
         expenseRepository,
         expenseParticipationRepository,
+        expenseRequestRepository,
         settlementRepository,
         settlementHistoryRepository,
         notificationRepository,
@@ -135,6 +138,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         expenseCategoryRepository,
         expenseRepository,
         expenseParticipationRepository,
+        expenseRequestRepository,
         settlementRepository,
         settlementHistoryRepository,
         notificationRepository,

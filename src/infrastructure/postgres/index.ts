@@ -15,6 +15,7 @@ import { PostgresEventRepository } from "./postgres-event-repository.js";
 import { PostgresExpenseCategoryRepository } from "./postgres-expense-category-repository.js";
 import { PostgresExpenseParticipationRepository } from "./postgres-expense-participation-repository.js";
 import { PostgresExpenseRepository } from "./postgres-expense-repository.js";
+import { PostgresExpenseRequestRepository } from "./postgres-expense-request-repository.js";
 import { PostgresGroupMembershipRepository } from "./postgres-group-membership-repository.js";
 import { PostgresGroupRepository } from "./postgres-group-repository.js";
 import { PostgresHouseholdProjectionRepository } from "./postgres-household-projection-repository.js";
@@ -52,6 +53,7 @@ export function createPostgresRepositories(
         expenseCategoryRepository: new PostgresExpenseCategoryRepository(context),
         expenseRepository: new PostgresExpenseRepository(context),
         expenseParticipationRepository: new PostgresExpenseParticipationRepository(context),
+        expenseRequestRepository: new PostgresExpenseRequestRepository(context),
         settlementRepository: new PostgresSettlementRepository(context),
         settlementHistoryRepository: new PostgresSettlementHistoryRepository(context),
         notificationRepository: new PostgresNotificationRepository(context),
