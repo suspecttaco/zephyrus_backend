@@ -143,9 +143,11 @@ cmd_health() {
     die 1 "unhealthy: no backups yet"
 }
 
-SLEEP_PID=""
 stop_loop() {
-    [ -z "$SLEEP_PID" ] || kill "$SLEEP_PID" 2>/dev/null || true
+    # $! ya apunta al sleep aunque la senal llegue antes del wait. SIGKILL porque un hijo recien creado aun puede tener el
+    # trap del padre y tragarse un SIGTERM antes de ejecutar sleep (pasa con el ash de la imagen de produccion).
+    pid=${!:-}
+    [ -z "$pid" ] || kill -KILL "$pid" 2>/dev/null || true
     log "backup loop stopped"
     exit 0
 }
@@ -162,9 +164,7 @@ cmd_loop() {
     fi
     while :; do
         sleep "$BACKUP_INTERVAL_SECONDS" &
-        SLEEP_PID=$!
-        wait "$SLEEP_PID" || true
-        SLEEP_PID=""
+        wait "$!" || true
         (cmd_once) || true
     done
 }

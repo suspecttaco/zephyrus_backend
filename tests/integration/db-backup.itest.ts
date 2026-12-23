@@ -1,7 +1,16 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+    existsSync,
+    mkdirSync,
+    mkdtempSync,
+    readdirSync,
+    readFileSync,
+    rmSync,
+    statSync,
+    writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DataSource } from "typeorm";
@@ -186,6 +195,40 @@ void describe("respaldo y restauracion de PostgreSQL", { skip: SKIP }, () => {
             assert.equal(dumps(loopDir).length, 0);
         } finally {
             child.kill("SIGKILL");
+            rmSync(loopDir, { recursive: true, force: true });
+        }
+    });
+
+    void test("R8: SIGTERM justo al lanzar la espera no deja huerfano el sleep", async () => {
+        const loopDir = mkdtempSync(join(tmpdir(), "pg-backup-race-"));
+        const launch = 'sleep "$BACKUP_INTERVAL_SECONDS" &\n';
+        const source = readFileSync(SCRIPT, "utf8");
+        assert.ok(source.includes(launch));
+        const racing = join(loopDir, "pg-backup.sh");
+        // La senal entre el lanzamiento del sleep y la asignacion del pid solo se puede fijar desde el propio script.
+        writeFileSync(
+            racing,
+            source.replace(launch, () => `${launch}        kill -TERM $$\n`),
+        );
+        const child = spawn("sh", [racing, "loop"], {
+            env: scriptEnv({ BACKUP_DIR: loopDir, BACKUP_ON_START: "0" }),
+            stdio: ["ignore", "pipe", "pipe"],
+            detached: true,
+        });
+        let output = "";
+        child.stdout.on("data", (chunk: Buffer) => (output += chunk.toString()));
+        child.stderr.on("data", (chunk: Buffer) => (output += chunk.toString()));
+        const closed = new Promise<number | null>((resolve) => child.on("close", resolve));
+        try {
+            const outcome = await Promise.race([closed, sleep(5000).then(() => "colgado")]);
+            assert.equal(outcome, 0, output);
+            assert.match(output, /backup loop stopped/);
+        } finally {
+            try {
+                if (child.pid) process.kill(-child.pid, "SIGKILL");
+            } catch {
+                // El grupo ya no existe cuando el script termino limpio.
+            }
             rmSync(loopDir, { recursive: true, force: true });
         }
     });
