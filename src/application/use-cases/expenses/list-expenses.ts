@@ -24,6 +24,8 @@ export interface ListExpensesInput {
     query: PageQuery & SortQuery<ExpenseSortField>;
 }
 
+export type ExpenseListPage = Page<ExpenseWithParticipations> & { totalInCents: number };
+
 export class ListExpenses {
     constructor(
         private readonly groups: IGroupRepository,
@@ -34,7 +36,7 @@ export class ListExpenses {
         private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
-    async execute(input: ListExpensesInput): Promise<Page<ExpenseWithParticipations>> {
+    async execute(input: ListExpensesInput): Promise<ExpenseListPage> {
         const { group } = await authorizeInGroup({
             context: input.context,
             groupId: input.groupId,
@@ -45,16 +47,14 @@ export class ListExpenses {
         const range = input.month
             ? monthRange(input.month, this.now(), await this.zones.forUser(input.context.ownerUserId))
             : { from: input.from, to: input.to };
-        const page = await this.expenses.search({
-            ...input.query,
-            groupId: group.id,
-            categoryId: input.categoryId,
-            ...range,
-        });
+        const filter = { groupId: group.id, categoryId: input.categoryId, ...range };
+        const page = await this.expenses.search({ ...input.query, ...filter });
+        const totalInCents = await this.expenses.sumAmounts(filter);
         const shares = await participationsByExpense(this.participations, page.items);
         return {
             items: page.items.map((expense) => ({ expense, participations: shares.get(expense.id) ?? [] })),
             total: page.total,
+            totalInCents,
         };
     }
 }

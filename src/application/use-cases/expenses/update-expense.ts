@@ -1,14 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { ExpenseParticipation } from "../../../domain/entities/expense-participation.js";
 import type { Expense } from "../../../domain/entities/expense.js";
-import { BusinessConflictError, ExpenseSplitMismatchError, UnprocessableEntityError } from "../../../domain/errors.js";
+import { BusinessConflictError, ExpenseRejectedError, ExpenseSplitMismatchError } from "../../../domain/errors.js";
 import { expenseDebtCapacity } from "../../../domain/expense-debt-capacity.js";
 import { isUuid } from "../../../domain/identifiers.js";
 import type { IExpenseCategoryRepository } from "../../../domain/repositories/expense-category-repository.js";
 import type { IExpenseParticipationRepository } from "../../../domain/repositories/expense-participation-repository.js";
 import { DomainEventType } from "../../../domain/domain-event-types.js";
 import { Money } from "../../../domain/value-objects/money.js";
-import { requireMembers } from "../../guards/group-references.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { expenseSnapshot } from "../../event-snapshots.js";
@@ -16,6 +15,7 @@ import type { AuthenticatedContext } from "../../request-context.js";
 import type { CrossBalanceLedger } from "../../cross-balance-ledger.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 import { authorizeExpense, expensePermissionFor, lockExpenseGroup } from "./expense-access.js";
+import { requireExpenseMembers } from "./expense-members.js";
 import { resolveShoppingListId } from "./expense-shopping-list.js";
 import type { ExpenseAccessRepositories } from "./expense-access.js";
 import type { ExpenseWithParticipations } from "./create-expense-for-group.js";
@@ -58,7 +58,7 @@ export class UpdateExpense {
             const normalizedCategory = categoryId?.toLowerCase();
             if (normalizedCategory !== undefined) {
                 if (!isUuid(normalizedCategory) || !(await this.categories.findById(normalizedCategory))) {
-                    throw new UnprocessableEntityError("the category does not exist");
+                    throw new ExpenseRejectedError("unknown_category", "categoryId", "the category does not exist");
                 }
             }
             const normalizedList = await resolveShoppingListId(
@@ -75,14 +75,14 @@ export class UpdateExpense {
             );
             if (split === undefined) {
                 if (updated.amount.amountInCents !== current.amount.amountInCents && existing.length > 0) {
-                    throw new UnprocessableEntityError("changing the amount requires a new split");
+                    throw new ExpenseRejectedError(
+                        "split_required",
+                        "split",
+                        "changing the amount requires a new split",
+                    );
                 }
             } else {
-                await requireMembers(
-                    this.access.memberships,
-                    current.groupId,
-                    split.map((entry) => entry.userId),
-                );
+                await requireExpenseMembers(this.access.memberships, current.groupId, { split, splitField: "split" });
                 const total = split.reduce((sum, entry) => sum.add(Money.fromCents(entry.amountInCents)), Money.zero());
                 if (!total.equals(updated.amount)) {
                     throw new ExpenseSplitMismatchError("split total does not match the expense amount");

@@ -6,6 +6,7 @@ import type { IAccountRepository } from "../../../domain/repositories/account-re
 import type { IContactRepository } from "../../../domain/repositories/contact-repository.js";
 import type { IExpenseParticipationRepository } from "../../../domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../../../domain/repositories/expense-repository.js";
+import type { IExpenseRequestRepository } from "../../../domain/repositories/expense-request-repository.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { IHouseholdDebtRepository } from "../../../domain/repositories/household-debt-repository.js";
@@ -30,6 +31,7 @@ export interface DeleteUserRepositories {
     settlements: ISettlementRepository;
     sessions?: Pick<IRefreshSessionRepository, "deleteByUser">;
     preferences?: Pick<IUserPreferencesRepository, "deleteByUser">;
+    expenseRequests?: Pick<IExpenseRequestRepository, "deleteByUser">;
 }
 
 export class DeleteUser {
@@ -60,6 +62,7 @@ export class DeleteUser {
             }
             await this.repositories.sessions?.deleteByUser(target.id);
             await this.repositories.preferences?.deleteByUser(target.id);
+            await this.repositories.expenseRequests?.deleteByUser(target.id);
             await users.delete(target.id);
         });
     }

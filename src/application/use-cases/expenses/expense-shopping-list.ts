@@ -1,4 +1,4 @@
-import { UnprocessableEntityError } from "../../../domain/errors.js";
+import { ExpenseRejectedError } from "../../../domain/errors.js";
 import { isUuid } from "../../../domain/identifiers.js";
 import type { IShoppingListRepository } from "../../../domain/repositories/shopping-list-repository.js";
 
@@ -12,6 +12,8 @@ export async function resolveShoppingListId(
     if (raw === undefined || raw === null) return raw;
     const id = raw.toLowerCase();
     const list = shoppingLists !== undefined && isUuid(id) ? await shoppingLists.findById(id) : null;
-    if (list?.groupId !== groupId) throw new UnprocessableEntityError("the shopping list does not exist");
+    if (list?.groupId !== groupId) {
+        throw new ExpenseRejectedError("unknown_shopping_list", "shoppingListId", "the shopping list does not exist");
+    }
     return id;
 }
