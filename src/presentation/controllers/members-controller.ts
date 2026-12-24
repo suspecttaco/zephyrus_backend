@@ -4,6 +4,7 @@ import type { ListMembers } from "../../application/use-cases/members/list-membe
 import type { RemoveMember } from "../../application/use-cases/members/remove-member.js";
 import type { UpdateMemberRole } from "../../application/use-cases/members/update-member-role.js";
 import { getAuthenticatedContext } from "../authenticate.js";
+import { requestOrigin } from "../client-origin.js";
 import { asyncHandler } from "../http.js";
 import { parseBody } from "../request-validation.js";
 import { addMemberSchema, updateMemberSchema } from "../schemas/group-schemas.js";
@@ -30,7 +31,12 @@ export class MembersController {
     add = asyncHandler(async (req: Request, res: Response) => {
         const context = getAuthenticatedContext(req);
         const body = parseBody(addMemberSchema, req.body);
-        const member = await this.deps.addMember.execute({ context, groupId: routeParams(idParams, req).id, ...body });
+        const member = await this.deps.addMember.execute({
+            context,
+            groupId: routeParams(idParams, req).id,
+            ip: requestOrigin(req).ip,
+            ...body,
+        });
         res.status(201).json(serializeMember(member));
     });
 

@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { z } from "zod";
 import { GroupRole, SettlementStatus, UserRole } from "../../domain/enums.js";
 import { ERROR_MESSAGES } from "../http.js";
-import { ACCOUNT_REJECTION_REASONS, EXPENSE_REJECTION_REASONS } from "../../domain/errors.js";
+import { ACCOUNT_REJECTION_REASONS, EXPENSE_REJECTION_REASONS, MEMBER_REJECTION_REASONS } from "../../domain/errors.js";
 import { IDEMPOTENCY_KEY_PATTERN } from "../schemas/personal-debt-schemas.js";
 import { REQUEST_ID_PATTERN } from "../../application/logging/request-scope.js";
 import {
@@ -23,7 +23,8 @@ import {
     updateExpenseSchema,
 } from "../schemas/expense-schemas.js";
 import {
-    addMemberSchema,
+    addMemberByEmailSchema,
+    addMemberByIdSchema,
     createGroupSchema,
     groupListQuerySchema,
     ledgerQuerySchema,
@@ -266,6 +267,13 @@ const X_CACHE_HEADERS: Json = {
 };
 
 const jsonBody = (schema: Json): Json => ({ required: true, content: { "application/json": { schema } } });
+
+function buildAddMemberByEmailBody(): Json {
+    const schema = toOpenApiSchema(addMemberByEmailSchema);
+    const props = properties(schema);
+    props.email = { ...props.email, format: "email", example: "ana@example.com" };
+    return schema;
+}
 
 function buildRegisterBodyWithRole(): Json {
     const schema = buildRegisterBody();
@@ -890,12 +898,14 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         path: "/grupohogares/{id}/miembros",
         operationId: "addMember",
         tag: "Miembros",
-        summary: "Agregar un miembro al hogar",
+        summary: "Agregar un miembro al hogar por userId o por correo (exactamente uno)",
+        description:
+            "El cuerpo lleva exactamente uno de `userId` o `email` (con `role` opcional). Por `email` la cuenta debe existir y tener el correo confirmado; si no, 422 `member_not_addable` con `reason` `user_not_found` o `email_not_verified`. Las altas por correo se limitan a 20 por hora por persona y 60 por IP: al exceder, 429 `too_many_requests` con `Retry-After`.",
         public: false,
         success: { status: 201, schema: "Member", description: "Miembro agregado" },
-        errors: [400, 401, 403, 404, 405, 409, 413, 415, 422],
+        errors: [400, 401, 403, 404, 405, 409, 413, 415, 422, 429],
         pathParams: ["id"],
-        body: toOpenApiSchema(addMemberSchema),
+        body: { oneOf: [toOpenApiSchema(addMemberByIdSchema), buildAddMemberByEmailBody()] },
     },
     {
         method: "patch",
@@ -1171,6 +1181,8 @@ function buildEntitySchemas(): Record<string, Json> {
     });
     const member = object({
         userId: UUID_SCHEMA,
+        name: { type: "string" },
+        email: { type: "string", format: "email" },
         role: { type: "string", enum: Object.values(GroupRole) },
         joinedAt: DATE_TIME,
     });
@@ -1182,6 +1194,13 @@ function buildEntitySchemas(): Record<string, Json> {
             createdBy: UUID_SCHEMA,
             createdAt: DATE_TIME,
             updatedAt: DATE_TIME,
+            myRole: {
+                type: "string",
+                nullable: true,
+                enum: [...Object.values(GroupRole), null],
+                description: "Rol de quien consulta; null si no es miembro (administrador global).",
+            },
+            memberCount: { type: "integer", minimum: 0 },
         }),
         GroupPage: pageOf("Group"),
         Member: member,
@@ -1583,9 +1602,13 @@ function buildComponents(): OpenApiDocument["components"] {
                                         availableInCents: { type: "integer", minimum: 0 },
                                         reason: {
                                             type: "string",
-                                            enum: [...EXPENSE_REJECTION_REASONS, ...ACCOUNT_REJECTION_REASONS],
+                                            enum: [
+                                                ...EXPENSE_REJECTION_REASONS,
+                                                ...ACCOUNT_REJECTION_REASONS,
+                                                ...MEMBER_REJECTION_REASONS,
+                                            ],
                                             description:
-                                                "Causa del 422 en las escrituras de gastos y en los flujos de la cuenta.",
+                                                "Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable).",
                                         },
                                     },
                                 },
@@ -1628,7 +1651,7 @@ function buildComponents(): OpenApiDocument["components"] {
                 },
             ),
             TooManyRequests: errorResponse(
-                "Demasiados intentos fallidos de inicio de sesión o de renovación, o demasiadas solicitudes de correo",
+                "Demasiados intentos fallidos de inicio de sesión o de renovación, o demasiadas solicitudes de correo o de altas de miembros por correo",
                 {
                     headers: {
                         "Retry-After": {

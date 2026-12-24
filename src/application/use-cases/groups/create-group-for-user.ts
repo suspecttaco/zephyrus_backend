@@ -7,6 +7,7 @@ import type { IGroupMembershipRepository } from "../../../domain/repositories/gr
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
+import type { GroupView } from "./group-view.js";
 
 export class CreateGroupForUser {
     constructor(
@@ -15,7 +16,11 @@ export class CreateGroupForUser {
         private readonly unitOfWork: UnitOfWork,
     ) {}
 
-    async execute(input: { context: AuthenticatedContext; name: string; description?: string | null }): Promise<Group> {
+    async execute(input: {
+        context: AuthenticatedContext;
+        name: string;
+        description?: string | null;
+    }): Promise<GroupView> {
         assertPermission(input.context.role, Permission.RESOURCE_WRITE_OWN);
         const group = Group.create({
             id: randomUUID(),
@@ -33,6 +38,6 @@ export class CreateGroupForUser {
                 }),
             );
         });
-        return group;
+        return { group, myRole: GroupRole.GROUP_ADMIN, memberCount: 1 };
     }
 }

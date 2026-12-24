@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ACCOUNT_REJECTION_REASONS, EXPENSE_REJECTION_REASONS } from "../src/domain/errors.js";
+import {
+    ACCOUNT_REJECTION_REASONS,
+    MEMBER_REJECTION_REASONS,
+    EXPENSE_REJECTION_REASONS,
+} from "../src/domain/errors.js";
 import { buildOpenApiDocument } from "../src/presentation/openapi/openapi.js";
 
 interface ObjectSchema {
@@ -27,6 +31,7 @@ void test("R15: OpenAPI documenta cabecera, repetición, reason, categoryName y 
     assert.deepEqual(schemas.Error.properties.error.properties.details.items.properties.reason.enum, [
         ...EXPENSE_REJECTION_REASONS,
         ...ACCOUNT_REJECTION_REASONS,
+        ...MEMBER_REJECTION_REASONS,
     ]);
     for (const path of ["/gastos/repartir", "/expenses/split"]) {
         const operation = document.paths[path].post;

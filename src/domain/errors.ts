@@ -114,6 +114,14 @@ export class AccountRejectedError extends UnprocessableEntityError {
     }
 }
 
+export const MEMBER_REJECTION_REASONS = ["user_not_found", "email_not_verified"] as const;
+export type MemberRejectionReason = (typeof MEMBER_REJECTION_REASONS)[number];
+export class MemberNotAddableError extends UnprocessableEntityError {
+    constructor(readonly reason: MemberRejectionReason) {
+        super(reason);
+    }
+}
+
 export class CollectionAccountRequiredError extends UnprocessableEntityError {}
 export class CashLoanAccountTypeError extends UnprocessableEntityError {}
 export const EXPENSE_REJECTION_REASONS = [

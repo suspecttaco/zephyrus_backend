@@ -1,5 +1,9 @@
 import type { GroupMembership } from "../../domain/entities/group-membership.js";
-import type { IGroupMembershipRepository } from "../../domain/repositories/group-membership-repository.js";
+import type { GroupRole } from "../../domain/enums.js";
+import type {
+    GroupMembershipSummary,
+    IGroupMembershipRepository,
+} from "../../domain/repositories/group-membership-repository.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toMembership, toMembershipRow } from "./row-mappers.js";
 import { groupMembershipSchema } from "./schemas/index.js";
@@ -39,6 +43,24 @@ export class PostgresGroupMembershipRepository extends PostgresRepository implem
                 .orderBy("m.seq", "ASC")
                 .getMany();
             return rows.map(toMembership);
+        });
+    }
+
+    summarizeByGroups(groupIds: readonly string[], userId: string): Promise<Map<string, GroupMembershipSummary>> {
+        const wellFormed = groupIds.filter(isUuid);
+        if (wellFormed.length === 0) return Promise.resolve(new Map<string, GroupMembershipSummary>());
+        return this.guard(async () => {
+            const rows = await this.manager
+                .getRepository(groupMembershipSchema)
+                .createQueryBuilder("m")
+                .select("m.grupo_id", "groupId")
+                .addSelect("COUNT(*)::int", "memberCount")
+                .addSelect("MAX(m.rol) FILTER (WHERE m.usuario_id = :userId)", "myRole")
+                .where("m.grupo_id IN (:...groupIds)", { groupIds: wellFormed })
+                .setParameter("userId", isUuid(userId) ? userId : null)
+                .groupBy("m.grupo_id")
+                .getRawMany<{ groupId: string; memberCount: number; myRole: GroupRole | null }>();
+            return new Map(rows.map(({ groupId, memberCount, myRole }) => [groupId, { memberCount, myRole }]));
         });
     }
 

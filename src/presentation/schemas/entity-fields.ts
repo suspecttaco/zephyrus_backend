@@ -10,6 +10,10 @@ export const uuidField = z.uuid().transform((value) => value.toLowerCase());
 
 export const nameField = z.string().trim().min(1).max(NAME_MAX_LENGTH);
 
+export const EMAIL_MAX_LENGTH = 254;
+
+export const emailField = z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH).pipe(z.email());
+
 export const textField = z.string().trim().min(1).max(TEXT_MAX_LENGTH);
 
 export const amountField = z.int().min(1).max(Number.MAX_SAFE_INTEGER);

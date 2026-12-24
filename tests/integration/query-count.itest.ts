@@ -71,7 +71,7 @@ const EXPECTED_STATEMENTS: Record<string, number> = {
     liquidaciones: 5,
     liquidacionpagos: 5,
     participaciongastos: 6,
-    grupohogares: 3,
+    grupohogares: 4,
     categoriagastos: 3,
 };
 

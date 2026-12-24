@@ -518,6 +518,12 @@ void test("cada código que declara una operación nueva se observa en las prueb
             await record("PATCH", `${inbox}/leidas`, debtor);
             await record("PATCH", `${inbox}/leidas`, debtor, { read: false });
             await record("POST", `/api/v1/grupohogares/${group.id}/miembros`, owner, { userId: randomUUID() });
+            // La solicitud 21 de la hora supera el limite del alta por correo.
+            for (let attempt = 0; attempt < 21; attempt += 1) {
+                await record("POST", `/api/v1/grupohogares/${group.id}/miembros`, owner, {
+                    email: "nadie@example.test",
+                });
+            }
             await record("POST", `/api/v1/participaciongastos`, owner, {
                 expenseId: (await app.seedExpense({ group, paidBy: owner.user, amountInCents: 100 })).id,
                 userId: debtor.user.id,

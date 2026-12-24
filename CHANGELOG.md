@@ -6,6 +6,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Añadido
 
+- Miembros de un hogar con `name` y `email` (lista, alta y cambio de rol), alta por `email` además de `userId` en `POST /grupohogares/:id/miembros` (cuenta confirmada; `422 member_not_addable` con `reason` `user_not_found` o `email_not_verified`; `429` tras 20 solicitudes por hora por persona o 60 por IP) y `myRole` y `memberCount` en cada hogar.
 - Cuenta por correo: el registro envía un enlace de verificación y `User` gana `emailVerified`; `POST /auth/email-verification` (reenvío, `202`) y `/auth/email-verification/confirm` (`204`), `POST /auth/password-recovery` (`202` idéntico exista o no la cuenta) y `/auth/password-recovery/confirm` (`204`), y `POST /auth/password` (`200` con sesión nueva). Enlaces de un solo uso (24 h y 30 min) guardados solo como hash; límites de reenvío con `429` y `Retry-After`; razones `422` `token_invalid_or_expired`, `current_password_required` y `current_password_incorrect`.
 - Cambiar o restablecer la contraseña revoca todas las sesiones renovables y rechaza los access tokens anteriores; cambiar el correo lo deja sin verificar, pide `currentPassword` si estaba verificado y avisa a la dirección anterior.
 - Envío por la API de Gmail (`MAIL_DRIVER=gmail`) con `none` como defecto, `npm run mail:authorize` y `npm run mail:check`; migración reversible `account-recovery` (columnas de `users`, tabla `tokens_cuenta` y siete acciones nuevas de auditoría).

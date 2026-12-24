@@ -201,6 +201,21 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                     assert.equal(await userRepository.findByEmail("nobody@example.test"), null);
                 }));
 
+            void test("findByIds devuelve los usuarios existentes e ignora desconocidos, no UUID y repetidos", () =>
+                withBackend(async ({ userRepository }) => {
+                    const found = await userRepository.findByIds([
+                        DEMO_USER_ID,
+                        DEMO_USER_ID,
+                        randomUUID(),
+                        NOT_A_UUID,
+                    ]);
+                    assert.deepEqual(
+                        found.map((user) => user.id),
+                        [DEMO_USER_ID],
+                    );
+                    assert.deepEqual(await userRepository.findByIds([]), []);
+                }));
+
             void test("guardar otro usuario con el mismo correo lanza UniqueConstraintViolationError", () =>
                 withBackend(async ({ userRepository }) => {
                     const duplicate = User.create({

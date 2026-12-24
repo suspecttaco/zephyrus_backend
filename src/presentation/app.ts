@@ -102,6 +102,7 @@ import type { IAuditLogRepository } from "../domain/repositories/audit-log-repos
 import type { ISecurityAuditRepository } from "../domain/repositories/security-audit-repository.js";
 import { noopAccountEmailDispatcher } from "../application/account-email.js";
 import type { AccountEmailDispatcher } from "../application/account-email.js";
+import { MemberEmailThrottle } from "../application/member-email-throttle.js";
 import { AccountEmailThrottle } from "../application/account-email-throttle.js";
 import { CurrentPasswordGuard } from "../application/current-password-guard.js";
 import { VerificationSender } from "../application/verification-sender.js";
@@ -358,6 +359,7 @@ export interface AppDependencies {
     // Sin él no sale ningún correo: las rutas responden igual.
     accountEmail?: { dispatcher: AccountEmailDispatcher; throttle?: AccountEmailThrottle };
     userPreferencesRepository: IUserPreferencesRepository;
+    memberEmailThrottle?: MemberEmailThrottle;
     personalDebtRepository: IPersonalDebtRepository;
     debtCollectionRepository: IDebtCollectionRepository;
     householdDebtRepository: IHouseholdDebtRepository;
@@ -775,14 +777,20 @@ export function createApp(deps: AppDependencies): Express {
         listTimeZones: new ListTimeZones(),
     });
     addGroupRoutes(protectedRouter, {
-        listGroups: new ListGroups(groups),
+        listGroups: new ListGroups(groups, memberships),
         getGroup: new GetGroup(groups, memberships),
         createGroup: new CreateGroupForUser(groups, memberships, unitOfWork),
         updateGroup: new UpdateGroupDetails(groups, memberships, unitOfWork),
         deleteGroup: new DeleteGroup(groups, memberships, expenses, settlements, loans, unitOfWork, householdDebts),
-        listMembers: new ListMembers(groups, memberships),
-        addMember: new AddMember(groups, memberships, userRepository, unitOfWork),
-        updateMemberRole: new UpdateMemberRole(groups, memberships, unitOfWork),
+        listMembers: new ListMembers(groups, memberships, userRepository),
+        addMember: new AddMember(
+            groups,
+            memberships,
+            userRepository,
+            unitOfWork,
+            deps.memberEmailThrottle ?? new MemberEmailThrottle(new MemoryLoginAttemptStore(() => now().getTime())),
+        ),
+        updateMemberRole: new UpdateMemberRole(groups, memberships, userRepository, unitOfWork),
         removeMember: new RemoveMember(
             groups,
             memberships,

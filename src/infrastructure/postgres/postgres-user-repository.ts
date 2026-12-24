@@ -1,3 +1,4 @@
+import { In } from "typeorm";
 import type { User } from "../../domain/entities/user.js";
 import type { UserRole } from "../../domain/enums.js";
 import type {
@@ -32,6 +33,15 @@ export class PostgresUserRepository extends PostgresRepository implements IUserR
                 .getRepository(userSchema)
                 .findOne({ where: { email: email.trim().toLowerCase() } });
             return row ? toUser(row) : null;
+        });
+    }
+
+    findByIds(ids: readonly string[]): Promise<User[]> {
+        const wellFormed = ids.filter(isUuid);
+        if (wellFormed.length === 0) return Promise.resolve([]);
+        return this.guard(async () => {
+            const rows = await this.manager.getRepository(userSchema).findBy({ id: In(wellFormed) });
+            return rows.map(toUser);
         });
     }
 

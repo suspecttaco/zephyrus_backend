@@ -1,6 +1,9 @@
 import type { GroupMembership } from "../../domain/entities/group-membership.js";
 import { UniqueConstraintViolationError } from "../../domain/errors.js";
-import type { IGroupMembershipRepository } from "../../domain/repositories/group-membership-repository.js";
+import type {
+    GroupMembershipSummary,
+    IGroupMembershipRepository,
+} from "../../domain/repositories/group-membership-repository.js";
 import { MemoryStore, type SnapshotCapable } from "./memory-store.js";
 
 function keyOf(groupId: string, userId: string): string {
@@ -20,6 +23,20 @@ export class InMemoryGroupMembershipRepository implements IGroupMembershipReposi
 
     findByUser(userId: string): Promise<GroupMembership[]> {
         return Promise.resolve(this.store.values().filter((membership) => membership.userId === userId));
+    }
+
+    summarizeByGroups(groupIds: readonly string[], userId: string): Promise<Map<string, GroupMembershipSummary>> {
+        const wanted = new Set(groupIds);
+        const summaries = new Map<string, GroupMembershipSummary>();
+        for (const membership of this.store.values()) {
+            if (!wanted.has(membership.groupId)) continue;
+            const summary = summaries.get(membership.groupId) ?? { memberCount: 0, myRole: null };
+            summaries.set(membership.groupId, {
+                memberCount: summary.memberCount + 1,
+                myRole: membership.userId === userId ? membership.role : summary.myRole,
+            });
+        }
+        return Promise.resolve(summaries);
     }
 
     save(membership: GroupMembership): Promise<void> {

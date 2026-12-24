@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { AddMemberToGroup } from "../src/application/use-cases/add-member-to-group.js";
 import type { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { GroupRole } from "../src/domain/enums.js";
-import type { IGroupMembershipRepository } from "../src/domain/repositories/group-membership-repository.js";
+import type {
+    GroupMembershipSummary,
+    IGroupMembershipRepository,
+} from "../src/domain/repositories/group-membership-repository.js";
 
 class MemoryMemberships implements IGroupMembershipRepository {
     readonly items: GroupMembership[] = [];
@@ -18,6 +21,10 @@ class MemoryMemberships implements IGroupMembershipRepository {
 
     findByUser(userId: string): Promise<GroupMembership[]> {
         return Promise.resolve(this.items.filter((m) => m.userId === userId));
+    }
+
+    summarizeByGroups(): Promise<Map<string, GroupMembershipSummary>> {
+        return Promise.resolve(new Map<string, GroupMembershipSummary>());
     }
 
     save(membership: GroupMembership): Promise<void> {

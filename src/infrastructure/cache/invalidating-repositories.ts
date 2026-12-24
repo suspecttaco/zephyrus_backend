@@ -10,7 +10,10 @@ import type {
     ParticipationListQuery,
 } from "../../domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../../domain/repositories/expense-repository.js";
-import type { IGroupMembershipRepository } from "../../domain/repositories/group-membership-repository.js";
+import type {
+    GroupMembershipSummary,
+    IGroupMembershipRepository,
+} from "../../domain/repositories/group-membership-repository.js";
 import type { HouseholdDebt } from "../../domain/entities/household-debt.js";
 import type {
     HouseholdDebtAggregates,
@@ -148,6 +151,10 @@ export class InvalidatingMembershipRepository implements IGroupMembershipReposit
 
     findByUser(userId: string): Promise<GroupMembership[]> {
         return this.inner.findByUser(userId);
+    }
+
+    summarizeByGroups(groupIds: readonly string[], userId: string): Promise<Map<string, GroupMembershipSummary>> {
+        return this.inner.summarizeByGroups(groupIds, userId);
     }
 
     async save(membership: GroupMembership): Promise<void> {

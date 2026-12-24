@@ -1,3 +1,5 @@
+import { MemberEmailThrottle } from "../src/application/member-email-throttle.js";
+import { MemoryLoginAttemptStore } from "../src/application/memory-login-attempt-store.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -392,7 +394,14 @@ void test("el alta de un miembro toma el bloqueo del hogar antes de insertar", a
     const guest = makeUser();
     await repos.userRepository.save(guest);
     log.length = 0;
-    await new AddMember(groups, memberships, repos.userRepository, repos.unitOfWork).execute({
+    await new AddMember(
+        groups,
+        memberships,
+        repos.userRepository,
+        repos.unitOfWork,
+        new MemberEmailThrottle(new MemoryLoginAttemptStore()),
+    ).execute({
+        ip: "127.0.0.1",
         context: authContext(admin.id),
         groupId: group.id,
         userId: guest.id,
@@ -423,7 +432,7 @@ void test("cambiar un rol y borrar el hogar toman el bloqueo antes de decidir so
     );
 
     log.length = 0;
-    await new UpdateMemberRole(groups, memberships, repos.unitOfWork).execute({
+    await new UpdateMemberRole(groups, memberships, repos.userRepository, repos.unitOfWork).execute({
         context: authContext(admin.id),
         groupId: group.id,
         userId: guest.id,

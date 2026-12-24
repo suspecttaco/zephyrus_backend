@@ -12,6 +12,7 @@ const CUSTOM_MESSAGES: Record<string, string> = {
     password_letter: "Must contain at least one letter.",
     password_digit: "Must contain at least one digit.",
     at_least_one_field: "At least one field is required.",
+    user_id_or_email: "Provide exactly one of userId or email.",
     split_duplicate_user: "Each user may appear only once.",
     month_excludes_range: "Cannot be combined with from or to.",
     range_order: "Must be earlier than to.",

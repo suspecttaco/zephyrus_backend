@@ -76,8 +76,16 @@ const BODY_CASES: Case[] = [
     {
         name: "alta de miembro",
         schema: addMemberSchema,
-        valid: [{ userId: id }, { userId: id, role: "READER" }],
-        invalid: [{}, { userId: "1" }, { userId: id, role: "ADMIN" }, { userId: id, extra: 1 }],
+        valid: [{ userId: id }, { userId: id, role: "READER" }, { email: " Ana@Example.com " }],
+        invalid: [
+            {},
+            { userId: "1" },
+            { userId: id, role: "ADMIN" },
+            { userId: id, extra: 1 },
+            { userId: id, email: "ana@example.com" },
+            { email: "x" },
+            { role: "READER" },
+        ],
     },
     {
         name: "cambio de rol de miembro",

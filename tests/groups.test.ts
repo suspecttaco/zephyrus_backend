@@ -19,9 +19,12 @@ void test("crear un hogar responde 201 con el DTO y deja al creador como adminis
             "createdBy",
             "description",
             "id",
+            "memberCount",
+            "myRole",
             "name",
             "updatedAt",
         ]);
+        assert.deepEqual([reply.body.myRole, reply.body.memberCount], [GroupRole.GROUP_ADMIN, 1]);
         assert.equal(reply.body.name, "Depa 4B");
         assert.equal(reply.body.description, "Roomies");
         assert.equal(reply.body.createdBy, ana.user.id);
@@ -198,5 +201,63 @@ void test("los métodos no admitidos autorizan primero y responden 405 con Allow
         assert.equal(item.status, 405);
         assert.equal(item.headers.get("allow"), "GET, HEAD, PATCH, DELETE");
         assert.equal((await app.call("PUT", "/api/v1/grupohogares", undefined, {})).status, 401);
+    });
+});
+
+void test("cada hogar lleva el rol de quien consulta, null para el administrador no miembro, y el conteo actual", async () => {
+    await withEntities(async (app) => {
+        const ana = await app.actor();
+        const beto = await app.actor();
+        const lector = await app.actor();
+        const carla = await app.actor();
+        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const group = await app.seedGroup(ana.user, [
+            [beto.user, GroupRole.MEMBER],
+            [lector.user, GroupRole.READER],
+        ]);
+        const path = `/api/v1/grupohogares/${group.id}`;
+        const summary = async (actor: typeof ana): Promise<unknown[]> => {
+            const { body } = await app.call("GET", path, actor);
+            return [body.myRole, body.memberCount];
+        };
+
+        assert.deepEqual(await summary(ana), [GroupRole.GROUP_ADMIN, 3]);
+        assert.deepEqual(await summary(beto), [GroupRole.MEMBER, 3]);
+        assert.deepEqual(await summary(lector), [GroupRole.READER, 3]);
+        assert.deepEqual(await summary(admin), [null, 3]);
+
+        await app.call("POST", `${path}/miembros`, ana, { userId: carla.user.id });
+        assert.deepEqual(await summary(ana), [GroupRole.GROUP_ADMIN, 4]);
+        await app.call("DELETE", `${path}/miembros/${carla.user.id}`, ana);
+        const updated = await app.call("PATCH", path, ana, { name: "Otra" });
+        assert.deepEqual([updated.body.myRole, updated.body.memberCount], [GroupRole.GROUP_ADMIN, 3]);
+    });
+});
+
+void test("el listado obtiene roles y conteos de la página con una sola consulta de pertenencias", async () => {
+    await withEntities(async (app) => {
+        const ana = await app.actor();
+        const beto = await app.actor();
+        await app.seedGroup(ana.user);
+        await app.seedGroup(ana.user, [[beto.user, GroupRole.MEMBER]]);
+        await app.seedGroup(beto.user, [[ana.user, GroupRole.READER]]);
+        const repository = app.repos.groupMembershipRepository;
+        const original = repository.summarizeByGroups.bind(repository);
+        const calls: number[] = [];
+        repository.summarizeByGroups = (groupIds, userId) => {
+            calls.push(groupIds.length);
+            return original(groupIds, userId);
+        };
+
+        const reply = await app.call("GET", "/api/v1/grupohogares", ana);
+        assert.deepEqual(
+            rows(reply.body).map((group) => [group.myRole, group.memberCount]),
+            [
+                [GroupRole.GROUP_ADMIN, 1],
+                [GroupRole.GROUP_ADMIN, 2],
+                [GroupRole.READER, 2],
+            ],
+        );
+        assert.deepEqual(calls, [3]);
     });
 });

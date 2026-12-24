@@ -7,6 +7,7 @@ import { Movement } from "../../src/domain/entities/movement.js";
 import { Notification } from "../../src/domain/entities/notification.js";
 import type { User } from "../../src/domain/entities/user.js";
 import { AccountType, MovementType, NotificationType, PurchaseCycle, UserRole } from "../../src/domain/enums.js";
+import type { IUserRepository } from "../../src/domain/repositories/user-repository.js";
 import type { IAccountRepository } from "../../src/domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../src/domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../src/domain/repositories/movement-repository.js";
@@ -25,6 +26,7 @@ export interface BolaHarness {
     addUser: (role: UserRole, email?: string) => Promise<User>;
     tokenOf: (user: User) => Promise<string>;
     repos: {
+        userRepository: IUserRepository;
         notificationRepository: INotificationRepository;
         accountRepository: IAccountRepository;
         movementRepository: IMovementRepository;

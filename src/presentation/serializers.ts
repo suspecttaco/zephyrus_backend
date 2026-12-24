@@ -1,3 +1,5 @@
+import type { GroupView } from "../application/use-cases/groups/group-view.js";
+import type { MemberView } from "../application/use-cases/members/member-view.js";
 import type { DashboardSummary } from "../application/use-cases/dashboard/dashboard-types.js";
 import type { MyShareLine } from "../domain/my-share.js";
 import type { MyShareSummary } from "../application/use-cases/my-share/get-my-share.js";
@@ -28,8 +30,6 @@ import type { CrossBalanceDebt } from "../domain/entities/cross-balance.js";
 import type { Budget } from "../domain/entities/budget.js";
 import type { ExpenseCategory } from "../domain/entities/expense-category.js";
 import type { ExpenseParticipation } from "../domain/entities/expense-participation.js";
-import type { Group } from "../domain/entities/group.js";
-import type { GroupMembership } from "../domain/entities/group-membership.js";
 import type { Notification } from "../domain/entities/notification.js";
 import type { Investment } from "../domain/entities/investment.js";
 import type { InvestmentContributionRecord } from "../domain/entities/investment-contribution-record.js";
@@ -580,10 +580,14 @@ export interface GroupDto {
     createdBy: string;
     createdAt: string;
     updatedAt: string;
+    myRole: string | null;
+    memberCount: number;
 }
 
 export interface MemberDto {
     userId: string;
+    name: string;
+    email: string;
     role: string;
     joinedAt: string;
 }
@@ -829,7 +833,7 @@ export function serializeSimplifiedPayment(payment: SimplifiedPayment): Simplifi
     return { debtorId: payment.debtorId, creditorId: payment.creditorId, amountInCents: payment.amountInCents };
 }
 
-export function serializeGroup(group: Group): GroupDto {
+export function serializeGroup({ group, myRole, memberCount }: GroupView): GroupDto {
     return {
         id: group.id,
         name: group.name,
@@ -837,11 +841,19 @@ export function serializeGroup(group: Group): GroupDto {
         createdBy: group.createdBy,
         createdAt: group.createdAt.toISOString(),
         updatedAt: group.updatedAt.toISOString(),
+        myRole,
+        memberCount,
     };
 }
 
-export function serializeMember(membership: GroupMembership): MemberDto {
-    return { userId: membership.userId, role: membership.role, joinedAt: membership.joinedAt.toISOString() };
+export function serializeMember({ membership, user }: MemberView): MemberDto {
+    return {
+        userId: membership.userId,
+        name: user.name,
+        email: user.email.toString(),
+        role: membership.role,
+        joinedAt: membership.joinedAt.toISOString(),
+    };
 }
 
 export function serializeCategory(category: ExpenseCategory): CategoryDto {

@@ -693,6 +693,32 @@ export const BODY_CASES: readonly BodyCase[] = [
         expect: [409, 403, 403, 403, 409],
     },
     {
+        title: "POST /grupohogares/{id}/miembros: por correo en hogar ajeno existente",
+        method: "POST",
+        request: edit("POST /grupohogares/{id}/miembros", (r, _i, foreign, ghost) => {
+            r.path = `/grupohogares/${foreign.group}/miembros`;
+            r.body = { email: `${ghost}@example.test` };
+        }),
+        expect: [403, 403, 403, 422, 422],
+    },
+    {
+        title: "POST /grupohogares/{id}/miembros: por correo en hogar inexistente",
+        method: "POST",
+        request: edit("POST /grupohogares/{id}/miembros", (r, _i, _f, ghost) => {
+            r.path = `/grupohogares/${ghost}/miembros`;
+            r.body = { email: `${ghost}@example.test` };
+        }),
+        expect: [403, 403, 403, 403, 404],
+    },
+    {
+        title: "POST /grupohogares/{id}/miembros: correo sin cuenta",
+        method: "POST",
+        request: edit("POST /grupohogares/{id}/miembros", (r, _i, _f, ghost) => {
+            r.body = { email: `${ghost}@example.test` };
+        }),
+        expect: [422, 403, 403, 403, 422],
+    },
+    {
         title: "PATCH /gastos/{id}: reparto valido",
         method: "PATCH",
         request: (ids) => ({
@@ -1336,6 +1362,18 @@ export async function assertMemberOracle(harness: BolaHarness): Promise<void> {
         assert.equal(existing.status, 403, actor);
         assert.deepEqual(sameResponse(existing, missing), [], actor);
     }
+    const loner = await world.harness.repos.userRepository.findById(world.ids.loner);
+    assert.ok(loner);
+    const addByEmail = (actor: Actor, email: string) =>
+        send(world, "POST", `/grupohogares/${world.ids.group}/miembros`, world.tokens[actor], { email });
+    for (const actor of ["member", "reader", "stranger"] as const) {
+        const existing = await addByEmail(actor, loner.email.toString());
+        const missing = await addByEmail(actor, `${ghost}@example.test`);
+        assert.equal(existing.status, 403, actor);
+        assert.deepEqual(sameResponse(existing, missing), [], actor);
+    }
+    assert.equal((await addByEmail("owner", `${ghost}@example.test`)).status, 422);
+    assert.equal((await addByEmail("owner", loner.email.toString())).status, 422);
     assert.equal((await add("owner", ghost)).status, 422);
     assert.equal((await add("owner", world.ids.loner)).status, 201);
     assert.equal((await add("owner", world.ids.loner)).status, 409);

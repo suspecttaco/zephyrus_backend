@@ -27,6 +27,8 @@ import {
     InvalidExpenseError,
     InvalidTransferError,
     type InvalidTransferField,
+    MemberNotAddableError,
+    type MemberRejectionReason,
     NegativeBalanceError,
     NotFoundError,
     PersistenceUnavailableError,
@@ -54,6 +56,7 @@ export const ERROR_MESSAGES = {
     too_many_requests: "Too many login attempts. Try again later.",
     insufficient_funds: "The account balance is not enough for this operation.",
     credit_limit_exceeded: "The operation exceeds the available credit of the account.",
+    member_not_addable: "The user cannot be added to the household.",
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;
@@ -62,7 +65,7 @@ export interface ErrorDetail {
     field: string;
     message: string;
     availableInCents?: number;
-    reason?: ExpenseRejectionReason | AccountRejectionReason;
+    reason?: ExpenseRejectionReason | AccountRejectionReason | MemberRejectionReason;
 }
 
 export interface ErrorBody {
@@ -175,6 +178,12 @@ const ACCOUNT_REJECTION_MESSAGES: Record<AccountRejectionReason, string> = {
     current_password_incorrect: "The current password is not correct.",
 };
 
+// En español: el texto lo fija el spec y el cliente lo muestra tal cual.
+const MEMBER_REJECTION_MESSAGES: Record<MemberRejectionReason, string> = {
+    user_not_found: "Este usuario no existe",
+    email_not_verified: "Este usuario aún no ha confirmado su correo",
+};
+
 function fundsDetails(
     error: NegativeBalanceError | CreditLimitExceededError,
     message: string,
@@ -233,6 +242,12 @@ export function errorToResponse(error: unknown): ErrorResponse {
     if (error instanceof AccountRejectedError) {
         const { field, reason } = error;
         return build(422, "unprocessable_entity", [{ field, reason, message: ACCOUNT_REJECTION_MESSAGES[reason] }]);
+    }
+    if (error instanceof MemberNotAddableError) {
+        const { reason } = error;
+        return build(422, "member_not_addable", [
+            { field: "email", reason, message: MEMBER_REJECTION_MESSAGES[reason] },
+        ]);
     }
     if (error instanceof ExpenseRejectedError) return expenseRejection(error.reason, error.field);
     if (error instanceof ExpenseSplitMismatchError) return expenseRejection("split_mismatch", error.field);

@@ -1,9 +1,9 @@
 import { z } from "zod";
 import { REFRESH_TOKEN_PATTERN } from "../../domain/refresh-token.js";
+import { emailField } from "./entity-fields.js";
 
 export const PASSWORD_MIN_BYTES = 8;
 export const PASSWORD_MAX_BYTES = 72;
-const EMAIL_MAX_LENGTH = 254;
 const NAME_MAX_LENGTH = 100;
 
 const encoder = new TextEncoder();
@@ -11,8 +11,6 @@ const encoder = new TextEncoder();
 function byteLength(value: string): number {
     return encoder.encode(value).length;
 }
-
-const emailField = z.string().trim().toLowerCase().max(EMAIL_MAX_LENGTH).pipe(z.email());
 
 // Sin transformar ni recortar: los espacios cuentan y la contraseña llega intacta al hasheo.
 // El tope de 72 bytes es el de bcrypt, que trunca en silencio por encima.

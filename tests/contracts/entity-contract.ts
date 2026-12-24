@@ -307,6 +307,28 @@ export function defineEntityContract(withBackend: WithBackend): void {
                 assert.deepEqual(await groupMembershipRepository.findByGroup(randomUUID()), []);
             }));
 
+        void test("summarizeByGroups cuenta miembros y da el rol del usuario, omitiendo hogares sin miembros", () =>
+            withBackend(async ({ groupRepository, groupMembershipRepository }) => {
+                const shared = newGroup();
+                const empty = newGroup({ name: "Vacío" });
+                await groupRepository.save(shared);
+                await groupRepository.save(empty);
+                for (const [userId, role] of [
+                    [DEMO_USER_ID, GroupRole.GROUP_ADMIN],
+                    [OTHER_USER_ID, GroupRole.READER],
+                ] as const) {
+                    await groupMembershipRepository.save(new GroupMembership({ groupId: shared.id, userId, role }));
+                }
+                const summaries = await groupMembershipRepository.summarizeByGroups(
+                    [shared.id, empty.id, NOT_A_UUID],
+                    OTHER_USER_ID,
+                );
+                assert.deepEqual([...summaries], [[shared.id, { memberCount: 2, myRole: GroupRole.READER }]]);
+                const stranger = await groupMembershipRepository.summarizeByGroups([shared.id], randomUUID());
+                assert.deepEqual(stranger.get(shared.id), { memberCount: 2, myRole: null });
+                assert.equal((await groupMembershipRepository.summarizeByGroups([], DEMO_USER_ID)).size, 0);
+            }));
+
         void test("findByUser lista las pertenencias del usuario y los grupos quedan aislados entre sí", () =>
             withBackend(async ({ groupRepository, groupMembershipRepository }) => {
                 const other = newGroup({ createdBy: OTHER_USER_ID });

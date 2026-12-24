@@ -1709,9 +1709,9 @@
         },
         {
           "id": "bf13b95b-d294-49a7-82f1-42645cf02811",
-          "name": "Agregar un miembro al hogar",
+          "name": "Agregar un miembro al hogar por userId o por correo (exactamente uno)",
           "request": {
-            "description": "Agregar un miembro al hogar",
+            "description": "El cuerpo lleva exactamente uno de `userId` o `email` (con `role` opcional). Por `email` la cuenta debe existir y tener el correo confirmado; si no, 422 `member_not_addable` con `reason` `user_not_found` o `email_not_verified`. Las altas por correo se limitan a 20 por hora por persona y 60 por IP: al exceder, 429 `too_many_requests` con `Retry-After`.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/grupohogares/:id/miembros",
               "host": [

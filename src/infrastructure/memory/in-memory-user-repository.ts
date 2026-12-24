@@ -40,6 +40,10 @@ export class InMemoryUserRepository implements IUserRepository, SnapshotCapable 
         return Promise.resolve(this.store.values().find((user) => user.email.toString() === normalized) ?? null);
     }
 
+    findByIds(ids: readonly string[]): Promise<User[]> {
+        return Promise.resolve([...new Set(ids)].flatMap((id) => this.store.get(id) ?? []));
+    }
+
     save(user: User): Promise<void> {
         const duplicate = this.store
             .values()
