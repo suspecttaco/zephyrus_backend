@@ -7,12 +7,12 @@ import type { RevokeSession } from "../../application/use-cases/auth/revoke-sess
 import { BusinessConflictError, UnauthenticatedError } from "../../domain/errors.js";
 import { normalizeIp } from "../authenticate.js";
 import { asyncHandler } from "../http.js";
-import { clearRefreshCookie, setRefreshCookie } from "../refresh-cookie.js";
+import { requestOrigin } from "../client-origin.js";
+import { clearRefreshCookie } from "../refresh-cookie.js";
 import { requireJsonForRefresh, resolveRefreshToken } from "../refresh-token-source.js";
 import { parseBody } from "../request-validation.js";
 import { loginRequestSchema, refreshSchema, registerRequestSchema, revokeSchema } from "../schemas/auth-schemas.js";
-import type { RefreshTransport } from "../schemas/auth-schemas.js";
-import { serializeAuthSession } from "../serializers.js";
+import { sendSession } from "../session-response.js";
 
 export interface AuthControllerDependencies {
     registerUser: AuditedRegisterUser;
@@ -28,9 +28,10 @@ export class AuthController {
 
     register = asyncHandler(async (req: Request, res: Response) => {
         const { refreshTransport, ...credentials } = parseBody(registerRequestSchema, req.body);
-        const user = await this.deps.registerUser.execute({ ...credentials, ipAddress: normalizeIp(req.ip) });
+        const origin = requestOrigin(req);
+        const user = await this.deps.registerUser.execute({ ...credentials, origin, ipAddress: origin.ipAddress });
         const session = await this.deps.sessionIssuer.issue(user);
-        this.respondWithSession(res.status(201), user, session, refreshTransport ?? "body");
+        sendSession(res.status(201), user, session, refreshTransport ?? "body", this.deps.cookieSecure);
     });
 
     login = asyncHandler(async (req: Request, res: Response) => {
@@ -38,7 +39,7 @@ export class AuthController {
         const ip = (req.ip ?? "unknown").replace(/^::ffff:/, "");
         const user = await this.deps.loginUser.execute({ ...credentials, ip, ipAddress: normalizeIp(req.ip) });
         const session = await this.deps.sessionIssuer.issue(user);
-        this.respondWithSession(res.status(200), user, session, refreshTransport ?? "body");
+        sendSession(res.status(200), user, session, refreshTransport ?? "body", this.deps.cookieSecure);
     });
 
     refresh = asyncHandler(async (req: Request, res: Response) => {
@@ -57,7 +58,7 @@ export class AuthController {
             if (source.transport === "cookie") clearRefreshCookie(res, this.deps.cookieSecure);
             throw new UnauthenticatedError("unauthenticated");
         }
-        this.respondWithSession(res.status(200), outcome.user, outcome.session, source.transport);
+        sendSession(res.status(200), outcome.user, outcome.session, source.transport, this.deps.cookieSecure);
     });
 
     revoke = asyncHandler(async (req: Request, res: Response) => {
@@ -68,16 +69,4 @@ export class AuthController {
         clearRefreshCookie(res, this.deps.cookieSecure);
         res.status(204).end();
     });
-
-    private respondWithSession(
-        res: Response,
-        user: Parameters<typeof serializeAuthSession>[0],
-        session: Parameters<typeof serializeAuthSession>[1],
-        transport: RefreshTransport,
-    ): void {
-        if (transport === "cookie") {
-            setRefreshCookie(res, session.refreshToken, session.refreshExpiresIn, this.deps.cookieSecure);
-        }
-        res.json(serializeAuthSession(user, session, transport));
-    }
 }

@@ -47,12 +47,19 @@ import { loadProjectionConfig } from "./infrastructure/projections/projection-co
 import { SettlementEventPublisher } from "./application/settlement-events.js";
 import { QueueNotificationObserver } from "./application/settlement-observers/queue-notification-observer.js";
 import { loadNotificationConfig } from "./infrastructure/notifications/notification-config.js";
-import { createNotificationBackground } from "./infrastructure/notifications/notification-runtime.js";
+import {
+    composeBackground,
+    createNotificationBackground,
+} from "./infrastructure/notifications/notification-runtime.js";
 import { loadRealtimeConfig } from "./infrastructure/realtime/realtime-config.js";
 import { BudgetExceededDetector } from "./application/realtime/budget-exceeded-detector.js";
 import { RealtimeEventForwarder } from "./application/realtime/realtime-event-forwarder.js";
 import { RealtimeHub } from "./application/realtime/realtime-hub.js";
 import { createTokenAuthenticator } from "./presentation/authenticate.js";
+import { QueueAccountEmailDispatcher } from "./application/account-email.js";
+import { createAccountEmailRuntime } from "./infrastructure/mail/account-email-runtime.js";
+import { loadMailConfig } from "./infrastructure/mail/mail-config.js";
+import { createMailMonitor } from "./infrastructure/mail/mail-monitor.js";
 import { attachRealtimeServer, rejectRealtimeUpgrades } from "./presentation/realtime/realtime-server.js";
 
 const MIN_FORCED_EXIT_MS = 10_000;
@@ -86,6 +93,7 @@ async function main(): Promise<void> {
     const httpLimits = loadHttpLimits(process.env);
     const trustProxy = loadTrustProxy(process.env);
     const realtimeConfig = loadRealtimeConfig(process.env);
+    const mailConfig = loadMailConfig(process.env);
     const passwordHasher = createBcryptPasswordHasher(hashingConfig);
     const tokenService = createJwtTokenService(jwtConfig);
     const persistence = await createPersistence(config);
@@ -135,6 +143,13 @@ async function main(): Promise<void> {
           })
         : new MemoryTokenRevocationStore();
 
+    const accountEmail = createAccountEmailRuntime({
+        config: mailConfig,
+        attempts: attemptStore,
+        users: persistence.userRepository,
+        accountTokens: persistence.accountTokenRepository,
+    });
+
     const eventBus = new DomainEventBus();
     // Misma unidad de trabajo que la app: el lote de la proyección y el checkpoint se confirman juntos.
     const projectionRunner = new HouseholdProjectionRunner({
@@ -183,6 +198,11 @@ async function main(): Promise<void> {
         contactRepository: persistence.contactRepository,
         recurringPaymentRepository: persistence.recurringPaymentRepository,
         refreshSessionRepository: persistence.refreshSessionRepository,
+        accountTokenRepository: persistence.accountTokenRepository,
+        accountEmail: {
+            dispatcher: new QueueAccountEmailDispatcher(queueRuntime.queue, queueConfig.enqueueTimeoutMs),
+            throttle: accountEmail.throttle,
+        },
         userPreferencesRepository: persistence.userPreferencesRepository,
         personalDebtRepository: persistence.personalDebtRepository,
         debtCollectionRepository: persistence.debtCollectionRepository,
@@ -272,7 +292,7 @@ async function main(): Promise<void> {
     const zones = new PreferencesTimeZoneResolver(persistence.userPreferencesRepository);
     const worker = queueConfig.embeddedWorker ? queueRuntime.createWorker() : undefined;
     // El handler y el barrido leen de persistence, no de cache.repositories: el worker escribe fuera de la UoW cacheada.
-    const background = worker
+    const notifications = worker
         ? createNotificationBackground({
               config: notificationConfig,
               queue: queueRuntime.queue,
@@ -284,6 +304,9 @@ async function main(): Promise<void> {
               zones,
           }).background
         : undefined;
+    const background = notifications
+        ? composeBackground([notifications, createMailMonitor(accountEmail.mailer)])
+        : undefined;
     if (worker) {
         registerJobHandlers(worker, {
             history: persistence.settlementHistoryRepository,
@@ -292,6 +315,7 @@ async function main(): Promise<void> {
             accounts: persistence.accountRepository,
             purchases: persistence.installmentPurchaseRepository,
             zones,
+            accountEmail: accountEmail.handler,
             charge: createChargeInstallment({
                 purchases: persistence.installmentPurchaseRepository,
                 movements: persistence.movementRepository,

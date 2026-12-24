@@ -31,6 +31,7 @@ import { RecurringPayments1793788200000 } from "./1793788200000-recurring-paymen
 import { SessionRefresh1793788260000 } from "./1793788260000-session-refresh.js";
 import { UserPreferences1793788320000 } from "./1793788320000-user-preferences.js";
 import { CreateExpenseRequests1793788380000 } from "./1793788380000-create-expense-requests.js";
+import { AccountRecovery1793788440000 } from "./1793788440000-account-recovery.js";
 
 export const migrations = [
     CreateUsers1793786400000,
@@ -66,4 +67,5 @@ export const migrations = [
     SessionRefresh1793788260000,
     UserPreferences1793788320000,
     CreateExpenseRequests1793788380000,
+    AccountRecovery1793788440000,
 ];

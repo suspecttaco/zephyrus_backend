@@ -1,4 +1,5 @@
 import { accountSchema } from "./account-schema.js";
+import { accountTokenSchema } from "./account-token-schema.js";
 import { auditLogSchema } from "./audit-log-schema.js";
 import { budgetSchema } from "./budget-schema.js";
 import { contactSchema } from "./contact-schema.js";
@@ -34,6 +35,7 @@ import { userSchema } from "./user-schema.js";
 
 export {
     accountSchema,
+    accountTokenSchema,
     auditLogSchema,
     budgetSchema,
     contactSchema,
@@ -70,6 +72,7 @@ export {
     userSchema,
 };
 export type { AccountRow } from "./account-schema.js";
+export type { AccountTokenRow } from "./account-token-schema.js";
 export type { AuditLogRow } from "./audit-log-schema.js";
 export type { BudgetRow } from "./budget-schema.js";
 export type { ContactRow } from "./contact-schema.js";
@@ -127,6 +130,7 @@ export const entitySchemas = [
     contactSchema,
     recurringPaymentSchema,
     refreshSessionSchema,
+    accountTokenSchema,
     userPreferencesSchema,
     debtCollectionSchema,
     personalDebtSchema,

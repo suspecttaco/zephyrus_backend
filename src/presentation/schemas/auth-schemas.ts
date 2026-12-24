@@ -55,6 +55,18 @@ export const refreshSchema = z.strictObject({ refreshToken: refreshTokenField.op
 export const revokeSchema = refreshSchema;
 export const logoutSchema = refreshSchema;
 
+const accountTokenField = z.string().min(1).max(256);
+
+export const emailVerificationRequestSchema = z.strictObject({});
+export const emailConfirmationSchema = z.strictObject({ token: accountTokenField });
+export const passwordRecoverySchema = z.strictObject({ email: emailField });
+export const passwordResetSchema = z.strictObject({ token: accountTokenField, newPassword: registerPassword });
+export const changePasswordSchema = z.strictObject({
+    currentPassword: loginPassword,
+    newPassword: registerPassword,
+    refreshTransport: refreshTransportField,
+});
+
 export type RegisterInput = z.output<typeof registerSchema>;
 export type LoginInput = z.output<typeof loginSchema>;
 export type RegisterRequest = z.output<typeof registerRequestSchema>;

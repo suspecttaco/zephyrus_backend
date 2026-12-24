@@ -8,6 +8,7 @@ import type { IHouseholdDebtRepository } from "../domain/repositories/household-
 import type { IPersonalDebtRepository } from "../domain/repositories/personal-debt-repository.js";
 import type { IContactRepository } from "../domain/repositories/contact-repository.js";
 import type { IRecurringPaymentRepository } from "../domain/repositories/recurring-payment-repository.js";
+import type { IAccountTokenRepository } from "../domain/repositories/account-token-repository.js";
 import type { IRefreshSessionRepository } from "../domain/repositories/refresh-session-repository.js";
 import type { IUserPreferencesRepository } from "../domain/repositories/user-preferences-repository.js";
 import type { IBudgetRepository } from "../domain/repositories/budget-repository.js";
@@ -69,6 +70,7 @@ export interface Persistence {
     contactRepository: IContactRepository;
     recurringPaymentRepository: IRecurringPaymentRepository;
     refreshSessionRepository: IRefreshSessionRepository;
+    accountTokenRepository: IAccountTokenRepository;
     userPreferencesRepository: IUserPreferencesRepository;
     personalDebtRepository: IPersonalDebtRepository;
     debtCollectionRepository: IDebtCollectionRepository;

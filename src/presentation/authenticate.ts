@@ -60,19 +60,25 @@ export interface AuthenticatedToken {
     expiresAt: Date;
 }
 
-// Criterio único de HTTP y WebSocket: firma, expiración, lista negra y usuario existente.
+// iat solo tiene segundos: el segundo del propio cambio lo cubre la lista negra, no esta comparación.
+function issuedBeforeCredentialChange(issuedAt: Date, user: User): boolean {
+    if (!user.credentialsChangedAt) return false;
+    return issuedAt.getTime() < Math.floor(user.credentialsChangedAt.getTime() / 1000) * 1000;
+}
+
+// Criterio único de HTTP y WebSocket: firma, expiración, lista negra, usuario existente y credenciales vigentes.
 export function createTokenAuthenticator({
     tokenService,
     userRepository,
     revocations,
 }: AuthenticateDependencies): (token: string, options?: { skipRevocation?: boolean }) => Promise<AuthenticatedToken> {
     return async (token, options = {}) => {
-        const { subject, tokenId, expiresAt } = await tokenService.verify(token);
+        const { subject, tokenId, issuedAt, expiresAt } = await tokenService.verify(token);
         if (!options.skipRevocation && (await revocations.isRevoked(tokenId))) {
             throw new UnauthenticatedError("unauthenticated");
         }
         const user = await userRepository.findById(subject);
-        if (!user) throw new UnauthenticatedError("unauthenticated");
+        if (!user || issuedBeforeCredentialChange(issuedAt, user)) throw new UnauthenticatedError("unauthenticated");
         return { user, tokenId, expiresAt };
     };
 }

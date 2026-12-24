@@ -35,6 +35,29 @@ export class PostgresUserRepository extends PostgresRepository implements IUserR
         });
     }
 
+    findByIdForUpdate(id: string): Promise<User | null> {
+        if (!isUuid(id)) return Promise.resolve(null);
+        return this.guard(async () => {
+            const row = await this.manager
+                .getRepository(userSchema)
+                .createQueryBuilder("u")
+                .setLock("pessimistic_write")
+                .where("u.id = :id", { id })
+                .getOne();
+            return row ? toUser(row) : null;
+        });
+    }
+
+    updatePasswordHash(userId: string, expectedHash: string, newHash: string): Promise<boolean> {
+        if (!isUuid(userId)) return Promise.resolve(false);
+        return this.guard(async () => {
+            const result = await this.manager
+                .getRepository(userSchema)
+                .update({ id: userId, password_hash: expectedHash }, { password_hash: newHash });
+            return (result.affected ?? 0) > 0;
+        });
+    }
+
     save(user: User): Promise<void> {
         return this.guard(async () => {
             await this.manager.getRepository(userSchema).upsert(toUserRow(user), ["id"]);

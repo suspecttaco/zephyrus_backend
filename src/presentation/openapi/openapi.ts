@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { z } from "zod";
 import { GroupRole, SettlementStatus, UserRole } from "../../domain/enums.js";
 import { ERROR_MESSAGES } from "../http.js";
-import { EXPENSE_REJECTION_REASONS } from "../../domain/errors.js";
+import { ACCOUNT_REJECTION_REASONS, EXPENSE_REJECTION_REASONS } from "../../domain/errors.js";
 import { IDEMPOTENCY_KEY_PATTERN } from "../schemas/personal-debt-schemas.js";
 import { REQUEST_ID_PATTERN } from "../../application/logging/request-scope.js";
 import {
@@ -63,6 +63,13 @@ import { projectionOperations, projectionSchemas } from "./projections.js";
 import { reportOperations, reportSchemas } from "./reports.js";
 import { SETTLEMENT_TRANSITION_ROUTES } from "../routes/settlement-routes.js";
 import { budgetListQuerySchema, createBudgetSchema } from "../schemas/budget-schemas.js";
+import {
+    changePasswordSchema,
+    emailConfirmationSchema,
+    emailVerificationRequestSchema,
+    passwordRecoverySchema,
+    passwordResetSchema,
+} from "../schemas/auth-schemas.js";
 import { createUserSchema, updateUserSchema } from "../schemas/user-crud-schemas.js";
 import { changeUserRoleSchema, userListQuerySchema } from "../schemas/user-schemas.js";
 
@@ -121,7 +128,7 @@ export interface DocumentedOperation {
     // Ruta publica con credencial propia (METRICS_TOKEN): no acepta el JWT de usuario.
     metricsToken?: boolean;
     success: {
-        status: 101 | 200 | 201 | 204;
+        status: 101 | 200 | 201 | 202 | 204;
         schema?: string;
         binary?: { contentType: string };
         text?: { contentType: string };
@@ -213,7 +220,7 @@ const QUERY_DESCRIPTIONS: Record<string, string> = {
     actor: "Identificador (UUID) del usuario responsable.",
     entidad: "Entidad afectada (uno de los diez agregados o auth, access y security).",
     entidadId: "Identificador (UUID) de la entidad afectada.",
-    accion: "Acción auditada (uno de los 31 tipos de dominio o de las 9 acciones de seguridad).",
+    accion: "Acción auditada (uno de los 31 tipos de dominio o de las 16 acciones de seguridad).",
     resultado: "Resultado del asiento: success, failure, denied, throttled o suppressed (success en los de dominio).",
 };
 
@@ -725,6 +732,66 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         body: buildRefreshBody(revokeSchema),
     },
     {
+        method: "post",
+        path: "/auth/email-verification",
+        operationId: "requestEmailVerification",
+        tag: "Autenticación",
+        summary: "Reenviar el correo de verificación (no envía nada si ya está verificado)",
+        public: false,
+        success: { status: 202, description: "Solicitud aceptada", headers: NO_STORE_HEADER },
+        errors: [400, 401, 405, 413, 415, 429],
+        body: toOpenApiSchema(emailVerificationRequestSchema),
+    },
+    {
+        method: "post",
+        path: "/auth/email-verification/confirm",
+        operationId: "confirmEmail",
+        tag: "Autenticación",
+        summary: "Confirmar el correo con el token del enlace",
+        public: true,
+        success: { status: 204, description: "Correo verificado", headers: NO_STORE_HEADER },
+        errors: [400, 405, 413, 415, 422, 429],
+        body: toOpenApiSchema(emailConfirmationSchema),
+    },
+    {
+        method: "post",
+        path: "/auth/password-recovery",
+        operationId: "requestPasswordRecovery",
+        tag: "Autenticación",
+        summary: "Pedir el enlace para restablecer la contraseña; responde igual exista o no la cuenta",
+        public: true,
+        success: { status: 202, description: "Solicitud aceptada", headers: NO_STORE_HEADER },
+        errors: [400, 405, 413, 415, 429],
+        body: toOpenApiSchema(passwordRecoverySchema),
+    },
+    {
+        method: "post",
+        path: "/auth/password-recovery/confirm",
+        operationId: "resetPassword",
+        tag: "Autenticación",
+        summary: "Restablecer la contraseña con el token del enlace; cierra todas las sesiones y no abre una nueva",
+        public: true,
+        success: { status: 204, description: "Contraseña cambiada", headers: NO_STORE_HEADER },
+        errors: [400, 405, 413, 415, 422, 429],
+        body: toOpenApiSchema(passwordResetSchema),
+    },
+    {
+        method: "post",
+        path: "/auth/password",
+        operationId: "changePassword",
+        tag: "Autenticación",
+        summary: "Cambiar la contraseña con la actual; revoca las sesiones previas y devuelve una nueva",
+        public: false,
+        success: {
+            status: 200,
+            schema: "AuthSession",
+            description: "Contraseña cambiada y sesión nueva",
+            headers: { ...SET_COOKIE_HEADER, ...NO_STORE_HEADER },
+        },
+        errors: [400, 401, 405, 413, 415, 422, 429],
+        body: toOpenApiSchema(changePasswordSchema),
+    },
+    {
         method: "get",
         path: "/usuarios",
         operationId: "listUsers",
@@ -777,7 +844,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         summary: "Editar nombre o correo de un usuario (él mismo o un administrador)",
         public: false,
         success: { status: 200, schema: "User", description: "Usuario actualizado" },
-        errors: [400, 401, 403, 404, 405, 409, 413, 415],
+        errors: [400, 401, 403, 404, 405, 409, 413, 415, 422, 429],
         pathParams: ["id"],
         body: toOpenApiSchema(updateUserSchema),
     },
@@ -1296,6 +1363,7 @@ function buildComponents(): OpenApiDocument["components"] {
         name: { type: "string" },
         role: { type: "string", enum: Object.values(UserRole) },
         createdAt: { type: "string", format: "date-time" },
+        emailVerified: { type: "boolean" },
     };
     const serviceState = { type: "string", enum: ["up", "down", "disabled"] };
     return {
@@ -1515,8 +1583,9 @@ function buildComponents(): OpenApiDocument["components"] {
                                         availableInCents: { type: "integer", minimum: 0 },
                                         reason: {
                                             type: "string",
-                                            enum: [...EXPENSE_REJECTION_REASONS],
-                                            description: "Causa del 422 en las escrituras de gastos.",
+                                            enum: [...EXPENSE_REJECTION_REASONS, ...ACCOUNT_REJECTION_REASONS],
+                                            description:
+                                                "Causa del 422 en las escrituras de gastos y en los flujos de la cuenta.",
                                         },
                                     },
                                 },
@@ -1559,7 +1628,7 @@ function buildComponents(): OpenApiDocument["components"] {
                 },
             ),
             TooManyRequests: errorResponse(
-                "Demasiados intentos fallidos de inicio de sesión o de renovación de sesión",
+                "Demasiados intentos fallidos de inicio de sesión o de renovación, o demasiadas solicitudes de correo",
                 {
                     headers: {
                         "Retry-After": {

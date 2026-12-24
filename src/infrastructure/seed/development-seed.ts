@@ -49,7 +49,13 @@ export async function seedDevelopmentData(target: {
     const { userRepository, userPreferencesRepository, unitOfWork, passwordHasher, password } = target;
 
     // Los hashes se calculan antes de abrir la unidad de trabajo para no retener una transacción durante el cómputo.
-    const prepared: { canonical: (typeof CANONICAL_USERS)[number]; createdAt: Date; passwordHash: string }[] = [];
+    const prepared: {
+        canonical: (typeof CANONICAL_USERS)[number];
+        createdAt: Date;
+        passwordHash: string;
+        emailVerifiedAt: Date;
+        credentialsChangedAt: Date | null;
+    }[] = [];
     for (const canonical of CANONICAL_USERS) {
         const existing = await userRepository.findById(canonical.id);
         const reusable =
@@ -60,12 +66,14 @@ export async function seedDevelopmentData(target: {
             canonical,
             createdAt: existing?.createdAt ?? new Date(),
             passwordHash: reusable ? existing.passwordHash : await passwordHasher.hash(password),
+            emailVerifiedAt: existing?.emailVerifiedAt ?? new Date(),
+            credentialsChangedAt: existing?.credentialsChangedAt ?? null,
         });
     }
 
     return unitOfWork.run(async () => {
         const users: { id: string; email: string; role: UserRole }[] = [];
-        for (const { canonical, createdAt, passwordHash } of prepared) {
+        for (const { canonical, passwordHash, ...stored } of prepared) {
             await userRepository.save(
                 User.restore({
                     id: canonical.id,
@@ -73,7 +81,7 @@ export async function seedDevelopmentData(target: {
                     passwordHash,
                     name: canonical.name,
                     role: canonical.role,
-                    createdAt,
+                    ...stored,
                 }),
             );
             users.push({ id: canonical.id, email: canonical.email, role: canonical.role });

@@ -1,5 +1,7 @@
 import type { Request, RequestHandler, Response } from "express";
 import {
+    AccountRejectedError,
+    type AccountRejectionReason,
     BusinessConflictError,
     ComputeError,
     ComputeTimeoutError,
@@ -60,7 +62,7 @@ export interface ErrorDetail {
     field: string;
     message: string;
     availableInCents?: number;
-    reason?: ExpenseRejectionReason;
+    reason?: ExpenseRejectionReason | AccountRejectionReason;
 }
 
 export interface ErrorBody {
@@ -167,6 +169,12 @@ function expenseRejection(reason: ExpenseRejectionReason, field: string): ErrorR
     return build(422, "unprocessable_entity", [{ field, reason, message: EXPENSE_REJECTION_MESSAGES[reason] }]);
 }
 
+const ACCOUNT_REJECTION_MESSAGES: Record<AccountRejectionReason, string> = {
+    token_invalid_or_expired: "The link is invalid or has expired.",
+    current_password_required: "The current password is required.",
+    current_password_incorrect: "The current password is not correct.",
+};
+
 function fundsDetails(
     error: NegativeBalanceError | CreditLimitExceededError,
     message: string,
@@ -221,6 +229,10 @@ export function errorToResponse(error: unknown): ErrorResponse {
     }
     if (error instanceof CreditLimitExceededError) {
         return build(409, "credit_limit_exceeded", fundsDetails(error, "The amount exceeds the available credit."));
+    }
+    if (error instanceof AccountRejectedError) {
+        const { field, reason } = error;
+        return build(422, "unprocessable_entity", [{ field, reason, message: ACCOUNT_REJECTION_MESSAGES[reason] }]);
     }
     if (error instanceof ExpenseRejectedError) return expenseRejection(error.reason, error.field);
     if (error instanceof ExpenseSplitMismatchError) return expenseRejection("split_mismatch", error.field);

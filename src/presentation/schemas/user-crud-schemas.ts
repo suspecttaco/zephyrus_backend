@@ -1,13 +1,16 @@
 import { z } from "zod";
 import { UserRole } from "../../domain/enums.js";
-import { registerSchema } from "./auth-schemas.js";
-import { atLeastOneField } from "./entity-fields.js";
+import { loginSchema, registerSchema } from "./auth-schemas.js";
 
 export const createUserSchema = registerSchema.extend({ role: z.enum(UserRole).optional() });
 
-export const updateUserSchema = atLeastOneField(
-    z.strictObject({
+export const updateUserSchema = z
+    .strictObject({
         name: registerSchema.shape.name.optional(),
         email: registerSchema.shape.email.optional(),
-    }),
-);
+        currentPassword: loginSchema.shape.password.optional(),
+    })
+    // La contraseña sola no es un cambio: hace falta al menos un campo del perfil.
+    .refine((value) => value.name !== undefined || value.email !== undefined, {
+        params: { reason: "at_least_one_field" },
+    });

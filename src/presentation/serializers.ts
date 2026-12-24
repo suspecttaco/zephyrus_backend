@@ -220,6 +220,7 @@ export interface UserDto {
     name: string;
     role: string;
     createdAt: string;
+    emailVerified: boolean;
 }
 
 export function serializeUser(user: User): UserDto {
@@ -229,6 +230,7 @@ export function serializeUser(user: User): UserDto {
         name: user.name,
         role: user.role,
         createdAt: user.createdAt.toISOString(),
+        emailVerified: user.emailVerifiedAt !== null,
     };
 }
 

@@ -41,6 +41,8 @@
     "db:migrate": "tsx --env-file=.env src/infrastructure/postgres/cli/db.ts migrate",
     "db:rollback": "tsx --env-file=.env src/infrastructure/postgres/cli/db.ts rollback",
     "db:status": "tsx --env-file=.env src/infrastructure/postgres/cli/db.ts status",
+    "mail:authorize": "tsx --env-file=.env src/infrastructure/mail/cli/authorize.ts",
+    "mail:check": "tsx --env-file=.env src/infrastructure/mail/cli/check.ts",
     "db:seed": "tsx --env-file=.env src/infrastructure/postgres/cli/db.ts seed",
     "db:test:prune": "tsx scripts/db-test-prune.ts",
     "lint": "eslint .",

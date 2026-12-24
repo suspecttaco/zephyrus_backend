@@ -6,6 +6,7 @@ import type { UpdateUser } from "../../application/use-cases/users/update-user.j
 import type { GetUser } from "../../application/use-cases/get-user.js";
 import type { ListUsers } from "../../application/use-cases/list-users.js";
 import { getAuthenticatedContext } from "../authenticate.js";
+import { requestOrigin } from "../client-origin.js";
 import { asyncHandler } from "../http.js";
 import { parseBody, parseSearchQuery } from "../request-validation.js";
 import { changeUserRoleSchema, userListQuerySchema } from "../schemas/user-schemas.js";
@@ -59,13 +60,20 @@ export class UsersController {
     create = asyncHandler(async (req: Request, res: Response) => {
         const context = getAuthenticatedContext(req);
         const body = parseBody(createUserSchema, req.body);
-        res.status(201).json(serializeUser(await this.deps.createUser.execute({ context, ...body })));
+        const user = await this.deps.createUser.execute({ context, ...body, origin: requestOrigin(req) });
+        res.status(201).json(serializeUser(user));
     });
 
     update = asyncHandler(async (req: Request, res: Response) => {
         const context = getAuthenticatedContext(req);
-        const changes = parseBody(updateUserSchema, req.body);
-        const user = await this.deps.updateUser.execute({ context, userId: routeParams(idParams, req).id, changes });
+        const { currentPassword, ...changes } = parseBody(updateUserSchema, req.body);
+        const user = await this.deps.updateUser.execute({
+            context,
+            userId: routeParams(idParams, req).id,
+            changes,
+            currentPassword,
+            origin: requestOrigin(req),
+        });
         res.status(200).json(serializeUser(user));
     });
 

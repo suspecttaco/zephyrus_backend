@@ -100,6 +100,18 @@ import { ListAuditLogs } from "../application/use-cases/audit/list-audit-logs.js
 import { AuditLogSink } from "../application/audit-log-sink.js";
 import type { IAuditLogRepository } from "../domain/repositories/audit-log-repository.js";
 import type { ISecurityAuditRepository } from "../domain/repositories/security-audit-repository.js";
+import { noopAccountEmailDispatcher } from "../application/account-email.js";
+import type { AccountEmailDispatcher } from "../application/account-email.js";
+import { AccountEmailThrottle } from "../application/account-email-throttle.js";
+import { CurrentPasswordGuard } from "../application/current-password-guard.js";
+import { VerificationSender } from "../application/verification-sender.js";
+import { ChangePassword } from "../application/use-cases/account-recovery/change-password.js";
+import { ConfirmEmail } from "../application/use-cases/account-recovery/confirm-email.js";
+import { RequestEmailVerification } from "../application/use-cases/account-recovery/request-email-verification.js";
+import { RequestPasswordRecovery } from "../application/use-cases/account-recovery/request-password-recovery.js";
+import { ResetPassword } from "../application/use-cases/account-recovery/reset-password.js";
+import type { IAccountTokenRepository } from "../domain/repositories/account-token-repository.js";
+import { addAccountRecoveryRoutes, addAccountSecurityRoutes } from "./routes/account-recovery-routes.js";
 import { AuditedLogin } from "../application/audited-login.js";
 import { AuditedRegisterUser } from "../application/audited-register-user.js";
 import { BestEffortSecurityAuditRecorder } from "../application/security-audit-recorder.js";
@@ -342,6 +354,9 @@ export interface AppDependencies {
     contactRepository: IContactRepository;
     recurringPaymentRepository: IRecurringPaymentRepository;
     refreshSessionRepository: IRefreshSessionRepository;
+    accountTokenRepository: IAccountTokenRepository;
+    // Sin él no sale ningún correo: las rutas responden igual.
+    accountEmail?: { dispatcher: AccountEmailDispatcher; throttle?: AccountEmailThrottle };
     userPreferencesRepository: IUserPreferencesRepository;
     personalDebtRepository: IPersonalDebtRepository;
     debtCollectionRepository: IDebtCollectionRepository;
@@ -587,21 +602,32 @@ export function createApp(deps: AppDependencies): Express {
     const publicRouter = createPublicRouter();
     addHealthRoutes(publicRouter, deps.health);
     if (deps.metrics) addMetricsRoutes(publicRouter, deps.metrics, deps.now);
+    const accountTokens = deps.accountTokenRepository;
+    const emailDispatcher = deps.accountEmail?.dispatcher ?? noopAccountEmailDispatcher;
+    const emailThrottle =
+        deps.accountEmail?.throttle ?? new AccountEmailThrottle(new MemoryLoginAttemptStore(() => now().getTime()));
+    const verification = new VerificationSender(emailDispatcher, emailThrottle, securityAudit);
+    const currentPassword = new CurrentPasswordGuard(passwordHasher, loginThrottle, securityAudit);
+    const sessionIssuer = new SessionIssuer({
+        sessions: refreshSessions,
+        users: userRepository,
+        tokens: tokenService,
+        revoker: sessionRevoker,
+        config: sessionConfig,
+        unitOfWork,
+        now,
+        generate: sessionDeps.generate,
+    });
     addAuthRoutes(publicRouter, {
-        registerUser: new AuditedRegisterUser(new RegisterUser(userRepository, passwordHasher), securityAudit),
+        registerUser: new AuditedRegisterUser(
+            new RegisterUser(userRepository, passwordHasher, verification),
+            securityAudit,
+        ),
         loginUser: new AuditedLogin(
             new AttemptGuardedLogin(new LoginUser(userRepository, passwordHasher), loginThrottle),
             securityAudit,
         ),
-        sessionIssuer: new SessionIssuer({
-            sessions: refreshSessions,
-            tokens: tokenService,
-            revoker: sessionRevoker,
-            config: sessionConfig,
-            unitOfWork,
-            now,
-            generate: sessionDeps.generate,
-        }),
+        sessionIssuer,
         refreshSession: new AuditedRefresh(
             new RefreshAuthSession({
                 sessions: refreshSessions,
@@ -628,8 +654,40 @@ export function createApp(deps: AppDependencies): Express {
     if (deps.realtime) addRealtimeRoutes(publicRouter);
     app.use(publicRouter);
 
+    const credentialChange = {
+        users: userRepository,
+        accountTokens,
+        revoker: sessionRevoker,
+        hasher: passwordHasher,
+        unitOfWork,
+        dispatcher: emailDispatcher,
+        audit: securityAudit,
+        now,
+    };
+    addAccountRecoveryRoutes(publicRouter, {
+        confirmEmail: new ConfirmEmail(userRepository, accountTokens, unitOfWork, emailThrottle, securityAudit, now),
+        requestPasswordRecovery: new RequestPasswordRecovery(
+            userRepository,
+            emailDispatcher,
+            emailThrottle,
+            securityAudit,
+        ),
+        resetPassword: new ResetPassword({ ...credentialChange, throttle: emailThrottle, loginThrottle }),
+    });
+
     const protectedRouter = createProtectedRouter(createAuthenticate({ tokenService, userRepository, revocations }));
     addProfileRoutes(protectedRouter, { getCurrentUser: new GetCurrentUser(userRepository) });
+    addAccountSecurityRoutes(protectedRouter, {
+        requestEmailVerification: new RequestEmailVerification(
+            userRepository,
+            emailDispatcher,
+            emailThrottle,
+            securityAudit,
+        ),
+        changePassword: new ChangePassword({ ...credentialChange, currentPassword }),
+        sessionIssuer,
+        cookieSecure,
+    });
     addSessionRoutes(protectedRouter, {
         logout: new Logout(revocations, graceMs, now),
         revokeSession,
@@ -676,8 +734,14 @@ export function createApp(deps: AppDependencies): Express {
         listUsers: new ListUsers(userRepository),
         getUser: new GetUser(userRepository),
         changeUserRole: new ChangeUserRole(userRepository, unitOfWork, domainEvents),
-        createUser: new CreateUser(new RegisterUser(userRepository, passwordHasher)),
-        updateUser: new UpdateUser(userRepository, unitOfWork),
+        createUser: new CreateUser(new RegisterUser(userRepository, passwordHasher, verification)),
+        updateUser: new UpdateUser(userRepository, unitOfWork, {
+            accountTokens,
+            currentPassword,
+            verification,
+            dispatcher: emailDispatcher,
+            now,
+        }),
         deleteUser: new DeleteUser(
             {
                 users: userRepository,
@@ -691,6 +755,7 @@ export function createApp(deps: AppDependencies): Express {
                 participations,
                 settlements,
                 sessions: refreshSessions,
+                accountTokens,
                 preferences: deps.userPreferencesRepository,
                 expenseRequests: deps.expenseRequestRepository,
             },

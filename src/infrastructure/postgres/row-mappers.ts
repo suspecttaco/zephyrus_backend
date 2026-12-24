@@ -1,3 +1,5 @@
+import { AccountTokenPurpose, type AccountToken } from "../../domain/entities/account-token.js";
+import type { AccountTokenRow } from "./schemas/index.js";
 import { Account } from "../../domain/entities/account.js";
 import { AuditEntry } from "../../domain/entities/audit-entry.js";
 import { SecurityAuditEntry } from "../../domain/entities/security-audit-entry.js";
@@ -139,6 +141,8 @@ export function toUserRow(user: User): UserRow {
         name: user.name,
         role: user.role,
         created_at: user.createdAt,
+        email_verified_at: user.emailVerifiedAt,
+        credentials_changed_at: user.credentialsChangedAt,
     };
 }
 
@@ -151,6 +155,8 @@ export function toUser(row: UserRow): User {
             name: row.name,
             role: enumValue(Object.values(UserRole), row.role),
             createdAt: validDate(row.created_at),
+            emailVerifiedAt: optionalDate(row.email_verified_at),
+            credentialsChangedAt: optionalDate(row.credentials_changed_at),
         }),
     );
 }
@@ -1192,4 +1198,30 @@ export function toUserPreferences(row: UserPreferencesRow): UserPreferences {
     return rehydrate("preferencias_usuario", () =>
         UserPreferences.restore({ userId: row.user_id, raw: row.preferences, updatedAt: validDate(row.updated_at) }),
     );
+}
+
+export function toAccountTokenRow(token: AccountToken): AccountTokenRow {
+    return {
+        id: token.id,
+        user_id: token.userId,
+        purpose: token.purpose,
+        token_hash: token.tokenHash,
+        email: token.email,
+        created_at: token.createdAt,
+        expires_at: token.expiresAt,
+        used_at: token.usedAt,
+    };
+}
+
+export function toAccountToken(row: AccountTokenRow): AccountToken {
+    return rehydrate("tokens_cuenta", () => ({
+        id: row.id,
+        userId: row.user_id,
+        purpose: enumValue(Object.values(AccountTokenPurpose), row.purpose),
+        tokenHash: row.token_hash,
+        email: row.email,
+        createdAt: validDate(row.created_at),
+        expiresAt: validDate(row.expires_at),
+        usedAt: optionalDate(row.used_at),
+    }));
 }

@@ -1,13 +1,26 @@
+import { MemoryLoginAttemptStore } from "./application/memory-login-attempt-store.js";
 import { createChargeInstallment } from "./application/installment-charge-wiring.js";
 import { registerJobHandlers } from "./application/register-job-handlers.js";
 import { PreferencesTimeZoneResolver } from "./application/time-zone-resolver.js";
+import { createAccountEmailRuntime } from "./infrastructure/mail/account-email-runtime.js";
+import { loadMailConfig } from "./infrastructure/mail/mail-config.js";
+import { createMailMonitor } from "./infrastructure/mail/mail-monitor.js";
 import { loadNotificationConfig } from "./infrastructure/notifications/notification-config.js";
-import { createNotificationBackground } from "./infrastructure/notifications/notification-runtime.js";
+import {
+    composeBackground,
+    createNotificationBackground,
+} from "./infrastructure/notifications/notification-runtime.js";
 import { runWorkerOrExit } from "./infrastructure/queue/worker-process.js";
 
 runWorkerOrExit({
-    loadConfig: loadNotificationConfig,
+    loadConfig: (env) => ({ notifications: loadNotificationConfig(env), mail: loadMailConfig(env) }),
     bootstrap: ({ persistence, queue, queueConfig, config }) => {
+        const accountEmail = createAccountEmailRuntime({
+            config: config.mail,
+            attempts: new MemoryLoginAttemptStore(),
+            users: persistence.userRepository,
+            accountTokens: persistence.accountTokenRepository,
+        });
         const zones = new PreferencesTimeZoneResolver(persistence.userPreferencesRepository);
         return {
             register: (worker) => {
@@ -18,6 +31,7 @@ runWorkerOrExit({
                     accounts: persistence.accountRepository,
                     purchases: persistence.installmentPurchaseRepository,
                     zones,
+                    accountEmail: accountEmail.handler,
                     charge: createChargeInstallment({
                         purchases: persistence.installmentPurchaseRepository,
                         movements: persistence.movementRepository,
@@ -30,16 +44,19 @@ runWorkerOrExit({
                     }),
                 });
             },
-            background: createNotificationBackground({
-                config,
-                queue,
-                notifications: persistence.notificationRepository,
-                accounts: persistence.accountRepository,
-                purchases: persistence.installmentPurchaseRepository,
-                enqueueTimeoutMs: queueConfig.enqueueTimeoutMs,
-                unitOfWork: persistence.unitOfWork,
-                zones,
-            }).background,
+            background: composeBackground([
+                createNotificationBackground({
+                    config: config.notifications,
+                    queue,
+                    notifications: persistence.notificationRepository,
+                    accounts: persistence.accountRepository,
+                    purchases: persistence.installmentPurchaseRepository,
+                    enqueueTimeoutMs: queueConfig.enqueueTimeoutMs,
+                    unitOfWork: persistence.unitOfWork,
+                    zones,
+                }).background,
+                createMailMonitor(accountEmail.mailer),
+            ]),
         };
     },
 });

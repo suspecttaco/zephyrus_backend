@@ -51,6 +51,17 @@ export class InMemoryUserRepository implements IUserRepository, SnapshotCapable 
         return Promise.resolve();
     }
 
+    findByIdForUpdate(id: string): Promise<User | null> {
+        return this.findById(id);
+    }
+
+    updatePasswordHash(userId: string, expectedHash: string, newHash: string): Promise<boolean> {
+        const user = this.store.get(userId);
+        if (user?.passwordHash !== expectedHash) return Promise.resolve(false);
+        this.store.set(userId, user.withPasswordHash(newHash));
+        return Promise.resolve(true);
+    }
+
     list(query: UserListQuery): Promise<UserPage> {
         const direction = query.order === "asc" ? 1 : -1;
         const sorted = this.store

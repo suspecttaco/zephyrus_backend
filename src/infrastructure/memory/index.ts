@@ -1,5 +1,6 @@
 import { ExpenseCategory } from "../../domain/entities/expense-category.js";
 import { BASE_CATALOG_CREATED_AT, BASE_EXPENSE_CATEGORIES } from "../../domain/expense-category-catalog.js";
+import { InMemoryAccountTokenRepository } from "./in-memory-account-token-repository.js";
 import { InMemoryAccountRepository } from "./in-memory-account-repository.js";
 import { InMemoryAuditLogRepository } from "./in-memory-audit-log-repository.js";
 import { InMemoryBudgetRepository } from "./in-memory-budget-repository.js";
@@ -76,6 +77,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     const contactRepository = new InMemoryContactRepository();
     const recurringPaymentRepository = new InMemoryRecurringPaymentRepository(movementRepository);
     const refreshSessionRepository = new InMemoryRefreshSessionRepository();
+    const accountTokenRepository = new InMemoryAccountTokenRepository();
     const userPreferencesRepository = new InMemoryUserPreferencesRepository(userRepository);
     const personalDebtRepository = new InMemoryPersonalDebtRepository();
     const debtCollectionRepository = new InMemoryDebtCollectionRepository();
@@ -118,6 +120,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         contactRepository,
         recurringPaymentRepository,
         refreshSessionRepository,
+        accountTokenRepository,
         userPreferencesRepository,
         personalDebtRepository,
         debtCollectionRepository,
@@ -153,6 +156,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         contactRepository,
         recurringPaymentRepository,
         refreshSessionRepository,
+        accountTokenRepository,
         userPreferencesRepository,
         personalDebtRepository,
         debtCollectionRepository,
