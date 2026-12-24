@@ -126,6 +126,20 @@ npm run docker:up    # alternativa: API, worker, PostgreSQL y Redis en contenedo
 
 La documentación interactiva queda en `http://localhost:3000/api/docs`. Para correr las pruebas: `npm run verify:quick` (verificación rápida sobre lo cambiado, sin servicios), `npm test` (unitarias) y `npm run test:integration` (necesita los servicios; reparte los archivos en paralelo, cada uno con su base). La corrida completa en serie es `npm run test:integration:serial`; el cierre es `./init.sh` y `npm run verify:final`. `npm run db:test:prune` lista (sin `--yes`) o borra (con `--yes`) las bases por archivo huérfanas.
 
+## Correos de cuenta
+
+El registro envía un enlace de verificación y hay recuperación y cambio de contraseña. Por omisión (`MAIL_DRIVER=none`) no se envía nada; en desarrollo `console` o `file` muestran el enlace y en producción se usa `gmail`, con `APP_PUBLIC_URL` apuntando al frontend.
+
+| Ruta                                           | Sesión | Respuesta                            |
+| ---------------------------------------------- | ------ | ------------------------------------ |
+| `POST /api/v1/auth/email-verification`         | sí     | `202`; `429` con `Retry-After`       |
+| `POST /api/v1/auth/email-verification/confirm` | no     | `204`; `422`, `429`                  |
+| `POST /api/v1/auth/password-recovery`          | no     | `202` exista o no la cuenta; `429`   |
+| `POST /api/v1/auth/password-recovery/confirm`  | no     | `204`; `422`, `429`                  |
+| `POST /api/v1/auth/password`                   | sí     | `200` con sesión nueva; `422`, `429` |
+
+Variables: `MAIL_DRIVER`, `MAIL_OUTBOX_DIR`, `APP_PUBLIC_URL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_DAILY_CAP`, `ACCOUNT_EMAIL_RATE_LIMIT_MAX` y `ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX` (descritas en `.env.example`). La configuración de Gmail y el orden de despliegue están en la [guía de operación](docs/operacion.md#correos-de-cuenta).
+
 ## Documentación
 
 - [Guía de operación](docs/operacion.md): instalar, levantar, operar y verificar, con el criterio de éxito de cada paso.

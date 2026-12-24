@@ -68,6 +68,30 @@ curl http://localhost:3000/api/v1/health
 
 Éxito de cada fila: el comando sale con 0 y su salida coincide con lo que describe la sección enlazada.
 
+## Correos de cuenta
+
+Verificación de correo, recuperación de contraseña y avisos de cambio. Con `MAIL_DRIVER=none` (defecto) no se envía ni se genera ningún enlace; `console` y `file` sirven para desarrollo y en producción abortan el arranque. Las variables están en `.env.example`. Sin Redis la cola vive en memoria: un reinicio pierde los envíos pendientes y la persona vuelve a pedirlos.
+
+Configuración de Gmail en Google Cloud:
+
+1. Cuenta Gmail emisora con verificación en dos pasos.
+2. En console.cloud.google.com, con esa cuenta, crea un proyecto y habilita **Gmail API**.
+3. Google Auth Platform: nombre de la app y correo de soporte; audiencia **External** (no "Personal", que no se puede cambiar después).
+4. Data Access: añade solo `https://www.googleapis.com/auth/gmail.send`.
+5. Audience: **Publish app** (estado In production). En Testing el refresh token caduca a los 7 días.
+6. Clients: crea un cliente OAuth de tipo **Desktop app** y guarda el ID y el secreto fuera de git.
+7. En local, con `GMAIL_CLIENT_ID` y `GMAIL_CLIENT_SECRET` en `.env`, ejecuta `npm run mail:authorize`, entra con la cuenta emisora y acepta el aviso "Google no ha verificado esta app" (Configuración avanzada). Copia el refresh token impreso.
+8. Con `MAIL_DRIVER=gmail`, `APP_PUBLIC_URL`, `MAIL_FROM_ADDRESS` y los tres `GMAIL_*` en `.env` (con `none` el comando no comprueba nada y sale con error), comprueba con `npm run mail:check` y envía una prueba con `npm run mail:check -- --to <correo>`.
+
+Orden de despliegue:
+
+1. Backend con `MAIL_DRIVER=none` (aplica la migración; no cambia el comportamiento actual).
+2. Revisa `TRUST_PROXY` y `REDIS_URL` del entorno: los límites por IP dependen de la primera y, sin la segunda, se reinician con el proceso.
+3. Frontend con las pantallas de verificación y recuperación.
+4. En el backend, `APP_PUBLIC_URL`, `GMAIL_*`, `MAIL_FROM_ADDRESS` y `MAIL_DRIVER=gmail`.
+
+Éxito: `mail:check` sale con 0 y el correo de prueba llega. Si el permiso se revoca aparece el log `mail_auth_failed` al arrancar o en la comprobación diaria; repite el paso 7 y actualiza `GMAIL_REFRESH_TOKEN`.
+
 ## Verificar
 
 Cada comando tiene un criterio de éxito. Los que usan servicios exigen `npm run db:up && npm run redis:up`; las suites con base real no se ejecutan a la vez entre sí: `test:integration` ya reparte sus archivos en paralelo con una base por archivo, y `test:e2e` usa la base compartida.
