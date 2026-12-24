@@ -10,6 +10,13 @@ export const SecurityAuditAction = {
     SECURITY_AUDIT_SUPPRESSED: "security.audit_suppressed",
     AUTH_REFRESH_REUSE_DETECTED: "auth.refresh_reuse_detected",
     AUTH_REFRESH_THROTTLED: "auth.refresh_throttled",
+    AUTH_PASSWORD_RESET_REQUESTED: "auth.password_reset_requested",
+    AUTH_PASSWORD_RESET_COMPLETED: "auth.password_reset_completed",
+    AUTH_PASSWORD_CHANGED: "auth.password_changed",
+    AUTH_EMAIL_VERIFIED: "auth.email_verified",
+    AUTH_ACCOUNT_TOKEN_REJECTED: "auth.account_token_rejected",
+    AUTH_PASSWORD_CHANGE_FAILED: "auth.password_change_failed",
+    AUTH_ACCOUNT_EMAIL_THROTTLED: "auth.account_email_throttled",
 } as const;
 
 export type SecurityAuditAction = (typeof SecurityAuditAction)[keyof typeof SecurityAuditAction];
@@ -42,6 +49,7 @@ export const AuditReason = {
     POLICY_RULE: "policy_rule",
     BURST_KEY: "burst_key",
     BURST_IP: "burst_ip",
+    INVALID_TOKEN: "invalid_token",
 } as const;
 
 export type AuditReason = (typeof AuditReason)[keyof typeof AuditReason];
@@ -62,6 +70,13 @@ export const OUTCOME_OF: Readonly<Record<SecurityAuditAction, AuditOutcome>> = {
     "security.audit_suppressed": AuditOutcome.SUPPRESSED,
     "auth.refresh_reuse_detected": AuditOutcome.FAILURE,
     "auth.refresh_throttled": AuditOutcome.THROTTLED,
+    "auth.password_reset_requested": AuditOutcome.SUCCESS,
+    "auth.password_reset_completed": AuditOutcome.SUCCESS,
+    "auth.password_changed": AuditOutcome.SUCCESS,
+    "auth.email_verified": AuditOutcome.SUCCESS,
+    "auth.account_token_rejected": AuditOutcome.FAILURE,
+    "auth.password_change_failed": AuditOutcome.FAILURE,
+    "auth.account_email_throttled": AuditOutcome.THROTTLED,
 };
 
 export const REASONS_OF: Readonly<Record<SecurityAuditAction, readonly AuditReason[]>> = {
@@ -74,6 +89,13 @@ export const REASONS_OF: Readonly<Record<SecurityAuditAction, readonly AuditReas
     "security.audit_suppressed": [AuditReason.BURST_KEY, AuditReason.BURST_IP],
     "auth.refresh_reuse_detected": [],
     "auth.refresh_throttled": [AuditReason.RATE_LIMITED],
+    "auth.password_reset_requested": [],
+    "auth.password_reset_completed": [],
+    "auth.password_changed": [],
+    "auth.email_verified": [],
+    "auth.account_token_rejected": [AuditReason.INVALID_TOKEN],
+    "auth.password_change_failed": [AuditReason.BAD_PASSWORD],
+    "auth.account_email_throttled": [AuditReason.RATE_LIMITED],
 };
 
 export const ALL_AUDIT_ACTIONS: readonly AuditAction[] = [

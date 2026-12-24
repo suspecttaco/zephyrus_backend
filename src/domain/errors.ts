@@ -98,6 +98,22 @@ export class ForbiddenError extends DomainError {
     }
 }
 export class UnprocessableEntityError extends DomainError {}
+export const ACCOUNT_REJECTION_REASONS = [
+    "token_invalid_or_expired",
+    "current_password_required",
+    "current_password_incorrect",
+] as const;
+export type AccountRejectionReason = (typeof ACCOUNT_REJECTION_REASONS)[number];
+export class AccountRejectedError extends UnprocessableEntityError {
+    constructor(readonly reason: AccountRejectionReason) {
+        super(reason);
+    }
+
+    get field(): "token" | "currentPassword" {
+        return this.reason === "token_invalid_or_expired" ? "token" : "currentPassword";
+    }
+}
+
 export class CollectionAccountRequiredError extends UnprocessableEntityError {}
 export class CashLoanAccountTypeError extends UnprocessableEntityError {}
 export const EXPENSE_REJECTION_REASONS = [

@@ -6,6 +6,8 @@ export const RefreshRevocationReason = {
     EVICTED: "evicted",
     USER_DELETED: "user_deleted",
     ADMIN: "admin",
+    PASSWORD_RESET: "password_reset",
+    PASSWORD_CHANGED: "password_changed",
 } as const;
 
 export type RefreshRevocationReason = (typeof RefreshRevocationReason)[keyof typeof RefreshRevocationReason];
