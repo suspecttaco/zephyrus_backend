@@ -11,7 +11,21 @@ export async function asReference<T>(operation: Promise<T>): Promise<T> {
     }
 }
 
+// Una cuenta eliminada responde como quien no pertenece.
 export async function requireMembers(
+    memberships: Pick<IGroupMembershipRepository, "findActive">,
+    groupId: string,
+    userIds: readonly string[],
+): Promise<void> {
+    for (const userId of new Set(userIds)) {
+        if (!(await memberships.findActive(groupId, userId))) {
+            throw new UnprocessableEntityError("user does not belong to the group");
+        }
+    }
+}
+
+// Incluye cuentas eliminadas: solo para cerrar lo que ya estaba abierto con ellas.
+export async function requireMemberships(
     memberships: Pick<IGroupMembershipRepository, "find">,
     groupId: string,
     userIds: readonly string[],

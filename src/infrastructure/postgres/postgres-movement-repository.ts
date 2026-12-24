@@ -1,3 +1,4 @@
+import { In, IsNull, Not } from "typeorm";
 import type { Movement } from "../../domain/entities/movement.js";
 import { MovementType } from "../../domain/enums.js";
 import type {
@@ -220,6 +221,17 @@ export class PostgresMovementRepository extends PostgresRepository implements IM
     save(movement: Movement): Promise<void> {
         return this.guard(async () => {
             await this.manager.getRepository(movementSchema).upsert(toMovementRow(movement), ["id"]);
+        });
+    }
+
+    deleteByAccounts(accountIds: readonly string[], scope: "collections" | "all"): Promise<void> {
+        const ids = accountIds.filter(isUuid);
+        if (ids.length === 0) return Promise.resolve();
+        return this.guard(async () => {
+            const collections = scope === "collections" ? { cobro_deuda_personal_id: Not(IsNull()) } : {};
+            const movements = this.manager.getRepository(movementSchema);
+            await movements.delete({ account_id: In(ids), ...collections });
+            await movements.delete({ destination_account_id: In(ids), ...collections });
         });
     }
 

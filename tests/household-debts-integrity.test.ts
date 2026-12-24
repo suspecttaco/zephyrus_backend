@@ -134,15 +134,12 @@ void test("R14: borrar un hogar con deudas abiertas es 409 aunque ya no tenga ga
     assert.equal(await repos.groupRepository.findById(DEMO_GROUP_ID), null);
 });
 
-void test("R14: borrar un usuario acreedor o deudor de cualquier deuda es 409", async () => {
+void test("R10, R22: borrar un usuario acreedor o deudor conserva sus deudas del hogar", async () => {
     await withHouseholdDebtWorld(async (w, app) => {
         const debt = await w.debt();
         const remove = (userId: string) => app.call("DELETE", `/api/v1/usuarios/${userId}`, w.admin);
-        assert.equal((await remove(w.carla.user.id)).status, 409);
-        assert.equal((await remove(w.beto.user.id)).status, 409);
-        await w.cancel(w.beto, String(debt.id));
-        assert.equal((await remove(w.carla.user.id)).status, 409);
-        assert.equal((await remove(w.ajeno.user.id)).status, 204);
+        assert.equal((await remove(w.carla.user.id)).status, 204);
+        assert.ok(await app.repos.householdDebtRepository.findById(String(debt.id)));
         assert.equal(w.admin.user.role, UserRole.HOUSEHOLD_ADMIN);
     });
 });

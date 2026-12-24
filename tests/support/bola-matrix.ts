@@ -1353,6 +1353,22 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         write: false,
     },
     {
+        operation: "GET /auth/account-deletion",
+        family: "self",
+        carriers: [],
+        request: () => ({ path: "/auth/account-deletion" }),
+        expect: AUTHENTICATED_OK,
+        write: false,
+    },
+    {
+        operation: "POST /auth/account-deletion",
+        family: "self",
+        carriers: [],
+        request: () => ({ path: "/auth/account-deletion", body: { currentPassword: "no-es-la-actual-1" } }),
+        expect: by(422, 422, 422, 422, 422, 401),
+        write: false,
+    },
+    {
         operation: "POST /auth/password",
         family: "self",
         carriers: [],

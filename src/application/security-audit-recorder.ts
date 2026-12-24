@@ -33,6 +33,8 @@ export type SecurityAttempt =
     | { action: "auth.account_email_throttled"; ipAddress: string | null; identifier?: string }
     | { action: "auth.change_code_requested"; ipAddress: string | null; actorId: string }
     | { action: "auth.change_code_rejected"; ipAddress: string | null; actorId: string }
+    | { action: "auth.account_deleted"; ipAddress: null; actorId: string; entityId: string }
+    | { action: "auth.account_deletion_blocked"; ipAddress: string | null; actorId: string }
     | {
           action: "access.denied";
           ipAddress: string | null;
@@ -151,7 +153,7 @@ export class BestEffortSecurityAuditRecorder implements SecurityAuditRecorder {
                 ...base,
                 action: attempt.action,
                 entity: securityEntityOf(attempt.action),
-                entityId: attempt.action === SecurityAuditAction.ACCESS_DENIED ? attempt.entityId : actorId,
+                entityId: "entityId" in attempt ? attempt.entityId : actorId,
                 actorId,
                 outcome: OUTCOME_OF[attempt.action],
                 reason,

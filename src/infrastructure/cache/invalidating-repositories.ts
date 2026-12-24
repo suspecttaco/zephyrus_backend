@@ -145,6 +145,10 @@ export class InvalidatingMembershipRepository implements IGroupMembershipReposit
         return this.inner.find(groupId, userId);
     }
 
+    findActive(groupId: string, userId: string): Promise<GroupMembership | null> {
+        return this.inner.findActive(groupId, userId);
+    }
+
     findByGroup(groupId: string): Promise<GroupMembership[]> {
         return this.inner.findByGroup(groupId);
     }
@@ -250,6 +254,10 @@ export class InvalidatingHouseholdDebtRepository implements IHouseholdDebtReposi
 
     existsForUser(userId: string): Promise<boolean> {
         return this.inner.existsForUser(userId);
+    }
+
+    findIdsInvolving(userId: string): Promise<string[]> {
+        return this.inner.findIdsInvolving(userId);
     }
 
     aggregates(groupId: string): Promise<HouseholdDebtAggregates> {

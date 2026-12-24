@@ -45,6 +45,8 @@ export interface IHouseholdDebtRepository {
     existsOpenForMember(groupId: string, userId: string): Promise<boolean>;
     existsOpenInGroup(groupId: string): Promise<boolean>;
     existsForUser(userId: string): Promise<boolean>;
+    // Cualquier estado y hogar.
+    findIdsInvolving(userId: string): Promise<string[]>;
     aggregates(groupId: string): Promise<HouseholdDebtAggregates>;
     findByIdempotencyKey(actorUserId: string, key: string): Promise<HouseholdDebt | null>;
     save(debt: HouseholdDebt): Promise<void>;

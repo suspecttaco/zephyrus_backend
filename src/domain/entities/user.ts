@@ -1,6 +1,8 @@
-import { Email } from "../value-objects/email.js";
+import { Email, RESERVED_EMAIL_DOMAIN } from "../value-objects/email.js";
 import { UserRole } from "../enums.js";
 import { DomainValidationError } from "../errors.js";
+
+export const DELETED_USER_NAME = "Usuario eliminado";
 
 export interface UserProps {
     id: string;
@@ -11,6 +13,13 @@ export interface UserProps {
     createdAt: Date;
     emailVerifiedAt: Date | null;
     credentialsChangedAt: Date | null;
+    deletedAt: Date | null;
+}
+
+function ownEmail(raw: string): Email {
+    const email = Email.create(raw);
+    if (email.isReserved()) throw new DomainValidationError("email domain is reserved");
+    return email;
 }
 
 export class User {
@@ -22,6 +31,7 @@ export class User {
     readonly createdAt: Date;
     readonly emailVerifiedAt: Date | null;
     readonly credentialsChangedAt: Date | null;
+    readonly deletedAt: Date | null;
 
     private constructor(props: UserProps) {
         this.id = props.id;
@@ -32,6 +42,7 @@ export class User {
         this.createdAt = props.createdAt;
         this.emailVerifiedAt = props.emailVerifiedAt;
         this.credentialsChangedAt = props.credentialsChangedAt;
+        this.deletedAt = props.deletedAt;
     }
 
     static create(props: { id: string; email: string; passwordHash: string; name: string; role?: UserRole }): User {
@@ -41,13 +52,14 @@ export class User {
 
         return new User({
             id: props.id,
-            email: Email.create(props.email),
+            email: ownEmail(props.email),
             passwordHash: props.passwordHash,
             name: props.name.trim(),
             role: props.role ?? UserRole.MEMBER,
             createdAt: new Date(),
             emailVerifiedAt: null,
             credentialsChangedAt: null,
+            deletedAt: null,
         });
     }
 
@@ -60,12 +72,31 @@ export class User {
         role?: UserRole;
         emailVerifiedAt?: Date | null;
         credentialsChangedAt?: Date | null;
+        deletedAt?: Date | null;
     }): User {
         return new User({
             ...props,
             role: props.role ?? UserRole.MEMBER,
             emailVerifiedAt: props.emailVerifiedAt ?? null,
             credentialsChangedAt: props.credentialsChangedAt ?? null,
+            deletedAt: props.deletedAt ?? null,
+        });
+    }
+
+    isDeleted(): boolean {
+        return this.deletedAt !== null;
+    }
+
+    // La fila se conserva porque los gastos y saldos ajenos la referencian; el correo deja libre el original.
+    anonymize(at: Date, unusableHash: string, alias: string = this.id): User {
+        return this.copy({
+            name: DELETED_USER_NAME,
+            email: Email.create(`deleted+${alias}@${RESERVED_EMAIL_DOMAIN}`),
+            passwordHash: unusableHash,
+            role: UserRole.MEMBER,
+            emailVerifiedAt: null,
+            credentialsChangedAt: at,
+            deletedAt: at,
         });
     }
 
@@ -84,7 +115,7 @@ export class User {
     withProfile(changes: { name?: string; email?: string }): User {
         const name = changes.name === undefined ? this.name : changes.name.trim();
         if (!name) throw new DomainValidationError("name is required");
-        const email = changes.email === undefined ? this.email : Email.create(changes.email);
+        const email = changes.email === undefined ? this.email : ownEmail(changes.email);
         return this.copy({ name, email, emailVerifiedAt: email.equals(this.email) ? this.emailVerifiedAt : null });
     }
 
@@ -113,6 +144,7 @@ export class User {
             createdAt: this.createdAt,
             emailVerifiedAt: this.emailVerifiedAt,
             credentialsChangedAt: this.credentialsChangedAt,
+            deletedAt: this.deletedAt,
             ...changes,
         });
     }

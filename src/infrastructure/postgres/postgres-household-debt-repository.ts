@@ -224,6 +224,17 @@ export class PostgresHouseholdDebtRepository extends PostgresRepository implemen
         });
     }
 
+    findIdsInvolving(userId: string): Promise<string[]> {
+        if (!isUuid(userId)) return Promise.resolve([]);
+        return this.guard(async () => {
+            const wanted = userId.toLowerCase();
+            const rows = await this.manager
+                .getRepository(householdDebtSchema)
+                .find({ where: [{ acreedor_id: wanted }, { deudor_id: wanted }], select: { id: true } });
+            return rows.map((row) => row.id);
+        });
+    }
+
     // Hogar, gasto, partes, monto y concepto son inmutables: solo lo que cambia con cobros, disputa y anulación se reescribe.
     save(debt: HouseholdDebt): Promise<void> {
         return this.guard(async () => {

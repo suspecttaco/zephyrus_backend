@@ -37,6 +37,7 @@ export interface IRecurringPaymentRepository {
     save(payment: RecurringPayment): Promise<void>;
     // Desvincula los movimientos creados por confirmaciones antes de borrar.
     delete(id: string): Promise<void>;
+    deleteByUser(userId: string): Promise<void>;
     // Serializa las altas de un dueño hasta confirmar la unidad de trabajo, para que el tope no se evalúe sobre datos viejos.
     lockOwner(userId: string): Promise<void>;
 }

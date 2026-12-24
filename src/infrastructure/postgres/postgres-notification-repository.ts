@@ -1,3 +1,4 @@
+import { In } from "typeorm";
 import type { Notification } from "../../domain/entities/notification.js";
 import type { Page } from "../../domain/repositories/pagination.js";
 import type {
@@ -26,6 +27,32 @@ export class PostgresNotificationRepository extends PostgresRepository implement
                 .updateEntity(false)
                 .execute();
             return (result.raw as unknown[]).length;
+        });
+    }
+
+    deleteByUser(userId: string): Promise<void> {
+        if (!isUuid(userId)) return Promise.resolve();
+        return this.guard(async () => {
+            await this.manager.getRepository(notificationSchema).delete({ usuario_id: userId });
+        });
+    }
+
+    findByHouseholdDebts(debtIds: readonly string[]): Promise<Notification[]> {
+        const ids = debtIds.filter(isUuid);
+        if (ids.length === 0) return Promise.resolve([]);
+        return this.guard(async () => {
+            const rows = await this.manager.getRepository(notificationSchema).findBy({ deuda_hogar_id: In(ids) });
+            return rows.map(toNotification);
+        });
+    }
+
+    saveMessages(notifications: readonly Notification[]): Promise<void> {
+        return this.guard(async () => {
+            for (const notification of notifications) {
+                await this.manager
+                    .getRepository(notificationSchema)
+                    .update({ id: notification.id }, { mensaje: notification.message });
+            }
         });
     }
 
@@ -103,6 +130,9 @@ export class PostgresNotificationRepository extends PostgresRepository implement
                 `SELECT h.id FROM liquidacion_historial h
                  WHERE h.creado_en >= $1 AND h.creado_en < $2
                    AND NOT EXISTS (SELECT 1 FROM notificaciones n WHERE n.historial_id = h.id)
+                   AND EXISTS (SELECT 1 FROM liquidaciones l JOIN users u ON u.id IN (l.de_usuario_id, l.para_usuario_id)
+                               WHERE l.id = h.liquidacion_id AND u.id IS DISTINCT FROM h.actor_id
+                                 AND u.deleted_at IS NULL)
                  ORDER BY h.creado_en, h.seq
                  LIMIT $3`,
                 [window.after, window.before, window.limit],

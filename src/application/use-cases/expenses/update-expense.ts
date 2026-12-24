@@ -82,7 +82,11 @@ export class UpdateExpense {
                     );
                 }
             } else {
-                await requireExpenseMembers(this.access.memberships, current.groupId, { split, splitField: "split" });
+                await requireExpenseMembers(this.access.memberships, current.groupId, {
+                    split,
+                    splitField: "split",
+                    keep: new Set(existing.map((share) => share.userId)),
+                });
                 const total = split.reduce((sum, entry) => sum.add(Money.fromCents(entry.amountInCents)), Money.zero());
                 if (!total.equals(updated.amount)) {
                     throw new ExpenseSplitMismatchError("split total does not match the expense amount");

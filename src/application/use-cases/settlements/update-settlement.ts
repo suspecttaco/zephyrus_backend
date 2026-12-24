@@ -6,6 +6,7 @@ import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { settlementSnapshot } from "../../event-snapshots.js";
 import type { AuthenticatedContext } from "../../request-context.js";
+import type { CrossBalanceLedger } from "../../cross-balance-ledger.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 import { authorizeSettlement, reloadSettlementLocked, settlementPermissionFor } from "./settlement-access.js";
 import type { SettlementAccessRepositories } from "./settlement-access.js";
@@ -14,6 +15,7 @@ export class UpdateSettlement {
     constructor(
         private readonly access: SettlementAccessRepositories,
         private readonly unitOfWork: UnitOfWork,
+        private readonly ledger: CrossBalanceLedger,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
     ) {}
 
@@ -34,6 +36,9 @@ export class UpdateSettlement {
                 throw new BusinessConflictError("only a pending settlement can be edited");
             }
             const updated = resource.with(input.changes);
+            if (updated.amount.amountInCents > resource.amount.amountInCents) {
+                await this.assertCoveredIfDeleted(updated);
+            }
             await this.access.settlements.save(updated);
             const before = settlementSnapshot(resource);
             const after = settlementSnapshot(updated);
@@ -48,5 +53,13 @@ export class UpdateSettlement {
             });
             return updated;
         });
+    }
+
+    private async assertCoveredIfDeleted(settlement: SettlementPayment): Promise<void> {
+        const { groupId, fromUserId, toUserId, amount } = settlement;
+        const { memberships } = this.access;
+        const parties = await Promise.all([fromUserId, toUserId].map((id) => memberships.findActive(groupId, id)));
+        if (parties.every(Boolean)) return;
+        await this.ledger.assertOutstanding(groupId, fromUserId, toUserId, amount);
     }
 }

@@ -6,6 +6,7 @@ import {
     PersistenceError,
     PersistenceUnavailableError,
     SerializationFailureError,
+    UnauthenticatedError,
     UniqueConstraintViolationError,
 } from "../../domain/errors.js";
 
@@ -76,6 +77,8 @@ export function translatePersistenceError(error: unknown): unknown {
     if (error instanceof DomainError) return error;
 
     const facts = readFacts(error);
+    // Lo lanza el disparador que rechaza crear datos de una cuenta eliminada: la sesión ya no existe.
+    if (facts.code === "ZP401") return new UnauthenticatedError("unauthenticated");
     const classified = classify(facts);
     const resolved =
         classified ??

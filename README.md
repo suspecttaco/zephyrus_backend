@@ -138,6 +138,10 @@ El registro envía un enlace de verificación y hay recuperación y cambio de co
 | `POST /api/v1/auth/password-recovery/confirm`  | no     | `204`; `422`, `429`                  |
 | `POST /api/v1/auth/password`                   | sí     | `200` con sesión nueva; `422`, `429` |
 | `POST /api/v1/auth/change-code`                | sí     | `202`, `204`; `422`, `429`           |
+| `GET /api/v1/auth/account-deletion`            | sí     | `200` con lo que impide y lo abierto |
+| `POST /api/v1/auth/account-deletion`           | sí     | `204`; `409`, `422`, `429`           |
+
+Eliminar la cuenta es irreversible: borra los datos privados, anonimiza el historial compartido como «Usuario eliminado», cierra las sesiones y libera el correo. Pide la contraseña actual y, con envío activo, un código (`purpose delete_account`). Responde `409` si es el único administrador del sistema o de un hogar compartido. Un administrador puede hacer lo mismo sobre otra cuenta con `DELETE /api/v1/usuarios/{id}`.
 
 Variables: `MAIL_DRIVER`, `MAIL_OUTBOX_DIR`, `APP_PUBLIC_URL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_DAILY_CAP`, `ACCOUNT_EMAIL_RATE_LIMIT_MAX` y `ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX` (descritas en `.env.example`). La configuración de Gmail y el orden de despliegue están en la [guía de operación](docs/operacion.md#correos-de-cuenta).
 

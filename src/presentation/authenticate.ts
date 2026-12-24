@@ -78,7 +78,9 @@ export function createTokenAuthenticator({
             throw new UnauthenticatedError("unauthenticated");
         }
         const user = await userRepository.findById(subject);
-        if (!user || issuedBeforeCredentialChange(issuedAt, user)) throw new UnauthenticatedError("unauthenticated");
+        if (!user || user.isDeleted() || issuedBeforeCredentialChange(issuedAt, user)) {
+            throw new UnauthenticatedError("unauthenticated");
+        }
         return { user, tokenId, expiresAt };
     };
 }

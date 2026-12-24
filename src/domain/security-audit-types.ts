@@ -19,6 +19,8 @@ export const SecurityAuditAction = {
     AUTH_ACCOUNT_EMAIL_THROTTLED: "auth.account_email_throttled",
     AUTH_CHANGE_CODE_REQUESTED: "auth.change_code_requested",
     AUTH_CHANGE_CODE_REJECTED: "auth.change_code_rejected",
+    AUTH_ACCOUNT_DELETED: "auth.account_deleted",
+    AUTH_ACCOUNT_DELETION_BLOCKED: "auth.account_deletion_blocked",
 } as const;
 
 export type SecurityAuditAction = (typeof SecurityAuditAction)[keyof typeof SecurityAuditAction];
@@ -81,6 +83,8 @@ export const OUTCOME_OF: Readonly<Record<SecurityAuditAction, AuditOutcome>> = {
     "auth.account_email_throttled": AuditOutcome.THROTTLED,
     "auth.change_code_requested": AuditOutcome.SUCCESS,
     "auth.change_code_rejected": AuditOutcome.FAILURE,
+    "auth.account_deleted": AuditOutcome.SUCCESS,
+    "auth.account_deletion_blocked": AuditOutcome.FAILURE,
 };
 
 export const REASONS_OF: Readonly<Record<SecurityAuditAction, readonly AuditReason[]>> = {
@@ -102,6 +106,8 @@ export const REASONS_OF: Readonly<Record<SecurityAuditAction, readonly AuditReas
     "auth.account_email_throttled": [AuditReason.RATE_LIMITED],
     "auth.change_code_requested": [],
     "auth.change_code_rejected": [],
+    "auth.account_deleted": [],
+    "auth.account_deletion_blocked": [],
 };
 
 export const ALL_AUDIT_ACTIONS: readonly AuditAction[] = [

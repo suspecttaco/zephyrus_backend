@@ -7,6 +7,12 @@ import type { ChangeCodeGuard } from "../../change-code-guard.js";
 import type { CurrentPasswordGuard, RequestOrigin } from "../../current-password-guard.js";
 import type { SecurityAuditRecorder } from "../../security-audit-recorder.js";
 
+const PURPOSES = {
+    password: AccountTokenPurpose.CHANGE_PASSWORD,
+    email: AccountTokenPurpose.CHANGE_EMAIL,
+    delete_account: AccountTokenPurpose.DELETE_ACCOUNT,
+} as const;
+
 export interface RequestChangeCodeDependencies {
     users: IUserRepository;
     codes: ChangeCodeGuard;
@@ -21,7 +27,7 @@ export class RequestChangeCode {
 
     // Devuelve false si no hace falta código.
     async execute(
-        input: RequestOrigin & { userId: string; purpose: "password" | "email"; currentPassword: string },
+        input: RequestOrigin & { userId: string; purpose: keyof typeof PURPOSES; currentPassword: string },
     ): Promise<boolean> {
         const { users, codes, currentPassword, throttle, dispatcher, audit } = this.deps;
         if (!codes.required) return false;
@@ -29,8 +35,7 @@ export class RequestChangeCode {
         if (!user) throw new UnauthenticatedError("unauthenticated");
         codes.assertVerified(user);
         await currentPassword.assert(user, input.currentPassword, input);
-        const purpose =
-            input.purpose === "password" ? AccountTokenPurpose.CHANGE_PASSWORD : AccountTokenPurpose.CHANGE_EMAIL;
+        const purpose = PURPOSES[input.purpose];
         const retryAfter = await throttle.consume(purpose, user.id, input.ip);
         if (retryAfter > 0) {
             await audit.record({

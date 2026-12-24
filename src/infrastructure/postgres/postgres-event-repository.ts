@@ -5,6 +5,7 @@ import { PERSONAL_AGGREGATES } from "../../domain/personal-aggregates.js";
 import type { Page } from "../../domain/repositories/pagination.js";
 import { pageWithTotal } from "./pagination.js";
 import { PostgresRepository } from "./postgres-repository.js";
+import { withErasureWindow } from "./erasure-window.js";
 import { toDomainEventRow, toStoredDomainEvent } from "./row-mappers.js";
 import { domainEventSchema } from "./schemas/index.js";
 import type { DomainEventRow } from "./schemas/index.js";
@@ -80,6 +81,26 @@ export class PostgresEventRepository extends PostgresRepository implements IEven
                 builder.orderBy("e.ocurrido_en", direction).addOrderBy("e.seq", direction);
             else builder.orderBy("e.seq", direction);
             return pageWithTotal(builder, query, toStoredDomainEvent);
+        });
+    }
+
+    eraseActor(userId: string): Promise<void> {
+        if (!isUuid(userId)) return Promise.resolve();
+        return this.guard(async () => {
+            await withErasureWindow(this.manager, async () => {
+                await this.manager
+                    .createQueryBuilder()
+                    .delete()
+                    .from(domainEventSchema)
+                    .where("actor_id = :userId AND grupo_id IS NULL", { userId })
+                    .execute();
+                await this.manager
+                    .createQueryBuilder()
+                    .update(domainEventSchema)
+                    .set({ ip: null })
+                    .where("actor_id = :userId AND ip IS NOT NULL", { userId })
+                    .execute();
+            });
         });
     }
 

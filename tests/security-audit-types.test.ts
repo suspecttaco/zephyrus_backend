@@ -33,6 +33,8 @@ void test("R1: el catalogo de seguridad son exactamente dieciocho acciones", () 
         "auth.account_email_throttled",
         "auth.change_code_requested",
         "auth.change_code_rejected",
+        "auth.account_deleted",
+        "auth.account_deletion_blocked",
     ]);
     assert.deepEqual(Object.values(SecurityAuditEntity), ["auth", "access", "security"]);
     assert.deepEqual(Object.values(AuditOutcome), ["success", "failure", "denied", "throttled", "suppressed"]);
@@ -65,6 +67,8 @@ void test("R1: correspondencia fija accion -> resultado", () => {
         "auth.account_email_throttled": "throttled",
         "auth.change_code_requested": "success",
         "auth.change_code_rejected": "failure",
+        "auth.account_deleted": "success",
+        "auth.account_deletion_blocked": "failure",
     });
 });
 
@@ -80,11 +84,11 @@ void test("R1: motivos cerrados por accion", () => {
     assert.deepEqual(REASONS_OF["auth.register_succeeded"], []);
 });
 
-void test("R1: el catalogo de N6a son 53 tipos, 15 agregados y la union 71 acciones y 18 entidades", () => {
+void test("R1: el catalogo de N6a son 53 tipos, 15 agregados y la union 73 acciones y 18 entidades", () => {
     assert.equal(Object.values(DomainEventType).length, 53);
     assert.equal(Object.values(DomainAggregate).length, 15);
-    assert.equal(ALL_AUDIT_ACTIONS.length, 71);
-    assert.equal(new Set(ALL_AUDIT_ACTIONS).size, 71);
+    assert.equal(ALL_AUDIT_ACTIONS.length, 73);
+    assert.equal(new Set(ALL_AUDIT_ACTIONS).size, 73);
     assert.equal(ALL_AUDIT_ENTITIES.length, 18);
     assert.equal(isSecurityAuditAction("access.denied"), true);
     assert.equal(isSecurityAuditAction("expense.created"), false);

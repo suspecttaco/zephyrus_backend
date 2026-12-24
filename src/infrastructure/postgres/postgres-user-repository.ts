@@ -1,4 +1,4 @@
-import { In } from "typeorm";
+import { In, IsNull } from "typeorm";
 import type { User } from "../../domain/entities/user.js";
 import type { UserRole } from "../../domain/enums.js";
 import type {
@@ -78,6 +78,7 @@ export class PostgresUserRepository extends PostgresRepository implements IUserR
         return this.guard(async () => {
             const direction = query.order === "asc" ? "ASC" : "DESC";
             const [rows, total] = await this.manager.getRepository(userSchema).findAndCount({
+                where: { deleted_at: IsNull() },
                 order: { [SORT_COLUMNS[query.sortBy]]: direction, id: "ASC" },
                 skip: (query.page - 1) * query.limit,
                 take: query.limit,

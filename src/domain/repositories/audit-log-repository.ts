@@ -23,9 +23,13 @@ export type StoredAuditRecord =
     | { kind: "domain"; sequence: number; entry: AuditEntry }
     | { kind: "security"; sequence: number; entry: SecurityAuditEntry };
 
-// Sin update, delete ni save: la bitácora es solo-append y eso es una propiedad del puerto.
+// Sin update, delete ni save: la bitácora es solo-append y eso es una propiedad del puerto. La única excepción es el
+// borrado de una cuenta.
 export interface IAuditLogRepository {
     // Asigna la secuencia; en Postgres corre dentro de la transacción de la operación.
     append(entry: AuditEntry): Promise<StoredAuditEntry>;
     search(query: AuditSearchQuery): Promise<Page<StoredAuditRecord>>;
+    // Quita IP y huella de las entradas del actor (y de las anónimas con la huella de su correo) y el estado de las
+    // personales. Vive aquí, no en el puerto de seguridad, porque debe ir en la transacción del borrado.
+    eraseActor(userId: string, subject: string): Promise<void>;
 }

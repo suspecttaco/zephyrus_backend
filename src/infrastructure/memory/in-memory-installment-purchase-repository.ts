@@ -139,6 +139,14 @@ export class InMemoryInstallmentPurchaseRepository implements IInstallmentPurcha
         return Promise.resolve();
     }
 
+    deleteByAccounts(accountIds: readonly string[]): Promise<void> {
+        const wanted = new Set(accountIds);
+        for (const purchase of this.store.values()) {
+            if (wanted.has(purchase.accountId)) this.store.remove(purchase.id);
+        }
+        return Promise.resolve();
+    }
+
     snapshot(): void {
         this.store.snapshot();
     }

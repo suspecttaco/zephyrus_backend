@@ -27,6 +27,7 @@ void test("R7: un 403 dentro de una operacion que revierte conserva la fila y el
         (repos) => {
             const failing = {
                 append: () => Promise.reject(new Error("falla de auditoria de dominio")),
+                eraseActor: () => Promise.resolve(),
                 search: (query: Parameters<typeof repos.auditLogRepository.search>[0]) =>
                     repos.auditLogRepository.search(query),
             };

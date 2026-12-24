@@ -252,6 +252,10 @@ export class FailOnAccountSaveRepository implements IAccountRepository, Snapshot
         return this.inner.save(account);
     }
 
+    deleteByUser(userId: string): Promise<void> {
+        return this.inner.deleteByUser(userId);
+    }
+
     delete(id: string): Promise<void> {
         return this.inner.delete(id);
     }

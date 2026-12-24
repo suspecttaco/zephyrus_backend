@@ -267,6 +267,7 @@ void test("R5: un append de auditoria que lanza revierte la cuenta, el evento y 
             await repos.auditLogRepository.append(entry);
             throw new Error("auditoria rota");
         },
+        eraseActor: () => Promise.resolve(),
         search: (query) => repos.auditLogRepository.search(query),
     };
     const recorder = recorderFor(repos, throwing);

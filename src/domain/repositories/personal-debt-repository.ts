@@ -33,4 +33,6 @@ export interface IPersonalDebtRepository {
     existsAsCreditor(userId: string): Promise<boolean>;
     findByIdempotencyKey(creditorUserId: string, key: string): Promise<PersonalDebt | null>;
     save(debt: PersonalDebt): Promise<void>;
+    findIdsByCreditor(creditorUserId: string): Promise<string[]>;
+    deleteByCreditor(creditorUserId: string): Promise<void>;
 }

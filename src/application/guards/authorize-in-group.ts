@@ -17,7 +17,7 @@ export interface GroupAccess {
 
 export interface GroupAccessRepositories {
     groups: Pick<IGroupRepository, "findById">;
-    memberships: Pick<IGroupMembershipRepository, "find">;
+    memberships: Pick<IGroupMembershipRepository, "find" | "findActive">;
 }
 
 // Gestionar un hogar es un permiso del rol en el hogar, no del rol de sistema: quien administra su propio hogar

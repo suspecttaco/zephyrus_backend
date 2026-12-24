@@ -24,6 +24,7 @@ function failingAfterAppend(inner: IAuditLogRepository): IAuditLogRepository {
             await inner.append(entry);
             throw new Error("auditoria rota tras el append");
         },
+        eraseActor: () => Promise.resolve(),
         search: (query) => inner.search(query),
     };
 }
@@ -166,6 +167,7 @@ void test("R5: un fallo de auditoria con mensaje interno responde 500 generico s
     const app = await startTestAppWith(repos, {
         auditLogRepository: {
             append: () => Promise.reject(new Error("passwordHash en el estado")),
+            eraseActor: () => Promise.resolve(),
             search: (query) => repos.auditLogRepository.search(query),
         },
     });
@@ -194,6 +196,7 @@ void test("R5/R7/E4: tras un rollback la secuencia de auditoria no se reutiliza 
             if (state.fail) throw new Error("falla");
             return stored;
         },
+        eraseActor: () => Promise.resolve(),
         search: (query) => repos.auditLogRepository.search(query),
     };
     const app = await startTestAppWith(repos, { auditLogRepository: flaky });
@@ -223,6 +226,7 @@ void test("R5: los 4xx y las lecturas no dejan entrada aunque el repositorio de 
     const repos = createMemoryRepositories();
     const tripwire: IAuditLogRepository = {
         append: () => Promise.reject(new Error("no deberia llamarse")),
+        eraseActor: () => Promise.resolve(),
         search: (query) => repos.auditLogRepository.search(query),
     };
     const app = await startTestAppWith(repos, { auditLogRepository: tripwire });

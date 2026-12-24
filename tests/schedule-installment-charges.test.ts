@@ -209,6 +209,7 @@ async function zonedSetup() {
             return accounts.findOwnerIds(ids);
         },
         save: (account) => accounts.save(account),
+        deleteByUser: (userId) => accounts.deleteByUser(userId),
         delete: (id) => accounts.delete(id),
     };
     const resolver = new PreferencesTimeZoneResolver({

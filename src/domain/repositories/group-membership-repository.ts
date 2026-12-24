@@ -8,6 +8,8 @@ export interface GroupMembershipSummary {
 
 export interface IGroupMembershipRepository {
     find(groupId: string, userId: string): Promise<GroupMembership | null>;
+    // Como find, pero null si la cuenta está eliminada: sirve para admitir a alguien en algo nuevo.
+    findActive(groupId: string, userId: string): Promise<GroupMembership | null>;
     findByGroup(groupId: string): Promise<GroupMembership[]>;
     findByUser(userId: string): Promise<GroupMembership[]>;
     // Un hogar sin miembros no aparece en el mapa.

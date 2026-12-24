@@ -1,3 +1,4 @@
+import { In } from "typeorm";
 import type { DebtCollection } from "../../domain/entities/debt-collection.js";
 import type {
     DebtCollectionSearchQuery,
@@ -60,6 +61,14 @@ export class PostgresDebtCollectionRepository extends PostgresRepository impleme
                 .getRepository(debtCollectionSchema)
                 .findOne({ where: { deuda_id: debtId, clave_idempotencia: key } });
             return row ? toDebtCollection(row) : null;
+        });
+    }
+
+    deleteByDebts(debtIds: readonly string[]): Promise<void> {
+        const ids = debtIds.filter(isUuid);
+        if (ids.length === 0) return Promise.resolve();
+        return this.guard(async () => {
+            await this.manager.getRepository(debtCollectionSchema).delete({ deuda_id: In(ids) });
         });
     }
 

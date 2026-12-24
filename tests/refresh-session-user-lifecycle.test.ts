@@ -32,7 +32,7 @@ void test("R11: borrar un usuario elimina sus familias, su refresh deja de servi
             headers: authorization(admin.body.accessToken),
         });
         assert.equal(removed.status, 204);
-        assert.equal(await app.repos.userRepository.findById(targetId), null);
+        assert.equal((await app.repos.userRepository.findById(targetId))?.isDeleted(), true);
         for (const token of [target.body.refreshToken, other.body.refreshToken]) {
             assert.equal(
                 await app.repos.refreshSessionRepository.findByHashForUpdate(hashRefreshToken(token as string)),

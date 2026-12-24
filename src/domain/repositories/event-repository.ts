@@ -20,7 +20,8 @@ export interface EventSearchQuery extends PageQuery, SortQuery<"sequence" | "occ
     visibility: EventVisibility;
 }
 
-// Sin update, delete ni save: el registro es solo-append y eso es una propiedad del puerto.
+// Sin update, delete ni save: el registro es solo-append y eso es una propiedad del puerto. La única excepción es el
+// borrado de una cuenta.
 export interface IEventRepository {
     // Asigna la secuencia; en Postgres toma un candado transaccional que se conserva hasta el commit.
     append(event: DomainEvent): Promise<StoredDomainEvent>;
@@ -28,4 +29,6 @@ export interface IEventRepository {
     search(query: EventSearchQuery): Promise<Page<StoredDomainEvent>>;
     // Sin visibilidad: para consumidores internos. Secuencia ascendente, estrictamente mayor que `sequence`.
     readAfter(sequence: number, limit: number): Promise<StoredDomainEvent[]>;
+    // Borra los eventos personales (sin hogar) del actor y quita la IP de los demás.
+    eraseActor(userId: string): Promise<void>;
 }

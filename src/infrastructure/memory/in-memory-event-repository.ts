@@ -1,4 +1,5 @@
-import type { DomainEvent, StoredDomainEvent } from "../../domain/entities/domain-event.js";
+import { DomainEvent } from "../../domain/entities/domain-event.js";
+import type { StoredDomainEvent } from "../../domain/entities/domain-event.js";
 import { isPersonalAggregate } from "../../domain/personal-aggregates.js";
 import type { Page } from "../../domain/repositories/pagination.js";
 import type { EventSearchQuery, IEventRepository } from "../../domain/repositories/event-repository.js";
@@ -46,6 +47,16 @@ export class InMemoryEventRepository implements IEventRepository, SnapshotCapabl
 
     readAfter(sequence: number, limit: number): Promise<StoredDomainEvent[]> {
         return Promise.resolve(this.entries.filter((stored) => stored.sequence > sequence).slice(0, limit));
+    }
+
+    eraseActor(userId: string): Promise<void> {
+        this.entries = this.entries.flatMap((stored) => {
+            const { event } = stored;
+            if (event.actorId !== userId) return [stored];
+            if (event.groupId === null) return [];
+            return [{ ...stored, event: DomainEvent.restore({ ...event.toProps(), ipAddress: null }) }];
+        });
+        return Promise.resolve();
     }
 
     snapshot(): void {

@@ -25,4 +25,6 @@ export interface IAccountRepository {
     findOwnerIds(accountIds: readonly string[]): Promise<Map<string, string>>;
     save(account: Account): Promise<void>;
     delete(id: string): Promise<void>;
+    // Borrado de la cuenta de usuario: antes deben irse movimientos, compras, recurrentes y deudas que las citan.
+    deleteByUser(userId: string): Promise<void>;
 }

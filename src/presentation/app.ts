@@ -295,6 +295,9 @@ import { SettleDebt } from "../application/use-cases/settlements/settle-debt.js"
 import { UpdateSettlement } from "../application/use-cases/settlements/update-settlement.js";
 import { CreateUser } from "../application/use-cases/users/create-user.js";
 import { DeleteUser } from "../application/use-cases/users/delete-user.js";
+import { AccountErasure } from "../application/account-erasure.js";
+import { DeleteOwnAccount } from "../application/use-cases/account-recovery/delete-own-account.js";
+import { GetAccountDeletionPreview } from "../application/use-cases/account-recovery/get-account-deletion-preview.js";
 import { UpdateUser } from "../application/use-cases/users/update-user.js";
 
 // Mismo valor por omision que JWT_CLOCK_TOLERANCE_SECONDS en jwt-config.
@@ -344,7 +347,7 @@ export interface AppDependencies {
     householdProjectionRepository: IHouseholdProjectionRepository;
     projectionRunner?: HouseholdProjectionRunner;
     eventBus?: DomainEventBus;
-    realtime?: { disconnectToken(tokenId: string): void };
+    realtime?: { disconnectToken(tokenId: string): void; disconnectUser?(userId: string): void };
     eventSinks?: readonly TransactionalEventSink[];
     budgetRepository: IBudgetRepository;
     crossBalanceRepository: ICrossBalanceRepository;
@@ -414,11 +417,13 @@ export function createApp(deps: AppDependencies): Express {
         clock: deps.now,
     });
 
+    // La misma huella con la que se escribieron las entradas permite borrarlas al eliminar una cuenta.
+    const subjects = SubjectFingerprint.derive({ explicit: deps.securityAuditSubjectKey });
     const securityAudit =
         deps.securityAuditRecorder ??
         new BestEffortSecurityAuditRecorder({
             repository: deps.securityAuditRepository,
-            fingerprint: SubjectFingerprint.derive({ explicit: deps.securityAuditSubjectKey }),
+            fingerprint: subjects,
             clock: deps.now,
         });
 
@@ -688,6 +693,41 @@ export function createApp(deps: AppDependencies): Express {
 
     const protectedRouter = createProtectedRouter(createAuthenticate({ tokenService, userRepository, revocations }));
     addProfileRoutes(protectedRouter, { getCurrentUser: new GetCurrentUser(userRepository) });
+    const erasure = new AccountErasure({
+        repositories: {
+            users: userRepository,
+            groups: deps.groupRepository,
+            memberships: deps.groupMembershipRepository,
+            expenses: deps.expenseRepository,
+            participations: deps.expenseParticipationRepository,
+            settlements: deps.settlementRepository,
+            loans: deps.loanRepository,
+            debts: deps.householdDebtRepository,
+            householdDebts: deps.householdDebtRepository,
+            accounts: deps.accountRepository,
+            movements: deps.movementRepository,
+            purchases: deps.installmentPurchaseRepository,
+            recurringPayments: deps.recurringPaymentRepository,
+            contacts: deps.contactRepository,
+            personalDebts: deps.personalDebtRepository,
+            debtCollections: deps.debtCollectionRepository,
+            notifications: deps.notificationRepository,
+            preferences: deps.userPreferencesRepository,
+            sessions: refreshSessions,
+            accountTokens,
+            expenseRequests: deps.expenseRequestRepository,
+            events: deps.eventRepository,
+            auditLogs: deps.auditLogRepository,
+        },
+        unitOfWork,
+        revoker: sessionRevoker,
+        passwords: passwordHasher,
+        subjects,
+        dispatcher: emailDispatcher,
+        audit: securityAudit,
+        now,
+        onErased: (userId) => deps.realtime?.disconnectUser?.(userId),
+    });
     addAccountSecurityRoutes(protectedRouter, {
         requestEmailVerification: new RequestEmailVerification(
             userRepository,
@@ -704,6 +744,23 @@ export function createApp(deps: AppDependencies): Express {
             audit: securityAudit,
         }),
         changePassword: new ChangePassword({ ...credentialChange, currentPassword, codes: changeCodes }),
+        getAccountDeletionPreview: new GetAccountDeletionPreview({
+            users: userRepository,
+            codes: changeCodes,
+            groups: deps.groupRepository,
+            memberships: deps.groupMembershipRepository,
+            crossBalances: deps.crossBalanceRepository,
+            settlements: deps.settlementRepository,
+            loans: deps.loanRepository,
+            householdDebts: deps.householdDebtRepository,
+        }),
+        deleteOwnAccount: new DeleteOwnAccount({
+            users: userRepository,
+            currentPassword,
+            codes: changeCodes,
+            erasure,
+            now,
+        }),
         sessionIssuer,
         cookieSecure,
     });
@@ -762,25 +819,7 @@ export function createApp(deps: AppDependencies): Express {
             dispatcher: emailDispatcher,
             now,
         }),
-        deleteUser: new DeleteUser(
-            {
-                users: userRepository,
-                accounts: deps.accountRepository,
-                contacts: deps.contactRepository,
-                debts: deps.personalDebtRepository,
-                householdDebts,
-                groups,
-                memberships,
-                expenses,
-                participations,
-                settlements,
-                sessions: refreshSessions,
-                accountTokens,
-                preferences: deps.userPreferencesRepository,
-                expenseRequests: deps.expenseRequestRepository,
-            },
-            unitOfWork,
-        ),
+        deleteUser: new DeleteUser(erasure),
     });
     addUserPreferencesRoutes(protectedRouter, {
         getUserPreferences: new GetUserPreferences(deps.userPreferencesRepository),
@@ -1099,10 +1138,11 @@ export function createApp(deps: AppDependencies): Express {
             settlements,
             settlementHistory,
             unitOfWork,
+            ledger,
             deps.settlementEvents,
             domainEvents,
         ),
-        updateSettlement: new UpdateSettlement(settlementAccess, unitOfWork, domainEvents),
+        updateSettlement: new UpdateSettlement(settlementAccess, unitOfWork, ledger, domainEvents),
         deleteSettlement: new DeleteSettlement(settlementAccess, unitOfWork, domainEvents),
         settleDebt: new SettleDebt(
             groups,

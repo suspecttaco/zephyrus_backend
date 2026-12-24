@@ -114,6 +114,7 @@ void test("un movimiento bloquea las cuentas antes de escribir y A hacia B y B h
         findOwnerIds: (ids) => accounts.findOwnerIds(ids),
         save: (account) => accounts.save(account),
         delete: (id) => accounts.delete(id),
+        deleteByUser: (userId) => accounts.deleteByUser(userId),
     };
     const ordered = new RegisterMovement(movements, recording, repos.unitOfWork);
     for (const [from, to] of [
@@ -220,6 +221,7 @@ void test("renombrar una cuenta conserva el saldo de la copia bloqueada aunque l
             return Promise.resolve();
         },
         delete: () => Promise.resolve(),
+        deleteByUser: () => Promise.resolve(),
     };
     await new UpdateAccount(lagging, repos.unitOfWork).execute({
         accountId: stale.id,
@@ -592,6 +594,7 @@ void test("un pago a tarjeta pide ambas cuentas en orden ascendente y bloquea an
         findOwnerIds: (ids) => accounts.findOwnerIds(ids),
         save: (account) => accounts.save(account),
         delete: (id) => accounts.delete(id),
+        deleteByUser: (userId) => accounts.deleteByUser(userId),
     };
     await new RegisterCardPayment(movements, recording, repos.unitOfWork).execute({
         cardAccountId: card.id,

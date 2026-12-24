@@ -132,6 +132,20 @@ export class InMemoryPersonalDebtRepository implements IPersonalDebtRepository, 
         });
     }
 
+    findIdsByCreditor(creditorUserId: string): Promise<string[]> {
+        const owner = creditorUserId.toLowerCase();
+        return Promise.resolve(
+            this.store
+                .values()
+                .filter((debt) => debt.creditorUserId === owner)
+                .map((debt) => debt.id),
+        );
+    }
+
+    async deleteByCreditor(creditorUserId: string): Promise<void> {
+        for (const id of await this.findIdsByCreditor(creditorUserId)) this.store.remove(id);
+    }
+
     snapshot(): void {
         this.store.snapshot();
     }

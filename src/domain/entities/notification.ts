@@ -121,6 +121,10 @@ export class Notification {
         return Notification.restore({ ...this.toProps(), readAt: at });
     }
 
+    withMessage(message: string): Notification {
+        return Notification.restore({ ...this.toProps(), message });
+    }
+
     static restore(props: NotificationProps): Notification {
         if (!Object.values(NotificationType).includes(props.type)) {
             throw new DomainValidationError(`invalid notification type ${props.type}`);

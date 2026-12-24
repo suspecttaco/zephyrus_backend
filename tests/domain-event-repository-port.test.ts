@@ -12,11 +12,11 @@ function methodsOf(prototype: object): string[] {
     return Object.getOwnPropertyNames(prototype).filter((name) => name !== "constructor");
 }
 
-void test("R4: el puerto declara solo append, search y readAfter", () => {
+void test("R4: el puerto declara solo append, search, readAfter y eraseActor (N87)", () => {
     const source = readFileSync(join(root, "src/domain/repositories/event-repository.ts"), "utf8");
     const body = /export interface IEventRepository \{([\s\S]*?)\n\}/.exec(source)?.[1] ?? "";
     const members = [...body.matchAll(/^\s{4}(\w+)\(/gm)].map((match) => match[1]);
-    assert.deepEqual(members, ["append", "search", "readAfter"]);
+    assert.deepEqual(members, ["append", "search", "readAfter", "eraseActor"]);
 });
 
 void test("R4: los adaptadores memory y Postgres no exponen update, delete ni save", () => {

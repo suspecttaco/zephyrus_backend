@@ -100,6 +100,13 @@ export class PostgresContactRepository extends PostgresRepository implements ICo
         });
     }
 
+    deleteByUser(ownerUserId: string): Promise<void> {
+        if (!isUuid(ownerUserId)) return Promise.resolve();
+        return this.guard(async () => {
+            await this.manager.getRepository(contactSchema).delete({ usuario_id: ownerUserId.toLowerCase() });
+        });
+    }
+
     countByOwner(ownerUserId: string): Promise<ContactCounts> {
         if (!isUuid(ownerUserId)) return Promise.resolve({ active: 0, total: 0 });
         return this.guard(async () => {

@@ -144,6 +144,7 @@ void test("R4: tras un reinicio una nueva instancia continua desde el checkpoint
     const events: IEventRepository = {
         append: (event) => repos.eventRepository.append(event),
         search: (query) => repos.eventRepository.search(query),
+        eraseActor: () => Promise.resolve(),
         readAfter: (sequence, limit) => {
             reads.push(sequence);
             return repos.eventRepository.readAfter(sequence, limit);
@@ -244,6 +245,7 @@ void test("R7: un lector concurrente ve el estado previo completo durante la rec
     const events: IEventRepository = {
         append: (event) => repos.eventRepository.append(event),
         search: (query) => repos.eventRepository.search(query),
+        eraseActor: () => Promise.resolve(),
         readAfter: async (sequence, limit) => {
             reads += 1;
             if (reads === 2) await hold.wait;

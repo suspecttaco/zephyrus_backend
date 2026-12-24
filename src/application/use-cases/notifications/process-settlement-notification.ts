@@ -8,6 +8,7 @@ import { notificationTypeFor } from "../../../domain/notification-type.js";
 import type { INotificationRepository } from "../../../domain/repositories/notification-repository.js";
 import type { ISettlementHistoryRepository } from "../../../domain/repositories/settlement-history-repository.js";
 import type { ISettlementRepository } from "../../../domain/repositories/settlement-repository.js";
+import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
 import { ack, nack } from "../../job-queue.js";
 import type { JobHandler } from "../../job-queue.js";
 
@@ -15,6 +16,7 @@ export interface SettlementNotificationDeps {
     history: ISettlementHistoryRepository;
     settlements: ISettlementRepository;
     notifications: INotificationRepository;
+    users: Pick<IUserRepository, "findByIds">;
     ids?: () => string;
 }
 
@@ -62,7 +64,9 @@ export function createSettlementNotificationHandler(deps: SettlementNotification
             if (error instanceof DomainValidationError) return nack("entry has no notification", { retry: false });
             throw error;
         }
-        await deps.notifications.createMany(notifications);
+        const users = await deps.users.findByIds(notifications.map((notification) => notification.userId));
+        const gone = new Set(users.filter((user) => user.isDeleted()).map((user) => user.id));
+        await deps.notifications.createMany(notifications.filter((notification) => !gone.has(notification.userId)));
         return ack();
     };
 }

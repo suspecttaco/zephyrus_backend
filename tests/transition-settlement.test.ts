@@ -303,6 +303,7 @@ void test("R12/R13: CreateSettlement deja la entrada de creacion con el autor", 
         repos.settlementRepository,
         repos.settlementHistoryRepository,
         repos.unitOfWork,
+        new CrossBalanceLedger(repos.crossBalanceRepository),
     );
     const settlement = await create.execute({
         context: people.admin.context,

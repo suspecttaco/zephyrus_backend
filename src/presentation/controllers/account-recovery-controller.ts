@@ -1,5 +1,7 @@
 import type { Request, Response } from "express";
 import type { SessionIssuer } from "../../application/session-issuer.js";
+import type { DeleteOwnAccount } from "../../application/use-cases/account-recovery/delete-own-account.js";
+import type { GetAccountDeletionPreview } from "../../application/use-cases/account-recovery/get-account-deletion-preview.js";
 import type { ChangePassword } from "../../application/use-cases/account-recovery/change-password.js";
 import type { RequestChangeCode } from "../../application/use-cases/account-recovery/request-change-code.js";
 import type { ConfirmEmail } from "../../application/use-cases/account-recovery/confirm-email.js";
@@ -10,7 +12,9 @@ import { getAuthenticatedContext } from "../authenticate.js";
 import { requestOrigin } from "../client-origin.js";
 import { asyncHandler } from "../http.js";
 import { parseBody } from "../request-validation.js";
+import { clearRefreshCookie, readRefreshCookie } from "../refresh-cookie.js";
 import {
+    accountDeletionSchema,
     changeCodeSchema,
     changePasswordSchema,
     emailConfirmationSchema,
@@ -30,6 +34,8 @@ export interface AccountSecurityControllerDependencies {
     requestEmailVerification: RequestEmailVerification;
     requestChangeCode: RequestChangeCode;
     changePassword: ChangePassword;
+    getAccountDeletionPreview: GetAccountDeletionPreview;
+    deleteOwnAccount: DeleteOwnAccount;
     sessionIssuer: SessionIssuer;
     cookieSecure: boolean;
 }
@@ -87,5 +93,18 @@ export class AccountSecurityController {
         });
         const session = await this.deps.sessionIssuer.issue(user);
         sendSession(res.status(200), user, session, refreshTransport ?? "body", this.deps.cookieSecure);
+    });
+
+    previewAccountDeletion = asyncHandler(async (req: Request, res: Response) => {
+        const { ownerUserId } = getAuthenticatedContext(req);
+        res.status(200).json(await this.deps.getAccountDeletionPreview.execute({ userId: ownerUserId }));
+    });
+
+    deleteAccount = asyncHandler(async (req: Request, res: Response) => {
+        const body = parseBody(accountDeletionSchema, req.body);
+        const { ownerUserId } = getAuthenticatedContext(req);
+        await this.deps.deleteOwnAccount.execute({ userId: ownerUserId, ...body, ...requestOrigin(req) });
+        if (readRefreshCookie(req).kind !== "absent") clearRefreshCookie(res, this.deps.cookieSecure);
+        res.status(204).end();
     });
 }

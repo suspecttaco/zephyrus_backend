@@ -1,4 +1,5 @@
-import type { AuditEntry, StoredAuditEntry } from "../../domain/entities/audit-entry.js";
+import { AuditEntry } from "../../domain/entities/audit-entry.js";
+import type { StoredAuditEntry } from "../../domain/entities/audit-entry.js";
 import { SecurityAuditEntry } from "../../domain/entities/security-audit-entry.js";
 import type { StoredSecurityAuditEntry } from "../../domain/entities/security-audit-entry.js";
 import type {
@@ -14,11 +15,12 @@ import { paginate, sortedBy } from "./paginate.js";
 
 export class InMemoryAuditLogRepository implements IAuditLogRepository, ISecurityAuditRepository, SnapshotCapable {
     private entries: StoredAuditEntry[] = [];
-    // Fuera de snapshot/rollback: una entrada de seguridad sobrevive al rollback de la operación de negocio.
+    // Las altas quedan fuera de snapshot/rollback: una entrada de seguridad sobrevive al rollback de la operación de
+    // negocio. Lo que sí se revierte es el borrado de sus datos personales.
     private readonly securityEntries: StoredSecurityAuditEntry[] = [];
     // Único y no restaurado en el rollback, como un BIGSERIAL: una secuencia usada no se reutiliza.
     private lastSequence = 0;
-    private saved: { entries: StoredAuditEntry[] } | null = null;
+    private saved: { entries: StoredAuditEntry[]; erased: StoredSecurityAuditEntry[] } | null = null;
 
     append(entry: AuditEntry): Promise<StoredAuditEntry>;
     append(entry: SecurityAuditEntry): Promise<StoredSecurityAuditEntry>;
@@ -63,13 +65,39 @@ export class InMemoryAuditLogRepository implements IAuditLogRepository, ISecurit
         return Promise.resolve(paginate(sortedBy(matching, key, query.order ?? "desc"), query));
     }
 
+    eraseActor(userId: string, subject: string): Promise<void> {
+        this.entries = this.entries.map((stored) => {
+            const { entry } = stored;
+            if (entry.actorId !== userId) return stored;
+            const state = entry.groupId === null ? { before: null, after: null } : {};
+            const erased = AuditEntry.restore({ ...entry.toProps(), ...state, ipAddress: null });
+            return Object.freeze({ sequence: stored.sequence, entry: Object.freeze(erased) });
+        });
+        this.securityEntries.forEach((stored, index) => {
+            const { actorId, subject: stamped } = stored.entry;
+            if (actorId !== userId && !(actorId === null && stamped === subject)) return;
+            const erased = SecurityAuditEntry.restore({ ...stored.entry.toProps(), ipAddress: null, subject: null });
+            this.saved?.erased.push(stored);
+            this.securityEntries[index] = Object.freeze({ sequence: stored.sequence, entry: erased });
+        });
+        return Promise.resolve();
+    }
+
     snapshot(): void {
-        this.saved = { entries: [...this.entries] };
+        this.saved = { entries: [...this.entries], erased: [] };
+    }
+
+    commit(): void {
+        this.saved = null;
     }
 
     rollback(): void {
         if (this.saved) {
             this.entries = this.saved.entries;
+            for (const original of this.saved.erased) {
+                const index = this.securityEntries.findIndex((stored) => stored.sequence === original.sequence);
+                this.securityEntries[index] = original;
+            }
             this.saved = null;
         }
     }

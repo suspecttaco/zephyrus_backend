@@ -587,7 +587,8 @@ export interface GroupDto {
 export interface MemberDto {
     userId: string;
     name: string;
-    email: string;
+    email: string | null;
+    deleted: boolean;
     role: string;
     joinedAt: string;
 }
@@ -850,7 +851,8 @@ export function serializeMember({ membership, user }: MemberView): MemberDto {
     return {
         userId: membership.userId,
         name: user.name,
-        email: user.email.toString(),
+        email: user.isDeleted() ? null : user.email.toString(),
+        deleted: user.isDeleted(),
         role: membership.role,
         joinedAt: membership.joinedAt.toISOString(),
     };

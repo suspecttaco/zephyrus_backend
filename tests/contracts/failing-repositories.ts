@@ -12,6 +12,7 @@ export function failOnAccountSave(inner: IAccountRepository, failOnId: string): 
             account.id === failOnId
                 ? Promise.reject(new Error("injected failure on account save"))
                 : inner.save(account),
+        deleteByUser: (userId) => inner.deleteByUser(userId),
         delete: (id) => inner.delete(id),
     };
 }

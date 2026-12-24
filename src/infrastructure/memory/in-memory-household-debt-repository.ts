@@ -140,6 +140,16 @@ export class InMemoryHouseholdDebtRepository implements IHouseholdDebtRepository
         );
     }
 
+    findIdsInvolving(userId: string): Promise<string[]> {
+        const wanted = userId.toLowerCase();
+        return Promise.resolve(
+            this.store
+                .values()
+                .filter((debt) => debt.creditorUserId === wanted || debt.debtorUserId === wanted)
+                .map((debt) => debt.id),
+        );
+    }
+
     aggregates(groupId: string): Promise<HouseholdDebtAggregates> {
         const group = groupId.toLowerCase();
         const totals: HouseholdDebtAggregates = { openInCents: 0, disputedInCents: 0 };

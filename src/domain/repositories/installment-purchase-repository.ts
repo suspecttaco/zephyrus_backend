@@ -38,4 +38,5 @@ export interface IInstallmentPurchaseRepository {
     countByAccounts(accountIds: readonly string[]): Promise<InstallmentPurchaseCount[]>;
     search(query: InstallmentPurchaseSearchQuery): Promise<Page<InstallmentPurchase>>;
     save(purchase: InstallmentPurchase): Promise<void>;
+    deleteByAccounts(accountIds: readonly string[]): Promise<void>;
 }

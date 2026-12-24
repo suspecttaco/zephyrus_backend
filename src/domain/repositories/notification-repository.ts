@@ -22,6 +22,10 @@ export interface UnnotifiedWindow {
 export interface INotificationRepository {
     // Idempotente por (historyEntryId, userId); devuelve cuántas filas insertó realmente.
     createMany(notifications: Notification[]): Promise<number>;
+    deleteByUser(userId: string): Promise<void>;
+    findByHouseholdDebts(debtIds: readonly string[]): Promise<Notification[]>;
+    // Solo el mensaje: el resto de la notificación no se toca.
+    saveMessages(notifications: readonly Notification[]): Promise<void>;
     // Más nueva primero; en empate de instante, la insertada después.
     search(query: NotificationSearchQuery): Promise<Page<Notification>>;
     countUnread(userId: string): Promise<number>;

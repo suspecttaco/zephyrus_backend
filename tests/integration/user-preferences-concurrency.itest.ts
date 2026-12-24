@@ -2,6 +2,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { DataSource } from "typeorm";
 import { UpdateUserPreferences } from "../../src/application/use-cases/preferences/update-user-preferences.js";
+import { erasureFor } from "../support/account-erasure-support.js";
 import { DeleteUser } from "../../src/application/use-cases/users/delete-user.js";
 import { User } from "../../src/domain/entities/user.js";
 import { UserRole } from "../../src/domain/enums.js";
@@ -69,21 +70,7 @@ void test("R14: un PATCH concurrente con la baja del usuario termina en 200 con 
             role: UserRole.HOUSEHOLD_ADMIN,
         });
         await repos.userRepository.save(admin);
-        const remove = new DeleteUser(
-            {
-                users: repos.userRepository,
-                accounts: repos.accountRepository,
-                contacts: repos.contactRepository,
-                groups: repos.groupRepository,
-                memberships: repos.groupMembershipRepository,
-                expenses: repos.expenseRepository,
-                participations: repos.expenseParticipationRepository,
-                settlements: repos.settlementRepository,
-                sessions: repos.refreshSessionRepository,
-                preferences: repos.userPreferencesRepository,
-            },
-            repos.unitOfWork,
-        );
+        const remove = new DeleteUser(erasureFor(repos));
         await dataSource.query(`DELETE FROM miembros_grupo`);
         await dataSource.query(`DELETE FROM grupos_hogar`);
         const [patched, deleted] = await Promise.allSettled([
@@ -96,6 +83,6 @@ void test("R14: un PATCH concurrente con la baja del usuario termina en 200 con 
             DEMO_USER_ID,
         ]);
         assert.equal(orphans.length, 0);
-        assert.equal(await repos.userRepository.findById(DEMO_USER_ID), null);
+        assert.equal((await repos.userRepository.findById(DEMO_USER_ID))?.isDeleted(), true);
     }
 });

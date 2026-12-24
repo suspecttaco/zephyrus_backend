@@ -21,6 +21,7 @@ void test("R8: registerJobHandlers registra notification.settlement, notificatio
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: repos.notificationRepository,
+        users: repos.userRepository,
         accounts: repos.accountRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: noCharge,

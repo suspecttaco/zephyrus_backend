@@ -73,6 +73,11 @@ export class InMemoryAccountRepository implements IAccountRepository, SnapshotCa
         return Promise.resolve();
     }
 
+    deleteByUser(userId: string): Promise<void> {
+        for (const account of this.store.values()) if (account.userId === userId) this.store.remove(account.id);
+        return Promise.resolve();
+    }
+
     snapshot(): void {
         this.store.snapshot();
     }

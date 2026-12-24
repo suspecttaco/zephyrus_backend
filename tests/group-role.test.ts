@@ -15,6 +15,10 @@ class MemoryMemberships implements IGroupMembershipRepository {
         return Promise.resolve(this.items.find((m) => m.groupId === groupId && m.userId === userId) ?? null);
     }
 
+    findActive(groupId: string, userId: string): Promise<GroupMembership | null> {
+        return this.find(groupId, userId);
+    }
+
     findByGroup(groupId: string): Promise<GroupMembership[]> {
         return Promise.resolve(this.items.filter((m) => m.groupId === groupId));
     }

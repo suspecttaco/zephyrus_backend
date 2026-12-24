@@ -112,6 +112,7 @@ export function recordingEvents(inner: IEventRepository): RecordingEvents {
         reads,
         append: (event) => inner.append(event),
         search: (query) => inner.search(query),
+        eraseActor: (userId) => inner.eraseActor(userId),
         readAfter: (sequence, limit) => {
             reads.push(sequence);
             return inner.readAfter(sequence, limit);

@@ -63,8 +63,12 @@ export const passwordResetSchema = z.strictObject({ token: accountTokenField, ne
 export const accountCodeField = z.string().regex(ACCOUNT_CODE_PATTERN);
 
 export const changeCodeSchema = z.strictObject({
-    purpose: z.enum(["password", "email"]),
+    purpose: z.enum(["password", "email", "delete_account"]),
     currentPassword: loginPassword,
+});
+export const accountDeletionSchema = z.strictObject({
+    currentPassword: loginPassword,
+    code: accountCodeField.optional(),
 });
 export const changePasswordSchema = z.strictObject({
     currentPassword: loginPassword,

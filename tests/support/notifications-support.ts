@@ -45,6 +45,7 @@ export async function startNotificationsApp(
         history: app.repos.settlementHistoryRepository,
         settlements: app.repos.settlementRepository,
         notifications: app.repos.notificationRepository,
+        users: app.repos.userRepository,
         accounts: app.repos.accountRepository,
         purchases: app.repos.installmentPurchaseRepository,
         charge: noCharge,

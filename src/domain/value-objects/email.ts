@@ -2,6 +2,9 @@ import { DomainValidationError } from "../errors.js";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Dominio de las cuentas eliminadas: nadie puede tomarlo como correo propio.
+export const RESERVED_EMAIL_DOMAIN = "deleted.invalid";
+
 export class Email {
     private readonly value: string;
 
@@ -16,6 +19,10 @@ export class Email {
         }
 
         return new Email(normalized);
+    }
+
+    isReserved(): boolean {
+        return this.value.endsWith(`@${RESERVED_EMAIL_DOMAIN}`);
     }
 
     toString(): string {

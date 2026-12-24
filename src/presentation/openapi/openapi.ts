@@ -2,7 +2,12 @@ import { createRequire } from "node:module";
 import { z } from "zod";
 import { GroupRole, SettlementStatus, UserRole } from "../../domain/enums.js";
 import { ERROR_MESSAGES } from "../http.js";
-import { ACCOUNT_REJECTION_REASONS, EXPENSE_REJECTION_REASONS, MEMBER_REJECTION_REASONS } from "../../domain/errors.js";
+import {
+    ACCOUNT_DELETION_BLOCK_REASONS,
+    ACCOUNT_REJECTION_REASONS,
+    EXPENSE_REJECTION_REASONS,
+    MEMBER_REJECTION_REASONS,
+} from "../../domain/errors.js";
 import { IDEMPOTENCY_KEY_PATTERN } from "../schemas/personal-debt-schemas.js";
 import { REQUEST_ID_PATTERN } from "../../application/logging/request-scope.js";
 import {
@@ -65,6 +70,7 @@ import { reportOperations, reportSchemas } from "./reports.js";
 import { SETTLEMENT_TRANSITION_ROUTES } from "../routes/settlement-routes.js";
 import { budgetListQuerySchema, createBudgetSchema } from "../schemas/budget-schemas.js";
 import {
+    accountDeletionSchema,
     changeCodeSchema,
     changePasswordSchema,
     emailConfirmationSchema,
@@ -789,7 +795,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         path: "/auth/change-code",
         operationId: "requestChangeCode",
         tag: "Autenticación",
-        summary: "Pedir el código por correo para cambiar la contraseña o el correo",
+        summary: "Pedir el código por correo para cambiar la contraseña, el correo o eliminar la cuenta",
         description:
             "Exige la contraseña actual y un correo confirmado. El código (6 dígitos, 10 minutos, 5 intentos, un solo uso) va al correo actual de la cuenta; solo vale el último pedido por propósito. Límite: 1 cada 60 s, 3 por hora y 10 al día por cuenta y propósito.",
         public: false,
@@ -815,6 +821,34 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         },
         errors: [400, 401, 405, 413, 415, 422, 429],
         body: toOpenApiSchema(changePasswordSchema),
+    },
+    {
+        method: "get",
+        path: "/auth/account-deletion",
+        operationId: "previewAccountDeletion",
+        tag: "Autenticación",
+        summary: "Ver qué impide eliminar la cuenta propia y qué queda abierto en cada hogar; no cambia nada",
+        public: false,
+        success: {
+            status: 200,
+            schema: "AccountDeletionPreview",
+            description: "Estado previo al borrado",
+            headers: NO_STORE_HEADER,
+        },
+        errors: [400, 401, 405],
+    },
+    {
+        method: "post",
+        path: "/auth/account-deletion",
+        operationId: "deleteOwnAccount",
+        tag: "Autenticación",
+        summary: "Eliminar la cuenta propia; es irreversible",
+        description:
+            "Borra los datos privados, anonimiza el historial compartido, cierra todas las sesiones y libera el correo. Con envío de correo activo exige además code (de POST /auth/change-code con purpose delete_account) y el correo confirmado. 409 con reason last_system_admin o last_group_admin (con groupId) sin consumir el código.",
+        public: false,
+        success: { status: 204, description: "Cuenta eliminada", headers: NO_STORE_HEADER },
+        errors: [400, 401, 405, 409, 413, 415, 422, 429],
+        body: toOpenApiSchema(accountDeletionSchema),
     },
     {
         method: "get",
@@ -880,7 +914,9 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         path: "/usuarios/{id}",
         operationId: "deleteUser",
         tag: "Usuarios",
-        summary: "Borrar físicamente un usuario sin referencias (administrador)",
+        summary: "Eliminar la cuenta de otro usuario (administrador); es irreversible",
+        description:
+            "Aplica el mismo borrado que POST /auth/account-deletion, sin contraseña ni código. 409 si es la propia cuenta, si es el único administrador del sistema (reason last_system_admin) o si deja un hogar compartido sin administrador (reason last_group_admin con groupId).",
         public: false,
         success: { status: 204, description: "Usuario eliminado" },
         errors: [401, 403, 404, 405, 409],
@@ -1203,7 +1239,8 @@ function buildEntitySchemas(): Record<string, Json> {
     const member = object({
         userId: UUID_SCHEMA,
         name: { type: "string" },
-        email: { type: "string", format: "email" },
+        email: { type: "string", format: "email", nullable: true, description: "null si la cuenta se eliminó." },
+        deleted: { type: "boolean" },
         role: { type: "string", enum: Object.values(GroupRole) },
         joinedAt: DATE_TIME,
     });
@@ -1225,6 +1262,27 @@ function buildEntitySchemas(): Record<string, Json> {
         }),
         GroupPage: pageOf("Group"),
         Member: member,
+        AccountDeletionPreview: object({
+            codeRequired: { type: "boolean" },
+            blockers: {
+                type: "array",
+                items: object({
+                    reason: { type: "string", enum: [...ACCOUNT_DELETION_BLOCK_REASONS] },
+                    groups: { type: "array", items: object({ id: UUID_SCHEMA, name: { type: "string" } }) },
+                }),
+            },
+            pending: {
+                type: "array",
+                items: object({
+                    groupId: UUID_SCHEMA,
+                    name: { type: "string" },
+                    netInCents: { type: "integer", description: "Positivo: le deben; negativo: debe." },
+                    openSettlements: { type: "integer", minimum: 0 },
+                    openLoans: { type: "integer", minimum: 0 },
+                    openDebts: { type: "integer", minimum: 0 },
+                }),
+            },
+        }),
         GroupBalance: object({
             data: {
                 type: "array",
@@ -1621,15 +1679,17 @@ function buildComponents(): OpenApiDocument["components"] {
                                         field: { type: "string" },
                                         message: { type: "string" },
                                         availableInCents: { type: "integer", minimum: 0 },
+                                        groupId: { type: "string", format: "uuid" },
                                         reason: {
                                             type: "string",
                                             enum: [
                                                 ...EXPENSE_REJECTION_REASONS,
                                                 ...ACCOUNT_REJECTION_REASONS,
                                                 ...MEMBER_REJECTION_REASONS,
+                                                ...ACCOUNT_DELETION_BLOCK_REASONS,
                                             ],
                                             description:
-                                                "Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable).",
+                                                "Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable); en el 409 del borrado de cuenta, qué lo impide.",
                                         },
                                     },
                                 },

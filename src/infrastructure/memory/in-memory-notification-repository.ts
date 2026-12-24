@@ -1,3 +1,4 @@
+import type { SettlementTransition } from "../../domain/entities/settlement-transition.js";
 import type { Notification } from "../../domain/entities/notification.js";
 import { isUuid } from "../../domain/identifiers.js";
 import type {
@@ -27,7 +28,11 @@ export class InMemoryNotificationRepository implements INotificationRepository, 
     private notifications: Notification[] = [];
     private saved: Notification[] | null = null;
 
-    constructor(private readonly history: Pick<ISettlementHistoryRepository, "findCreatedBetween">) {}
+    constructor(
+        private readonly history: Pick<ISettlementHistoryRepository, "findCreatedBetween">,
+        // Una entrada cuyos destinatarios eliminaron su cuenta no tendrá aviso nunca: no debe ocupar el lote.
+        private readonly unreachable: (entry: SettlementTransition) => Promise<boolean> = () => Promise.resolve(false),
+    ) {}
 
     createMany(notifications: Notification[]): Promise<number> {
         let inserted = 0;
@@ -38,6 +43,26 @@ export class InMemoryNotificationRepository implements INotificationRepository, 
             inserted += 1;
         }
         return Promise.resolve(inserted);
+    }
+
+    deleteByUser(userId: string): Promise<void> {
+        this.notifications = this.notifications.filter((notification) => notification.userId !== userId);
+        return Promise.resolve();
+    }
+
+    findByHouseholdDebts(debtIds: readonly string[]): Promise<Notification[]> {
+        const wanted = new Set(debtIds);
+        return Promise.resolve(
+            this.notifications.filter(
+                (notification) => notification.householdDebtId !== null && wanted.has(notification.householdDebtId),
+            ),
+        );
+    }
+
+    saveMessages(notifications: readonly Notification[]): Promise<void> {
+        const changed = new Map(notifications.map((notification) => [notification.id, notification]));
+        this.notifications = this.notifications.map((stored) => changed.get(stored.id) ?? stored);
+        return Promise.resolve();
     }
 
     search(query: NotificationSearchQuery): Promise<Page<Notification>> {
@@ -88,10 +113,13 @@ export class InMemoryNotificationRepository implements INotificationRepository, 
     async findUnnotifiedEntryIds(window: UnnotifiedWindow): Promise<string[]> {
         const notified = new Set(this.notifications.map((notification) => notification.historyEntryId));
         const entries = await this.history.findCreatedBetween(window.after, window.before);
-        return entries
-            .filter((entry) => !notified.has(entry.id))
-            .slice(0, window.limit)
-            .map((entry) => entry.id);
+        const pending: string[] = [];
+        for (const entry of entries) {
+            if (pending.length >= window.limit) break;
+            if (notified.has(entry.id) || (await this.unreachable(entry))) continue;
+            pending.push(entry.id);
+        }
+        return pending;
     }
 
     snapshot(): void {

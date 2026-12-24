@@ -22,6 +22,7 @@ export interface IContactRepository {
     search(query: ContactSearchQuery): Promise<Page<Contact>>;
     save(contact: Contact): Promise<void>;
     delete(id: string): Promise<void>;
+    deleteByUser(ownerUserId: string): Promise<void>;
     countByOwner(ownerUserId: string): Promise<ContactCounts>;
     // Serializa las altas y restauraciones de un dueño hasta confirmar la unidad de trabajo.
     lockOwner(ownerUserId: string): Promise<void>;

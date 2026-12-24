@@ -64,6 +64,16 @@ export class InvalidCredentialsError extends DomainError {
     }
 }
 export class BusinessConflictError extends DomainError {}
+export const ACCOUNT_DELETION_BLOCK_REASONS = ["last_system_admin", "last_group_admin"] as const;
+export type AccountDeletionBlockReason = (typeof ACCOUNT_DELETION_BLOCK_REASONS)[number];
+export class AccountDeletionBlockedError extends BusinessConflictError {
+    constructor(
+        readonly reason: AccountDeletionBlockReason,
+        readonly groupIds: readonly string[] = [],
+    ) {
+        super(reason);
+    }
+}
 export class NoBalanceToSettleError extends BusinessConflictError {}
 export class DebtAlreadySettledError extends BusinessConflictError {}
 export class SettlementExceedsDebtError extends BusinessConflictError {}

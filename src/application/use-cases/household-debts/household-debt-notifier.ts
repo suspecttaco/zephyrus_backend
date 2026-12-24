@@ -51,27 +51,36 @@ export class HouseholdDebtNotifier {
         ).filter((userId) => userId !== actor);
         if (recipients.length === 0) return;
         const names = new Map<string, string>();
+        const gone = new Set<string>();
         for (const userId of [debt.creditorUserId, debt.debtorUserId]) {
-            names.set(userId, (await this.users.findById(userId))?.name ?? UNKNOWN_NAME);
+            const user = await this.users.findById(userId);
+            names.set(userId, user?.name ?? UNKNOWN_NAME);
+            if (user?.isDeleted()) gone.add(userId);
         }
         const type = TYPE_BY_FACT[fact];
         const originKey = notice.occurrence === undefined ? fact : `${fact}:${notice.occurrence}`;
         await this.notifications.createMany(
-            recipients.map((userId) => {
-                const counterpart = userId === debt.debtorUserId ? debt.creditorUserId : debt.debtorUserId;
-                return Notification.createForHouseholdDebt({
-                    id: randomUUID(),
-                    userId,
-                    type,
-                    householdDebtId: debt.id,
-                    groupId: debt.groupId,
-                    actorUserId: actor,
-                    originKey,
-                    amountInCents: notice.amountInCents,
-                    message: householdDebtMessage(type, names.get(counterpart) ?? UNKNOWN_NAME, notice.amountInCents),
-                    createdAt: notice.at,
-                });
-            }),
+            recipients
+                .filter((userId) => !gone.has(userId))
+                .map((userId) => {
+                    const counterpart = userId === debt.debtorUserId ? debt.creditorUserId : debt.debtorUserId;
+                    return Notification.createForHouseholdDebt({
+                        id: randomUUID(),
+                        userId,
+                        type,
+                        householdDebtId: debt.id,
+                        groupId: debt.groupId,
+                        actorUserId: actor,
+                        originKey,
+                        amountInCents: notice.amountInCents,
+                        message: householdDebtMessage(
+                            type,
+                            names.get(counterpart) ?? UNKNOWN_NAME,
+                            notice.amountInCents,
+                        ),
+                        createdAt: notice.at,
+                    });
+                }),
         );
     }
 }

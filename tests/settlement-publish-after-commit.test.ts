@@ -72,6 +72,7 @@ void test("R5: CreateSettlement y SettleDebt publican la entrada de creacion y d
         repos.settlementRepository,
         repos.settlementHistoryRepository,
         seen.watch(repos.unitOfWork),
+        new CrossBalanceLedger(repos.crossBalanceRepository),
         seen.publisher,
     );
     const created = await create.execute({
@@ -145,6 +146,7 @@ void test("R5: con rollback en CreateSettlement y SettleDebt no se publica nada"
             repos.settlementRepository,
             history,
             repos.unitOfWork,
+            new CrossBalanceLedger(repos.crossBalanceRepository),
             seen.publisher,
         ).execute({ context: people.admin.context, ...input }),
         /fallo del historial/,

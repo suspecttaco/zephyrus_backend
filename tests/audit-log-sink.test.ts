@@ -95,6 +95,7 @@ void test("R5: un sink posterior que falla revierte tambien la entrada y el even
 void test("R5: un repositorio de auditoria que lanza aborta la operacion y no deja evento", async () => {
     const broken: IAuditLogRepository = {
         append: () => Promise.reject(new PersistenceError("audit down")),
+        eraseActor: () => Promise.resolve(),
         search: () => Promise.resolve({ items: [], total: 0 }),
     };
     const { repos, recorder } = setup({ audit: broken });

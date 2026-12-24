@@ -27,6 +27,7 @@ function failingAppend(inner: InMemoryEventRepository): IEventRepository & { sna
     return {
         append: () => Promise.reject(new Error("append roto")),
         search: (query) => inner.search(query),
+        eraseActor: (userId) => inner.eraseActor(userId),
         readAfter: (sequence, limit) => inner.readAfter(sequence, limit),
         snapshot: () => {
             inner.snapshot();

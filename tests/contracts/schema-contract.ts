@@ -44,6 +44,7 @@ export const expectedTables: ExpectedTable[] = [
             created_at: { type: "timestamptz", nullable: false },
             email_verified_at: { type: "timestamptz", nullable: true },
             credentials_changed_at: { type: "timestamptz", nullable: true },
+            deleted_at: { type: "timestamptz", nullable: true },
         },
         pk: "pk_users",
         uniques: ["uq_users_email"],

@@ -1,3 +1,4 @@
+import { notificationRecipients } from "../../domain/notification-recipients.js";
 import { ExpenseCategory } from "../../domain/entities/expense-category.js";
 import { BASE_CATALOG_CREATED_AT, BASE_EXPENSE_CATEGORIES } from "../../domain/expense-category-catalog.js";
 import { InMemoryAccountTokenRepository } from "./in-memory-account-token-repository.js";
@@ -56,7 +57,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     const movementRepository = new InMemoryMovementRepository();
     const installmentPurchaseRepository = new InMemoryInstallmentPurchaseRepository();
     const userRepository = new InMemoryUserRepository();
-    const groupMembershipRepository = new InMemoryGroupMembershipRepository();
+    const groupMembershipRepository = new InMemoryGroupMembershipRepository(userRepository);
     const groupRepository = new InMemoryGroupRepository(groupMembershipRepository);
     const expenseCategoryRepository = new InMemoryExpenseCategoryRepository(baseCategories);
     const expenseRepository = new InMemoryExpenseRepository();
@@ -65,7 +66,17 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     const expenseRequestRepository = new InMemoryExpenseRequestRepository();
     const settlementRepository = new InMemorySettlementRepository();
     const settlementHistoryRepository = new InMemorySettlementHistoryRepository();
-    const notificationRepository = new InMemoryNotificationRepository(settlementHistoryRepository);
+    const notificationRepository = new InMemoryNotificationRepository(settlementHistoryRepository, async (entry) => {
+        const settlement = await settlementRepository.findById(entry.settlementId, { includeDeleted: true });
+        if (!settlement) return false;
+        const recipients = notificationRecipients({
+            debtorId: settlement.fromUserId,
+            creditorId: settlement.toUserId,
+            actorUserId: entry.actorUserId,
+        });
+        const users = await userRepository.findByIds(recipients);
+        return recipients.length > 0 && users.filter((user) => user.isDeleted()).length === recipients.length;
+    });
     const budgetRepository = new InMemoryBudgetRepository();
     const crossBalanceRepository = new InMemoryCrossBalanceRepository();
     const loanRepository = new InMemoryLoanRepository();

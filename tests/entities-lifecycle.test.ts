@@ -189,7 +189,7 @@ void test("las bajas físicas de usuarios, categorías y miembros no dejan rastr
         assert.equal(await app.repos.expenseCategoryRepository.findById(String(category.body.id)), null);
 
         assert.equal((await app.call("DELETE", `/api/v1/usuarios/${extra.user.id}`, admin)).status, 204);
-        assert.equal(await app.repos.userRepository.findById(extra.user.id), null);
+        assert.equal((await app.repos.userRepository.findById(extra.user.id))?.isDeleted(), true);
 
         assert.equal(
             (await app.call("DELETE", `/api/v1/grupohogares/${group.id}/miembros/${beto.user.id}`, ana)).status,

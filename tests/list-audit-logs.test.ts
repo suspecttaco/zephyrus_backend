@@ -12,6 +12,7 @@ function spyRepository(): { repository: IAuditLogRepository; calls: AuditSearchQ
     const calls: AuditSearchQuery[] = [];
     const repository: IAuditLogRepository = {
         append: () => Promise.reject(new Error("no se escribe")),
+        eraseActor: () => Promise.resolve(),
         search: (query) => {
             calls.push(query);
             return Promise.resolve({ items: [], total: 0 });

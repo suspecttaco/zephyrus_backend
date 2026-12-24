@@ -12,11 +12,11 @@ function methodsOf(prototype: object): string[] {
     return Object.getOwnPropertyNames(prototype).filter((name) => name !== "constructor");
 }
 
-void test("R3: el puerto declara exclusivamente append y search", () => {
+void test("R3: el puerto declara append, search y la anonimización al eliminar una cuenta", () => {
     const source = readFileSync(join(root, "src/domain/repositories/audit-log-repository.ts"), "utf8");
     const body = /export interface IAuditLogRepository \{([\s\S]*?)\n\}/.exec(source)?.[1] ?? "";
     const members = [...body.matchAll(/^\s{4}(\w+)\(/gm)].map((match) => match[1]);
-    assert.deepEqual(members, ["append", "search"]);
+    assert.deepEqual(members, ["append", "search", "eraseActor"]);
 });
 
 void test("R3/R16: los adaptadores memory y Postgres no exponen update, delete, save ni remove", () => {
@@ -60,6 +60,9 @@ void test("R16: ningun archivo de src crea jobs de purga ni sentencias de borrad
         "1793788320000-user-preferences.ts",
         "1793788440000-account-recovery.ts",
         "1793788500000-account-change-code.ts",
+        "1793788560000-account-deletion.ts",
+        // Borrar una cuenta anula sus datos personales en la bitácora, nunca la fila.
+        "postgres-audit-log-repository.ts",
     ];
     for (const file of walk(join(root, "src")).filter((candidate) => /\.(ts|js)$/.test(candidate))) {
         if (reversibleCatalogMigrations.some((name) => file.endsWith(name))) continue;

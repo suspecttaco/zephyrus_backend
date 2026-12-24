@@ -50,7 +50,7 @@ export interface ListHouseholdDebtsInput {
 export class ListHouseholdDebts {
     constructor(
         private readonly groups: Pick<IGroupRepository, "findById">,
-        private readonly memberships: Pick<IGroupMembershipRepository, "find">,
+        private readonly memberships: Pick<IGroupMembershipRepository, "find" | "findActive">,
         private readonly debts: IHouseholdDebtRepository,
     ) {}
 
@@ -154,7 +154,7 @@ export function summarizeHouseholdDebts(debts: readonly HouseholdDebt[], userId:
 export class GetHouseholdDebtSummary {
     constructor(
         private readonly groups: Pick<IGroupRepository, "findById">,
-        private readonly memberships: Pick<IGroupMembershipRepository, "find">,
+        private readonly memberships: Pick<IGroupMembershipRepository, "find" | "findActive">,
         private readonly debts: IHouseholdDebtRepository,
     ) {}
 

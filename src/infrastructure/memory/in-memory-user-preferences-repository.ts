@@ -17,7 +17,8 @@ export class InMemoryUserPreferencesRepository implements IUserPreferencesReposi
     // La exclusión la da MemoryUnitOfWork, que ejecuta una transacción a la vez.
     async lockForUpdate(userId: string): Promise<UserPreferences | null> {
         const id = userId.toLowerCase();
-        if (!(await this.users.findById(id))) return null;
+        const owner = await this.users.findById(id);
+        if (!owner || owner.isDeleted()) return null;
         return this.findByUser(id);
     }
 

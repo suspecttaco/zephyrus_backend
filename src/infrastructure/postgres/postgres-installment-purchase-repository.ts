@@ -1,3 +1,4 @@
+import { In } from "typeorm";
 import type { InstallmentPurchase } from "../../domain/entities/installment-purchase.js";
 import type {
     DueChargeQuery,
@@ -142,6 +143,14 @@ export class PostgresInstallmentPurchaseRepository
     save(purchase: InstallmentPurchase): Promise<void> {
         return this.guard(async () => {
             await this.manager.getRepository(installmentPurchaseSchema).upsert(toPurchaseRow(purchase), ["id"]);
+        });
+    }
+
+    deleteByAccounts(accountIds: readonly string[]): Promise<void> {
+        const ids = accountIds.filter(isUuid);
+        if (ids.length === 0) return Promise.resolve();
+        return this.guard(async () => {
+            await this.manager.getRepository(installmentPurchaseSchema).delete({ account_id: In(ids) });
         });
     }
 }

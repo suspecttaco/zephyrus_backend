@@ -72,6 +72,12 @@ export class RealtimeHub {
         }
     }
 
+    disconnectUser(userId: string): void {
+        for (const connection of [...(this.byUser.get(userId) ?? [])]) {
+            connection.close(4401, "token no longer valid");
+        }
+    }
+
     closeAll(code: number, reason: string): void {
         for (const connections of [...this.byUser.values()]) {
             for (const connection of [...connections]) connection.close(code, reason);

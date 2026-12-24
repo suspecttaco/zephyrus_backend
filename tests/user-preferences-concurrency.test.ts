@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { erasureFor } from "./support/account-erasure-support.js";
 import { DeleteUser } from "../src/application/use-cases/users/delete-user.js";
 import { UpdateUserPreferences } from "../src/application/use-cases/preferences/update-user-preferences.js";
 import { UserRole } from "../src/domain/enums.js";
@@ -51,20 +52,7 @@ void test("R14: un PATCH concurrente con la baja del usuario termina en 200 con 
         await repos.userRepository.save(admin);
         await repos.userRepository.save(target);
         const update = new UpdateUserPreferences(repos.userPreferencesRepository, repos.unitOfWork);
-        const remove = new DeleteUser(
-            {
-                users: repos.userRepository,
-                accounts: repos.accountRepository,
-                contacts: repos.contactRepository,
-                groups: repos.groupRepository,
-                memberships: repos.groupMembershipRepository,
-                expenses: repos.expenseRepository,
-                participations: repos.expenseParticipationRepository,
-                settlements: repos.settlementRepository,
-                preferences: repos.userPreferencesRepository,
-            },
-            repos.unitOfWork,
-        );
+        const remove = new DeleteUser(erasureFor(repos));
         const patch = update.execute({
             context: { ownerUserId: target.id, role: target.role },
             userId: target.id,
@@ -74,7 +62,7 @@ void test("R14: un PATCH concurrente con la baja del usuario termina en 200 con 
         const [patched, deleted] = await Promise.allSettled([patch, deletion]);
         assert.equal(deleted.status, "fulfilled");
         if (patched.status === "rejected") assert.ok(patched.reason instanceof NotFoundError);
-        assert.equal(await repos.userRepository.findById(target.id), null);
+        assert.equal((await repos.userRepository.findById(target.id))?.isDeleted(), true);
         assert.deepEqual((await repos.userPreferencesRepository.findByUser(target.id)).explicit, {});
     }
 });

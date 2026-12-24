@@ -75,6 +75,13 @@ export class PostgresAccountRepository extends PostgresRepository implements IAc
         });
     }
 
+    deleteByUser(userId: string): Promise<void> {
+        if (!isUuid(userId)) return Promise.resolve();
+        return this.guard(async () => {
+            await this.manager.getRepository(accountSchema).delete({ user_id: userId });
+        });
+    }
+
     save(account: Account): Promise<void> {
         return this.guard(async () => {
             await this.manager.getRepository(accountSchema).upsert(toAccountRow(account), ["id"]);

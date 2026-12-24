@@ -268,6 +268,24 @@ export function defineNotificationRepositoryContract(
                 );
             }));
 
+        void test("N87: una entrada cuyo único destinatario eliminó su cuenta deja de estar pendiente", () =>
+            withBackend(async (repos) => {
+                await seedEntry(repos);
+                const pending = () =>
+                    repos.notificationRepository.findUnnotifiedEntryIds({
+                        after: minutes(-5),
+                        before: minutes(5),
+                        limit: 10,
+                    });
+                const [entryId] = await pending();
+                const entry = await repos.settlementHistoryRepository.findById(entryId);
+                const recipientId = entry?.actorUserId === DEMO_USER_ID ? OTHER_USER_ID : DEMO_USER_ID;
+                const recipient = await repos.userRepository.findById(recipientId);
+                assert.ok(recipient);
+                await repos.userRepository.save(recipient.anonymize(new Date(), "sin-acceso"));
+                assert.deepEqual(await pending(), []);
+            }));
+
         void test("R2: una entrada con la notificacion de un solo destinatario ya cuenta como notificada", () =>
             withBackend(async (repos) => {
                 const seed = await seedEntry(repos);

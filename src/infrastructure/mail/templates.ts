@@ -42,6 +42,18 @@ const TEMPLATES: Readonly<Record<AccountEmailKind, Template>> = {
         closing:
             "El código vale 10 minutos y solo sirve una vez; si pediste varios, usa el más reciente. Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
     },
+    delete_account_code: {
+        subject: "Tu código para eliminar tu cuenta de Zephyrus",
+        intro: "Usa este código para confirmar que quieres eliminar tu cuenta. El borrado no se puede deshacer.",
+        codeLabel: "Código",
+        closing:
+            "El código vale 10 minutos y solo sirve una vez; si pediste varios, usa el más reciente. Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
+    },
+    account_deleted: {
+        subject: "Tu cuenta de Zephyrus se eliminó",
+        intro: "La cuenta que usaba este correo se eliminó y sus datos privados se borraron.",
+        closing: "No se puede recuperar. Si no fuiste tú, contacta a quien administra el servicio.",
+    },
     email_changed: {
         subject: "El correo de tu cuenta de Zephyrus cambió",
         intro: "La cuenta que usaba este correo ahora usa otra dirección.",

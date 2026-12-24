@@ -99,6 +99,10 @@ export class InMemoryRecurringPaymentRepository implements IRecurringPaymentRepo
         this.store.remove(key);
     }
 
+    async deleteByUser(userId: string): Promise<void> {
+        for (const payment of await this.findAllByUser(userId)) await this.delete(payment.id);
+    }
+
     lockOwner(): Promise<void> {
         return Promise.resolve();
     }

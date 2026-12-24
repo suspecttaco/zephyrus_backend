@@ -45,7 +45,7 @@ export class PostgresUserPreferencesRepository extends PostgresRepository implem
                 .getRepository(userSchema)
                 .createQueryBuilder("u")
                 .select("u.id", "id")
-                .where("u.id = :id", { id })
+                .where("u.id = :id AND u.deleted_at IS NULL", { id })
                 .setLock("pessimistic_write")
                 .getRawOne<{ id: string }>();
             if (!owner) return null;

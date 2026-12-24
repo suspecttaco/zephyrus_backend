@@ -15,7 +15,7 @@ export type HouseholdDebtRole = "creditor" | "debtor" | "manager";
 
 export interface HouseholdDebtAccessRepositories extends GroupAccessRepositories {
     groups: Pick<IGroupRepository, "findById" | "lockForUpdate">;
-    memberships: Pick<IGroupMembershipRepository, "find" | "findByUser">;
+    memberships: Pick<IGroupMembershipRepository, "find" | "findActive" | "findByUser">;
     debts: IHouseholdDebtRepository;
 }
 

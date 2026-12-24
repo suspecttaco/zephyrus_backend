@@ -510,7 +510,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("DELETE", `/api/v1/categoriagastos/${category[1].id}`, "admin"), 409);
     await expectStatus(call("DELETE", `${groupPath}/miembros/${IDS.beto}`, "ana"), 409);
     await expectStatus(call("DELETE", groupPath, "ana"), 409);
-    await expectStatus(call("DELETE", `/api/v1/usuarios/${IDS.beto}`, "admin"), 409);
+    await expectStatus(call("DELETE", `/api/v1/usuarios/${IDS.admin}`, "admin"), 409);
     await expectStatus(call("DELETE", settlementPath, "beto"), 204);
     await expectStatus(call("GET", settlementPath, "beto"), 404);
     await expectStatus(call("GET", `${settlementPath}/historial`, "beto"), 404);

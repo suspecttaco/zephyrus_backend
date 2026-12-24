@@ -28,6 +28,7 @@ import { seedFixtures } from "./contracts/fixtures.js";
 import { seedInstallmentPurchase } from "./helpers.js";
 import { accountFlow } from "./support/account-flow.js";
 import { RIG_PASSWORD, startAccountRig } from "./support/account-rig.js";
+import type { AccountRig } from "./support/account-rig.js";
 import { metricsFlow } from "./support/metrics-flow.js";
 import { refreshFlow } from "./support/refresh-flow.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
@@ -91,9 +92,36 @@ async function changeCodeFlow(observed: Observed): Promise<void> {
             const reply = await rig.call("POST", "/auth/change-code", body, token);
             observed.record("POST", "/api/v1/auth/change-code", reply.status);
         }
+        const preview = await rig.call("GET", "/auth/account-deletion", undefined, token);
+        observed.record("GET", "/api/v1/auth/account-deletion", preview.status);
+        const refused = await rig.call("POST", "/auth/account-deletion", { currentPassword: RIG_PASSWORD }, token);
+        observed.record("POST", "/api/v1/auth/account-deletion", refused.status);
+        await accountDeletionFlow(rig, observed);
     } finally {
         await rig.close();
     }
+}
+
+async function accountDeletionFlow(rig: AccountRig, observed: Observed): Promise<void> {
+    const signIn = async (role: UserRole) => {
+        const user = await rig.addUser({ verified: true, role });
+        return String((await rig.login(user.email.toString())).body.accessToken);
+    };
+    const remove = async (token: string, currentPassword = RIG_PASSWORD) => {
+        rig.clock.advance(61);
+        const purpose = { purpose: "delete_account", currentPassword };
+        const asked = await rig.call("POST", "/auth/change-code", purpose, token);
+        await rig.flush();
+        const code = asked.status === 202 ? rig.lastCode() : undefined;
+        const body = { currentPassword, ...(code ? { code } : {}) };
+        const reply = await rig.call("POST", "/auth/account-deletion", body, token);
+        observed.record("POST", "/api/v1/auth/account-deletion", reply.status);
+    };
+    await remove(await signIn(UserRole.HOUSEHOLD_ADMIN));
+    const member = await signIn(UserRole.MEMBER);
+    await remove(member);
+    const stubborn = await signIn(UserRole.MEMBER);
+    for (let index = 0; index < 6; index += 1) await remove(stubborn, "no-es-la-clave-1");
 }
 
 function concretePath(operation: DocumentedOperation): string {

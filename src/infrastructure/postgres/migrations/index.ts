@@ -33,6 +33,7 @@ import { UserPreferences1793788320000 } from "./1793788320000-user-preferences.j
 import { CreateExpenseRequests1793788380000 } from "./1793788380000-create-expense-requests.js";
 import { AccountRecovery1793788440000 } from "./1793788440000-account-recovery.js";
 import { AccountChangeCode1793788500000 } from "./1793788500000-account-change-code.js";
+import { AccountDeletion1793788560000 } from "./1793788560000-account-deletion.js";
 
 export const migrations = [
     CreateUsers1793786400000,
@@ -70,4 +71,5 @@ export const migrations = [
     CreateExpenseRequests1793788380000,
     AccountRecovery1793788440000,
     AccountChangeCode1793788500000,
+    AccountDeletion1793788560000,
 ];

@@ -9,6 +9,7 @@ import { PERSONAL_AGGREGATES } from "../../domain/personal-aggregates.js";
 import type { Page } from "../../domain/repositories/pagination.js";
 import { pageWithTotal } from "./pagination.js";
 import { PostgresRepository } from "./postgres-repository.js";
+import { withErasureWindow } from "./erasure-window.js";
 import { toAuditLogRow, toStoredAuditRecord } from "./row-mappers.js";
 import { auditLogSchema } from "./schemas/index.js";
 import type { AuditLogRow } from "./schemas/index.js";
@@ -32,6 +33,25 @@ export class PostgresAuditLogRepository extends PostgresRepository implements IA
                 .execute();
             const [{ seq }] = result.raw as { seq: string }[];
             return { sequence: Number(seq), entry };
+        });
+    }
+
+    eraseActor(userId: string, subject: string): Promise<void> {
+        if (!isUuid(userId)) return Promise.resolve();
+        return this.guard(async () => {
+            const update = () => this.manager.createQueryBuilder().update(auditLogSchema);
+            const personalState = (column: string) => () =>
+                `CASE WHEN "grupo_id" IS NULL THEN NULL ELSE "${column}" END`;
+            await withErasureWindow(this.manager, async () => {
+                await update()
+                    .set({ ip: null, sujeto: null, antes: personalState("antes"), despues: personalState("despues") })
+                    .where("actor_id = :userId", { userId })
+                    .execute();
+                await update()
+                    .set({ ip: null, sujeto: null })
+                    .where("actor_id IS NULL AND sujeto = :subject", { subject })
+                    .execute();
+            });
         });
     }
 

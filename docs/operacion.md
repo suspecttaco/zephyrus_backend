@@ -96,6 +96,14 @@ El código de cambio exige publicar a la vez el backend y el frontend que tiene 
 
 Éxito: `mail:check` sale con 0 y el correo de prueba llega. Si el permiso se revoca aparece el log `mail_auth_failed` al arrancar o en la comprobación diaria; repite el paso 7 y actualiza `GMAIL_REFRESH_TOKEN`.
 
+## Eliminación de cuentas
+
+La cuenta se elimina desde `POST /api/v1/auth/account-deletion` (la propia) o `DELETE /api/v1/usuarios/{id}` (un administrador). Es irreversible: no hay papelera.
+
+- Un respaldo anterior al borrado todavía contiene los datos. Después de restaurarlo, repite cada eliminación posterior a su fecha con `DELETE /api/v1/usuarios/{id}`; los ids están en la bitácora con la acción `auth.account_deleted`, así que expórtalos antes de restaurar.
+- Publica a la vez el backend y el frontend: los miembros de un hogar pueden llegar con `email: null` y `deleted: true`.
+- Revertir la migración `account-deletion` no recupera nada de lo borrado.
+
 ## Verificar
 
 Cada comando tiene un criterio de éxito. Los que usan servicios exigen `npm run db:up && npm run redis:up`; las suites con base real no se ejecutan a la vez entre sí: `test:integration` ya reparte sus archivos en paralelo con una base por archivo, y `test:e2e` usa la base compartida.

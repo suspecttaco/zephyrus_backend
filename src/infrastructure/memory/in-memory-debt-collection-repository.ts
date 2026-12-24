@@ -60,6 +60,14 @@ export class InMemoryDebtCollectionRepository implements IDebtCollectionReposito
         });
     }
 
+    deleteByDebts(debtIds: readonly string[]): Promise<void> {
+        const wanted = new Set(debtIds);
+        for (const collection of this.store.values()) {
+            if (wanted.has(collection.debtId)) this.store.remove(collection.id);
+        }
+        return Promise.resolve();
+    }
+
     snapshot(): void {
         this.store.snapshot();
     }

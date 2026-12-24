@@ -38,6 +38,11 @@ export function addAccountSecurityRoutes(router: Router, deps: AccountSecurityCo
         .post(guard, noStore, rejectUnknownQuery, controller.requestChangeCode)
         .all(guard, methodNotAllowed("POST"));
     router
+        .route("/api/v1/auth/account-deletion")
+        .get(guard, noStore, rejectUnknownQuery, controller.previewAccountDeletion)
+        .post(guard, noStore, rejectUnknownQuery, controller.deleteAccount)
+        .all(guard, methodNotAllowed("GET", "POST"));
+    router
         .route("/api/v1/auth/password")
         .post(guard, noStore, rejectUnknownQuery, controller.changePassword)
         .all(guard, methodNotAllowed("POST"));

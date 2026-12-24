@@ -75,13 +75,13 @@ export class AddMember {
 
     private async userById(id: string): Promise<User> {
         const user = await this.users.findById(id);
-        if (!user) throw new UnprocessableEntityError("the user does not exist");
+        if (!user || user.isDeleted()) throw new UnprocessableEntityError("the user does not exist");
         return user;
     }
 
     private async userByEmail(email: string): Promise<User> {
         const user = await this.users.findByEmail(email);
-        if (!user) throw new MemberNotAddableError("user_not_found");
+        if (!user || user.isDeleted()) throw new MemberNotAddableError("user_not_found");
         return user;
     }
 

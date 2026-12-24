@@ -1,3 +1,4 @@
+import { CrossBalanceLedger } from "../../src/application/cross-balance-ledger.js";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -226,6 +227,7 @@ redisTest(
                 history: repos.settlementHistoryRepository,
                 settlements: repos.settlementRepository,
                 notifications: repos.notificationRepository,
+                users: repos.userRepository,
                 accounts: repos.accountRepository,
                 purchases: repos.installmentPurchaseRepository,
                 charge: noCharge,
@@ -265,6 +267,7 @@ redisTest("R7 R18: un payload invalido va a la DLQ con su motivo y sin reintento
             history: repos.settlementHistoryRepository,
             settlements: repos.settlementRepository,
             notifications: repos.notificationRepository,
+            users: repos.userRepository,
             accounts: repos.accountRepository,
             purchases: repos.installmentPurchaseRepository,
             charge: noCharge,
@@ -302,6 +305,7 @@ redisTest(
                     history: repos.settlementHistoryRepository,
                     settlements: repos.settlementRepository,
                     notifications: repos.notificationRepository,
+                    users: repos.userRepository,
                     accounts: repos.accountRepository,
                     purchases: repos.installmentPurchaseRepository,
                     charge: noCharge,
@@ -316,6 +320,7 @@ redisTest(
                 repos.settlementRepository,
                 repos.settlementHistoryRepository,
                 repos.unitOfWork,
+                new CrossBalanceLedger(repos.crossBalanceRepository),
                 publisher,
             );
             const context = { ownerUserId: DEMO_USER_ID, role: UserRole.MEMBER };
@@ -377,6 +382,7 @@ redisTest(
                 repos.settlementRepository,
                 repos.settlementHistoryRepository,
                 repos.unitOfWork,
+                new CrossBalanceLedger(repos.crossBalanceRepository),
             );
             for (let index = 0; index < 5; index += 1) {
                 await create.execute({
@@ -394,6 +400,7 @@ redisTest(
                     history: repos.settlementHistoryRepository,
                     settlements: repos.settlementRepository,
                     notifications: repos.notificationRepository,
+                    users: repos.userRepository,
                     accounts: repos.accountRepository,
                     purchases: repos.installmentPurchaseRepository,
                     charge: noCharge,
@@ -435,6 +442,7 @@ redisTest("R8: el cierre ordenado deja la cola cerrada y el worker detenido", as
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: repos.notificationRepository,
+        users: repos.userRepository,
         accounts: repos.accountRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: noCharge,

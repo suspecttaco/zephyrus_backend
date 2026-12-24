@@ -5,18 +5,20 @@ export const AccountTokenPurpose = {
     RESET_PASSWORD: "reset_password",
     CHANGE_PASSWORD: "change_password",
     CHANGE_EMAIL: "change_email",
+    DELETE_ACCOUNT: "delete_account",
 } as const;
 
 export type AccountTokenPurpose = (typeof AccountTokenPurpose)[keyof typeof AccountTokenPurpose];
 
 export type AccountLinkPurpose = Extract<AccountTokenPurpose, "verify_email" | "reset_password">;
-export type AccountCodePurpose = Extract<AccountTokenPurpose, "change_password" | "change_email">;
+export type AccountCodePurpose = Extract<AccountTokenPurpose, "change_password" | "change_email" | "delete_account">;
 
 export const ACCOUNT_TOKEN_TTL_MS: Readonly<Record<AccountTokenPurpose, number>> = {
     verify_email: 24 * 60 * 60 * 1000,
     reset_password: 30 * 60 * 1000,
     change_password: 10 * 60 * 1000,
     change_email: 10 * 60 * 1000,
+    delete_account: 10 * 60 * 1000,
 };
 
 export interface AccountToken {

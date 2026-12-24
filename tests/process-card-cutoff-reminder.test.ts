@@ -355,3 +355,9 @@ void test("N81 R11: los dias que faltan salen del dia civil del dueno en los bor
     assert.match(days.get(before.id) ?? "", /\(en 2 días\)/);
     assert.match(days.get(after.id) ?? "", /\(mañana\)|\(en 1 día\)/);
 });
+
+void test("N87: el aviso de corte de una cuenta que ya no existe se descarta sin reintento", async () => {
+    const { handler, inbox } = await setup();
+    assert.deepEqual(await handler(jobOf({ accountId: randomUUID(), cutOffDate: "2026-12-15" })), ACK);
+    assert.deepEqual(await inbox(), []);
+});

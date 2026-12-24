@@ -241,3 +241,11 @@ void test("R5: un cargo atrasado de dos meses con abono cobra 300 y luego 100 en
         .map((movement) => movement.amount.amountInCents);
     assert.deepEqual(amounts, [300, 100]);
 });
+
+void test("N87: el trabajo de cargo de una compra borrada con su cuenta no hace nada", async () => {
+    const world = await installmentWorld();
+    const { card, purchase } = await cardAndPurchase(world);
+    await world.repos.installmentPurchaseRepository.deleteByAccounts([card.id]);
+    assert.deepEqual(await world.charge(purchase.id, 1, at("2026-12-15T20:00:00Z")), { charged: 0 });
+    assert.deepEqual(await world.repos.movementRepository.findByAccount(card.id), []);
+});

@@ -13,4 +13,5 @@ export interface IDebtCollectionRepository {
     countByDebt(debtId: string): Promise<number>;
     findByIdempotencyKey(debtId: string, key: string): Promise<DebtCollection | null>;
     save(collection: DebtCollection): Promise<void>;
+    deleteByDebts(debtIds: readonly string[]): Promise<void>;
 }

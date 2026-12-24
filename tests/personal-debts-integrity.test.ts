@@ -110,13 +110,12 @@ void test("R17: contactos: archivar con deudas ACTIVE, cambiar el correo con deu
     });
 });
 
-void test("R17: un usuario acreedor de una deuda no se puede borrar", async () => {
-    await withDebtWorld(async (w) => {
+void test("R9, R22: borrar a un usuario acreedor de una deuda se lleva sus deudas personales", async () => {
+    await withDebtWorld(async (w, app) => {
         await debtOnExpense(w);
         const reply = await w.call("DELETE", `/api/v1/usuarios/${w.ana.user.id}`, w.admin);
-        assert.equal(reply.status, 409);
-        const free = await w.call("DELETE", `/api/v1/usuarios/${w.beto.user.id}`, w.admin);
-        assert.equal(free.status, 204);
+        assert.equal(reply.status, 204);
+        assert.deepEqual(await app.repos.personalDebtRepository.findIdsByCreditor(w.ana.user.id), []);
     });
 });
 

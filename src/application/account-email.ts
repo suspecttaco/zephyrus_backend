@@ -12,7 +12,7 @@ export type AccountEmailMessage =
           kind: "verify_email" | "reset_password" | "password_changed" | AccountCodeEmailKind;
           userId: string;
       }
-    | { kind: "email_changed"; userId: string; previousEmail: string };
+    | { kind: "email_changed" | "account_deleted"; userId: string; previousEmail: string };
 
 export type AccountEmailKind = AccountEmailMessage["kind"];
 

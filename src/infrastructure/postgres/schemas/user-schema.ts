@@ -12,6 +12,7 @@ export interface UserRow {
     created_at: Date;
     email_verified_at: Date | null;
     credentials_changed_at: Date | null;
+    deleted_at: Date | null;
 }
 
 export const userSchema = new EntitySchema<UserRow>({
@@ -27,6 +28,7 @@ export const userSchema = new EntitySchema<UserRow>({
         created_at: { type: "timestamptz" },
         email_verified_at: { type: "timestamptz", nullable: true },
         credentials_changed_at: { type: "timestamptz", nullable: true },
+        deleted_at: { type: "timestamptz", nullable: true },
     },
     uniques: [{ name: "uq_users_email", columns: ["email"] }],
     checks: [

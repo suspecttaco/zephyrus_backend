@@ -158,6 +158,16 @@ export class PostgresRecurringPaymentRepository extends PostgresRepository imple
         });
     }
 
+    deleteByUser(userId: string): Promise<void> {
+        if (!isUuid(userId)) return Promise.resolve();
+        return this.guard(async () => {
+            const owned = await this.manager
+                .getRepository(recurringPaymentSchema)
+                .find({ where: { user_id: userId.toLowerCase() } });
+            for (const row of owned) await this.delete(row.id);
+        });
+    }
+
     // El bloqueo es de transacción: se libera al confirmar o revertir la unidad de trabajo.
     lockOwner(userId: string): Promise<void> {
         return this.guard(async () => {

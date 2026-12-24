@@ -184,6 +184,13 @@ export class InMemoryMovementRepository implements IMovementRepository, Snapshot
         return Promise.resolve();
     }
 
+    deleteByAccounts(accountIds: readonly string[], scope: "collections" | "all"): Promise<void> {
+        for (const movement of this.inAccounts(accountIds)) {
+            if (scope === "all" || movement.debtCollectionId !== null) this.store.remove(movement.id);
+        }
+        return Promise.resolve();
+    }
+
     snapshot(): void {
         this.store.snapshot();
     }

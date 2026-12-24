@@ -104,6 +104,7 @@ void test("R7: un lector concurrente ve el estado previo completo durante la rec
     const events = {
         append: repos.eventRepository.append.bind(repos.eventRepository),
         search: repos.eventRepository.search.bind(repos.eventRepository),
+        eraseActor: () => Promise.resolve(),
         readAfter: async (sequence: number, limit: number) => {
             reads += 1;
             if (reads === 2) await hold.wait;

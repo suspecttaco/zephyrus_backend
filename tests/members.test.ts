@@ -21,7 +21,14 @@ void test("listar miembros muestra rol y fecha de ingreso a cualquier miembro y 
         const reply = await app.call("GET", path, lector);
         assert.equal(reply.status, 200);
         assert.equal(rows(reply.body).length, 2);
-        assert.deepEqual(Object.keys(rows(reply.body)[0]).sort(), ["email", "joinedAt", "name", "role", "userId"]);
+        assert.deepEqual(Object.keys(rows(reply.body)[0]).sort(), [
+            "deleted",
+            "email",
+            "joinedAt",
+            "name",
+            "role",
+            "userId",
+        ]);
         for (const member of rows(reply.body)) {
             const account = [ana.user, lector.user].find((user) => user.id === member.userId);
             assert.deepEqual([member.name, member.email], [account?.name, account?.email.toString()]);
@@ -199,6 +206,7 @@ void test("agregar por correo normaliza mayúsculas y espacios y responde el mie
                 userId: carla.user.id,
                 name: carla.user.name,
                 email: "carla@example.test",
+                deleted: false,
                 role: READER,
                 joinedAt: undefined,
             },

@@ -13,7 +13,8 @@ export class LoginUser {
     ) {}
 
     async execute(input: { email: string; password: string }): Promise<User> {
-        const user = await this.userRepository.findByEmail(input.email);
+        const found = await this.userRepository.findByEmail(input.email);
+        const user = found?.isDeleted() ? null : found;
         const stored = user?.passwordHash ?? (await this.decoy());
         const matches = await this.passwordHasher.verify(input.password, stored);
         if (!user) throw new InvalidCredentialsError("invalid credentials", "unknown_subject");

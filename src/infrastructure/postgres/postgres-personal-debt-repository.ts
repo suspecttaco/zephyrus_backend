@@ -192,6 +192,23 @@ export class PostgresPersonalDebtRepository extends PostgresRepository implement
         });
     }
 
+    findIdsByCreditor(creditorUserId: string): Promise<string[]> {
+        if (!isUuid(creditorUserId)) return Promise.resolve([]);
+        return this.guard(async () => {
+            const rows = await this.manager
+                .getRepository(personalDebtSchema)
+                .find({ where: { acreedor_id: creditorUserId.toLowerCase() }, select: { id: true } });
+            return rows.map((row) => row.id);
+        });
+    }
+
+    deleteByCreditor(creditorUserId: string): Promise<void> {
+        if (!isUuid(creditorUserId)) return Promise.resolve();
+        return this.guard(async () => {
+            await this.manager.getRepository(personalDebtSchema).delete({ acreedor_id: creditorUserId.toLowerCase() });
+        });
+    }
+
     // Acreedor, contacto, origen y monto son inmutables: solo lo que cambia con cobros, anulación y sincronía se reescribe.
     save(debt: PersonalDebt): Promise<void> {
         return this.guard(async () => {

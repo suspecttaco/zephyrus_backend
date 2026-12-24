@@ -19,6 +19,7 @@ const PURGE_LIMIT = 50;
 const CODE_PURPOSES: Partial<Record<AccountEmailKind, AccountCodePurpose>> = {
     change_password_code: AccountTokenPurpose.CHANGE_PASSWORD,
     change_email_code: AccountTokenPurpose.CHANGE_EMAIL,
+    delete_account_code: AccountTokenPurpose.DELETE_ACCOUNT,
 };
 
 const LINK_PATHS: Readonly<Record<AccountLinkPurpose, string>> = {
@@ -89,6 +90,8 @@ export function createAccountEmailHandler(deps: AccountEmailHandlerDependencies)
         if (deps.mailer.driver === "none") return ack();
         const user = await deps.users.findById(message.userId);
         if (!user || (message.kind === "verify_email" && user.emailVerifiedAt)) return ack();
+        // Una cuenta eliminada no recibe nada salvo el aviso de su borrado.
+        if (user.isDeleted() && message.kind !== "account_deleted") return ack();
         const codePurpose = CODE_PURPOSES[message.kind];
         if (codePurpose && (!deps.codeKey || !user.emailVerifiedAt)) return ack();
         if (!(await deps.throttle.consumeDailyQuota(deps.dailyCap))) {
@@ -100,7 +103,7 @@ export function createAccountEmailHandler(deps: AccountEmailHandlerDependencies)
                 ? await linkFor(user, message.kind)
                 : null;
         const code = codePurpose && deps.codeKey ? await codeFor(user, codePurpose, deps.codeKey) : null;
-        const to = message.kind === "email_changed" ? message.previousEmail : user.email.toString();
+        const to = "previousEmail" in message ? message.previousEmail : user.email.toString();
         try {
             await deps.mailer.send({ to, ...deps.compose(message.kind, { link, code }) });
         } catch (error) {
@@ -128,10 +131,13 @@ function parseMessage(data: JobContext["data"]): AccountEmailMessage | null {
         kind === "reset_password" ||
         kind === "password_changed" ||
         kind === "change_password_code" ||
-        kind === "change_email_code"
+        kind === "change_email_code" ||
+        kind === "delete_account_code"
     ) {
         return { kind, userId };
     }
-    if (kind === "email_changed" && typeof previousEmail === "string") return { kind, userId, previousEmail };
+    if ((kind === "email_changed" || kind === "account_deleted") && typeof previousEmail === "string") {
+        return { kind, userId, previousEmail };
+    }
     return null;
 }

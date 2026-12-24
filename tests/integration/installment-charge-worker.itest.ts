@@ -94,6 +94,7 @@ function handlerDeps(repos: Repos) {
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: repos.notificationRepository,
+        users: repos.userRepository,
         accounts: repos.accountRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: createChargeInstallment({

@@ -109,7 +109,7 @@ void test("las filas de la matriz coinciden con las operaciones del documento y 
     assert.equal(new Set(rows).size, rows.length, "filas duplicadas");
     // La ruta de metricas se monta solo con METRICS_TOKEN y tiene su propia credencial: queda fuera de la matriz.
     const documented = OPENAPI_OPERATIONS.filter((operation) => !operation.metricsToken).map(label);
-    assert.equal(documented.length, 188);
+    assert.equal(documented.length, 190);
     assert.deepEqual(difference(documented, rows), [], "operaciones del documento sin fila");
     assert.deepEqual(difference(rows, documented), [], "filas huerfanas respecto del documento");
     const routed = routeKeys(app).filter((key) => !key.startsWith("HEAD "));

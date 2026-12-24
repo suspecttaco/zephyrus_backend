@@ -46,6 +46,9 @@ export class UpdateMemberRole {
         const target = await this.memberships.find(group.id, input.userId.toLowerCase());
         if (!target) throw new NotFoundError("member not found in this group");
         if (target.role === input.role) return target;
+        if (!(await this.memberships.findActive(group.id, target.userId))) {
+            throw new BusinessConflictError("the account was deleted");
+        }
 
         if (target.isAdmin()) {
             const admins = (await this.memberships.findByGroup(group.id)).filter((member) => member.isAdmin());

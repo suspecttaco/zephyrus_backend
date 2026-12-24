@@ -23,6 +23,7 @@ export const PUBLIC_URL = "https://app.zephyrus.test";
 export interface AccountRigOptions {
     mailer?: Mailer;
     dailyCap?: number;
+    realtime?: { disconnectToken(tokenId: string): void; disconnectUser(userId: string): void };
     env?: Record<string, string>;
     // Con clave se exige el código para cambiar contraseña y correo, como con cualquier driver distinto de none.
     changeCode?: boolean;
@@ -59,6 +60,7 @@ export async function startAccountRig(options: AccountRigOptions = {}) {
                 changeCodeKey: options.changeCode ? CODE_KEY : undefined,
             },
             now: clock.now,
+            ...(options.realtime ? { realtime: options.realtime } : {}),
         },
     });
     const flush = () => worker.drain();

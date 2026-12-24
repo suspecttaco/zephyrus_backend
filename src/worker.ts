@@ -37,6 +37,7 @@ runWorkerOrExit({
                     history: persistence.settlementHistoryRepository,
                     settlements: persistence.settlementRepository,
                     notifications: persistence.notificationRepository,
+                    users: persistence.userRepository,
                     accounts: persistence.accountRepository,
                     purchases: persistence.installmentPurchaseRepository,
                     zones,

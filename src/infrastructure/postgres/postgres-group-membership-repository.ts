@@ -1,3 +1,4 @@
+import { IsNull, Not } from "typeorm";
 import type { GroupMembership } from "../../domain/entities/group-membership.js";
 import type { GroupRole } from "../../domain/enums.js";
 import type {
@@ -6,7 +7,7 @@ import type {
 } from "../../domain/repositories/group-membership-repository.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toMembership, toMembershipRow } from "./row-mappers.js";
-import { groupMembershipSchema } from "./schemas/index.js";
+import { groupMembershipSchema, userSchema } from "./schemas/index.js";
 import { isUuid } from "./uuid.js";
 
 export class PostgresGroupMembershipRepository extends PostgresRepository implements IGroupMembershipRepository {
@@ -61,6 +62,16 @@ export class PostgresGroupMembershipRepository extends PostgresRepository implem
                 .groupBy("m.grupo_id")
                 .getRawMany<{ groupId: string; memberCount: number; myRole: GroupRole | null }>();
             return new Map(rows.map(({ groupId, memberCount, myRole }) => [groupId, { memberCount, myRole }]));
+        });
+    }
+
+    findActive(groupId: string, userId: string): Promise<GroupMembership | null> {
+        if (!isUuid(groupId) || !isUuid(userId)) return Promise.resolve(null);
+        return this.guard(async () => {
+            const deleted = await this.manager
+                .getRepository(userSchema)
+                .exists({ where: { id: userId, deleted_at: Not(IsNull()) } });
+            return deleted ? null : this.find(groupId, userId);
         });
     }
 

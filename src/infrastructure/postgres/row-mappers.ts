@@ -143,6 +143,7 @@ export function toUserRow(user: User): UserRow {
         created_at: user.createdAt,
         email_verified_at: user.emailVerifiedAt,
         credentials_changed_at: user.credentialsChangedAt,
+        deleted_at: user.deletedAt,
     };
 }
 
@@ -157,6 +158,7 @@ export function toUser(row: UserRow): User {
             createdAt: validDate(row.created_at),
             emailVerifiedAt: optionalDate(row.email_verified_at),
             credentialsChangedAt: optionalDate(row.credentials_changed_at),
+            deletedAt: optionalDate(row.deleted_at),
         }),
     );
 }

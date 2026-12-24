@@ -9,7 +9,9 @@ import type { IGroupRepository } from "../../../domain/repositories/group-reposi
 import type { ISettlementHistoryRepository } from "../../../domain/repositories/settlement-history-repository.js";
 import type { ISettlementRepository } from "../../../domain/repositories/settlement-repository.js";
 import { authorizeInGroupLocked } from "../../guards/authorize-in-group.js";
-import { asReference, requireMembers } from "../../guards/group-references.js";
+import { asReference, requireMemberships } from "../../guards/group-references.js";
+import type { CrossBalanceLedger } from "../../cross-balance-ledger.js";
+import { Money } from "../../../domain/value-objects/money.js";
 import { DomainEventType } from "../../../domain/domain-event-types.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
@@ -26,6 +28,7 @@ export class CreateSettlement {
         private readonly settlements: ISettlementRepository,
         private readonly history: ISettlementHistoryRepository,
         private readonly unitOfWork: UnitOfWork,
+        private readonly ledger: CrossBalanceLedger,
         private readonly events: Pick<SettlementEventPublisher, "publish"> = noopSettlementEvents,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
     ) {}
@@ -54,7 +57,14 @@ export class CreateSettlement {
             if (input.fromUserId === input.toUserId) {
                 throw new UnprocessableEntityError("a settlement needs two different users");
             }
-            await requireMembers(this.memberships, group.id, [input.fromUserId, input.toUserId]);
+            const parties = [input.fromUserId, input.toUserId];
+            await requireMemberships(this.memberships, group.id, parties);
+            for (const userId of parties) {
+                if (await this.memberships.findActive(group.id, userId)) continue;
+                const amount = Money.fromCents(input.amountInCents);
+                await this.ledger.assertOutstanding(group.id, input.fromUserId, input.toUserId, amount);
+                break;
+            }
 
             const settlement = SettlementPayment.create({
                 id: randomUUID(),

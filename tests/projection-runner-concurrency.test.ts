@@ -104,6 +104,7 @@ void test("R5: un despertar durante una ejecucion en curso queda pendiente y se 
     const slow = {
         append: repos.eventRepository.append.bind(repos.eventRepository),
         search: repos.eventRepository.search.bind(repos.eventRepository),
+        eraseActor: () => Promise.resolve(),
         readAfter: async (sequence: number, limit: number) => {
             if (!held) {
                 held = true;

@@ -11,7 +11,7 @@ import type { ISettlementRepository } from "../../../domain/repositories/settlem
 import { Money } from "../../../domain/value-objects/money.js";
 import type { CrossBalanceLedger } from "../../cross-balance-ledger.js";
 import { authorizeInGroupLocked } from "../../guards/authorize-in-group.js";
-import { asReference, requireMembers } from "../../guards/group-references.js";
+import { asReference, requireMemberships } from "../../guards/group-references.js";
 import { DomainEventType } from "../../../domain/domain-event-types.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
@@ -59,7 +59,7 @@ export class SettleDebt {
             if (input.fromUserId === input.toUserId) {
                 throw new UnprocessableEntityError("a settlement needs two different users");
             }
-            await requireMembers(this.memberships, group.id, [input.fromUserId, input.toUserId]);
+            await requireMemberships(this.memberships, group.id, [input.fromUserId, input.toUserId]);
 
             const amount = Money.fromCents(input.amountInCents);
             const remaining = await this.ledger.settle(group.id, input.fromUserId, input.toUserId, amount);

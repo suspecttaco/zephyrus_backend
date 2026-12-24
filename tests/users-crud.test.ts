@@ -121,7 +121,7 @@ void test("borrar un usuario limpio responde 204, lo elimina y su token deja de 
         assert.equal((await app.call("GET", "/api/v1/auth/me", ana)).status, 200);
 
         assert.equal((await app.call("DELETE", path, admin)).status, 204);
-        assert.equal(await app.repos.userRepository.findById(ana.user.id), null);
+        assert.equal((await app.repos.userRepository.findById(ana.user.id))?.isDeleted(), true);
         assert.equal((await app.call("GET", "/api/v1/auth/me", ana)).status, 401);
         assert.equal((await app.call("DELETE", path, admin)).status, 404);
         assert.equal((await app.call("DELETE", "/api/v1/usuarios/1", admin)).status, 404);
@@ -151,7 +151,7 @@ void test("un administrador no puede borrarse a sí mismo ni borrar al último a
     });
 });
 
-void test("borrar un usuario referenciado da 409 por cada tipo de dependiente, incluso eliminados", async () => {
+void test("R22: tener referencias ya no impide la baja; solo dejar sin administrador un hogar compartido", async () => {
     await withEntities(async (app) => {
         const admin = await app.actor(HOUSEHOLD_ADMIN);
         const dueño = await app.actor();
@@ -180,18 +180,14 @@ void test("borrar un usuario referenciado da 409 por cada tipo de dependiente, i
 
         const remove = async (actor: { user: { id: string } }): Promise<number> =>
             (await app.call("DELETE", `/api/v1/usuarios/${actor.user.id}`, admin)).status;
-        for (const who of [dueño, gastador, participante, deudor, acreedor, miembro, conCuenta]) {
-            assert.equal(await remove(who), 409);
+        assert.equal(await remove(dueño), 409);
+        for (const who of [gastador, participante, deudor, acreedor, miembro, conCuenta]) {
+            assert.equal(await remove(who), 204);
         }
-
-        await app.repos.expenseParticipationRepository.softDeleteByExpense(expense.id, new Date());
-        await app.repos.expenseRepository.softDelete(expense.id, new Date());
-        await app.repos.settlementRepository.softDelete(settlement.id, new Date());
-        for (const who of [gastador, participante, deudor, acreedor]) {
-            assert.equal(await remove(who), 409);
-        }
-        await app.repos.groupMembershipRepository.remove(group.id, miembro.user.id);
-        assert.equal(await remove(miembro), 204);
+        assert.equal(await remove(dueño), 204);
+        assert.deepEqual(await app.repos.accountRepository.findByUser(conCuenta.user.id), []);
+        assert.equal((await app.repos.expenseRepository.findById(expense.id))?.paidBy, gastador.user.id);
+        assert.ok(await app.repos.settlementRepository.findById(settlement.id));
     });
 });
 

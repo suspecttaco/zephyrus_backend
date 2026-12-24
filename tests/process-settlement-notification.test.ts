@@ -1,3 +1,4 @@
+import { User } from "../src/domain/entities/user.js";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -41,6 +42,7 @@ async function setup() {
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: repos.notificationRepository,
+        users: repos.userRepository,
     });
     const entryOf = async (settlementId: string): Promise<SettlementTransition> => {
         const entries = await repos.settlementHistoryRepository.findBySettlement(settlementId);
@@ -135,6 +137,7 @@ void test("R7: la creacion y saldar tambien notifican a la contraparte", async (
         repos.settlementRepository,
         repos.settlementHistoryRepository,
         repos.unitOfWork,
+        new CrossBalanceLedger(repos.crossBalanceRepository),
     ).execute({
         context: people.admin.context,
         groupId: group.id,
@@ -251,6 +254,7 @@ async function runWithQueue(failures: number, maxAttempts: number) {
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: flaky(repos.notificationRepository, { remaining: failures }),
+        users: repos.userRepository,
         accounts: repos.accountRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: noCharge,
@@ -281,4 +285,16 @@ void test("R7: si el fallo persiste hasta agotar los intentos el trabajo pasa a 
     assert.equal(dead.name, NOTIFICATION_JOB);
     assert.match(dead.reason, /fallo transitorio/);
     await queue.close();
+});
+
+void test("N87 R21: una cuenta eliminada no recibe notificaciones de liquidación", async () => {
+    const { house, repos, handler, entryOf, inbox } = await setup();
+    const { debtor, creditor } = house.people;
+    const gone = User.create({ id: debtor.id, email: "gone@example.test", passwordHash: "x", name: "Ida" });
+    await repos.userRepository.save(gone.anonymize(new Date(), "!deleted"));
+    const settlement = await house.seed(CALCULATED_PENDING, 1250);
+    await house.transition.execute({ context: creditor.context, settlementId: settlement.id, target: NOTIFIED });
+    const entry = await entryOf(settlement.id);
+    assert.deepEqual(await handler(job({ historyEntryId: entry.id })), ack());
+    assert.deepEqual(await inbox(debtor.id), []);
 });

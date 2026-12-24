@@ -1,5 +1,7 @@
 import type { Request, RequestHandler, Response } from "express";
 import {
+    AccountDeletionBlockedError,
+    type AccountDeletionBlockReason,
     AccountRejectedError,
     type AccountRejectionReason,
     BusinessConflictError,
@@ -65,7 +67,8 @@ export interface ErrorDetail {
     field: string;
     message: string;
     availableInCents?: number;
-    reason?: ExpenseRejectionReason | AccountRejectionReason | MemberRejectionReason;
+    reason?: ExpenseRejectionReason | AccountRejectionReason | MemberRejectionReason | AccountDeletionBlockReason;
+    groupId?: string;
 }
 
 export interface ErrorBody {
@@ -187,6 +190,20 @@ const MEMBER_REJECTION_MESSAGES: Record<MemberRejectionReason, string> = {
     email_not_verified: "Este usuario aún no ha confirmado su correo",
 };
 
+const DELETION_BLOCK_MESSAGES: Record<AccountDeletionBlockReason, string> = {
+    last_system_admin: "Name another system administrator before deleting this account.",
+    last_group_admin: "Name another administrator for the household before deleting this account.",
+};
+
+function deletionBlocked({ reason, groupIds }: AccountDeletionBlockedError): ErrorResponse {
+    const message = DELETION_BLOCK_MESSAGES[reason];
+    const details =
+        groupIds.length === 0
+            ? [{ field: "account", reason, message }]
+            : groupIds.map((groupId) => ({ field: "account", reason, message, groupId }));
+    return build(409, "conflict", details);
+}
+
 function fundsDetails(
     error: NegativeBalanceError | CreditLimitExceededError,
     message: string,
@@ -258,6 +275,7 @@ export function errorToResponse(error: unknown): ErrorResponse {
         return build(422, "unprocessable_entity");
     }
 
+    if (error instanceof AccountDeletionBlockedError) return deletionBlocked(error);
     if (error instanceof InstallmentCycleChargedError) {
         return build(409, "conflict", [{ field: "installmentPurchase", message: error.message }]);
     }

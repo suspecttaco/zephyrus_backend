@@ -69,6 +69,12 @@ export async function accountFlow(send: FlowSend, repos: FlowRepositories): Prom
     await step(204, "POST", reset, undefined, { token: await issue("reset_password"), newPassword: PASSWORD });
     await step(422, "POST", reset, undefined, { token: "falso", newPassword: PASSWORD });
 
+    const leaving = { email: `baja-${run}@example.test`, password: PASSWORD, name: "Baja" };
+    const gone = await step(201, "POST", "/api/v1/auth/register", undefined, leaving);
+    const own = "/api/v1/auth/account-deletion";
+    await step(200, "GET", own, String(gone.accessToken));
+    await step(204, "POST", own, String(gone.accessToken), { currentPassword: PASSWORD });
+
     const fresh = await login(PASSWORD);
     for (let index = 0; index < 5; index += 1) await step(422, "POST", change, fresh.accessToken, wrong);
     await step(429, "POST", change, fresh.accessToken, wrong);

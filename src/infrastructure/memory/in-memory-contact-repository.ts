@@ -76,6 +76,12 @@ export class InMemoryContactRepository implements IContactRepository, SnapshotCa
         return Promise.resolve();
     }
 
+    deleteByUser(ownerUserId: string): Promise<void> {
+        const owner = ownerUserId.toLowerCase();
+        for (const contact of this.store.values()) if (contact.ownerUserId === owner) this.store.remove(contact.id);
+        return Promise.resolve();
+    }
+
     countByOwner(ownerUserId: string): Promise<ContactCounts> {
         const owner = ownerUserId.toLowerCase();
         const own = this.store.values().filter((contact) => contact.ownerUserId === owner);

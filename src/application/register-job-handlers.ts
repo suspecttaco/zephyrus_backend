@@ -3,6 +3,7 @@ import type { IInstallmentPurchaseRepository } from "../domain/repositories/inst
 import type { INotificationRepository } from "../domain/repositories/notification-repository.js";
 import type { ISettlementHistoryRepository } from "../domain/repositories/settlement-history-repository.js";
 import type { ISettlementRepository } from "../domain/repositories/settlement-repository.js";
+import type { IUserRepository } from "../domain/repositories/user-repository.js";
 import { ACCOUNT_EMAIL_JOB } from "./account-email.js";
 import { createAccountEmailHandler } from "./use-cases/account-recovery/send-account-email.js";
 import type { AccountEmailHandlerDependencies } from "./use-cases/account-recovery/send-account-email.js";
@@ -20,6 +21,7 @@ export interface JobHandlerDeps {
     history: ISettlementHistoryRepository;
     settlements: ISettlementRepository;
     notifications: INotificationRepository;
+    users: Pick<IUserRepository, "findByIds">;
     accounts: IAccountRepository;
     purchases: IInstallmentPurchaseRepository;
     charge: Pick<ChargeInstallment, "execute">;

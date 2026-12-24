@@ -9,6 +9,7 @@ const STALE_PURPOSES = [
     AccountTokenPurpose.RESET_PASSWORD,
     AccountTokenPurpose.CHANGE_PASSWORD,
     AccountTokenPurpose.CHANGE_EMAIL,
+    AccountTokenPurpose.DELETE_ACCOUNT,
 ];
 
 export interface CredentialChangeDependencies {

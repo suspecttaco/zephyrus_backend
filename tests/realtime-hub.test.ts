@@ -138,3 +138,18 @@ void test("closeAll cierra todas las conexiones con el codigo indicado", () => {
     for (const connection of connections)
         assert.deepEqual(connection.closed, { code: 1001, reason: "server shutting down" });
 });
+
+void test("R15: disconnectUser cierra con 4401 todas las conexiones de la cuenta y ninguna ajena", () => {
+    const { hub } = setup();
+    const connections = [new FakeConnection("ana", "t1"), new FakeConnection("ana", "t2")];
+    const other = new FakeConnection("beto", "t3");
+    for (const connection of [...connections, other]) hub.add(connection);
+
+    hub.disconnectUser("ana");
+
+    assert.deepEqual(
+        connections.map((connection) => connection.closed?.code),
+        [4401, 4401],
+    );
+    assert.equal(other.closed, undefined);
+});

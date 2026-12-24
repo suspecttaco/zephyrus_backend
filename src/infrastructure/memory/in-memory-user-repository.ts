@@ -70,6 +70,7 @@ export class InMemoryUserRepository implements IUserRepository, SnapshotCapable 
         const direction = query.order === "asc" ? 1 : -1;
         const sorted = this.store
             .values()
+            .filter((user) => !user.isDeleted())
             .sort(
                 (a, b) => compareAscending(a, b, query.sortBy) * direction || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
             );

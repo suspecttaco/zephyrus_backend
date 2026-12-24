@@ -95,6 +95,7 @@ function handlerDeps(repos: ReturnType<typeof createPostgresRepositories>) {
         history: repos.settlementHistoryRepository,
         settlements: repos.settlementRepository,
         notifications: repos.notificationRepository,
+        users: repos.userRepository,
         accounts: repos.accountRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: noCharge,

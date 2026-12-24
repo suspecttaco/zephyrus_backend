@@ -5,13 +5,15 @@ export interface ExpenseMembers {
     paidBy?: string;
     split: readonly { userId: string }[];
     splitField: "split" | "participants";
+    // Quien ya figuraba en el gasto puede seguir aunque su cuenta esté eliminada.
+    keep?: ReadonlySet<string>;
 }
 
 // El pagador va primero: el campo informado es el del primer usuario que falle.
 export async function requireExpenseMembers(
-    memberships: Pick<IGroupMembershipRepository, "find">,
+    memberships: Pick<IGroupMembershipRepository, "find" | "findActive">,
     groupId: string,
-    { paidBy, split, splitField }: ExpenseMembers,
+    { paidBy, split, splitField, keep }: ExpenseMembers,
 ): Promise<void> {
     const entries = [
         ...(paidBy === undefined ? [] : [{ userId: paidBy, field: "paidBy" }]),
@@ -21,7 +23,10 @@ export async function requireExpenseMembers(
     for (const { userId, field } of entries) {
         if (checked.has(userId)) continue;
         checked.add(userId);
-        if (!(await memberships.find(groupId, userId))) {
+        const found = keep?.has(userId.toLowerCase())
+            ? await memberships.find(groupId, userId)
+            : await memberships.findActive(groupId, userId);
+        if (!found) {
             throw new ExpenseRejectedError("not_a_member", field, "user does not belong to the group");
         }
     }

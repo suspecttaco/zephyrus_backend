@@ -58,8 +58,8 @@ export class CrossBalanceLedger {
         return this.reverseDebt(loan.groupId, loan.borrowerId, loan.lenderId, amount);
     }
 
-    // Exige lock(groupId) previo: la lectura bloqueada del par y el descuento solo son atómicos con el grupo tomado.
-    async settle(groupId: string, debtorId: string, creditorId: string, amount: Money): Promise<Money> {
+    // Solo admite un monto que quepa en lo que el deudor debe hoy al acreedor. Exige lock(groupId) previo.
+    async assertOutstanding(groupId: string, debtorId: string, creditorId: string, amount: Money): Promise<Money> {
         const debtor = debtorId.toLowerCase();
         const rows = await this.balances.findPairsForUpdate(groupId, [pairOf(debtor, creditorId, Money.zero())]);
         const row = rows.at(0);
@@ -72,7 +72,13 @@ export class CrossBalanceLedger {
         if (amount.isGreaterThan(debt.amount)) {
             throw new SettlementExceedsDebtError("the amount exceeds the outstanding debt");
         }
-        await this.balances.applyDeltas(groupId, negateDeltas([pairOf(debtor, creditorId, amount)]));
-        return debt.amount.subtract(amount);
+        return debt.amount;
+    }
+
+    // Exige lock(groupId) previo: la lectura bloqueada del par y el descuento solo son atómicos con el grupo tomado.
+    async settle(groupId: string, debtorId: string, creditorId: string, amount: Money): Promise<Money> {
+        const owed = await this.assertOutstanding(groupId, debtorId, creditorId, amount);
+        await this.balances.applyDeltas(groupId, negateDeltas([pairOf(debtorId.toLowerCase(), creditorId, amount)]));
+        return owed.subtract(amount);
     }
 }

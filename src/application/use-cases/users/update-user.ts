@@ -55,7 +55,7 @@ export class UpdateUser {
 
         const change = await this.unitOfWork.run(async () => {
             const user = isUuid(id) ? await this.users.findByIdForUpdate(id) : null;
-            if (!user) throw new NotFoundError("user not found");
+            if (!user || user.isDeleted()) throw new NotFoundError("user not found");
 
             const next = user.withProfile(input.changes);
             const changesEmail = !next.email.equals(user.email);

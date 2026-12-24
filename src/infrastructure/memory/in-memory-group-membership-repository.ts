@@ -4,6 +4,7 @@ import type {
     GroupMembershipSummary,
     IGroupMembershipRepository,
 } from "../../domain/repositories/group-membership-repository.js";
+import type { IUserRepository } from "../../domain/repositories/user-repository.js";
 import { MemoryStore, type SnapshotCapable } from "./memory-store.js";
 
 function keyOf(groupId: string, userId: string): string {
@@ -12,6 +13,14 @@ function keyOf(groupId: string, userId: string): string {
 
 export class InMemoryGroupMembershipRepository implements IGroupMembershipRepository, SnapshotCapable {
     private readonly store = new MemoryStore<GroupMembership>();
+
+    constructor(private readonly users?: Pick<IUserRepository, "findById">) {}
+
+    async findActive(groupId: string, userId: string): Promise<GroupMembership | null> {
+        const membership = await this.find(groupId, userId);
+        if (!membership) return null;
+        return (await this.users?.findById(userId.toLowerCase()))?.isDeleted() ? null : membership;
+    }
 
     find(groupId: string, userId: string): Promise<GroupMembership | null> {
         return Promise.resolve(this.store.get(keyOf(groupId, userId)) ?? null);

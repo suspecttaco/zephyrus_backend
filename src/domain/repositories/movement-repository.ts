@@ -55,4 +55,6 @@ export interface IMovementRepository {
     findByRecurringPayment(paymentId: string): Promise<Movement[]>;
     save(movement: Movement): Promise<void>;
     delete(id: string): Promise<void>;
+    // `collections` borra solo los ingresos de cobros, que deben irse antes que los cobros mismos.
+    deleteByAccounts(accountIds: readonly string[], scope: "collections" | "all"): Promise<void>;
 }
