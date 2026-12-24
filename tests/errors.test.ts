@@ -299,7 +299,7 @@ void test("JSON malformado -> 400, cuerpo excesivo -> 413, codificación no sopo
     }
 });
 
-void test("regresión semana 07: 404, 400 y éxito de cuentas conservan estado", async () => {
+void test("regresión de cuentas: 404, 400 y éxito de cuentas conservan estado", async () => {
     const ctx = await startTestApp();
     try {
         const missing = await ctx.api(`/accounts/no-existe`);

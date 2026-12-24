@@ -5,7 +5,7 @@ import { withEntities } from "./support/entities-support.js";
 import type { Actor } from "./support/entities-support.js";
 import { E12_LINES } from "./support/legacy-role-routes.js";
 
-void test("las 30 líneas de E1.2 devuelven un código esperado y ningún 5xx sin token", async () => {
+void test("las 30 rutas heredadas devuelven un código esperado y ningún 5xx sin token", async () => {
     const lines = E12_LINES;
     assert.equal(lines.length, 30);
     await withEntities(async (app) => {
@@ -19,7 +19,7 @@ void test("las 30 líneas de E1.2 devuelven un código esperado y ningún 5xx si
 });
 
 for (const role of [UserRole.HOUSEHOLD_ADMIN, UserRole.MEMBER, UserRole.READER]) {
-    void test(`las 30 líneas de E1.2 devuelven un código esperado y ningún 5xx con rol ${role}`, async () => {
+    void test(`las 30 rutas heredadas devuelven un código esperado y ningún 5xx con rol ${role}`, async () => {
         const lines = E12_LINES;
         await withEntities(async (app) => {
             const actor: Actor = await app.actor(role);

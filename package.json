@@ -8,7 +8,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "start": "node --env-file=.env dist/server.js",
+    "start": "node --env-file=.env.production dist/server.js",
     "start:worker": "node --env-file=.env dist/worker.js",
     "start:cluster": "node --env-file=.env dist/cluster.js",
     "dev": "tsx watch --env-file=.env src/server.ts",

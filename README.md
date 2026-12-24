@@ -92,7 +92,7 @@ La privacidad es parte del diseño: un recurso ajeno responde igual que uno inex
 
 ## Calidad
 
-Cifras de la versión `1.0.0`, medidas el 5 de diciembre de 2026 (detalle en la [guía de entrega](docs/entrega.md)):
+Cifras de la versión `1.0.0`, medidas el 5 de diciembre de 2026 (detalle en la [guía de operación](docs/operacion.md)):
 
 | Verificación                                             | Resultado                                                    |
 | -------------------------------------------------------- | ------------------------------------------------------------ |
@@ -128,7 +128,7 @@ La documentación interactiva queda en `http://localhost:3000/api/docs`. Para co
 
 ## Documentación
 
-- [Guía de entrega](docs/entrega.md): instalar, levantar, operar y verificar, con el criterio de éxito de cada paso.
+- [Guía de operación](docs/operacion.md): instalar, levantar, operar y verificar, con el criterio de éxito de cada paso.
 - [Referencia técnica completa](_old_README.md): variables de entorno, rutas con sus códigos de respuesta, reglas de negocio, eventos, bitácora de auditoría, caché, cola, tiempo real y operación.
 - [Arquitectura](docs/architecture.md) y [convenciones](docs/conventions.md).
 - [Historial de cambios](CHANGELOG.md).

@@ -86,7 +86,7 @@ void describe("workflow de CI y la cola", { skip: !existsSync(WORKFLOW) }, () =>
     void test("R12: el job check ejecuta la capa timing despues de la capa unit y antes del smoke", () => {
         const check = job(workflow, "check");
         assert.ok(check.indexOf("- run: npm test") < check.indexOf("- run: npm run test:timing"));
-        assert.ok(check.indexOf("- run: npm run test:timing") < check.indexOf("smoke-week-05.ts"));
+        assert.ok(check.indexOf("- run: npm run test:timing") < check.indexOf("smoke-legacy.ts"));
     });
 
     const initPath = join(import.meta.dirname, "..", "init.sh");

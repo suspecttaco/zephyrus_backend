@@ -1,6 +1,6 @@
-# Guía de entrega: instalar, levantar, operar y verificar
+# Guía de operación: instalar, levantar, operar y verificar
 
-Ruta de lectura para quien recibe el proyecto: qué instalar, cómo arrancarlo, qué hacer a diario y cómo comprobar que funciona. Reúne el orden, los comandos mínimos y el criterio de éxito de cada paso; el detalle vive en el [README](../_old_README.md), al que cada tabla enlaza. Todos los comandos se ejecutan desde `sgfpc/`.
+Ruta de lectura para empezar: qué instalar, cómo arrancarlo, qué hacer a diario y cómo comprobar que funciona. Reúne el orden, los comandos mínimos y el criterio de éxito de cada paso; el detalle vive en el [README](../_old_README.md), al que cada tabla enlaza. Todos los comandos se ejecutan desde `sgfpc/`.
 
 Orden recomendado: [Instalar](#instalar), [Levantar](#levantar), [Operar](#operar), [Verificar](#verificar). Lo que aún no existe está en [Pendiente de documentar](#pendiente-de-documentar).
 
@@ -74,7 +74,7 @@ Cada comando tiene un criterio de éxito. Los que usan servicios exigen `npm run
 
 | Comando                                                    | Qué comprueba                                                                            | Éxito                                                            |
 | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| `./init.sh`                                                | Typecheck, lint, build, unit, capas, timing y smoke de semana 05                         | Salida 0; con `RUN_INTEGRATION=1` añade integration y e2e        |
+| `./init.sh`                                                | Typecheck, lint, build, unit, capas, timing y smoke de flujos legados                         | Salida 0; con `RUN_INTEGRATION=1` añade integration y e2e        |
 | `npm run verify:quick`                                     | Verificación rápida diaria sin servicios: tipos, lint y formato de lo cambiado, capas, pruebas unitarias afectadas y muestra de la matriz de acceso (`BOLA_SAMPLE=family`). No sustituye a `./init.sh` ni a CI | Salida 0 |
 | `npm run format:check`                                     | Formato con Prettier                                                                     | Salida 0                                                         |
 | `npm test`                                                 | Capa unit                                                                                | 0 fallos                                                         |
@@ -118,4 +118,4 @@ Corrida del 5 dic 2026 sobre el commit `2f98b10`, en serie; `npm test`, `test:la
 
 ## Pendiente de documentar
 
-Nada pendiente: la versión `1.0.0` (etiqueta `v1.0.0-final`) cierra el entregable E5.2 y su historial está en [CHANGELOG.md](../CHANGELOG.md). Lo que se añada después se lista aquí hasta que se documente.
+Nada pendiente: la versión `1.0.0` (etiqueta `v1.0.0-final`) está documentada y su historial está en [CHANGELOG.md](../CHANGELOG.md). Lo que se añada después se lista aquí hasta que se documente.

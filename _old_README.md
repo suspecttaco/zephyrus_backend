@@ -6,7 +6,7 @@ Backend for personal and shared finances aimed at families and roommates: tracks
 card and cash expenses, installment purchases, debts between people, and card cut-off date
 reminders — replacing the manual spreadsheet.
 
-Guía de entrega, en orden de lectura: [instalar, levantar, operar y verificar](docs/entrega.md).
+Guía de operación, en orden de lectura: [instalar, levantar, operar y verificar](docs/operacion.md).
 
 ## Ejecutar el servidor
 
@@ -125,7 +125,7 @@ Con `PERSISTENCE_DRIVER=memory` los usuarios se crean solo con `register` y se p
 
 ## Humo de tiempo real y carga
 
-Todos los comandos se ejecutan con `sgfpc/` como directorio actual. Las suites estrictas del docente (`scripts/official/`) se retiraron del repositorio al terminar la entrega (N64); su cobertura vive en las pruebas propias de `tests/`.
+Todos los comandos se ejecutan con `sgfpc/` como directorio actual.
 
 ```bash
 npm run dev                          # terminal 1 (driver memory, sin sembrar datos)
@@ -188,7 +188,7 @@ Todos los umbrales de ambas corridas aprobaron, incluido p(95) < 50 ms de la lec
 
 ## Convención de rutas
 
-Las rutas HTTP bajo `/api/v1` usan los nombres en español del contrato del plan; el código interno (clases, archivos, DTOs) sigue en inglés. Las tablas y columnas nuevas de E1.2 usan nombres en español (ver «Modelo de datos»). Mapa vinculante para los entregables siguientes:
+Las rutas HTTP bajo `/api/v1` usan nombres en español; el código interno (clases, archivos, DTOs) sigue en inglés. Las tablas y columnas nuevas de hogares usan nombres en español (ver «Modelo de datos»). Mapa vinculante:
 
 | Ruta                                           | Módulo interno                                                  |
 | ---------------------------------------------- | --------------------------------------------------------------- |
@@ -244,7 +244,7 @@ Si npm ejecuta el _postinstall_ de telemetría de `@scarf/scarf` (dependencia de
 
 El rol de sistema del usuario vive en `users.role`, viaja en `auth/me` y en los DTO de usuario, y es uno de tres valores:
 
-| Valor interno (API y base) | Nombre del plan        | Qué puede hacer                                                            |
+| Valor interno (API y base) | Nombre expuesto        | Qué puede hacer                                                            |
 | -------------------------- | ---------------------- | -------------------------------------------------------------------------- |
 | `HOUSEHOLD_ADMIN`          | Administrador de Hogar | Todo lo del Miembro, más listar usuarios, ver a cualquiera y cambiar roles |
 | `MEMBER`                   | Miembro / Roomie       | Todo lo del Lector, más crear y editar lo propio                           |
@@ -288,7 +288,7 @@ Los roles dentro de un hogar (`GroupRole`: `GROUP_ADMIN`, `MEMBER`, `READER`) se
 
 ## Recursos de negocio
 
-Rutas bajo `/api/v1` con los nombres del plan y campos en inglés (`groupId`, `amountInCents`). Todas exigen token. Las respuestas de error usan el sobre `{ error: { code, message, details? } }` con mensajes fijos; `details` solo aparece en validación.
+Rutas bajo `/api/v1` con nombres en español y campos en inglés (`groupId`, `amountInCents`). Todas exigen token. Las respuestas de error usan el sobre `{ error: { code, message, details? } }` con mensajes fijos; `details` solo aparece en validación.
 
 | Recurso           | Rutas                                                                                                                                                                                                                                                                                                                 |
 | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -791,7 +791,7 @@ curl -s -X POST http://localhost:3000/api/v1/listas-compras/<uuid>/items/<uuid>/
 
 ### Reparto de gastos, balances y deudas
 
-Tres rutas nuevas bajo `/api/v1`, con nombres en español como el resto del plan (no hay alias en inglés):
+Tres rutas nuevas bajo `/api/v1`, con nombres en español como el resto de la API (no hay alias en inglés):
 
 | Ruta                       | Qué hace                                                                            |
 | -------------------------- | ----------------------------------------------------------------------------------- |
@@ -900,7 +900,7 @@ Dentro del hogar, quien gestiona los préstamos es el administrador (o el global
 - Lógico (`deletedAt`, responde `204` y después `404`; desaparece de listados, balances, libro mayor y reportes): hogares, gastos, participaciones y liquidaciones. Borrar un gasto marca también sus participaciones; no hay otra cascada.
 - Físico: categorías, usuarios y miembros. Responden `409` si tienen dependientes, aunque estén eliminados (categoría con gastos; usuario con cuentas, hogares, membresías, gastos, participaciones o liquidaciones; también el propio solicitante y el último administrador).
 - Un hogar con gastos, liquidaciones o préstamos `ACTIVE` no se borra (`409`). Un hogar o gasto eliminado no admite hijos nuevos (`422`).
-- Las liquidaciones solo se editan (`notes`, `amountInCents`) en `CALCULATED_PENDING` y solo se borran en `CALCULATED_PENDING` o `CANCELLED`; este entregable no cambia su `status`.
+- Las liquidaciones solo se editan (`notes`, `amountInCents`) en `CALCULATED_PENDING` y solo se borran en `CALCULATED_PENDING` o `CANCELLED`; no cambian su `status`.
 
 ### Participaciones y parte implícita del pagador
 
@@ -1029,7 +1029,7 @@ La suite tiene cuatro capas, cada una con su carpeta, su sufijo y su script. Una
 - **Reportes:** consola, `coverage/lcov.info`, `coverage/coverage-summary.json` y `coverage/index.html`. `coverage/` no se versiona y c8 lo limpia en cada corrida.
 - **Variante completa:** `npm run test:coverage:full` encadena unit, integration y e2e en un único directorio de datos V8 (con `REQUIRE_SERVICES=1` por defecto, así que exige PostgreSQL y Redis) y aplica el mismo umbral a la fusión. Los procesos hijo de las pruebas (servidor E2E, CLIs) reciben `NODE_V8_COVERAGE` desde `tests/support/process-helpers.ts`, de modo que su cobertura también se fusiona. No la ejecutes a la vez que `test:integration` ni `test:e2e`: comparten la base `*_test`.
 - **Tiempo:** la medición de unit cuesta alrededor de un 12 % más que `npm test`; `:full` suma la integración (varios minutos).
-- **Cifras (5 dic 2026, commit `2f98b10`, job `coverage` del CI):** unit (4 492 pruebas) 87,93 % de líneas y sentencias, 89,42 % de funciones y 96,19 % de ramas. La fusión completa (`:full`) se midió por última vez el 3 dic 2026 (commit `f8b6694`: 3 860 unit, 862 de integración y 44 de e2e, 26 min 4 s) con 96,68 % de líneas y sentencias, 98,35 % de funciones y 96,85 % de ramas; no se repitió con N31 a N54. En c8 las líneas y las sentencias coinciden y las «ramas» son bloques V8. La tabla vigente está en [`docs/entrega.md`](docs/entrega.md).
+- **Cifras (5 dic 2026, commit `2f98b10`, job `coverage` del CI):** unit (4 492 pruebas) 87,93 % de líneas y sentencias, 89,42 % de funciones y 96,19 % de ramas. La fusión completa (`:full`) se midió por última vez el 3 dic 2026 (commit `f8b6694`: 3 860 unit, 862 de integración y 44 de e2e, 26 min 4 s) con 96,68 % de líneas y sentencias, 98,35 % de funciones y 96,85 % de ramas; no se repitió con N31 a N54. En c8 las líneas y las sentencias coinciden y las «ramas» son bloques V8. La tabla vigente está en [`docs/operacion.md`](docs/operacion.md).
 - **Lagunas:** en la fusión completa 51 de 493 archivos quedan bajo 80 % de líneas; los de más líneas sin cubrir son archivos que solo declaran tipos o interfaces (`application/compute-pool.ts`, `report-types.ts`, los puertos `domain/repositories/*`, `executive-report-data.ts`). Solo en unit, además, los repositorios y migraciones de PostgreSQL, que ejercen integration y e2e. El umbral es global, no por archivo.
 - **CI:** el job `coverage` ejecuta `npm run test:coverage` y sube `coverage/` como artefacto.
 
@@ -1037,19 +1037,19 @@ La suite tiene cuatro capas, cada una con su carpeta, su sufijo y su script. Una
 
 `npm run verify:final` (`scripts/verify-final.sh`) es el comando único y reproducible del cierre: sale con `0` solo si todos sus pasos pasan, y se detiene en el primero que falla. Exige PostgreSQL y Redis alcanzables (`npm run db:up && npm run redis:up`); si no responden, termina con un mensaje claro y distinto de 0 en vez de omitir pruebas. Corre en serie:
 
-1. `RUN_INTEGRATION=1 REQUIRE_SERVICES=1 ./init.sh`: typecheck, `typecheck:tests`, lint, build, verificación del pool desde `dist/`, `npm test`, `test:layers`, `test:timing`, el smoke de semana 05, `test:integration` y `test:e2e` (sin pruebas omitidas por servicios ausentes).
+1. `RUN_INTEGRATION=1 REQUIRE_SERVICES=1 ./init.sh`: typecheck, `typecheck:tests`, lint, build, verificación del pool desde `dist/`, `npm test`, `test:layers`, `test:timing`, el smoke de flujos legados, `test:integration` y `test:e2e` (sin pruebas omitidas por servicios ausentes).
 2. `npm run format:check`.
 3. `npm run test:coverage` con el umbral de 80 % en líneas, sentencias, funciones y ramas.
 4. El servidor construido (`dist/server.js`) en memoria y en un puerto libre, con el smoke propio: `GET /api/v1/health` con `"queue":"degraded"` y `npm run smoke:realtime`, sin fallos; el servidor se detiene siempre.
 5. `docker compose config -q`: el compose es válido.
 
-No incluye `npm run test:coverage:full` (varios minutos y comparte la base `*_test` con integration y e2e); ejecútalo aparte si lo necesitas. Los cambios por entregable están en [`CHANGELOG.md`](CHANGELOG.md).
+No incluye `npm run test:coverage:full` (varios minutos y comparte la base `*_test` con integration y e2e); ejecútalo aparte si lo necesitas. Los cambios por versión están en [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Integración continua
 
 El flujo `.github/workflows/ci.yml` corre en cada push a `main`, `dev`, `feat/**` y `chore/**` y en cada pull request hacia `main` o `dev` (no se ejecuta con tags). Usa Node 26 y tiene cinco jobs:
 
-- `check`: `npm ci --ignore-scripts`, `typecheck`, `typecheck:tests`, `lint`, `format:check`, `build`, `npm test`, `npm run test:timing` y el smoke de la semana 5 (`scripts/smoke-week-05.ts`).
+- `check`: `npm ci --ignore-scripts`, `typecheck`, `typecheck:tests`, `lint`, `format:check`, `build`, `npm test`, `npm run test:timing` y el smoke de flujos legados (`scripts/smoke-legacy.ts`).
 - `integration`: `npm run test:integration` y `npm run test:e2e` contra PostgreSQL 16 y Redis 7 levantados como servicios, con `REQUIRE_SERVICES=1` (incluye las pruebas de la cola BullMQ, con un proceso worker real).
 - `coverage`: `npm run test:coverage` (capa unit con umbral de 80 %) y subida de `coverage/` como artefacto; corre en paralelo a `check` y no lo reemplaza.
 - `smoke`: arranca el servidor en memoria, comprueba que `GET /api/v1/health` informa `"queue":"degraded"` (doble en memoria) y ejecuta `npm run smoke:realtime`.
@@ -1401,7 +1401,7 @@ curl -s -H "Authorization: Bearer $TOKEN" -o rango.pdf \
 - **Variables del pool que afectan a la exportación:** `COMPUTE_DRIVER` (`workerpool` genera en un hilo; `inline` lo hace en el hilo principal y bloquea el Event Loop), `COMPUTE_TASK_TIMEOUT_MS` (acota la generación: al vencer, `504 gateway_timeout`), `COMPUTE_QUEUE_MAX` (acota las tareas en espera, y con ellas las exportaciones concurrentes: la siguiente da `503` con `Retry-After: 1`), `COMPUTE_MAX_WORKERS` y `COMPUTE_MIN_WORKERS` (hilos disponibles; cada hilo que exporta carga las librerías una vez) y `COMPUTE_SHUTDOWN_TIMEOUT_MS` (espera a las exportaciones activas al cerrar). Una exportación encola unas seis tareas pequeñas de agregación y una de generación. El `.xlsx` además comprime el zip con `fflate` en un hilo anidado propio de la librería, que no cuenta contra `COMPUTE_MAX_WORKERS`.
 - **No bloqueo (RNF02):** con `workerpool` y un reporte de 5000 filas, `/health` responde en pocos milisegundos y el retraso del Event Loop se mantiene muy por debajo de 250 ms mientras se genera cada formato; con `inline` el mismo trabajo ocupa el hilo principal (`tests/reports-export-event-loop.test.ts`, que mide la generación sola justo antes y compara de forma relativa).
 - **Verificación:** `tests/reports-export-oracle.test.ts` abre el `.xlsx` y lee el PDF con lectores propios sin dependencias (`tests/support/export-readers.ts`) y compara cada hoja y sección con las respuestas JSON de la misma ventana; se complementan con `unzip -t` y `pdftotext` cuando existen en la máquina.
-- **Humo:** `tests/e4-1-reports-smoke.test.ts` ejercita contra la app real las cinco rutas `/reportes/*` (`analitica`, `balance`, `distribucion-gastos`, `exportar/excel` y `exportar/pdf`): sin token responden `401` (la autenticación va antes de validar) y con token comprueba `200`, `403` y `404` por HTTP.
+- **Humo:** `tests/reports-smoke.test.ts` ejercita contra la app real las cinco rutas `/reportes/*` (`analitica`, `balance`, `distribucion-gastos`, `exportar/excel` y `exportar/pdf`): sin token responden `401` (la autenticación va antes de validar) y con token comprueba `200`, `403` y `404` por HTTP.
 
 ### Exportación a CSV
 
@@ -1418,7 +1418,7 @@ curl -s -H "Authorization: Bearer $TOKEN" -o reporte-nov.csv "http://localhost:3
 - **Escapado y guarda de fórmulas:** un campo con comillas, comas, saltos de línea o espacios en los extremos va entre comillas y las comillas internas se duplican (RFC 4180). Un texto que empiece por `=`, `+`, `-`, `@`, tabulador o retorno de carro lleva un apóstrofo delante para que la hoja de cálculo lo lea como texto y no lo evalúe (OWASP CSV Injection); los importes numéricos no se prefijan. Por ejemplo, un hogar llamado `=HYPERLINK("http://x","y")` sale como `Hogar,"'=HYPERLINK(""http://x"",""y"")"`.
 - **Límites:** los mismos que Excel y PDF (`MAX_EXPORT_ROWS` = 5000 y `MAX_EXPORT_BYTES` = 5 MiB, además de `MAX_REPORT_FACTS`): `422 unprocessable_entity` con el JSON de error estándar, nunca un CSV parcial; `503` con `Retry-After: 1` si el pool está saturado y `504` si la generación excede su tiempo límite.
 - **Sin caché ni streaming:** el archivo no se guarda en ninguna caché (lleva la fecha de generación) y la respuesta se envía completa. No se transmite por tramos porque un error a mitad de la transmisión dejaría un archivo truncado con `200` y sin `Content-Length`; con el tope de 5 MiB el buffer completo es seguro y permite rechazar con `422` antes de escribir.
-- **Smoke:** `tests/e4-1-reports-smoke.test.ts` ejercita las rutas CSV por HTTP real y `tests/reports-export-csv-*.test.ts` cubren el escapado, el oráculo contra el `.xlsx` y el JSON, la privacidad, la caché y la paridad `inline`/`workerpool`.
+- **Smoke:** `tests/reports-smoke.test.ts` ejercita las rutas CSV por HTTP real y `tests/reports-export-csv-*.test.ts` cubren el escapado, el oráculo contra el `.xlsx` y el JSON, la privacidad, la caché y la paridad `inline`/`workerpool`.
 
 ### Privacidad
 
@@ -1637,7 +1637,7 @@ Un usuario no administrador ve solo (a) los eventos cuyo `groupId` es de un hoga
 
 ### Retención
 
-No hay purga ni expiración: el registro es solo-append y crece con la actividad. Una purga contradiría la inmutabilidad; el volumen se revisará con los datos de carga del entregable de rendimiento.
+No hay purga ni expiración: el registro es solo-append y crece con la actividad. Una purga contradiría la inmutabilidad; el volumen se revisará con los datos de carga de las pruebas de rendimiento.
 
 ### Límites
 
@@ -1732,7 +1732,7 @@ Cada entrada lleva `ipAddress` (la del socket), `occurredAt` y el `actorId` cuan
 
 ### Retención
 
-No hay purga, expiración ni anonimización: es un registro inmutable (RNF09) y crece sin límite con la actividad. El índice por `occurredAt` permite un particionado o archivado futuro sin cambiar el contrato; el volumen se revisará con los datos de carga del entregable de rendimiento.
+No hay purga, expiración ni anonimización: es un registro inmutable (RNF09) y crece sin límite con la actividad. El índice por `occurredAt` permite un particionado o archivado futuro sin cambiar el contrato; el volumen se revisará con los datos de carga de las pruebas de rendimiento.
 
 ### Límites
 
@@ -1976,7 +1976,7 @@ src/
 └── presentation/      # Express app, routes, controllers, serializers, validation
 ```
 
-Correspondencia con la estructura modular del plan: controladores en `presentation/controllers`, rutas en `presentation/routes`, servicios en `application/use-cases` (más los puertos de `application/` y `infrastructure/security`), modelos en `domain/entities` y `infrastructure/postgres/schemas`, y middlewares en `presentation/{authenticate,route-access,error-handlers,request-validation,method-not-allowed}.ts` y `src/middlewares`.
+Correspondencia de la estructura modular: controladores en `presentation/controllers`, rutas en `presentation/routes`, servicios en `application/use-cases` (más los puertos de `application/` y `infrastructure/security`), modelos en `domain/entities` y `infrastructure/postgres/schemas`, y middlewares en `presentation/{authenticate,route-access,error-handlers,request-validation,method-not-allowed}.ts` y `src/middlewares`.
 
 ### Diagrama de contenedores (C4 nivel 2)
 
@@ -2211,7 +2211,7 @@ Las entidades de negocio de los hogares viven en tablas con nombres en español 
 | `notificaciones`         | `Notification`           | `id`; `seq`; → `users` (destinatario y actor), → `liquidaciones`, → `grupos_hogar`, → `liquidacion_historial`; única por `(historial_id, usuario_id)`; `leida_en >= creado_en`                                                                                                                                                   |
 | `sesiones_refresco`      | `RefreshSession`         | `id`; `family_id`; → `users` (`ON DELETE CASCADE`); `parent_id` → `sesiones_refresco` (`ON DELETE SET NULL`, índice único parcial: un hijo por padre); `token_hash` único (SHA-256 hex, nunca el token); `expires_at`, `used_at`, `revoked_at`, `revoked_reason`, `access_token_id`; índices por usuario, familia y vencimiento. |
 
-- **Índices B-Tree compuestos del plan:** `ix_gastos_grupo_fecha` sobre `gastos (grupo_id, fecha)` e `ix_liquidaciones_de_para` sobre `liquidaciones (de_usuario_id, para_usuario_id)`. Además hay un índice por cada clave foránea que no encabeza otro índice. Una prueba de integración comprueba con `EXPLAIN` (y `enable_seqscan = off`) que las consultas de `search` los usan.
+- **Índices B-Tree compuestos:** `ix_gastos_grupo_fecha` sobre `gastos (grupo_id, fecha)` e `ix_liquidaciones_de_para` sobre `liquidaciones (de_usuario_id, para_usuario_id)`. Además hay un índice por cada clave foránea que no encabeza otro índice. Una prueba de integración comprueba con `EXPLAIN` (y `enable_seqscan = off`) que las consultas de `search` los usan.
 - **Presupuestos:** `ix_presupuestos_grupo_periodo` sobre `presupuestos (grupo_id, periodo_inicio)` sirve al listado por hogar, categoría y mes; `ix_presupuestos_categoria_id` cubre la clave foránea. Sin borrado lógico (la tabla es solo de alta y lectura).
 - **Índices de las notificaciones:** `ix_notificaciones_usuario` sobre `notificaciones (usuario_id, creado_en DESC, seq DESC)` sirve la bandeja ya ordenada (sin nodo `Sort`) y, al llevar un orden descendente que un `EntitySchema` no declara, se registra en `EXPRESSION_INDEXES` como de tipo `ordering`; `ix_notificaciones_usuario_no_leidas` es parcial (`WHERE leida_en IS NULL`, declarado con `where`) y sirve el conteo; `ix_liquidacion_historial_creado_en` sirve el barrido de recuperación. El orden de la bandeja es por `creado_en` (fecha del hecho) y no por `seq` para que un aviso recuperado tarde no quede por encima de otro más nuevo.
 - **Índice de expresión:** `uq_categorias_gasto_nombre` es un índice único sobre `lower(nombre)`. Un `EntitySchema` de TypeORM no puede declararlo, así que lo crea la migración y la lista `EXPRESSION_INDEXES` (`src/infrastructure/postgres/expression-indexes.ts`) le dice a la prueba de deriva de esquema cuáles ignorar.
@@ -2256,4 +2256,4 @@ Las entidades de negocio de los hogares viven en tablas con nombres en español 
 - Reportes mensuales, analíticos y exportables.
 - Validación estricta con Zod, OpenAPI interactivo en `/api/docs` y colección de Postman.
 - PostgreSQL con migraciones, caché Redis, cola BullMQ, WebSockets y bitácora de auditoría.
-- Pruebas por capas con `node:test`, cobertura con c8 y CI en GitHub Actions; la guía de entrega está en [`docs/entrega.md`](docs/entrega.md).
+- Pruebas por capas con `node:test`, cobertura con c8 y CI en GitHub Actions; la guía de operación está en [`docs/operacion.md`](docs/operacion.md).

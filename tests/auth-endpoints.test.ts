@@ -593,7 +593,7 @@ void test("el protectedRouter real deniega todos los métodos sin token", async 
     }
 });
 
-void test("las rutas de semana 07 y las heredadas responden igual con y sin Authorization", async () => {
+void test("las rutas de cuentas y las heredadas responden igual con y sin Authorization", async () => {
     const app = await startTestApp();
     try {
         for (const path of ["/api/health", "/api/movements/export"]) {

@@ -7,7 +7,7 @@ import { E21_LINES } from "./support/legacy-role-routes.js";
 
 const EXPECTED = [200, 400, 401, 403];
 
-void test("las 4 líneas de E2.1 responden 401 sin token", async () => {
+void test("las 4 rutas de gastos responden 401 sin token", async () => {
     await withEntities(async (app) => {
         for (const line of E21_LINES) {
             const reply = await app.call(line.method, line.path, undefined, line.body);
@@ -17,7 +17,7 @@ void test("las 4 líneas de E2.1 responden 401 sin token", async () => {
 });
 
 for (const role of [UserRole.HOUSEHOLD_ADMIN, UserRole.MEMBER, UserRole.READER]) {
-    void test(`las 4 líneas de E2.1 devuelven un código esperado y ningún 5xx con rol ${role}`, async () => {
+    void test(`las 4 rutas de gastos devuelven un código esperado y ningún 5xx con rol ${role}`, async () => {
         await withEntities(async (app) => {
             const actor: Actor = await app.actor(role);
             const seen = new Set<number>();
@@ -35,7 +35,7 @@ for (const role of [UserRole.HOUSEHOLD_ADMIN, UserRole.MEMBER, UserRole.READER])
     });
 }
 
-void test("las consultas del smoke de E2.1 con un hogar real responden 200 y con uno ajeno 403", async () => {
+void test("las consultas de gastos con un hogar real responden 200 y con uno ajeno 403", async () => {
     await withEntities(async (app) => {
         const owner = await app.actor();
         const stranger = await app.actor();

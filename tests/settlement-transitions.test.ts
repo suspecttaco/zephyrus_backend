@@ -11,7 +11,7 @@ import { PREFIXES, settlementWorld } from "./support/settlement-http.js";
 const { CALCULATED_PENDING, NOTIFIED, PAID_UNDER_REVIEW, VERIFIED_SETTLED, CANCELLED } = SettlementStatus;
 const ALL = Object.values(SettlementStatus);
 
-void test("R2: las cinco rutas del plan existen con los sufijos del smoke oficial", () => {
+void test("R2: las cinco rutas de transición existen con sus sufijos", () => {
     assert.deepEqual(
         SETTLEMENT_TRANSITION_ROUTES.map(([suffix]) => suffix),
         ["calculada_pendiente", "notificada", "pagada_en_revision", "verificada_liquidada", "anulada"],

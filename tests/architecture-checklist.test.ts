@@ -22,7 +22,7 @@ void test("controladores y rutas no importan de infrastructure, jose ni argon2",
 
 const envExample = readFileSync(join(ROOT, ".env.example"), "utf8");
 
-void test("existe la estructura modular del plan", () => {
+void test("existe la estructura modular", () => {
     for (const dir of [
         "src/presentation/controllers",
         "src/presentation/routes",

@@ -10,7 +10,7 @@ node scripts/verify-compute-dist.mjs
 npm test
 npm run test:layers
 npm run test:timing
-npx tsx scripts/smoke-week-05.ts
+npx tsx scripts/smoke-legacy.ts
 
 if [ "${RUN_INTEGRATION:-0}" = "1" ]; then
   REQUIRE_SERVICES=1 npm run test:integration

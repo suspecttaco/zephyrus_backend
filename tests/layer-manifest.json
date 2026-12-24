@@ -1,7 +1,7 @@
 {
   "hermeticProcess": {
     "tests/compute-server-composition.test.ts": "arranca src/server.ts con PERSISTENCE_DRIVER=memory y sin Redis: solo verifica la composicion del pool de computo",
-    "tests/e5-2-validation-ops-smoke.test.ts": "arranca src/server.ts en memoria con puerto efimero para comprobar la linea de log operativa de arranque y apagado",
+    "tests/validation-ops-smoke.test.ts": "arranca src/server.ts en memoria con puerto efimero para comprobar la linea de log operativa de arranque y apagado",
     "tests/log-no-secrets.test.ts": "arranca src/server.ts en memoria con puerto efimero y un Redis inexistente para comprobar que arranque y apagado no filtran secretos",
     "tests/queue-bootstrap.test.ts": "arranca server y worker sin Redis o contra el puerto muerto 127.0.0.1:1: verifica el aborto de la configuracion",
     "tests/redis-bootstrap.test.ts": "arranca el servidor contra un Redis inexistente para comprobar la degradacion; no usa un servicio real",

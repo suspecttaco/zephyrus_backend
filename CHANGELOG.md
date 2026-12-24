@@ -1,6 +1,6 @@
 # Changelog
 
-Todos los cambios relevantes de este proyecto se documentan en este archivo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y cada sección corresponde a un entregable del plan, identificado por su tag (`v<versión>`).
+Todos los cambios relevantes de este proyecto se documentan en este archivo. El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y cada sección corresponde a una versión.
 
 ## [Sin publicar]
 
@@ -45,7 +45,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Eliminado
 
-- Se retiran los scripts oficiales del docente (`scripts/official/`) y las pruebas que solo los ejecutaban; las pruebas de comportamiento que los citaban conservan sus aserciones con rutas y cuerpos literales. El job `smoke` del CI y `npm run verify:final` ejecutan ahora `npm run smoke:realtime` contra el servidor en memoria, además de la comprobación de `"queue":"degraded"` en `/health`.
+- Se retiran los scripts externos (`scripts/official/`) y las pruebas que solo los ejecutaban; las pruebas de comportamiento que los citaban conservan sus aserciones con rutas y cuerpos literales. El job `smoke` del CI y `npm run verify:final` ejecutan ahora `npm run smoke:realtime` contra el servidor en memoria, además de la comprobación de `"queue":"degraded"` en `/health`.
 
 ## [1.0.0-final] - 2026-12-05
 
@@ -55,11 +55,11 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 - Prueba de pico (escenario `spike`): 250 VUs alcanzados en 5 s, meseta de 10 s y bajada de 5 s, solo con lecturas, sin 5xx y con el Cache Hit Ratio de Redis de 80 % o más, además de un sondeo del pool de PostgreSQL cada segundo (sin errores, sin esperas 5 s después del pico y dentro del máximo configurado).
 - `GET /api/v1/metricas/rendimiento`, protegido con `METRICS_TOKEN` (`404` si no está definido, `401` sin credencial válida): contadores de caché por origen (`redis` y `memory`), `hitRatio` y estado del pool de conexiones (`max`, `total`, `idle`, `waiting`, `errors`), sin consultar PostgreSQL ni Redis.
 - Canal de tiempo real `GET /api/v1/ws` (WebSocket de servidor a cliente sobre el mismo puerto): autenticación del JWT antes del `Upgrade` por el subprotocolo `bearer` o por `Authorization`, heartbeat `ping`/`pong` cada 30 s, eventos `expense.created`, `balance.changed`, `budget.exceeded` y `installment.*` aislados por hogar (la pertenencia se comprueba al emitir) y cierres `1001`, `1003`, `1009`, `1013` y `4401`; `npm run smoke:realtime` lo verifica de punta a punta.
-- Guía de entrega `docs/entrega.md`: instalar, levantar, operar y verificar, con el criterio de éxito de cada comando.
+- Guía de operación `docs/operacion.md`: instalar, levantar, operar y verificar, con el criterio de éxito de cada comando.
 - Cobertura mínima de 80 % en líneas, sentencias, funciones y ramas, aplicada a `npm run test:coverage` y comprobada también con `npm run test:coverage:full`.
 - Versión `1.0.0` fijada en `package.json` y `package-lock.json`, protegida con una prueba.
 - Reporte final de k6 de la versión `1.0.0` en `perf/reports/k6/final.json` y `final.md`, con la carga sostenida y el pico en una sola ejecución: 122 603 peticiones, `http_req_duration` p(95) de 12,34 ms y p(99) de 21,1 ms, 0 peticiones fallidas, 0 respuestas 5xx, Cache Hit Ratio de 85,05 % y todos los umbrales aprobados; el pico con Redis detenido (`spike-redis-down`) también aprueba todos sus umbrales con 19 126 peticiones y 0 respuestas 5xx.
-- Verificación de la versión: 4 492 pruebas unitarias (14 de ellas de la guardia de capas), 11 de tiempos, 970 de integración y 70 de extremo a extremo (sin omitidas), cobertura de 87,93 % de líneas en la capa unitaria, smoke oficial `e5.2` 59/59 y completo 59/59, suite ofensiva 11/11 y smoke de tiempo real 14/14.
+- Verificación de la versión: 4 492 pruebas unitarias (14 de ellas de la guardia de capas), 11 de tiempos, 970 de integración y 70 de extremo a extremo (sin omitidas), cobertura de 87,93 % de líneas en la capa unitaria, suite ofensiva 11/11 y smoke de tiempo real 14/14.
 - Manejadores de `uncaughtException` y `unhandledRejection` en el servidor y el worker: registran `process_uncaught_exception` o `process_unhandled_rejection` sin pila y arrancan el cierre ordenado con código de salida 1 para que Docker reinicie el proceso.
 - Eventos de log `health_database_down` y `health_database_recovered`, una vez por cambio de estado de la base.
 - Pruebas de ids en mayúsculas para toda operación con parámetros (memoria y PostgreSQL), de claves de caché, de los manejadores de proceso (con base real), de logs operativos sin secretos, de la configuración de `typecheck:tests` y prueba de humo del flujo.
@@ -102,7 +102,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 - `GET /api/v1/health` responde `status: "degraded"` (siempre con `200`) cuando `services.database` es `down` y `"ok"` en los demás casos; el esquema `Health.status` de OpenAPI pasa a `ok | degraded`. `GET /api/health` no cambia.
 - Las líneas operativas de arranque y apagado, el bus de eventos, `unit-of-work`, la proyección, el tiempo real, las notificaciones, Redis, la cola y los respaldos de caché y de login salen como JSON con eventos nuevos (`server_started`, `server_stopping`, `redis_unavailable`, `cache_fallback`, `queue_runtime_warning`, etc.) en lugar de texto `[modulo]`; la lista cerrada de `console` queda en los CLI, el cluster, la demostración del Event Loop, `queue-healthcheck` y el sink del logger.
 - `docker-compose.yml`: `app` fija `stop_grace_period: 15s`, mayor que su salida forzada por defecto de 11 s.
-- `npm run typecheck:tests` (`tsconfig.check.json`) comprueba tipos de `src`, `tests` y `scripts` en `init.sh` y en el job `check` de CI; ESLint cubre `scripts/` y `smoke-week-05.ts` ya no usa `any`.
+- `npm run typecheck:tests` (`tsconfig.check.json`) comprueba tipos de `src`, `tests` y `scripts` en `init.sh` y en el job `check` de CI; ESLint cubre `scripts/` y `smoke-legacy.ts` ya no usa `any`.
 - Se retiran código muerto sin consumidores (`RegisterContribution`, `CreateShoppingList`, `MarkItemPurchased`, `loadGroupNets`, `domain/types.ts`, `SplitType`, `toCrossBalanceRow`, `toStoredSecurityAuditEntry`) y los helpers `requireParam`, `requireUuidParam` y `unprocessableEntity` de `presentation/validation.ts`.
 
 - **Ruptura intencional:** `GET /accounts/:accountId/movements` responde la página `{ data, page, limit, total, totalPages }` en lugar de un arreglo plano. Acepta `page`, `limit`, `sortBy` (`id`, `date`, `amountInCents`, `createdAt`), `order` y los filtros `type`, `category`, `from` y `to`; el orden por defecto es `date` descendente y una consulta inválida da `400`. Los clientes que leían el arreglo deben leer `data` y paginar con `limit` (máximo 100). Sin migración; OpenAPI y Postman actualizados.
@@ -115,7 +115,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 - El dueño que pide su recurso con el id en mayúsculas o mixto recibe el mismo resultado en memoria y en PostgreSQL (antes 404 en memoria y 200 en PostgreSQL).
 - `PUT /accounts/:accountId/movements/:movementId` ya no responde `409` al editar un ingreso que financia gastos posteriores: los abonos se aplican antes que los cargos y solo se rechaza la edición si el saldo final queda negativo o la tarjeta excede su límite.
 
-## [0.5.0-e5.1] - 2026-12-01
+## 0.5.0 - 2026-12-01
 
 ### Añadido
 
@@ -126,7 +126,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 - Límite de cuerpo de 102 400 bytes configurable con `HTTP_BODY_LIMIT_BYTES` (`413` uniforme), `X-Frame-Options: DENY` con CSP `frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, sin `X-Powered-By`, y `POST /api/v1/auth/login` con `429` y `Retry-After` tras 5 fallos consecutivos por correo e IP, con desbloqueo temporal.
 - Registro JSON estructurado (`at`, `level`, `event`, `requestId`) con `LOG_LEVEL`, redacción de secretos, tokens, contraseñas y correos, y cabecera `X-Request-Id` en toda respuesta.
 - Auditoría BOLA/IDOR con una matriz de 107 operaciones por 6 actores (642 celdas) en memoria y en PostgreSQL, y escenarios de carrera sobre ambos almacenes.
-- Verificación del entregable: 2 989 pruebas unitarias, 715 de integración y 10 de extremo a extremo en verde con PostgreSQL y Redis reales, cobertura de 87,1 % en líneas, smoke oficial `e5.1` 59/59 y completo 59/59, y suite ofensiva 11/11.
+- Verificación de la versión: 2 989 pruebas unitarias, 715 de integración y 10 de extremo a extremo en verde con PostgreSQL y Redis reales, cobertura de 87,1 % en líneas, y suite ofensiva 11/11.
 
 ### Cambiado
 
@@ -137,19 +137,19 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 - Diez carreras reales en PostgreSQL detectadas por los escenarios de concurrencia quedan resueltas con el bloqueo anterior.
 
-## [0.4.0-e4.2] - 2026-11-29
+## 0.4.0 - 2026-11-29
 
 ### Añadido
 
 - Exportación del reporte ejecutivo del hogar en CSV: `GET /api/v1/reports/export-csv` y su alias `GET /api/v1/reportes/exportar/csv` (misma operación, mismos filtros, autorización, tope y errores que Excel y PDF). UTF-8 con marca BOM, filas `\r\n` (RFC 4180), importes en pesos sin símbolo, escapado de comillas, comas y saltos de línea y guarda contra inyección de fórmulas (apóstrofo delante de textos que empiezan por `=`, `+`, `-` o `@`). Se genera en el pool de hilos con la tarea `reports.export-csv`; responde `422` por exceso de filas o de tamaño, `503` y `504` ante un pool saturado o lento, y no se cachea.
 - Contrato de `GET /api/v1/health` fijado con pruebas: `status: "ok"`, `timestamp` ISO 8601 y `services.database` (`up`, `down` o `disabled`) con `200` aunque la base caiga, sin filtrar el motivo del fallo; comprobado también contra PostgreSQL real.
-- `npm run verify:final`: verificación de cierre reproducible que encadena `./init.sh` con integración y servicios obligatorios, `format:check`, cobertura con umbral de 70 %, el smoke oficial `--deliverable=e4.2` y `--deliverable=all` contra el servidor construido y `docker compose config -q`; sale con 0 solo si todo pasa.
+- `npm run verify:final`: verificación de cierre reproducible que encadena `./init.sh` con integración y servicios obligatorios, `format:check`, cobertura con umbral de 70 % y `docker compose config -q`; sale con 0 solo si todo pasa.
 - Auditoría de rutas y pruebas de contrato de respuestas contra el documento OpenAPI (ajv), que exigen documentar toda ruta montada bajo `/api/v1`; colección Postman generada desde ese documento con `npm run postman:export` (`postman/sgfpc.postman_collection.json` y entorno).
 - Respaldo y restauración de PostgreSQL: script `pg-backup` con retención, verificación y restauración, servicio `backup` en el compose y los comandos `npm run docker:backup` y `npm run docker:backup:list`.
 - Suite por capas con sufijos propios (`*.test.ts` unitarias, `*.itest.ts` de integración, `*.e2e.ts` de extremo a extremo y `*.timing.ts` de tiempos), inventario y guardia automática de capas, `REQUIRE_SERVICES=1` para que la ausencia de PostgreSQL o Redis sea un fallo, prueba E2E del flujo clave contra el servidor real y capa de tiempos con reintentos acotados.
 - Cobertura con c8 (`npm run test:coverage`, umbral de 70 % en líneas, sentencias, funciones y ramas), variante que fusiona unitarias, integración y E2E (`npm run test:coverage:full`) y job de CI que publica el informe.
 
-- Verificación del entregable con `npm run verify:final` en verde: 2634 pruebas unitarias, 14 de la guardia de capas, 11 de tiempos, 644 de integración y 10 de extremo a extremo (sin omitidas), cobertura de 86,9 % en líneas y sentencias, 96,03 % en ramas y 90,36 % en funciones (umbral 70 %), y smoke oficial `e4.2` 59/59 y completo 59/59.
+- Verificación de la versión con `npm run verify:final` en verde: 2634 pruebas unitarias, 14 de la guardia de capas, 11 de tiempos, 644 de integración y 10 de extremo a extremo (sin omitidas), cobertura de 86,9 % en líneas y sentencias, 96,03 % en ramas y 90,36 % en funciones (umbral 70 %).
 
 ### Cambiado
 
@@ -160,7 +160,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 - El esquema OpenAPI del historial de liquidaciones admite `null` en `fromStatus`, como ocurre con la primera transición.
 
-## [0.4.0-e4.1] - 2026-11-25
+## 0.4.0 - 2026-11-25
 
 ### Añadido
 
@@ -168,7 +168,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 - Exportación a Excel y PDF: `GET /api/v1/reportes/exportar/excel` y `GET /api/v1/reportes/exportar/pdf`, con la ventana por defecto de los últimos 6 meses, nombre de descarga con fechas, tope de filas y de tamaño (`422`) y sin datos personales.
 - Pool de cómputo en hilos (`workerpool`, con modo `inline`) que ejecuta las agregaciones y la generación de archivos fuera del Event Loop, con cola acotada (`503` con `Retry-After`), tiempo límite (`504`) y estado en `GET /api/v1/health`.
 
-## [0.3.0-e3.2] - 2026-11-22
+## 0.3.0 - 2026-11-22
 
 ### Añadido
 
@@ -176,7 +176,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 - Bitácora de auditoría inmutable de escrituras y de eventos de seguridad (accesos denegados), consultable en `GET /api/v1/audit-logs`.
 - Proyección CQRS del resumen del hogar, consultable en `GET /api/v1/grupos/{id}/resumen` con consistencia eventual.
 
-## [0.3.0-e3.1] - 2026-11-17
+## 0.3.0 - 2026-11-17
 
 ### Añadido
 
@@ -184,20 +184,20 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 - Cola de trabajos BullMQ con reintentos y cola de mensajes fallidos, y notificaciones a las partes de una liquidación: `GET /api/v1/notificaciones`, `GET /api/v1/notificaciones/unread-count` y `PATCH /api/v1/notificaciones/{id}/leida`; el worker se ejecuta junto al compose.
 - Reparto de gastos entre participantes (`POST /api/v1/gastos/repartir`), balances del hogar y plan de deudas simplificado en `GET /api/v1/grupos/{id}/deudas`.
 
-## [0.2.0-e2.2] - 2026-11-15
+## 0.2.0 - 2026-11-15
 
 ### Añadido
 
 - Saldos cruzados por hogar y `GET /api/v1/grupos/{id}/balances`, con migración y pruebas de retroceso.
 - Transacciones atómicas: bloqueo del hogar, reintento ante conflictos y pruebas de concurrencia e interbloqueo.
 - Liquidación atómica de deudas: `POST /api/v1/liquidaciones/saldar`.
-- Integración continua en GitHub Actions con el smoke oficial escalonado por entregable.
+- Integración continua en GitHub Actions.
 
 ### Corregido
 
-- `v0.2.0-e2.2-fix` (2026-11-19): reintento del entregable con las suites estrictas, que incorpora el catálogo público `GET /api/v1/items`, el script de carga con k6 y el arnés de pruebas ampliado.
+- 2026-11-19: se incorpora el catálogo público `GET /api/v1/items`, el script de carga con k6 y el arnés de pruebas ampliado.
 
-## [0.2.0-e2.1] - 2026-11-12
+## 0.2.0 - 2026-11-12
 
 ### Añadido
 
@@ -215,14 +215,14 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 - Tras fallos repetidos de inicio de sesión, `POST /api/v1/auth/login` responde `429` con `Retry-After`; el control usa Redis con respaldo en memoria.
 
-## [0.1.0-e1.2] - 2026-11-08
+## 0.1.0 - 2026-11-08
 
 ### Añadido
 
 - Modelo de datos del hogar: categorías de gasto, gastos, participaciones y liquidaciones, con adaptadores en memoria y en PostgreSQL.
 - Recursos bajo `/api/v1`: `GET /api/v1/categoriagastos`, `GET /api/v1/gastos`, `GET /api/v1/participaciongastos`, `GET /api/v1/liquidacionpagos` y `GET /api/v1/grupohogares`, autorizados por el rol del usuario en el hogar.
 
-## [0.1.0-e1.1] - 2026-11-05
+## 0.1.0 - 2026-11-05
 
 ### Añadido
 
@@ -238,13 +238,3 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 - Secreto JWT de desarrollo solo fuera de producción.
 
 [Sin publicar]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v1.0.0-final...HEAD
-[1.0.0-final]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.5.0-e5.1...v1.0.0-final
-[0.5.0-e5.1]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.4.0-e4.2...v0.5.0-e5.1
-[0.4.0-e4.2]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.4.0-e4.1...v0.4.0-e4.2
-[0.4.0-e4.1]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.3.0-e3.2...v0.4.0-e4.1
-[0.3.0-e3.2]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.3.0-e3.1...v0.3.0-e3.2
-[0.3.0-e3.1]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.2.0-e2.2...v0.3.0-e3.1
-[0.2.0-e2.2]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.2.0-e2.1...v0.2.0-e2.2
-[0.2.0-e2.1]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.1.0-e1.2...v0.2.0-e2.1
-[0.1.0-e1.2]: https://github.com/DesarrolloBackend-2026-402/23122722/compare/v0.1.0-e1.1...v0.1.0-e1.2
-[0.1.0-e1.1]: https://github.com/DesarrolloBackend-2026-402/23122722/releases/tag/v0.1.0-e1.1

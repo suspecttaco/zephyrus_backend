@@ -8,7 +8,7 @@ import { startCachedApp } from "./support/cache-http-support.js";
 const ROOT = join(import.meta.dirname, "..");
 const script = readFileSync(join(ROOT, "scripts", "k6_load_test.js"), "utf8");
 const TOKEN = "metrics-token-0123456789";
-const LABEL = "e5-2-smoke";
+const LABEL = "spike-smoke";
 const k6Available = spawnSync("k6", ["version"], { encoding: "utf8" }).status === 0;
 
 void test("R1: el escenario spike rampa a 250 VUs en 5 s, mantiene la meseta y baja a 0", () => {

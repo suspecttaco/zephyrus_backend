@@ -16,7 +16,7 @@ after(async () => {
     await app.close();
 });
 
-void test("R12: GET /api/docs answers 200 text/html without a token, within the e4.2 smoke set", async () => {
+void test("R12: GET /api/docs answers 200 text/html without a token", async () => {
     const res = await app.send("GET", "/api/docs");
     assert.ok(DOCS_ALLOWED.includes(res.status));
     assert.equal(res.status, 200);
