@@ -1,3 +1,4 @@
+import { AccountTokenPurpose } from "../../../domain/entities/account-token.js";
 import type { User } from "../../../domain/entities/user.js";
 import { AccountRejectedError, EmailAlreadyRegisteredError } from "../../../domain/errors.js";
 import { NotFoundError, UniqueConstraintViolationError } from "../../../domain/errors.js";
@@ -6,6 +7,7 @@ import { Permission, assertPermission } from "../../../domain/permissions.js";
 import type { IAccountTokenRepository } from "../../../domain/repositories/account-token-repository.js";
 import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
 import type { AccountEmailDispatcher } from "../../account-email.js";
+import type { ChangeCodeGuard } from "../../change-code-guard.js";
 import type { CurrentPasswordGuard, RequestOrigin } from "../../current-password-guard.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
@@ -14,9 +16,16 @@ import type { VerificationSender } from "../../verification-sender.js";
 export interface EmailChangeDependencies {
     accountTokens: IAccountTokenRepository;
     currentPassword: CurrentPasswordGuard;
+    codes: ChangeCodeGuard;
     verification: Pick<VerificationSender, "request">;
     dispatcher: AccountEmailDispatcher;
     now: () => Date;
+}
+
+interface OwnershipProof {
+    passwordHash: string;
+    email: User["email"];
+    codeId?: string;
 }
 
 export class UpdateUser {
@@ -31,6 +40,7 @@ export class UpdateUser {
         userId: string;
         changes: { name?: string; email?: string };
         currentPassword?: string;
+        code?: string;
         origin?: RequestOrigin;
     }): Promise<User> {
         const id = input.userId.toLowerCase();
@@ -40,19 +50,24 @@ export class UpdateUser {
         const origin = input.origin ?? { ip: "unknown", ipAddress: null };
 
         // La contraseña se verifica antes de abrir la transacción para no retener la fila durante el hash.
-        const provenHash = isSelf ? await this.proveOwnership(id, input, origin) : undefined;
+        const proof = isSelf ? await this.proveOwnership(id, input, origin) : undefined;
+        const { codes } = this.emailChange;
 
-        const { updated, previous } = await this.unitOfWork.run(async () => {
+        const change = await this.unitOfWork.run(async () => {
             const user = isUuid(id) ? await this.users.findByIdForUpdate(id) : null;
             if (!user) throw new NotFoundError("user not found");
 
             const next = user.withProfile(input.changes);
             const changesEmail = !next.email.equals(user.email);
-            if (changesEmail && isSelf && user.emailVerifiedAt && user.passwordHash !== provenHash) {
+            if (changesEmail && isSelf && this.isProofStale(user, proof)) {
                 throw new AccountRejectedError("current_password_required");
             }
             const holder = await this.users.findByEmail(next.email.toString());
             if (holder && holder.id !== user.id) throw new EmailAlreadyRegisteredError("email already registered");
+            // Después del 409 y antes de escribir: un cambio fallido no gasta el código.
+            if (changesEmail && proof?.codeId !== undefined) {
+                if (!(await codes.consume(proof.codeId, this.emailChange.now()))) return null;
+            }
             try {
                 await this.users.save(next);
             } catch (error) {
@@ -65,20 +80,35 @@ export class UpdateUser {
             return { updated: next, previous: changesEmail ? user : null };
         });
 
+        if (!change) return codes.reject(id, origin);
+        const { updated, previous } = change;
         if (previous) await this.announceEmailChange(previous, updated, origin);
         return updated;
     }
 
     private async proveOwnership(
         id: string,
-        input: { changes: { email?: string }; currentPassword?: string },
+        input: { changes: { email?: string }; currentPassword?: string; code?: string },
         origin: RequestOrigin,
-    ): Promise<string | undefined> {
+    ): Promise<OwnershipProof | undefined> {
+        const { codes, currentPassword } = this.emailChange;
         if (input.changes.email === undefined || !isUuid(id)) return undefined;
         const user = await this.users.findById(id);
-        if (!user?.emailVerifiedAt || user.withProfile(input.changes).email.equals(user.email)) return undefined;
-        await this.emailChange.currentPassword.assert(user, input.currentPassword, origin);
-        return user.passwordHash;
+        if (!user || user.withProfile(input.changes).email.equals(user.email)) return undefined;
+        if (!codes.required && !user.emailVerifiedAt) return undefined;
+        codes.assertVerified(user);
+        await currentPassword.assert(user, input.currentPassword, origin);
+        const codeId = codes.required
+            ? await codes.verify(user, AccountTokenPurpose.CHANGE_EMAIL, input.code, origin)
+            : undefined;
+        return { passwordHash: user.passwordHash, email: user.email, codeId };
+    }
+
+    // La fila pudo cambiar entre la prueba y el bloqueo.
+    private isProofStale(user: User, proof: OwnershipProof | undefined): boolean {
+        if (!this.emailChange.codes.required && !user.emailVerifiedAt) return false;
+        if (user.passwordHash !== proof?.passwordHash) return true;
+        return this.emailChange.codes.required && !user.email.equals(proof.email);
     }
 
     private async announceEmailChange(previous: User, updated: User, origin: RequestOrigin): Promise<void> {

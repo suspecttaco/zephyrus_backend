@@ -13,7 +13,7 @@ import {
     securityEntityOf,
 } from "../src/domain/security-audit-types.js";
 
-void test("R1: el catalogo de seguridad son exactamente dieciséis acciones", () => {
+void test("R1: el catalogo de seguridad son exactamente dieciocho acciones", () => {
     assert.deepEqual(Object.values(SecurityAuditAction), [
         "auth.login_succeeded",
         "auth.login_failed",
@@ -31,6 +31,8 @@ void test("R1: el catalogo de seguridad son exactamente dieciséis acciones", ()
         "auth.account_token_rejected",
         "auth.password_change_failed",
         "auth.account_email_throttled",
+        "auth.change_code_requested",
+        "auth.change_code_rejected",
     ]);
     assert.deepEqual(Object.values(SecurityAuditEntity), ["auth", "access", "security"]);
     assert.deepEqual(Object.values(AuditOutcome), ["success", "failure", "denied", "throttled", "suppressed"]);
@@ -61,6 +63,8 @@ void test("R1: correspondencia fija accion -> resultado", () => {
         "auth.account_token_rejected": "failure",
         "auth.password_change_failed": "failure",
         "auth.account_email_throttled": "throttled",
+        "auth.change_code_requested": "success",
+        "auth.change_code_rejected": "failure",
     });
 });
 
@@ -76,11 +80,11 @@ void test("R1: motivos cerrados por accion", () => {
     assert.deepEqual(REASONS_OF["auth.register_succeeded"], []);
 });
 
-void test("R1: el catalogo de N6a son 53 tipos, 15 agregados y la union 69 acciones y 18 entidades", () => {
+void test("R1: el catalogo de N6a son 53 tipos, 15 agregados y la union 71 acciones y 18 entidades", () => {
     assert.equal(Object.values(DomainEventType).length, 53);
     assert.equal(Object.values(DomainAggregate).length, 15);
-    assert.equal(ALL_AUDIT_ACTIONS.length, 69);
-    assert.equal(new Set(ALL_AUDIT_ACTIONS).size, 69);
+    assert.equal(ALL_AUDIT_ACTIONS.length, 71);
+    assert.equal(new Set(ALL_AUDIT_ACTIONS).size, 71);
     assert.equal(ALL_AUDIT_ENTITIES.length, 18);
     assert.equal(isSecurityAuditAction("access.denied"), true);
     assert.equal(isSecurityAuditAction("expense.created"), false);

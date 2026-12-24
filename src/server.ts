@@ -1,4 +1,5 @@
 import { createApp } from "./presentation/app.js";
+import { deriveAccountCodeKey } from "./domain/account-code.js";
 import { describeFailure } from "./infrastructure/describe-failure.js";
 import { createBcryptPasswordHasher } from "./infrastructure/security/bcrypt-password-hasher.js";
 import { createJwtTokenService } from "./infrastructure/security/jose-token-service.js";
@@ -144,11 +145,14 @@ async function main(): Promise<void> {
           })
         : new MemoryTokenRevocationStore();
 
+    // Sin envío de correo no hay código que exigir.
+    const changeCodeKey = mailConfig.driver === "none" ? undefined : deriveAccountCodeKey(jwtConfig.secret.bytes());
     const accountEmail = createAccountEmailRuntime({
         config: mailConfig,
         attempts: attemptStore,
         users: persistence.userRepository,
         accountTokens: persistence.accountTokenRepository,
+        codeKey: changeCodeKey,
     });
 
     const eventBus = new DomainEventBus();
@@ -203,6 +207,7 @@ async function main(): Promise<void> {
         accountEmail: {
             dispatcher: new QueueAccountEmailDispatcher(queueRuntime.queue, queueConfig.enqueueTimeoutMs),
             throttle: accountEmail.throttle,
+            changeCodeKey,
         },
         userPreferencesRepository: persistence.userPreferencesRepository,
         personalDebtRepository: persistence.personalDebtRepository,

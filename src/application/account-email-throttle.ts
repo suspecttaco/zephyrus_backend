@@ -1,3 +1,4 @@
+import type { AccountCodePurpose } from "../domain/entities/account-token.js";
 import { TooManyAttemptsError } from "../domain/errors.js";
 import { attemptDigest } from "./attempt-digest.js";
 import type { LoginAttemptStore } from "./login-attempt-store.js";
@@ -17,6 +18,8 @@ const COOLDOWN_MS = 60_000;
 const WINDOW_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const KEY_PREFIX = "auth:mail:";
+// Los códigos se adivinan por fuerza bruta: además del tope por hora llevan uno diario.
+const MAX_CODES_PER_DAY = 10;
 
 export class AccountEmailThrottle {
     constructor(
@@ -25,15 +28,18 @@ export class AccountEmailThrottle {
     ) {}
 
     // Cuenta la solicitud y devuelve 0 si se permite, o los segundos a esperar. Un fallo del almacén deja pasar.
-    async consume(purpose: "verify" | "reset", email: string, ip: string): Promise<number> {
-        const account = attemptDigest(`${purpose}\0${email}`);
+    async consume(purpose: "verify" | "reset" | AccountCodePurpose, subject: string, ip: string): Promise<number> {
+        const account = attemptDigest(`${purpose}\0${subject}`);
         try {
             const byIp = await this.store.increment(`${KEY_PREFIX}i:${attemptDigest(ip)}`, WINDOW_MS);
             if (byIp.count > this.config.maxPerIp) return seconds(byIp.ttlMs);
             const cooldown = await this.store.increment(`${KEY_PREFIX}c:${account}`, COOLDOWN_MS);
             if (cooldown.count > 1) return seconds(cooldown.ttlMs);
             const hourly = await this.store.increment(`${KEY_PREFIX}a:${account}`, WINDOW_MS);
-            return hourly.count > this.config.maxPerAccount ? seconds(hourly.ttlMs) : 0;
+            if (hourly.count > this.config.maxPerAccount) return seconds(hourly.ttlMs);
+            if (purpose === "verify" || purpose === "reset") return 0;
+            const daily = await this.store.increment(`${KEY_PREFIX}d:${account}`, DAY_MS);
+            return daily.count > MAX_CODES_PER_DAY ? seconds(daily.ttlMs) : 0;
         } catch {
             return 0;
         }

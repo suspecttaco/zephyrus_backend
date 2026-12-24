@@ -1342,6 +1342,17 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         write: false,
     },
     {
+        operation: "POST /auth/change-code",
+        family: "self",
+        carriers: [],
+        request: () => ({
+            path: "/auth/change-code",
+            body: { purpose: "password", currentPassword: "no-es-la-actual-1" },
+        }),
+        expect: by(204, 204, 204, 204, 204, 401),
+        write: false,
+    },
+    {
         operation: "POST /auth/password",
         family: "self",
         carriers: [],

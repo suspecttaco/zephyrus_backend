@@ -614,10 +614,54 @@
           }
         },
         {
+          "id": "13a39f1c-2319-486c-8445-8f8874d3e3fe",
+          "name": "Pedir el código por correo para cambiar la contraseña o el correo",
+          "request": {
+            "description": "Exige la contraseña actual y un correo confirmado. El código (6 dígitos, 10 minutos, 5 intentos, un solo uso) va al correo actual de la cuenta; solo vale el último pedido por propósito. Límite: 1 cada 60 s, 3 por hora y 10 al día por cuenta y propósito.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/change-code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "change-code"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"purpose\": \"password\",\n  \"currentPassword\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
           "id": "0d02d3f5-dfe8-40d5-887c-18bd010eacab",
           "name": "Cambiar la contraseña con la actual; revoca las sesiones previas y devuelve una nueva",
           "request": {
-            "description": "Cambiar la contraseña con la actual; revoca las sesiones previas y devuelve una nueva",
+            "description": "Con envío de correo activo exige además code (de POST /auth/change-code con purpose password) y el correo confirmado; 422 code_required, code_invalid_or_expired o email_not_verified.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/password",
               "host": [
@@ -802,7 +846,7 @@
           "id": "72e9ffef-7577-4108-846c-a2a5cdb2100d",
           "name": "Editar nombre o correo de un usuario (él mismo o un administrador)",
           "request": {
-            "description": "Editar nombre o correo de un usuario (él mismo o un administrador)",
+            "description": "Con envío de correo activo, cambiar el correo propio exige currentPassword, code (de POST /auth/change-code con purpose email) y el correo actual confirmado. Cambiar el nombre, o que un administrador edite a otro, no los pide.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/usuarios/:id",
               "host": [

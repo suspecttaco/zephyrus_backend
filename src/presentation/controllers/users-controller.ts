@@ -66,12 +66,13 @@ export class UsersController {
 
     update = asyncHandler(async (req: Request, res: Response) => {
         const context = getAuthenticatedContext(req);
-        const { currentPassword, ...changes } = parseBody(updateUserSchema, req.body);
+        const { currentPassword, code, ...changes } = parseBody(updateUserSchema, req.body);
         const user = await this.deps.updateUser.execute({
             context,
             userId: routeParams(idParams, req).id,
             changes,
             currentPassword,
+            code,
             origin: requestOrigin(req),
         });
         res.status(200).json(serializeUser(user));

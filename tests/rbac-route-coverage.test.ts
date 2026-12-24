@@ -55,6 +55,7 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/accounts/:accountId/movements/:movementId",
         "/api/v1/accounts/:id",
         "/api/v1/audit-logs",
+        "/api/v1/auth/change-code",
         "/api/v1/auth/email-verification",
         "/api/v1/auth/email-verification/confirm",
         "/api/v1/auth/login",

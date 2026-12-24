@@ -45,6 +45,50 @@ export class PostgresAccountTokenRepository extends PostgresRepository implement
         });
     }
 
+    registerAttempt(
+        userId: string,
+        purpose: AccountTokenPurpose,
+        now: Date,
+        maxAttempts: number,
+    ): Promise<AccountToken | null> {
+        if (!isUuid(userId)) return Promise.resolve(null);
+        return this.guard(async () => {
+            const latest = `SELECT id FROM tokens_cuenta WHERE user_id = :userId AND purpose = :purpose
+                AND used_at IS NULL AND expires_at > :now ORDER BY created_at DESC, id DESC LIMIT 1`;
+            const result = await this.manager
+                .getRepository(accountTokenSchema)
+                .createQueryBuilder()
+                .update()
+                .set({ attempts: () => "attempts + 1" })
+                .where(`id = (${latest}) AND used_at IS NULL AND attempts < :maxAttempts`, {
+                    userId,
+                    purpose,
+                    now,
+                    maxAttempts,
+                })
+                .returning("*")
+                .execute();
+            const row = (result.raw as AccountTokenRow[]).at(0);
+            return row ? toAccountToken(row) : null;
+        });
+    }
+
+    consumeById(id: string, now: Date): Promise<AccountToken | null> {
+        if (!isUuid(id)) return Promise.resolve(null);
+        return this.guard(async () => {
+            const result = await this.manager
+                .getRepository(accountTokenSchema)
+                .createQueryBuilder()
+                .update()
+                .set({ used_at: now })
+                .where("id = :id AND used_at IS NULL AND expires_at > :now", { id, now })
+                .returning("*")
+                .execute();
+            const row = (result.raw as AccountTokenRow[]).at(0);
+            return row ? toAccountToken(row) : null;
+        });
+    }
+
     invalidate(userId: string, at: Date, purpose?: AccountTokenPurpose): Promise<void> {
         if (!isUuid(userId)) return Promise.resolve();
         return this.guard(async () => {

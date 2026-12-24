@@ -72,6 +72,8 @@ curl http://localhost:3000/api/v1/health
 
 Verificación de correo, recuperación de contraseña y avisos de cambio. Con `MAIL_DRIVER=none` (defecto) no se envía ni se genera ningún enlace; `console` y `file` sirven para desarrollo y en producción abortan el arranque. Las variables están en `.env.example`. Sin Redis la cola vive en memoria: un reinicio pierde los envíos pendientes y la persona vuelve a pedirlos.
 
+Con envío activo (`MAIL_DRIVER` distinto de `none`), cambiar la contraseña o el correo exige la contraseña actual, el correo confirmado y un código de 6 dígitos enviado al correo actual: vale 10 minutos, admite 5 intentos, sirve una vez y se pide como mucho 1 vez cada 60 s, 3 por hora y 10 al día por cuenta y propósito. Quien escribió mal su correo no puede confirmarlo ni cambiarlo: lo corrige un administrador. Los códigos se guardan como HMAC con una clave derivada de `JWT_SECRET`, así que el proceso `worker` necesita el mismo `JWT_SECRET` que la API (compose ya se lo pasa); rotarlo solo anula los códigos pendientes. Las cuentas de dominios reservados (la demo `@zephyrus.test`) no reciben correo con Gmail y no podrán hacer esos cambios.
+
 Configuración de Gmail en Google Cloud:
 
 1. Cuenta Gmail emisora con verificación en dos pasos.
@@ -89,6 +91,8 @@ Orden de despliegue:
 2. Revisa `TRUST_PROXY` y `REDIS_URL` del entorno: los límites por IP dependen de la primera y, sin la segunda, se reinician con el proceso.
 3. Frontend con las pantallas de verificación y recuperación.
 4. En el backend, `APP_PUBLIC_URL`, `GMAIL_*`, `MAIL_FROM_ADDRESS` y `MAIL_DRIVER=gmail`.
+
+El código de cambio exige publicar a la vez el backend y el frontend que tiene su campo: con `MAIL_DRIVER=gmail`, un frontend anterior recibe `422` al cambiar contraseña o correo. Marcha atrás: `MAIL_DRIVER=none` (apaga todo el correo y con él esta protección) o la versión anterior.
 
 Éxito: `mail:check` sale con 0 y el correo de prueba llega. Si el permiso se revoca aparece el log `mail_auth_failed` al arrancar o en la comprobación diaria; repite el paso 7 y actualiza `GMAIL_REFRESH_TOKEN`.
 

@@ -5,6 +5,12 @@ import type { IAccountTokenRepository } from "../domain/repositories/account-tok
 import type { IUserRepository } from "../domain/repositories/user-repository.js";
 import type { AccessTokenRef, SessionRevoker } from "./session-revoker.js";
 
+const STALE_PURPOSES = [
+    AccountTokenPurpose.RESET_PASSWORD,
+    AccountTokenPurpose.CHANGE_PASSWORD,
+    AccountTokenPurpose.CHANGE_EMAIL,
+];
+
 export interface CredentialChangeDependencies {
     users: IUserRepository;
     accountTokens: IAccountTokenRepository;
@@ -20,6 +26,6 @@ export async function storeNewCredentials(
 ): Promise<AccessTokenRef[]> {
     await deps.users.save(updated);
     const revoked = await deps.revoker.revokeAllForUser(updated.id, reason);
-    await deps.accountTokens.invalidate(updated.id, at, AccountTokenPurpose.RESET_PASSWORD);
+    for (const purpose of STALE_PURPOSES) await deps.accountTokens.invalidate(updated.id, at, purpose);
     return revoked;
 }

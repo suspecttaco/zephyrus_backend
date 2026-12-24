@@ -11,6 +11,7 @@ export interface AccountTokenRow {
     created_at: Date;
     expires_at: Date;
     used_at: Date | null;
+    attempts: number;
 }
 
 export const accountTokenSchema = new EntitySchema<AccountTokenRow>({
@@ -25,6 +26,7 @@ export const accountTokenSchema = new EntitySchema<AccountTokenRow>({
         created_at: { type: "timestamptz" },
         expires_at: { type: "timestamptz" },
         used_at: { type: "timestamptz", nullable: true },
+        attempts: { type: "integer", default: 0 },
     },
     uniques: [{ name: "uq_tokens_cuenta_hash", columns: ["token_hash"] }],
     foreignKeys: [

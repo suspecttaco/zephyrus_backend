@@ -105,6 +105,8 @@ import type { AccountEmailDispatcher } from "../application/account-email.js";
 import { MemberEmailThrottle } from "../application/member-email-throttle.js";
 import { AccountEmailThrottle } from "../application/account-email-throttle.js";
 import { CurrentPasswordGuard } from "../application/current-password-guard.js";
+import { ChangeCodeGuard } from "../application/change-code-guard.js";
+import { RequestChangeCode } from "../application/use-cases/account-recovery/request-change-code.js";
 import { VerificationSender } from "../application/verification-sender.js";
 import { ChangePassword } from "../application/use-cases/account-recovery/change-password.js";
 import { ConfirmEmail } from "../application/use-cases/account-recovery/confirm-email.js";
@@ -357,7 +359,8 @@ export interface AppDependencies {
     refreshSessionRepository: IRefreshSessionRepository;
     accountTokenRepository: IAccountTokenRepository;
     // Sin él no sale ningún correo: las rutas responden igual.
-    accountEmail?: { dispatcher: AccountEmailDispatcher; throttle?: AccountEmailThrottle };
+    // La clave activa la exigencia de código para cambiar contraseña y correo.
+    accountEmail?: { dispatcher: AccountEmailDispatcher; throttle?: AccountEmailThrottle; changeCodeKey?: Buffer };
     userPreferencesRepository: IUserPreferencesRepository;
     memberEmailThrottle?: MemberEmailThrottle;
     personalDebtRepository: IPersonalDebtRepository;
@@ -610,6 +613,12 @@ export function createApp(deps: AppDependencies): Express {
         deps.accountEmail?.throttle ?? new AccountEmailThrottle(new MemoryLoginAttemptStore(() => now().getTime()));
     const verification = new VerificationSender(emailDispatcher, emailThrottle, securityAudit);
     const currentPassword = new CurrentPasswordGuard(passwordHasher, loginThrottle, securityAudit);
+    const changeCodes = new ChangeCodeGuard({
+        key: deps.accountEmail?.changeCodeKey,
+        accountTokens,
+        audit: securityAudit,
+        now,
+    });
     const sessionIssuer = new SessionIssuer({
         sessions: refreshSessions,
         users: userRepository,
@@ -686,7 +695,15 @@ export function createApp(deps: AppDependencies): Express {
             emailThrottle,
             securityAudit,
         ),
-        changePassword: new ChangePassword({ ...credentialChange, currentPassword }),
+        requestChangeCode: new RequestChangeCode({
+            users: userRepository,
+            codes: changeCodes,
+            currentPassword,
+            throttle: emailThrottle,
+            dispatcher: emailDispatcher,
+            audit: securityAudit,
+        }),
+        changePassword: new ChangePassword({ ...credentialChange, currentPassword, codes: changeCodes }),
         sessionIssuer,
         cookieSecure,
     });
@@ -740,6 +757,7 @@ export function createApp(deps: AppDependencies): Express {
         updateUser: new UpdateUser(userRepository, unitOfWork, {
             accountTokens,
             currentPassword,
+            codes: changeCodes,
             verification,
             dispatcher: emailDispatcher,
             now,

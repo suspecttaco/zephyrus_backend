@@ -34,6 +34,10 @@ export function addAccountSecurityRoutes(router: Router, deps: AccountSecurityCo
         .post(guard, noStore, rejectUnknownQuery, controller.requestEmailVerification)
         .all(guard, methodNotAllowed("POST"));
     router
+        .route("/api/v1/auth/change-code")
+        .post(guard, noStore, rejectUnknownQuery, controller.requestChangeCode)
+        .all(guard, methodNotAllowed("POST"));
+    router
         .route("/api/v1/auth/password")
         .post(guard, noStore, rejectUnknownQuery, controller.changePassword)
         .all(guard, methodNotAllowed("POST"));

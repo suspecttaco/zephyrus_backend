@@ -1,5 +1,7 @@
 import { MemoryLoginAttemptStore } from "./application/memory-login-attempt-store.js";
 import { createChargeInstallment } from "./application/installment-charge-wiring.js";
+import { deriveAccountCodeKey } from "./domain/account-code.js";
+import { loadJwtConfig } from "./infrastructure/security/jwt-config.js";
 import { registerJobHandlers } from "./application/register-job-handlers.js";
 import { PreferencesTimeZoneResolver } from "./application/time-zone-resolver.js";
 import { createAccountEmailRuntime } from "./infrastructure/mail/account-email-runtime.js";
@@ -13,13 +15,20 @@ import {
 import { runWorkerOrExit } from "./infrastructure/queue/worker-process.js";
 
 runWorkerOrExit({
-    loadConfig: (env) => ({ notifications: loadNotificationConfig(env), mail: loadMailConfig(env) }),
+    loadConfig: (env) => {
+        const mail = loadMailConfig(env);
+        // El secreto solo hace falta para los códigos, que no existen sin envío de correo.
+        const changeCodeKey =
+            mail.driver === "none" ? undefined : deriveAccountCodeKey(loadJwtConfig(env).secret.bytes());
+        return { notifications: loadNotificationConfig(env), mail, changeCodeKey };
+    },
     bootstrap: ({ persistence, queue, queueConfig, config }) => {
         const accountEmail = createAccountEmailRuntime({
             config: config.mail,
             attempts: new MemoryLoginAttemptStore(),
             users: persistence.userRepository,
             accountTokens: persistence.accountTokenRepository,
+            codeKey: config.changeCodeKey,
         });
         const zones = new PreferencesTimeZoneResolver(persistence.userPreferencesRepository);
         return {

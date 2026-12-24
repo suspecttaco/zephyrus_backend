@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ACCOUNT_CODE_PATTERN } from "../../domain/account-code.js";
 import { REFRESH_TOKEN_PATTERN } from "../../domain/refresh-token.js";
 import { emailField } from "./entity-fields.js";
 
@@ -59,9 +60,16 @@ export const emailVerificationRequestSchema = z.strictObject({});
 export const emailConfirmationSchema = z.strictObject({ token: accountTokenField });
 export const passwordRecoverySchema = z.strictObject({ email: emailField });
 export const passwordResetSchema = z.strictObject({ token: accountTokenField, newPassword: registerPassword });
+export const accountCodeField = z.string().regex(ACCOUNT_CODE_PATTERN);
+
+export const changeCodeSchema = z.strictObject({
+    purpose: z.enum(["password", "email"]),
+    currentPassword: loginPassword,
+});
 export const changePasswordSchema = z.strictObject({
     currentPassword: loginPassword,
     newPassword: registerPassword,
+    code: accountCodeField.optional(),
     refreshTransport: refreshTransportField,
 });
 

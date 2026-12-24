@@ -105,10 +105,10 @@ void test("R21: file deja un JSON por correo y console escribe el enlace", async
 
 void test("R20: las plantillas solo llevan texto fijo y el enlace con el token en el fragmento", () => {
     const link = "https://app.example.org/verificar-correo#token=abc";
-    const mail = composeAccountEmail("verify_email", link);
+    const mail = composeAccountEmail("verify_email", { link, code: null });
     assert.ok(mail.text.includes(link));
     assert.ok(mail.html.includes("#token&#") || mail.html.includes(link));
-    const notice = composeAccountEmail("password_changed", null);
+    const notice = composeAccountEmail("password_changed", { link: null, code: null });
     assert.doesNotMatch(notice.html, /href=/);
 });
 

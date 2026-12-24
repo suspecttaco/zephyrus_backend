@@ -53,6 +53,10 @@ export async function accountFlow(send: FlowSend, repos: FlowRepositories): Prom
     const self = `/api/v1/usuarios/${session.user.id}`;
     const nextEmail = { email: `otra-${run}@example.test` };
     await step(422, "PATCH", self, session.accessToken, nextEmail);
+    // Estas apps no envían correo: el código no se exige.
+    const codeRequest = { purpose: "password", currentPassword: PASSWORD };
+    await step(204, "POST", "/api/v1/auth/change-code", session.accessToken, codeRequest);
+
     const change = "/api/v1/auth/password";
     const wrong = { currentPassword: "no-es-la-clave-1", newPassword: NEXT_PASSWORD };
     await step(422, "POST", change, session.accessToken, wrong);

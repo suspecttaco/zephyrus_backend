@@ -73,6 +73,64 @@ export function defineAccountTokenRepositoryContract(
                 assert.ok(await tokens.consume(token.tokenHash, "reset_password", at(29)));
             }));
 
+        void test("N86 R7: los intentos concurrentes no pasan del tope", () =>
+            withRepos(async ({ accountTokenRepository: tokens }) => {
+                const token = issue("change_password");
+                await tokens.insert(token);
+                const results = await Promise.all(
+                    Array.from({ length: 12 }, () => tokens.registerAttempt(DEMO_USER_ID, "change_password", at(1), 5)),
+                );
+                const granted = results.filter((result) => result !== null);
+                assert.equal(granted.length, 5);
+                assert.deepEqual(granted.map((row) => row.attempts).sort(), [1, 2, 3, 4, 5]);
+                assert.equal((await tokens.findByHash(token.tokenHash))?.attempts, 5);
+            }));
+
+        void test("N86 R7: un rollback no devuelve un intento registrado fuera de la transacción", () =>
+            withRepos(async (repos) => {
+                const tokens = repos.accountTokenRepository;
+                const token = issue("change_email");
+                await tokens.insert(token);
+                let release: () => void = () => undefined;
+                let entered: () => void = () => undefined;
+                const inside = new Promise<void>((resolve) => (entered = resolve));
+                const gate = new Promise<void>((resolve) => (release = resolve));
+                const failing = repos.unitOfWork.run(async () => {
+                    entered();
+                    await gate;
+                    throw new Error("rollback");
+                });
+                await inside;
+                assert.ok(await tokens.registerAttempt(DEMO_USER_ID, "change_email", at(1), 5));
+                release();
+                await assert.rejects(failing);
+                assert.equal((await tokens.findByHash(token.tokenHash))?.attempts, 1);
+            }));
+
+        void test("N86 R6, R9: solo cuenta el último código vigente del usuario y propósito", () =>
+            withRepos(async ({ accountTokenRepository: tokens }) => {
+                const older = issue("change_password");
+                const latest = issue("change_password", DEMO_USER_ID, at(2));
+                for (const token of [older, latest]) await tokens.insert(token);
+                assert.equal((await tokens.registerAttempt(DEMO_USER_ID, "change_password", at(3), 5))?.id, latest.id);
+                assert.equal(await tokens.registerAttempt(DEMO_USER_ID, "change_email", at(3), 5), null);
+                assert.equal(await tokens.registerAttempt(OTHER_USER_ID, "change_password", at(3), 5), null);
+                assert.equal(await tokens.registerAttempt(DEMO_USER_ID, "change_password", at(12), 5), null);
+            }));
+
+        void test("N86 R8: el consumo por id es único y no admite uno caducado", () =>
+            withRepos(async (repos) => {
+                const tokens = repos.accountTokenRepository;
+                const token = issue("change_password");
+                await tokens.insert(token);
+                assert.equal(await tokens.consumeById(token.id, at(10)), null);
+                const consume = () => repos.unitOfWork.run(() => tokens.consumeById(token.id, at(1)));
+                const results = await Promise.all([consume(), consume()]);
+                assert.equal(results.filter((result) => result !== null).length, 1);
+                assert.equal(await tokens.consumeById(randomUUID(), at(1)), null);
+                assert.equal(await tokens.registerAttempt(DEMO_USER_ID, "change_password", at(2), 5), null);
+            }));
+
         void test("R7, R14: invalidar respeta usuario y propósito; borrar y purgar quitan filas", () =>
             withRepos(async ({ accountTokenRepository: tokens }) => {
                 const reset = issue("reset_password");

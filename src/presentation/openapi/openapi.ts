@@ -65,6 +65,7 @@ import { reportOperations, reportSchemas } from "./reports.js";
 import { SETTLEMENT_TRANSITION_ROUTES } from "../routes/settlement-routes.js";
 import { budgetListQuerySchema, createBudgetSchema } from "../schemas/budget-schemas.js";
 import {
+    changeCodeSchema,
     changePasswordSchema,
     emailConfirmationSchema,
     emailVerificationRequestSchema,
@@ -136,8 +137,8 @@ export interface DocumentedOperation {
         description: string;
         headers?: Json;
     };
-    // Segundo éxito con el mismo esquema (p. ej. la repetición idempotente, 200 junto al 201 original).
-    replay?: { status: 200; description: string; headers?: Json };
+    // Segundo éxito con el mismo esquema, si lo hay (p. ej. la repetición idempotente, 200 junto al 201 original).
+    replay?: { status: 200 | 204; description: string; headers?: Json };
     errors: readonly number[];
     pathParams?: readonly string[];
     // Cabeceras de petición opcionales documentadas (p. ej. Idempotency-Key).
@@ -785,10 +786,26 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     },
     {
         method: "post",
+        path: "/auth/change-code",
+        operationId: "requestChangeCode",
+        tag: "Autenticación",
+        summary: "Pedir el código por correo para cambiar la contraseña o el correo",
+        description:
+            "Exige la contraseña actual y un correo confirmado. El código (6 dígitos, 10 minutos, 5 intentos, un solo uso) va al correo actual de la cuenta; solo vale el último pedido por propósito. Límite: 1 cada 60 s, 3 por hora y 10 al día por cuenta y propósito.",
+        public: false,
+        success: { status: 202, description: "Código en camino", headers: NO_STORE_HEADER },
+        replay: { status: 204, description: "No hace falta código: el envío de correo está apagado" },
+        errors: [400, 401, 405, 413, 415, 422, 429],
+        body: toOpenApiSchema(changeCodeSchema),
+    },
+    {
+        method: "post",
         path: "/auth/password",
         operationId: "changePassword",
         tag: "Autenticación",
         summary: "Cambiar la contraseña con la actual; revoca las sesiones previas y devuelve una nueva",
+        description:
+            "Con envío de correo activo exige además code (de POST /auth/change-code con purpose password) y el correo confirmado; 422 code_required, code_invalid_or_expired o email_not_verified.",
         public: false,
         success: {
             status: 200,
@@ -850,6 +867,8 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         operationId: "updateUser",
         tag: "Usuarios",
         summary: "Editar nombre o correo de un usuario (él mismo o un administrador)",
+        description:
+            "Con envío de correo activo, cambiar el correo propio exige currentPassword, code (de POST /auth/change-code con purpose email) y el correo actual confirmado. Cambiar el nombre, o que un administrador edite a otro, no los pide.",
         public: false,
         success: { status: 200, schema: "User", description: "Usuario actualizado" },
         errors: [400, 401, 403, 404, 405, 409, 413, 415, 422, 429],
@@ -1110,10 +1129,12 @@ function buildOperation(op: DocumentedOperation): Json {
             headers: { ...op.success.headers, ...REQUEST_ID_HEADER_REF },
         },
     };
-    if (op.replay && op.success.schema) {
+    if (op.replay) {
         responses[String(op.replay.status)] = {
             description: op.replay.description,
-            content: { "application/json": { schema: { $ref: `#/components/schemas/${op.success.schema}` } } },
+            ...(op.success.schema && {
+                content: { "application/json": { schema: { $ref: `#/components/schemas/${op.success.schema}` } } },
+            }),
             headers: { ...op.replay.headers, ...REQUEST_ID_HEADER_REF },
         };
     }

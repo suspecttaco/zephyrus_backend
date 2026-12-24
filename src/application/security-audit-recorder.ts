@@ -31,6 +31,8 @@ export type SecurityAttempt =
     | { action: "auth.account_token_rejected"; ipAddress: string | null }
     | { action: "auth.password_change_failed"; ipAddress: string | null; actorId: string }
     | { action: "auth.account_email_throttled"; ipAddress: string | null; identifier?: string }
+    | { action: "auth.change_code_requested"; ipAddress: string | null; actorId: string }
+    | { action: "auth.change_code_rejected"; ipAddress: string | null; actorId: string }
     | {
           action: "access.denied";
           ipAddress: string | null;

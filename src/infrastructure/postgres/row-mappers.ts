@@ -1210,6 +1210,7 @@ export function toAccountTokenRow(token: AccountToken): AccountTokenRow {
         created_at: token.createdAt,
         expires_at: token.expiresAt,
         used_at: token.usedAt,
+        attempts: token.attempts,
     };
 }
 
@@ -1223,5 +1224,6 @@ export function toAccountToken(row: AccountTokenRow): AccountToken {
         createdAt: validDate(row.created_at),
         expiresAt: validDate(row.expires_at),
         usedAt: optionalDate(row.used_at),
+        attempts: row.attempts,
     }));
 }

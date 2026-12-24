@@ -27,6 +27,7 @@ import { recordEntitiesTranscript } from "./contracts/entities-http-parity.js";
 import { seedFixtures } from "./contracts/fixtures.js";
 import { seedInstallmentPurchase } from "./helpers.js";
 import { accountFlow } from "./support/account-flow.js";
+import { RIG_PASSWORD, startAccountRig } from "./support/account-rig.js";
 import { metricsFlow } from "./support/metrics-flow.js";
 import { refreshFlow } from "./support/refresh-flow.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
@@ -76,6 +77,22 @@ class Observed {
 
     codes(operation: DocumentedOperation): Set<number> {
         return this.seen.get(key(operation)) ?? new Set<number>();
+    }
+}
+
+// Los códigos solo existen con envío de correo, que las apps de arriba no tienen.
+async function changeCodeFlow(observed: Observed): Promise<void> {
+    const rig = await startAccountRig({ changeCode: true });
+    try {
+        const user = await rig.addUser({ verified: true });
+        const token = String((await rig.login(user.email.toString())).body.accessToken);
+        for (const currentPassword of [RIG_PASSWORD, RIG_PASSWORD, "no-es-la-clave-1"]) {
+            const body = { purpose: "password", currentPassword };
+            const reply = await rig.call("POST", "/auth/change-code", body, token);
+            observed.record("POST", "/api/v1/auth/change-code", reply.status);
+        }
+    } finally {
+        await rig.close();
     }
 }
 
@@ -202,6 +219,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 email: "dup@example.test",
             });
             await record("DELETE", `/api/v1/usuarios/${randomUUID()}`, actors.admin);
+            await changeCodeFlow(observed);
 
             const stranger = randomUUID();
             const target = await app.actor();

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { ACCOUNT_EMAIL_JOB, QueueAccountEmailDispatcher } from "../../src/application/account-email.js";
 import type { Mailer } from "../../src/application/mailer.js";
 import { MemoryLoginAttemptStore } from "../../src/application/memory-login-attempt-store.js";
+import { deriveAccountCodeKey } from "../../src/domain/account-code.js";
 import { createAccountEmailHandler } from "../../src/application/use-cases/account-recovery/send-account-email.js";
 import { User } from "../../src/domain/entities/user.js";
 import type { UserRole } from "../../src/domain/enums.js";
@@ -23,7 +24,11 @@ export interface AccountRigOptions {
     mailer?: Mailer;
     dailyCap?: number;
     env?: Record<string, string>;
+    // Con clave se exige el código para cambiar contraseña y correo, como con cualquier driver distinto de none.
+    changeCode?: boolean;
 }
+
+export const CODE_KEY = deriveAccountCodeKey(new TextEncoder().encode("account-code-test-secret-0123456789"));
 
 export async function startAccountRig(options: AccountRigOptions = {}) {
     const repos = createMemoryRepositories();
@@ -36,6 +41,7 @@ export async function startAccountRig(options: AccountRigOptions = {}) {
         users: repos.userRepository,
         accountTokens: repos.accountTokenRepository,
         mailer: options.mailer ?? mailer,
+        codeKey: options.changeCode ? CODE_KEY : undefined,
     });
     const handler = { ...runtime.handler, now: clock.now };
     const queue = new InMemoryJobQueue({ policy: { maxAttempts: 1, baseMs: 1, maxMs: 2 }, maxPayloadBytes: 4096 });
@@ -46,7 +52,14 @@ export async function startAccountRig(options: AccountRigOptions = {}) {
     const app: AuthTestApp = await startAuthTestApp({
         repos,
         clock,
-        overrides: { accountEmail: { dispatcher, throttle: runtime.throttle }, now: clock.now },
+        overrides: {
+            accountEmail: {
+                dispatcher,
+                throttle: runtime.throttle,
+                changeCodeKey: options.changeCode ? CODE_KEY : undefined,
+            },
+            now: clock.now,
+        },
     });
     const flush = () => worker.drain();
 
@@ -84,6 +97,11 @@ export async function startAccountRig(options: AccountRigOptions = {}) {
         flush,
         call,
         tokenOf,
+        lastCode: (): string => {
+            const match = /Código: (\d{6})/.exec(mailer.sent[mailer.sent.length - 1].text);
+            assert.ok(match, "el correo debe llevar un código");
+            return match[1];
+        },
         lastToken: () => tokenOf(mailer.sent[mailer.sent.length - 1].text),
         storedToken: (token: string) => repos.accountTokenRepository.findByHash(hashRefreshToken(token)),
         addUser: async (options: { verified?: boolean; role?: UserRole; email?: string } = {}) => {

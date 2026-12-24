@@ -14,6 +14,7 @@ export function createAccountEmailRuntime(input: {
     users: Pick<IUserRepository, "findById">;
     accountTokens: IAccountTokenRepository;
     mailer?: Mailer;
+    codeKey?: Buffer;
 }): { mailer: Mailer; throttle: AccountEmailThrottle; handler: AccountEmailHandlerDependencies } {
     const mailer = input.mailer ?? createMailer(input.config);
     const throttle = new AccountEmailThrottle(input.attempts, input.config.rateLimit);
@@ -28,6 +29,7 @@ export function createAccountEmailRuntime(input: {
             compose: composeAccountEmail,
             publicUrl: input.config.publicUrl,
             dailyCap: input.config.dailyCap,
+            codeKey: input.codeKey,
         },
     };
 }

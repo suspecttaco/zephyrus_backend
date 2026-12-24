@@ -45,7 +45,7 @@ void test("R16: ningun archivo de src crea jobs de purga ni sentencias de borrad
             entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)],
         );
     // Los down de las migraciones que extienden el catalogo son las unicas excepciones declaradas: borran solo las filas
-    // de su propio catalogo (seguridad, prestamos, inversiones, listas de compras, contactos, deudas, pagos recurrentes, sesiones renovables, cuenta), con el trigger deshabilitado, para poder estrechar el CHECK.
+    // de su propio catalogo (seguridad, prestamos, inversiones, listas de compras, contactos, deudas, pagos recurrentes, sesiones renovables, cuenta, códigos de cambio), con el trigger deshabilitado, para poder estrechar el CHECK.
     const reversibleCatalogMigrations = [
         "1793787240000-add-security-audit-to-audit-logs.ts",
         "1793787420000-create-loans.ts",
@@ -59,6 +59,7 @@ void test("R16: ningun archivo de src crea jobs de purga ni sentencias de borrad
         "1793788260000-session-refresh.ts",
         "1793788320000-user-preferences.ts",
         "1793788440000-account-recovery.ts",
+        "1793788500000-account-change-code.ts",
     ];
     for (const file of walk(join(root, "src")).filter((candidate) => /\.(ts|js)$/.test(candidate))) {
         if (reversibleCatalogMigrations.some((name) => file.endsWith(name))) continue;

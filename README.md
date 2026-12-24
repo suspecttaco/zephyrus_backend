@@ -128,7 +128,7 @@ La documentación interactiva queda en `http://localhost:3000/api/docs`. Para co
 
 ## Correos de cuenta
 
-El registro envía un enlace de verificación y hay recuperación y cambio de contraseña. Por omisión (`MAIL_DRIVER=none`) no se envía nada; en desarrollo `console` o `file` muestran el enlace y en producción se usa `gmail`, con `APP_PUBLIC_URL` apuntando al frontend.
+El registro envía un enlace de verificación y hay recuperación y cambio de contraseña. Con envío activo, cambiar la contraseña o el correo exige además un código de 6 dígitos enviado al correo actual (`POST /auth/change-code`) y tener el correo confirmado. Por omisión (`MAIL_DRIVER=none`) no se envía nada; en desarrollo `console` o `file` muestran el enlace y en producción se usa `gmail`, con `APP_PUBLIC_URL` apuntando al frontend.
 
 | Ruta                                           | Sesión | Respuesta                            |
 | ---------------------------------------------- | ------ | ------------------------------------ |
@@ -137,6 +137,7 @@ El registro envía un enlace de verificación y hay recuperación y cambio de co
 | `POST /api/v1/auth/password-recovery`          | no     | `202` exista o no la cuenta; `429`   |
 | `POST /api/v1/auth/password-recovery/confirm`  | no     | `204`; `422`, `429`                  |
 | `POST /api/v1/auth/password`                   | sí     | `200` con sesión nueva; `422`, `429` |
+| `POST /api/v1/auth/change-code`                | sí     | `202`, `204`; `422`, `429`           |
 
 Variables: `MAIL_DRIVER`, `MAIL_OUTBOX_DIR`, `APP_PUBLIC_URL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_DAILY_CAP`, `ACCOUNT_EMAIL_RATE_LIMIT_MAX` y `ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX` (descritas en `.env.example`). La configuración de Gmail y el orden de despliegue están en la [guía de operación](docs/operacion.md#correos-de-cuenta).
 

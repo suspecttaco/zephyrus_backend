@@ -82,6 +82,7 @@ const ALL_NAMES = [
     "UserPreferences1793788320000",
     "CreateExpenseRequests1793788380000",
     "AccountRecovery1793788440000",
+    "AccountChangeCode1793788500000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",

@@ -128,6 +128,8 @@ services:
       REDIS_URL: redis://redis:6379
       UV_THREADPOOL_SIZE: "16"
       RUN_MIGRATIONS: "0"
+      # Los códigos de cambio de contraseña y correo se guardan con una clave derivada de él: el mismo que en app.
+      JWT_SECRET: ${JWT_SECRET:-}
       MAIL_DRIVER: ${MAIL_DRIVER:-}
       MAIL_OUTBOX_DIR: ${MAIL_OUTBOX_DIR:-}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-}

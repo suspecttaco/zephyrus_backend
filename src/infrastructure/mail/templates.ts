@@ -5,6 +5,7 @@ interface Template {
     subject: string;
     intro: string;
     action?: string;
+    codeLabel?: string;
     closing: string;
 }
 
@@ -27,6 +28,20 @@ const TEMPLATES: Readonly<Record<AccountEmailKind, Template>> = {
         intro: "La contraseña de tu cuenta se acaba de cambiar y se cerraron las demás sesiones.",
         closing: "Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
     },
+    change_password_code: {
+        subject: "Tu código para cambiar la contraseña de Zephyrus",
+        intro: "Usa este código para confirmar el cambio de contraseña de tu cuenta.",
+        codeLabel: "Código",
+        closing:
+            "El código vale 10 minutos y solo sirve una vez; si pediste varios, usa el más reciente. Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
+    },
+    change_email_code: {
+        subject: "Tu código para cambiar el correo de Zephyrus",
+        intro: "Usa este código para confirmar el cambio de correo de tu cuenta.",
+        codeLabel: "Código",
+        closing:
+            "El código vale 10 minutos y solo sirve una vez; si pediste varios, usa el más reciente. Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
+    },
     email_changed: {
         subject: "El correo de tu cuenta de Zephyrus cambió",
         intro: "La cuenta que usaba este correo ahora usa otra dirección.",
@@ -34,12 +49,19 @@ const TEMPLATES: Readonly<Record<AccountEmailKind, Template>> = {
     },
 };
 
-export const composeAccountEmail: ComposeAccountEmail = (kind, link) => {
-    const { subject, intro, action, closing } = TEMPLATES[kind];
+export const composeAccountEmail: ComposeAccountEmail = (kind, { link, code }) => {
+    const { subject, intro, action, codeLabel, closing } = TEMPLATES[kind];
     const target = action && link ? { action, link: escapeHtml(link), raw: link } : null;
-    const text = [intro, ...(target ? [`${target.action}: ${target.raw}`] : []), closing].join("\n\n");
+    const shown = codeLabel && code ? { label: codeLabel, code: escapeHtml(code) } : null;
+    const text = [
+        intro,
+        ...(target ? [`${target.action}: ${target.raw}`] : []),
+        ...(shown ? [`${shown.label}: ${shown.code}`] : []),
+        closing,
+    ].join("\n\n");
     const button = target ? `<p><a href="${target.link}">${target.action}</a></p>` : "";
-    const html = `<!doctype html><html lang="es"><body><p>${intro}</p>${button}<p>${closing}</p></body></html>`;
+    const digits = shown ? `<p>${shown.label}: <strong>${shown.code}</strong></p>` : "";
+    const html = `<!doctype html><html lang="es"><body><p>${intro}</p>${button}${digits}<p>${closing}</p></body></html>`;
     return { subject, text, html };
 };
 

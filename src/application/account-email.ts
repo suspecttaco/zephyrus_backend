@@ -1,11 +1,17 @@
+import type { AccountCodePurpose } from "../domain/entities/account-token.js";
 import { tryEnqueue } from "./enqueue-best-effort.js";
 import type { JobQueue } from "./job-queue.js";
 import { log } from "./logging/logger.js";
 
 export const ACCOUNT_EMAIL_JOB = "account-email";
 
+export type AccountCodeEmailKind = `${AccountCodePurpose}_code`;
+
 export type AccountEmailMessage =
-    | { kind: "verify_email" | "reset_password" | "password_changed"; userId: string }
+    | {
+          kind: "verify_email" | "reset_password" | "password_changed" | AccountCodeEmailKind;
+          userId: string;
+      }
     | { kind: "email_changed"; userId: string; previousEmail: string };
 
 export type AccountEmailKind = AccountEmailMessage["kind"];

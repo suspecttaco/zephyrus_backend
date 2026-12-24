@@ -279,7 +279,8 @@ void describe("servicio worker de la cola", { skip: !existsSync(COMPOSE_PATH) },
         assert.match(worker, /^ {4}command: \["node", "dist\/worker\.js"\]$/m);
         assert.match(worker, /^ {6}RUN_MIGRATIONS: "0"$/m);
         assert.match(worker, /^ {6}REDIS_URL: redis:\/\/redis:6379$/m);
-        assert.doesNotMatch(worker, /JWT_SECRET/);
+        // La misma clave de los códigos que app, sin valor literal.
+        assert.match(worker, /^ {6}JWT_SECRET: \$\{JWT_SECRET:-\}$/m);
     });
 
     void test("R20: el worker usa PostgreSQL con las mismas credenciales que app y no migra", () => {

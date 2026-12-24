@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import type { SessionIssuer } from "../../application/session-issuer.js";
 import type { ChangePassword } from "../../application/use-cases/account-recovery/change-password.js";
+import type { RequestChangeCode } from "../../application/use-cases/account-recovery/request-change-code.js";
 import type { ConfirmEmail } from "../../application/use-cases/account-recovery/confirm-email.js";
 import type { RequestEmailVerification } from "../../application/use-cases/account-recovery/request-email-verification.js";
 import type { RequestPasswordRecovery } from "../../application/use-cases/account-recovery/request-password-recovery.js";
@@ -10,6 +11,7 @@ import { requestOrigin } from "../client-origin.js";
 import { asyncHandler } from "../http.js";
 import { parseBody } from "../request-validation.js";
 import {
+    changeCodeSchema,
     changePasswordSchema,
     emailConfirmationSchema,
     emailVerificationRequestSchema,
@@ -26,6 +28,7 @@ export interface AccountRecoveryControllerDependencies {
 
 export interface AccountSecurityControllerDependencies {
     requestEmailVerification: RequestEmailVerification;
+    requestChangeCode: RequestChangeCode;
     changePassword: ChangePassword;
     sessionIssuer: SessionIssuer;
     cookieSecure: boolean;
@@ -61,6 +64,17 @@ export class AccountSecurityController {
         const { ownerUserId } = getAuthenticatedContext(req);
         await this.deps.requestEmailVerification.execute({ userId: ownerUserId, ...requestOrigin(req) });
         res.status(202).end();
+    });
+
+    requestChangeCode = asyncHandler(async (req: Request, res: Response) => {
+        const body = parseBody(changeCodeSchema, req.body);
+        const { ownerUserId } = getAuthenticatedContext(req);
+        const requested = await this.deps.requestChangeCode.execute({
+            userId: ownerUserId,
+            ...body,
+            ...requestOrigin(req),
+        });
+        res.status(requested ? 202 : 204).end();
     });
 
     changePassword = asyncHandler(async (req: Request, res: Response) => {

@@ -64,6 +64,19 @@ export async function startRealServer(extraEnv: Record<string, string> = {}): Pr
     };
 }
 
+// Mismo entorno que el servidor, como los contenedores app y worker: comparten base, cola y JWT_SECRET.
+export function spawnWorker(queuePrefix: string, extraEnv: Record<string, string> = {}) {
+    return spawnTs("src/worker.ts", [], {
+        ...databaseEnv(),
+        JWT_SECRET,
+        PERSISTENCE_DRIVER: "postgres",
+        DATABASE_POOL_MAX: "5",
+        REDIS_URL,
+        QUEUE_PREFIX: queuePrefix,
+        ...extraEnv,
+    });
+}
+
 export async function dropQueueKeys(prefix: string): Promise<void> {
     const redis = new Redis(REDIS_URL, { maxRetriesPerRequest: 1 });
     try {

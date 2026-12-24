@@ -176,6 +176,9 @@ const ACCOUNT_REJECTION_MESSAGES: Record<AccountRejectionReason, string> = {
     token_invalid_or_expired: "The link is invalid or has expired.",
     current_password_required: "The current password is required.",
     current_password_incorrect: "The current password is not correct.",
+    code_required: "The verification code is required.",
+    code_invalid_or_expired: "The code is invalid or has expired.",
+    email_not_verified: "Confirm the account email before changing it or the password.",
 };
 
 // En español: el texto lo fija el spec y el cliente lo muestra tal cual.

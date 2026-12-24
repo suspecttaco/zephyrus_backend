@@ -3,13 +3,20 @@ import { DomainValidationError } from "../errors.js";
 export const AccountTokenPurpose = {
     VERIFY_EMAIL: "verify_email",
     RESET_PASSWORD: "reset_password",
+    CHANGE_PASSWORD: "change_password",
+    CHANGE_EMAIL: "change_email",
 } as const;
 
 export type AccountTokenPurpose = (typeof AccountTokenPurpose)[keyof typeof AccountTokenPurpose];
 
+export type AccountLinkPurpose = Extract<AccountTokenPurpose, "verify_email" | "reset_password">;
+export type AccountCodePurpose = Extract<AccountTokenPurpose, "change_password" | "change_email">;
+
 export const ACCOUNT_TOKEN_TTL_MS: Readonly<Record<AccountTokenPurpose, number>> = {
     verify_email: 24 * 60 * 60 * 1000,
     reset_password: 30 * 60 * 1000,
+    change_password: 10 * 60 * 1000,
+    change_email: 10 * 60 * 1000,
 };
 
 export interface AccountToken {
@@ -22,6 +29,7 @@ export interface AccountToken {
     createdAt: Date;
     expiresAt: Date;
     usedAt: Date | null;
+    attempts: number;
 }
 
 const HASH_PATTERN = /^[0-9a-f]{64}$/;
@@ -41,5 +49,6 @@ export function newAccountToken(input: {
         createdAt: now,
         expiresAt: new Date(now.getTime() + ACCOUNT_TOKEN_TTL_MS[input.purpose]),
         usedAt: null,
+        attempts: 0,
     };
 }

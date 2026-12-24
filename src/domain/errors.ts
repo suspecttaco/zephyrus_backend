@@ -102,6 +102,9 @@ export const ACCOUNT_REJECTION_REASONS = [
     "token_invalid_or_expired",
     "current_password_required",
     "current_password_incorrect",
+    "code_required",
+    "code_invalid_or_expired",
+    "email_not_verified",
 ] as const;
 export type AccountRejectionReason = (typeof ACCOUNT_REJECTION_REASONS)[number];
 export class AccountRejectedError extends UnprocessableEntityError {
@@ -109,8 +112,10 @@ export class AccountRejectedError extends UnprocessableEntityError {
         super(reason);
     }
 
-    get field(): "token" | "currentPassword" {
-        return this.reason === "token_invalid_or_expired" ? "token" : "currentPassword";
+    get field(): "token" | "currentPassword" | "code" | "email" {
+        if (this.reason === "token_invalid_or_expired") return "token";
+        if (this.reason === "email_not_verified") return "email";
+        return this.reason.startsWith("code_") ? "code" : "currentPassword";
     }
 }
 

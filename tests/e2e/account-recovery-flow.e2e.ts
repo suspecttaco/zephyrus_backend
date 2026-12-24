@@ -4,7 +4,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { contracted, dropQueueKeys, prepareDatabase, startRealServer, until } from "../support/e2e-flow.js";
+import {
+    contracted,
+    dropQueueKeys,
+    prepareDatabase,
+    spawnWorker,
+    startRealServer,
+    until,
+} from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
 
@@ -38,12 +45,12 @@ after(async () => {
 const post = (path: string, body: unknown, token?: string) =>
     contracted(server.base, "POST", `${API}${path}`, token, body);
 
-const linkToken = (path: string): Promise<string> =>
+const linkToken = (path: string, to: string = email): Promise<string> =>
     until(async () => {
         for (const file of (await readdir(outbox)).filter((name) => name.endsWith(".json"))) {
             const mail = JSON.parse(await readFile(join(outbox, file), "utf8")) as { to: string; text: string };
             const match = new RegExp(`${path}#token=([A-Za-z0-9_-]{43})`).exec(mail.text);
-            if (mail.to === email && match) return match[1];
+            if (mail.to === to && match) return match[1];
         }
         return undefined;
     }, path);
@@ -64,6 +71,67 @@ void test("E2E cuenta: registrar, verificar, recuperar y la sesión anterior que
     assert.equal((await post("/auth/password-recovery/confirm", { token, newPassword: NEW_PASSWORD })).status, 204);
     assert.equal((await contracted(server.base, "GET", `${API}/auth/me`, access)).status, 401);
     assert.equal((await post("/auth/login", { email, password: NEW_PASSWORD })).status, 200);
+});
+
+const mailedCode = (to: string): Promise<string> =>
+    until(async () => {
+        for (const file of (await readdir(outbox)).filter((name) => name.endsWith(".json"))) {
+            const mail = JSON.parse(await readFile(join(outbox, file), "utf8")) as { to: string; text: string };
+            const match = /Código: (\d{6})/.exec(mail.text);
+            if (mail.to === to && match) return match[1];
+        }
+        return undefined;
+    }, "código");
+
+void test("E2E cuenta: cambiar contraseña y correo con el código, enviado por el worker aparte", async () => {
+    const split = {
+        MAIL_DRIVER: "file",
+        MAIL_OUTBOX_DIR: outbox,
+        APP_PUBLIC_URL: "http://localhost:4200",
+        ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX: "100000",
+        MAIL_DAILY_CAP: "100000",
+        QUEUE_EMBEDDED_WORKER: "0",
+    };
+    const api = await startRealServer(split);
+    const worker = spawnWorker(api.queuePrefix, split);
+    const owner = `codigo-${randomUUID().slice(0, 8)}@example.test`;
+    const next = `otro-${randomUUID().slice(0, 8)}@example.test`;
+    const send = (method: string, path: string, body: unknown, token?: string) =>
+        contracted(api.base, method, `${API}${path}`, token, body);
+    try {
+        const created = await send("POST", "/auth/register", { email: owner, password: PASSWORD, name: "Ana" });
+        const session = created.body as { accessToken: string; user: { id: string } };
+        const link = await linkToken("/verificar-correo", owner);
+        assert.equal((await send("POST", "/auth/email-verification/confirm", { token: link })).status, 204);
+
+        const ask = (purpose: string, currentPassword: string, token: string) =>
+            send("POST", "/auth/change-code", { purpose, currentPassword }, token);
+        assert.equal((await ask("password", PASSWORD, session.accessToken)).status, 202);
+        const code = await mailedCode(owner);
+        await new Promise((resolve) => setTimeout(resolve, 1100));
+        const changed = await send(
+            "POST",
+            "/auth/password",
+            { currentPassword: PASSWORD, newPassword: NEW_PASSWORD, code },
+            session.accessToken,
+        );
+        assert.equal(changed.status, 200);
+        const access = String(changed.body.accessToken);
+
+        // El buzón ya tiene el código anterior: sin vaciarlo se leería ese.
+        for (const file of await readdir(outbox)) await rm(join(outbox, file));
+        assert.equal((await ask("email", NEW_PASSWORD, access)).status, 202);
+        const patch = { email: next, currentPassword: NEW_PASSWORD, code: await mailedCode(owner) };
+        const moved = await send("PATCH", `/usuarios/${session.user.id}`, patch, access);
+        assert.equal(moved.status, 200);
+        assert.equal(moved.body.emailVerified, false);
+        assert.ok(await linkToken("/verificar-correo", next));
+    } finally {
+        worker.child.kill("SIGTERM");
+        await worker.exited;
+        await api.stop();
+        await dropQueueKeys(api.queuePrefix);
+    }
 });
 
 void test("E2E cuenta: con MAIL_DRIVER=none el registro sigue devolviendo sesión y no escribe correos", async () => {

@@ -13,6 +13,8 @@ import { dormantProjection } from "../support/dormant-projection.js";
 import { fastPasswordHasher } from "../support/hasher-support.js";
 import { connectTestDataSource, createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
 
+const PENDING = ["AccountRecovery1793788440000", "AccountChangeCode1793788500000"];
+
 let dataSource: DataSource;
 
 before(async () => {
@@ -89,7 +91,7 @@ void test("R12: sin Redis y tras reiniciar, el access token anterior al cambio d
 });
 
 void test("R26: la migración deja las cuentas previas sin verificar y con sus sesiones, y se revierte", async () => {
-    const previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, -1) });
+    const previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, -2) });
     await migrateToLatest(previous);
     await previous.query(
         `INSERT INTO users (id, email, password_hash, name, role, created_at)
@@ -105,7 +107,7 @@ void test("R26: la migración deja las cuentas previas sin verificar y con sus s
 
     const current = await connectTestDataSource();
     try {
-        assert.deepEqual(await migrateToLatest(current), ["AccountRecovery1793788440000"]);
+        assert.deepEqual(await migrateToLatest(current), PENDING);
         const [row] = await current.query<Record<string, unknown>[]>(
             `SELECT email_verified_at, credentials_changed_at FROM users`,
         );
@@ -119,12 +121,52 @@ void test("R26: la migración deja las cuentas previas sin verificar y con sus s
             `INSERT INTO audit_logs (id, accion, entidad, ocurrido_en, resultado)
              VALUES (gen_random_uuid(), 'auth.password_changed', 'auth', now(), 'success')`,
         );
+        assert.equal(await revertLastMigration(current), "AccountChangeCode1793788500000");
         assert.equal(await revertLastMigration(current), "AccountRecovery1793788440000");
         const columns = await current.query<unknown[]>(
             `SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'email_verified_at'`,
         );
         assert.equal(columns.length, 0);
-        assert.deepEqual(await migrateToLatest(current), ["AccountRecovery1793788440000"]);
+        assert.deepEqual(await migrateToLatest(current), PENDING);
+    } finally {
+        await current.destroy();
+    }
+});
+
+void test("N86 R23: la migración de los códigos sube y baja conservando los enlaces vigentes", async () => {
+    const previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, -1) });
+    await migrateToLatest(previous);
+    await previous.query(
+        `INSERT INTO users (id, email, password_hash, name, role, created_at)
+         VALUES ('55555555-5555-4555-8555-555555555555', 'previa@example.test', 'h', 'P', 'MEMBER', now())`,
+    );
+    await previous.query(
+        `INSERT INTO tokens_cuenta (id, user_id, purpose, token_hash, email, created_at, expires_at)
+         VALUES (gen_random_uuid(), '55555555-5555-4555-8555-555555555555', 'reset_password', repeat('a', 64),
+            'previa@example.test', now(), now() + interval '30 minutes')`,
+    );
+    await previous.destroy();
+
+    const current = await connectTestDataSource();
+    const links = () =>
+        current.query<{ purpose: string; used_at: Date | null }[]>(`SELECT purpose, used_at FROM tokens_cuenta`);
+    try {
+        assert.deepEqual(await migrateToLatest(current), ["AccountChangeCode1793788500000"]);
+        assert.deepEqual(await links(), [{ purpose: "reset_password", used_at: null }]);
+        await current.query(
+            `INSERT INTO tokens_cuenta (id, user_id, purpose, token_hash, email, created_at, expires_at)
+             VALUES (gen_random_uuid(), '55555555-5555-4555-8555-555555555555', 'change_email', repeat('b', 64),
+                'previa@example.test', now(), now() + interval '10 minutes')`,
+        );
+        await current.query(
+            `INSERT INTO audit_logs (id, accion, entidad, ocurrido_en, resultado)
+             VALUES (gen_random_uuid(), 'auth.change_code_requested', 'auth', now(), 'success'),
+                    (gen_random_uuid(), 'auth.change_code_rejected', 'auth', now(), 'failure')`,
+        );
+        assert.equal(await revertLastMigration(current), "AccountChangeCode1793788500000");
+        assert.deepEqual(await links(), [{ purpose: "reset_password", used_at: null }]);
+        assert.deepEqual(await current.query(`SELECT 1 FROM audit_logs`), []);
+        assert.deepEqual(await migrateToLatest(current), ["AccountChangeCode1793788500000"]);
     } finally {
         await current.destroy();
     }
