@@ -39,7 +39,7 @@ export class ChangeUserRole {
             if (!actor) throw new UnauthenticatedError("unauthenticated");
             assertPermission(actor.role, Permission.USERS_CHANGE_ROLE);
 
-            const target = await this.userRepository.findById(input.userId.toLowerCase());
+            const target = await this.userRepository.findByIdForUpdate(input.userId.toLowerCase());
             if (!target) throw new NotFoundError("user not found");
 
             if (target.id === actor.id) throw new BusinessConflictError("a user cannot change their own role");

@@ -2,6 +2,7 @@ import { UserRole } from "../../../domain/enums.js";
 import { BusinessConflictError, NotFoundError } from "../../../domain/errors.js";
 import { isUuid } from "../../../domain/identifiers.js";
 import { Permission, assertPermission } from "../../../domain/permissions.js";
+import type { IAccountTokenRepository } from "../../../domain/repositories/account-token-repository.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IContactRepository } from "../../../domain/repositories/contact-repository.js";
 import type { IExpenseParticipationRepository } from "../../../domain/repositories/expense-participation-repository.js";
@@ -32,6 +33,7 @@ export interface DeleteUserRepositories {
     sessions?: Pick<IRefreshSessionRepository, "deleteByUser">;
     preferences?: Pick<IUserPreferencesRepository, "deleteByUser">;
     expenseRequests?: Pick<IExpenseRequestRepository, "deleteByUser">;
+    accountTokens?: Pick<IAccountTokenRepository, "deleteByUser">;
 }
 
 export class DeleteUser {
@@ -63,6 +65,7 @@ export class DeleteUser {
             await this.repositories.sessions?.deleteByUser(target.id);
             await this.repositories.preferences?.deleteByUser(target.id);
             await this.repositories.expenseRequests?.deleteByUser(target.id);
+            await this.repositories.accountTokens?.deleteByUser(target.id);
             await users.delete(target.id);
         });
     }

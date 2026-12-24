@@ -35,9 +35,9 @@ export class LoginUser {
     // La credencial ya fue verificada: un fallo al reescribir no debe invalidar el inicio de sesión; se reintenta en el siguiente.
     private async tryRehash(user: User, password: string): Promise<User> {
         try {
-            const upgraded = user.withPasswordHash(await this.passwordHasher.hash(password));
-            await this.userRepository.save(upgraded);
-            return upgraded;
+            const hash = await this.passwordHasher.hash(password);
+            const written = await this.userRepository.updatePasswordHash(user.id, user.passwordHash, hash);
+            return written ? user.withPasswordHash(hash) : user;
         } catch {
             return user;
         }

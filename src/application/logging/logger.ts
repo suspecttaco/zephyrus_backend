@@ -46,6 +46,14 @@ export const LOG_EVENTS = [
     "health_database_down",
     "health_database_recovered",
     "my_share_not_reconciled",
+    "mail_sent",
+    "mail_send_failed",
+    "mail_auth_failed",
+    "mail_check_failed",
+    "mail_daily_cap_reached",
+    "mail_skipped_reserved_domain",
+    "mail_enqueue_failed",
+    "account_email_throttled",
 ] as const;
 
 export type LogEvent = (typeof LOG_EVENTS)[number];

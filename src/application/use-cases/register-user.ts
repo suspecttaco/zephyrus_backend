@@ -4,14 +4,23 @@ import type { IUserRepository } from "../../domain/repositories/user-repository.
 import { EmailAlreadyRegisteredError, UniqueConstraintViolationError } from "../../domain/errors.js";
 import type { UserRole } from "../../domain/enums.js";
 import type { PasswordHasher } from "../password-hasher.js";
+import type { RequestOrigin } from "../current-password-guard.js";
+import type { VerificationSender } from "../verification-sender.js";
 
 export class RegisterUser {
     constructor(
         private readonly userRepository: IUserRepository,
         private readonly passwordHasher: PasswordHasher,
+        private readonly verification?: Pick<VerificationSender, "request">,
     ) {}
 
-    async execute(input: { email: string; password: string; name: string; role?: UserRole }): Promise<User> {
+    async execute(input: {
+        email: string;
+        password: string;
+        name: string;
+        role?: UserRole;
+        origin?: RequestOrigin;
+    }): Promise<User> {
         const existing = await this.userRepository.findByEmail(input.email);
         if (existing) throw new EmailAlreadyRegisteredError("email already registered");
 
@@ -30,6 +39,7 @@ export class RegisterUser {
             }
             throw error;
         }
+        await this.verification?.request(user, input.origin?.ip ?? "unknown", input.origin?.ipAddress ?? null);
         return user;
     }
 }

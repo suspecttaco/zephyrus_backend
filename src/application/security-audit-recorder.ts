@@ -24,6 +24,13 @@ export type SecurityAttempt =
     | { action: "auth.refresh_reuse_detected"; ipAddress: string | null; actorId: string }
     | { action: "auth.register_succeeded"; ipAddress: string | null; actorId: string }
     | { action: "auth.register_failed"; ipAddress: string | null; identifier: string }
+    | { action: "auth.password_reset_requested"; ipAddress: string | null; identifier: string }
+    | { action: "auth.password_reset_completed"; ipAddress: string | null; actorId: string }
+    | { action: "auth.password_changed"; ipAddress: string | null; actorId: string }
+    | { action: "auth.email_verified"; ipAddress: string | null; actorId: string }
+    | { action: "auth.account_token_rejected"; ipAddress: string | null }
+    | { action: "auth.password_change_failed"; ipAddress: string | null; actorId: string }
+    | { action: "auth.account_email_throttled"; ipAddress: string | null; identifier?: string }
     | {
           action: "access.denied";
           ipAddress: string | null;
@@ -51,6 +58,15 @@ export interface BestEffortSecurityAuditRecorderDeps {
     writeTimeoutMs?: number;
     logger?: Logger;
 }
+
+const FIXED_REASONS: Partial<Record<SecurityAuditAction, AuditReason>> = {
+    "auth.login_throttled": AuditReason.RATE_LIMITED,
+    "auth.refresh_throttled": AuditReason.RATE_LIMITED,
+    "auth.account_email_throttled": AuditReason.RATE_LIMITED,
+    "auth.register_failed": AuditReason.EMAIL_TAKEN,
+    "auth.account_token_rejected": AuditReason.INVALID_TOKEN,
+    "auth.password_change_failed": AuditReason.BAD_PASSWORD,
+};
 
 interface Pending {
     entry: Parameters<typeof SecurityAuditEntry.create>[0];
@@ -87,7 +103,10 @@ export class BestEffortSecurityAuditRecorder implements SecurityAuditRecorder {
     }
 
     private plan(attempt: SecurityAttempt): Pending | null {
-        const subject = "identifier" in attempt ? this.fingerprint.of(attempt.identifier) : null;
+        const subject =
+            "identifier" in attempt && attempt.identifier !== undefined
+                ? this.fingerprint.of(attempt.identifier)
+                : null;
         const actorId = "actorId" in attempt ? attempt.actorId : null;
         const resource = attempt.action === SecurityAuditAction.ACCESS_DENIED ? attempt.resource : null;
         const admission = this.limiter.admit({
@@ -124,14 +143,7 @@ export class BestEffortSecurityAuditRecorder implements SecurityAuditRecorder {
                 },
             };
         }
-        const reason = "reason" in attempt ? attempt.reason : null;
-        const fixedReason =
-            attempt.action === SecurityAuditAction.AUTH_LOGIN_THROTTLED ||
-            attempt.action === SecurityAuditAction.AUTH_REFRESH_THROTTLED
-                ? AuditReason.RATE_LIMITED
-                : attempt.action === SecurityAuditAction.AUTH_REGISTER_FAILED
-                  ? AuditReason.EMAIL_TAKEN
-                  : reason;
+        const reason = "reason" in attempt ? attempt.reason : (FIXED_REASONS[attempt.action] ?? null);
         return {
             entry: {
                 ...base,
@@ -140,7 +152,7 @@ export class BestEffortSecurityAuditRecorder implements SecurityAuditRecorder {
                 entityId: attempt.action === SecurityAuditAction.ACCESS_DENIED ? attempt.entityId : actorId,
                 actorId,
                 outcome: OUTCOME_OF[attempt.action],
-                reason: fixedReason,
+                reason,
                 resource,
                 subject,
             },

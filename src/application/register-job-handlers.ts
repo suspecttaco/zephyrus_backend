@@ -3,6 +3,9 @@ import type { IInstallmentPurchaseRepository } from "../domain/repositories/inst
 import type { INotificationRepository } from "../domain/repositories/notification-repository.js";
 import type { ISettlementHistoryRepository } from "../domain/repositories/settlement-history-repository.js";
 import type { ISettlementRepository } from "../domain/repositories/settlement-repository.js";
+import { ACCOUNT_EMAIL_JOB } from "./account-email.js";
+import { createAccountEmailHandler } from "./use-cases/account-recovery/send-account-email.js";
+import type { AccountEmailHandlerDependencies } from "./use-cases/account-recovery/send-account-email.js";
 import { CARD_CUTOFF_JOB } from "./card-cutoff-job.js";
 import { INSTALLMENT_CHARGE_JOB } from "./installment-charge-job.js";
 import type { TimeZoneResolver } from "./time-zone-resolver.js";
@@ -22,10 +25,12 @@ export interface JobHandlerDeps {
     charge: Pick<ChargeInstallment, "execute">;
     now?: () => Date;
     zones: TimeZoneResolver;
+    accountEmail?: AccountEmailHandlerDependencies;
 }
 
 export function registerJobHandlers(worker: JobWorker, deps: JobHandlerDeps): void {
     worker.register(NOTIFICATION_JOB, createSettlementNotificationHandler(deps));
     worker.register(CARD_CUTOFF_JOB, createCardCutoffReminderHandler(deps));
     worker.register(INSTALLMENT_CHARGE_JOB, createInstallmentChargeHandler({ charge: deps.charge, now: deps.now }));
+    if (deps.accountEmail) worker.register(ACCOUNT_EMAIL_JOB, createAccountEmailHandler(deps.accountEmail));
 }
