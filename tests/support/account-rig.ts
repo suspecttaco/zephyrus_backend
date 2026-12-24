@@ -1,0 +1,120 @@
+import { randomUUID } from "node:crypto";
+import assert from "node:assert/strict";
+import { ACCOUNT_EMAIL_JOB, QueueAccountEmailDispatcher } from "../../src/application/account-email.js";
+import type { Mailer } from "../../src/application/mailer.js";
+import { MemoryLoginAttemptStore } from "../../src/application/memory-login-attempt-store.js";
+import { createAccountEmailHandler } from "../../src/application/use-cases/account-recovery/send-account-email.js";
+import { User } from "../../src/domain/entities/user.js";
+import type { UserRole } from "../../src/domain/enums.js";
+import { hashRefreshToken } from "../../src/domain/refresh-token.js";
+import { createAccountEmailRuntime } from "../../src/infrastructure/mail/account-email-runtime.js";
+import { MemoryMailer } from "../../src/infrastructure/mail/local-mailers.js";
+import { loadMailConfig } from "../../src/infrastructure/mail/mail-config.js";
+import { InMemoryJobQueue, InMemoryJobWorker } from "../../src/infrastructure/queue/memory-job-queue.js";
+import { createMemoryRepositories } from "../helpers.js";
+import { startAuthTestApp } from "./auth-app-support.js";
+import type { AuthTestApp } from "./auth-app-support.js";
+import { fakeClock } from "./auth-support.js";
+
+export const RIG_PASSWORD = "Clave-segura-1";
+export const PUBLIC_URL = "https://app.zephyrus.test";
+
+export interface AccountRigOptions {
+    mailer?: Mailer;
+    dailyCap?: number;
+    env?: Record<string, string>;
+}
+
+export async function startAccountRig(options: AccountRigOptions = {}) {
+    const repos = createMemoryRepositories();
+    const clock = fakeClock();
+    const mailer = new MemoryMailer();
+    const config = loadMailConfig(options.env ?? {});
+    const runtime = createAccountEmailRuntime({
+        config: { ...config, publicUrl: PUBLIC_URL, dailyCap: options.dailyCap ?? config.dailyCap },
+        attempts: new MemoryLoginAttemptStore(() => clock.now().getTime()),
+        users: repos.userRepository,
+        accountTokens: repos.accountTokenRepository,
+        mailer: options.mailer ?? mailer,
+    });
+    const handler = { ...runtime.handler, now: clock.now };
+    const queue = new InMemoryJobQueue({ policy: { maxAttempts: 1, baseMs: 1, maxMs: 2 }, maxPayloadBytes: 4096 });
+    const worker = new InMemoryJobWorker(queue, { concurrency: 1, shutdownTimeoutMs: 100 });
+    worker.register(ACCOUNT_EMAIL_JOB, createAccountEmailHandler(handler));
+    await worker.start();
+    const dispatcher = new QueueAccountEmailDispatcher(queue, 500);
+    const app: AuthTestApp = await startAuthTestApp({
+        repos,
+        clock,
+        overrides: { accountEmail: { dispatcher, throttle: runtime.throttle }, now: clock.now },
+    });
+    const flush = () => worker.drain();
+
+    const call = async (method: string, path: string, body?: unknown, token?: string) => {
+        const response = await fetch(`${app.baseURL}/api/v1${path}`, {
+            method,
+            headers: {
+                ...(body === undefined ? {} : { "content-type": "application/json" }),
+                ...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+            },
+            body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        const text = await response.text();
+        return {
+            status: response.status,
+            headers: response.headers,
+            body: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
+        };
+    };
+
+    const tokenOf = (text: string): string => {
+        const match = /#token=([A-Za-z0-9_-]{43})/.exec(text);
+        assert.ok(match, "el correo debe llevar un token");
+        return match[1];
+    };
+
+    return {
+        app,
+        repos,
+        clock,
+        mailer,
+        queue,
+        dispatcher,
+        handler,
+        flush,
+        call,
+        tokenOf,
+        lastToken: () => tokenOf(mailer.sent[mailer.sent.length - 1].text),
+        storedToken: (token: string) => repos.accountTokenRepository.findByHash(hashRefreshToken(token)),
+        addUser: async (options: { verified?: boolean; role?: UserRole; email?: string } = {}) => {
+            let user = User.create({
+                id: randomUUID(),
+                email: options.email ?? `u-${randomUUID().slice(0, 8)}@example.test`,
+                passwordHash: await app.hasher.hash(RIG_PASSWORD),
+                name: "Persona",
+                role: options.role,
+            });
+            if (options.verified) user = user.verifyEmail(clock.now());
+            await repos.userRepository.save(user);
+            return user;
+        },
+        register: async (email: string) => {
+            const reply = await call("POST", "/auth/register", { email, password: RIG_PASSWORD, name: "Ana" });
+            assert.equal(reply.status, 201);
+            await flush();
+            return {
+                access: String(reply.body.accessToken),
+                refresh: String(reply.body.refreshToken),
+                user: reply.body.user as { id: string; emailVerified: boolean },
+            };
+        },
+        login: (email: string, password: string = RIG_PASSWORD) => call("POST", "/auth/login", { email, password }),
+        close: async () => {
+            await app.close();
+            await worker.stop();
+            await queue.close();
+        },
+    };
+}
+
+export type AccountRig = Awaited<ReturnType<typeof startAccountRig>>;

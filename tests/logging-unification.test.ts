@@ -38,6 +38,8 @@ const CLOSED_CONSOLE_LIST: Record<string, number> = {
     "src/application/logging/logger.ts": 1,
     "src/cluster.js": 4,
     "src/demo-event-loop.js": 3,
+    "src/infrastructure/mail/cli/authorize.ts": 3,
+    "src/infrastructure/mail/cli/check.ts": 3,
     "src/infrastructure/notifications/cli/cutoffs.ts": 2,
     "src/infrastructure/notifications/cli/installment-charges.ts": 2,
     "src/infrastructure/notifications/cli/reconcile.ts": 2,

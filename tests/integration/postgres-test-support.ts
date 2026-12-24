@@ -150,3 +150,15 @@ export async function createPostgresBackend(dataSource: DataSource): Promise<Con
     await seedFixtures(repos);
     return { repos, dispose: () => Promise.resolve() };
 }
+
+// Los repositorios actuales escriben columnas de cuenta que un esquema anterior no tiene: se añaden solo para sembrar.
+export async function withAccountColumns<T>(dataSource: DataSource, seed: () => Promise<T>): Promise<T> {
+    await dataSource.query(
+        `ALTER TABLE users ADD COLUMN email_verified_at timestamptz, ADD COLUMN credentials_changed_at timestamptz`,
+    );
+    try {
+        return await seed();
+    } finally {
+        await dataSource.query(`ALTER TABLE users DROP COLUMN email_verified_at, DROP COLUMN credentials_changed_at`);
+    }
+}

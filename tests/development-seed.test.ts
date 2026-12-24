@@ -55,6 +55,20 @@ void test("el seed deja el usuario demo y el administrador con el estado canóni
     assert.match(admin.passwordHash, /^\$2b\$/);
 });
 
+void test("R27: el seed deja verificados a demo y administrador y al repetirlo conserva la fecha", async () => {
+    const repos = await seeded();
+    const read = async () =>
+        Promise.all(
+            [DEMO_FIXTURE_USER_ID, DEMO_ADMIN_USER_ID].map(
+                async (id) => (await repos.userRepository.findById(id))?.emailVerifiedAt,
+            ),
+        );
+    const first = await read();
+    assert.ok(first.every((at) => at instanceof Date));
+    await seedDevelopmentData(seedTarget(repos));
+    assert.deepEqual(await read(), first);
+});
+
 void test("N81 R15: el seed deja al administrador en America/Mazatlan y a los demas en la zona por defecto, sin pisar un cambio posterior", async () => {
     const repos = await seeded();
     const read = async (id: string) => (await repos.userPreferencesRepository.findByUser(id)).effective().timeZone;

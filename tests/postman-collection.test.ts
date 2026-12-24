@@ -125,7 +125,10 @@ void test("R10: bearer auth at collection level, noauth on public operations, to
     assert.deepEqual(publicKeys.sort(), [
         "GET /health",
         "GET /items",
+        "POST /auth/email-verification/confirm",
         "POST /auth/login",
+        "POST /auth/password-recovery",
+        "POST /auth/password-recovery/confirm",
         "POST /auth/refresh-token",
         "POST /auth/refresh-token/revoke",
         "POST /auth/register",

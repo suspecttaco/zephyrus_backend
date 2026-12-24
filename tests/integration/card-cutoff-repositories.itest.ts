@@ -10,7 +10,12 @@ import { translatePersistenceError } from "../../src/infrastructure/postgres/pos
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
 import { cutOffReminderFor, notificationFor, seedEntry } from "../contracts/notification-contract.js";
 import { DEMO_USER_ID, OTHER_USER_ID, seedFixtures } from "../contracts/fixtures.js";
-import { connectTestDataSource, createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
+import {
+    connectTestDataSource,
+    createPostgresBackend,
+    openTestDataSource,
+    withAccountColumns,
+} from "./postgres-test-support.js";
 
 let dataSource: DataSource;
 const extra: DataSource[] = [];
@@ -172,7 +177,7 @@ void test("R10: la migracion conserva las filas previas de liquidacion y su down
     extra.push(previous);
     await migrateToLatest(previous);
     const repos = createPostgresRepositories(previous);
-    await seedFixtures(repos);
+    await withAccountColumns(previous, () => seedFixtures(repos));
     const seed = await seedEntry(repos);
     const legacyId = randomUUID();
     await previous.query(

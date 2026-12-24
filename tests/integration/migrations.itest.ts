@@ -20,6 +20,7 @@ import {
     openReferenceDataSource,
     unexpectedChanges,
     type TestDataSourceOverrides,
+    withAccountColumns,
 } from "./postgres-test-support.js";
 import { schemaSnapshot } from "./schema-snapshot.js";
 import { HouseholdDebtCollection } from "../../src/domain/entities/household-debt-collection.js";
@@ -80,6 +81,7 @@ const ALL_NAMES = [
     "SessionRefresh1793788260000",
     "UserPreferences1793788320000",
     "CreateExpenseRequests1793788380000",
+    "AccountRecovery1793788440000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -116,6 +118,7 @@ const DOMAIN_TABLES = [
     "saldos_cruzados",
     "sesiones_refresco",
     "solicitudes_gasto",
+    "tokens_cuenta",
     "users",
 ];
 
@@ -1667,8 +1670,10 @@ void test("R22: la migracion de deudas del hogar crea tablas, CHECK e indices un
     assert.equal(columns.length, 2);
 
     const repos = createPostgresRepositories(dataSource);
-    await seedFixtures(repos);
-    const world = await seedDebtWorld(repos);
+    const world = await withAccountColumns(dataSource, async () => {
+        await seedFixtures(repos);
+        return seedDebtWorld(repos);
+    });
     const debt = world.debtOn((await world.expense()).id);
     await repos.householdDebtRepository.save(debt);
     await repos.householdDebtCollectionRepository.save(
@@ -1750,7 +1755,7 @@ void test("R19: la migracion del vinculo gasto-lista agrega la columna, la FK RE
     assert.match(index[0].indexdef, /WHERE \(lista_compras_id IS NOT NULL\)/);
 
     const repos = createPostgresRepositories(dataSource);
-    await seedFixtures(repos);
+    await withAccountColumns(dataSource, () => seedFixtures(repos));
     const listId = crypto.randomUUID();
     await repos.shoppingListRepository.save(
         ShoppingList.create({ id: listId, groupId: DEMO_GROUP_ID, name: "Despensa", createdBy: DEMO_USER_ID }),
@@ -1807,7 +1812,7 @@ void test("R15: la migracion de pagos recurrentes crea la tabla, las columnas y 
     assert.match(unique[0].indexdef, /WHERE \(recurring_payment_id IS NOT NULL\)/);
 
     const repos = createPostgresRepositories(dataSource);
-    await seedFixtures(repos);
+    await withAccountColumns(dataSource, () => seedFixtures(repos));
     const account = Account.create({
         id: crypto.randomUUID(),
         userId: DEMO_USER_ID,
@@ -1868,7 +1873,7 @@ void test("R10: la migracion de sesiones renovables crea la tabla, amplia los CH
     assert.ok((await tablesOf(dataSource)).includes("sesiones_refresco"));
 
     const repos = createPostgresRepositories(dataSource);
-    await seedFixtures(repos);
+    await withAccountColumns(dataSource, () => seedFixtures(repos));
     const root = RefreshSession.open(
         {
             id: crypto.randomUUID(),
@@ -1919,7 +1924,7 @@ void test("R9: la migracion de preferencias crea la tabla con su FK en cascada y
     assert.deepEqual(await dataSource.query<unknown[]>(`SELECT * FROM users`), usersBefore);
 
     const repos = createPostgresRepositories(dataSource);
-    await seedFixtures(repos);
+    await withAccountColumns(dataSource, () => seedFixtures(repos));
     await dataSource.query(
         `INSERT INTO preferencias_usuario (user_id, preferences, updated_at) VALUES ($1, '{"currency":"USD"}', now())`,
         [DEMO_USER_ID],

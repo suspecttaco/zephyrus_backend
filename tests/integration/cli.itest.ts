@@ -43,6 +43,7 @@ const ALL_NAMES = [
     "SessionRefresh1793788260000",
     "UserPreferences1793788320000",
     "CreateExpenseRequests1793788380000",
+    "AccountRecovery1793788440000",
 ];
 
 let dataSource: DataSource;

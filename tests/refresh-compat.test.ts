@@ -19,7 +19,14 @@ void test("R16: register y login conservan las claves, tipos y codigos previos y
             assert.equal(previous.tokenType, "Bearer");
             assert.equal(previous.expiresIn, 900);
             assert.equal(typeof previous.accessToken, "string");
-            assert.deepEqual(Object.keys(previous.user as object), ["id", "email", "name", "role", "createdAt"]);
+            assert.deepEqual(Object.keys(previous.user as object), [
+                "id",
+                "email",
+                "name",
+                "role",
+                "createdAt",
+                "emailVerified",
+            ]);
             assert.deepEqual(
                 Object.keys(body)
                     .filter((key) => !PREVIOUS_KEYS.includes(key))
@@ -48,7 +55,14 @@ void test("R16: logout, me y las respuestas de error mantienen forma y codigos",
     try {
         const { body } = await app.signUp();
         const me = await app.me(body.accessToken as string);
-        assert.deepEqual(Object.keys(await readJson(me)).sort(), ["createdAt", "email", "id", "name", "role"]);
+        assert.deepEqual(Object.keys(await readJson(me)).sort(), [
+            "createdAt",
+            "email",
+            "emailVerified",
+            "id",
+            "name",
+            "role",
+        ]);
         assert.equal((await app.logoutWith(body.accessToken as string, {})).status, 204);
         const denied = await app.me(body.accessToken as string);
         assert.equal(denied.status, 401);

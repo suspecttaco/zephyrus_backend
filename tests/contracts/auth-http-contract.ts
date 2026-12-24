@@ -79,7 +79,7 @@ export function defineAuthHttpContract(
 
     void scenario("register, login y me coinciden y la fila guarda un hash", async (run) => {
         const { token, user } = await registerAna(run);
-        assert.deepEqual(Object.keys(user), ["id", "email", "name", "role", "createdAt"]);
+        assert.deepEqual(Object.keys(user), ["id", "email", "name", "role", "createdAt", "emailVerified"]);
         const login = await run.post("/api/v1/auth/login", { email: EMAIL, password: PASSWORD });
         assert.equal(login.status, 200);
         const me = await run.me(token);

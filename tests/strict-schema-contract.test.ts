@@ -88,6 +88,7 @@ const MASS_KEYS = [
 ];
 
 const EMPTY_BODY_OK = [
+    "POST /auth/email-verification",
     "POST /auth/logout",
     "POST /auth/refresh-token/revoke",
     "POST /installment-purchases/{id}/cancel",
@@ -237,7 +238,7 @@ function expectRejected(outcome: Outcome, field: string, context: string): void 
 }
 
 void test("el documento declara cada cuerpo y variante sin propiedades adicionales y 400 en toda operación salvo la sonda", () => {
-    assert.equal(WITH_BODY.length, 81);
+    assert.equal(WITH_BODY.length, 86);
     for (const operation of WITH_BODY) {
         for (const variant of variantsOf(operation)) {
             assert.equal(variant.additionalProperties, false, label(operation));
@@ -326,7 +327,10 @@ void test("un cuerpo vacío o ausente da 400 salvo en las operaciones que lo ace
         for (const options of [{ body: {} }, {}]) {
             const outcome = await call(operation, options);
             if (accepts) {
-                assert.ok([200, 204, 404].includes(outcome.status), `${label(operation)}: ${String(outcome.status)}`);
+                assert.ok(
+                    [200, 202, 204, 404, 429].includes(outcome.status),
+                    `${label(operation)}: ${String(outcome.status)}`,
+                );
             } else {
                 assert.equal(outcome.status, 400, `${label(operation)}: ${outcome.text}`);
                 assert.ok(outcome.details.length > 0, label(operation));

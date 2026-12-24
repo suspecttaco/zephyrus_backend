@@ -38,6 +38,7 @@ import type { ILoanRepository } from "../../src/domain/repositories/loan-reposit
 import type { INotificationRepository } from "../../src/domain/repositories/notification-repository.js";
 import type { ISettlementHistoryRepository } from "../../src/domain/repositories/settlement-history-repository.js";
 import type { ISettlementRepository } from "../../src/domain/repositories/settlement-repository.js";
+import type { IAccountTokenRepository } from "../../src/domain/repositories/account-token-repository.js";
 import type { IAccountRepository } from "../../src/domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../src/domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../src/domain/repositories/movement-repository.js";
@@ -73,6 +74,7 @@ export interface ContractRepositories {
     contactRepository: IContactRepository;
     recurringPaymentRepository: IRecurringPaymentRepository;
     refreshSessionRepository: IRefreshSessionRepository;
+    accountTokenRepository: IAccountTokenRepository;
     userPreferencesRepository: IUserPreferencesRepository;
     personalDebtRepository: IPersonalDebtRepository;
     debtCollectionRepository: IDebtCollectionRepository;

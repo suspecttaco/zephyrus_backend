@@ -13,7 +13,7 @@ void test("el administrador crea un usuario con rol; sin rol queda como Miembro 
         const admin = await app.actor(HOUSEHOLD_ADMIN);
         const plain = await app.call("POST", "/api/v1/usuarios", admin, NEW_USER);
         assert.equal(plain.status, 201);
-        assert.deepEqual(Object.keys(plain.body).sort(), ["createdAt", "email", "id", "name", "role"]);
+        assert.deepEqual(Object.keys(plain.body).sort(), ["createdAt", "email", "emailVerified", "id", "name", "role"]);
         assert.equal(plain.body.role, MEMBER);
 
         const reader = await app.call("POST", "/api/v1/usuarios", admin, {

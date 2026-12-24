@@ -180,6 +180,7 @@ void test("Administrador, Miembro y Lector ven su propio perfil, también con el
                     name: user.name,
                     role: user.role,
                     createdAt: user.createdAt.toISOString(),
+                    emailVerified: false,
                 });
                 assert.equal(response.headers.get("cache-control"), "no-store");
             }

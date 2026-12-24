@@ -55,6 +55,7 @@ void test("JSON.stringify(user) omite passwordHash y su valor", () => {
         name: "Ana",
         role: UserRole.MEMBER,
         createdAt: user.createdAt.toISOString(),
+        emailVerified: false,
     });
     assert.equal(user.passwordHash, "$2b$opaque-value");
 });

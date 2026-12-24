@@ -43,6 +43,7 @@ export function sessionWorld(options: SessionWorldOptions = {}) {
     const throttle = new RefreshThrottle(attempts, { ...DEFAULT_REFRESH_RATE_LIMIT_CONFIG, ...options.rateLimit });
     const issuer = new SessionIssuer({
         sessions: repos.refreshSessionRepository,
+        users: repos.userRepository,
         tokens,
         revoker,
         config,

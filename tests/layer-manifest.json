@@ -20,6 +20,10 @@
       "files": ["tests/audit-log-repository-memory.test.ts", "tests/integration/audit-logs.itest.ts"],
       "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
     },
+    "account-token-repository-contract": {
+      "files": ["tests/account-token-repository-memory.test.ts", "tests/integration/account-recovery.itest.ts"],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
     "auth-http-contract": {
       "files": ["tests/auth-endpoints.test.ts", "tests/integration/auth-endpoints.itest.ts"],
       "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"

@@ -291,6 +291,6 @@ void test("R16: GET /usuarios/:id y /auth/me no cambian de forma tras guardar pr
         await world.set(world.ana, { currency: "USD", theme: "DARK", locale: "en-US" });
         const after = await app.call("GET", `${USERS}/${world.ana.user.id}`, world.ana);
         assert.deepEqual(after.body, before.body);
-        assert.deepEqual(Object.keys(after.body).sort(), ["createdAt", "email", "id", "name", "role"]);
+        assert.deepEqual(Object.keys(after.body).sort(), ["createdAt", "email", "emailVerified", "id", "name", "role"]);
     });
 });

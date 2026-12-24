@@ -121,7 +121,7 @@ void test("serializeUser publica solo la lista explícita de campos", () => {
         extended: new Extended(),
     });
     const dto = serializeUser(extended);
-    assert.deepEqual(Object.keys(dto), ["id", "email", "name", "role", "createdAt"]);
+    assert.deepEqual(Object.keys(dto), ["id", "email", "name", "role", "createdAt", "emailVerified"]);
     assert.equal(dto.email, "ana@example.com");
     assert.equal(dto.role, UserRole.MEMBER);
     assert.equal(new Date(dto.createdAt).toISOString(), dto.createdAt);
@@ -148,7 +148,7 @@ void test("register responde 201 con la forma exacta, cabeceras no-store y un to
         assert.equal(body.tokenType, "Bearer");
         assert.equal(body.expiresIn, 900);
         const user = body.user as Record<string, unknown>;
-        assert.deepEqual(Object.keys(user), ["id", "email", "name", "role", "createdAt"]);
+        assert.deepEqual(Object.keys(user), ["id", "email", "name", "role", "createdAt", "emailVerified"]);
         assert.equal(user.email, EMAIL);
         assert.equal(user.role, "MEMBER");
 

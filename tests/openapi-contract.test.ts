@@ -1,3 +1,4 @@
+import { accountFlow } from "./support/account-flow.js";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
@@ -123,6 +124,7 @@ async function identityFlow(): Promise<void> {
         await app.send("POST", "/api/v1/health");
         await app.send("PUT", "/api/v1/items");
         await app.send("POST", "/api/v1/usuarios", { token: adminToken, rawBody: "{no-json" });
+        await accountFlow((method, path, token, body) => app.send(method, path, { token, body }), app.repos);
     } finally {
         await app.close();
     }

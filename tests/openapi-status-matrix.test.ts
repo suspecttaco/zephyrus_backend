@@ -26,6 +26,7 @@ import { createMemoryRepositories } from "../src/infrastructure/memory/index.js"
 import { recordEntitiesTranscript } from "./contracts/entities-http-parity.js";
 import { seedFixtures } from "./contracts/fixtures.js";
 import { seedInstallmentPurchase } from "./helpers.js";
+import { accountFlow } from "./support/account-flow.js";
 import { metricsFlow } from "./support/metrics-flow.js";
 import { refreshFlow } from "./support/refresh-flow.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
@@ -169,6 +170,19 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 reader: await app.actor(UserRole.READER),
             };
             await probe(app, observed, actors);
+
+            await accountFlow(async (method, path, token, body) => {
+                const response = await fetch(`${app.baseURL}${path}`, {
+                    method,
+                    headers: {
+                        ...(token ? { authorization: `Bearer ${token}` } : {}),
+                        ...(body === undefined ? {} : { "content-type": "application/json" }),
+                    },
+                    body: body === undefined ? undefined : JSON.stringify(body),
+                });
+                observed.record(method, path, response.status);
+                return response;
+            }, app.repos);
 
             const record = async (method: string, path: string, who?: Actor, body?: unknown): Promise<void> => {
                 const reply = await app.call(method, path, who, body);
