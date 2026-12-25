@@ -25,9 +25,10 @@ export const reportQuerySchema = z
         params: { reason: "range_order" },
     })
     .refine(
+        // Con formato inválido Zod no aborta y aquí llega la cadena sin transformar.
         (query) =>
-            query.from === undefined ||
-            query.to === undefined ||
+            !(query.from instanceof Date) ||
+            !(query.to instanceof Date) ||
             query.to.getTime() - query.from.getTime() <= MAX_REPORT_RANGE_DAYS * DAY_MS,
         { path: ["to"], params: { reason: "range_too_long" } },
     );

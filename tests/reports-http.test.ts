@@ -156,6 +156,8 @@ void test("R3: cada validacion invalida responde 400 invalid_request con details
             "to=2026-01-01T00:00:00Z",
             "from=2026-02-01T00:00:00Z&to=2026-01-01T00:00:00Z",
             "from=2026-01-01T00:00:00Z&to=2027-01-03T00:00:00Z",
+            "from=2026-01-01&to=2026-02-01",
+            "from=x&to=y",
             "mes=13",
             "extra=1",
         ];
