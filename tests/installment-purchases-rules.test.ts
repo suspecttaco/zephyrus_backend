@@ -31,7 +31,7 @@ void test("R7, R11: con el ciclo ya cargado pagar responde 409 y deja todo ident
         const card = await world.card(world.ana, 18_000);
         const seeded = await world.seedPurchase(card.id, 6, 3_000);
         const id = seeded.id;
-        assert.equal((await world.pay(world.ana, id, {})).status, 200);
+        await world.chargeNext(id);
         const before = await observe(world, card.id, id);
         const again = await world.pay(world.ana, id, {});
         assert.equal(again.status, 409);
@@ -53,8 +53,8 @@ void test("R7, R11: con el ciclo ya cargado pagar responde 409 y deja todo ident
 void test("R6, R7: adelantar remaining + 1 responde 409 y adelantar remaining liquida la compra", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id)).id);
-        await world.pay(world.ana, id, {});
+        const id = String((await world.pending(card.id)).id);
+        await world.chargeNext(id);
         const before = await observe(world, card.id, id);
         assert.equal((await world.advance(world.ana, id, { count: 6 })).status, 409);
         assert.deepEqual(await observe(world, card.id, id), before);
@@ -69,8 +69,7 @@ void test("R7: compra liquidada o cancelada rechaza pagar y adelantar con 409 si
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
         const settled = String((await world.purchase(card.id, { totalAmountInCents: 1_000, totalInstallments: 1 })).id);
-        await world.pay(world.ana, settled, {});
-        const cancelled = String((await world.purchase(card.id)).id);
+        const cancelled = String((await world.pending(card.id)).id);
         await world.cancel(world.ana, cancelled, {});
         for (const id of [settled, cancelled]) {
             const before = await observe(world, card.id, id);
@@ -85,10 +84,10 @@ void test("R9: cancelar tras pagar y adelantar agrega un reembolso por lo cargad
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
         const kept = await world.seedPurchase(card.id, 2, 500);
-        const id = String((await world.purchase(card.id)).id);
-        await world.pay(world.ana, id, {});
+        const id = String((await world.pending(card.id)).id);
+        await world.chargeNext(id);
         await world.advance(world.ana, id, { count: 2 });
-        await world.pay(world.ana, kept.id, {});
+        await world.chargeNext(kept.id);
         assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 3_500);
         const cancelled = await world.cancel(world.ana, id, {});
         assert.equal(cancelled.status, 200);
@@ -111,17 +110,15 @@ void test("R9: cancelar tras pagar y adelantar agrega un reembolso por lo cargad
     });
 });
 
-void test("R10: si el sink de eventos falla, pagar y adelantar responden 500 y revierten movimiento, cuenta y compra", async () => {
+void test("R10: si el sink de eventos falla, adelantar responde 500 y revierte movimiento, cuenta y compra", async () => {
     await withInstallmentWorld(
         async (world) => {
             const card = await world.card();
             const seeded = await world.seedPurchase(card.id);
             const before = await observe(world, card.id, seeded.id);
-            const paid = await quiet(() => world.pay(world.ana, seeded.id, {}));
             const advanced = await quiet(() => world.advance(world.ana, seeded.id, { count: 2 }));
-            assert.equal(paid.status, 500);
             assert.equal(advanced.status, 500);
-            assert.doesNotMatch(JSON.stringify([paid.body, advanced.body]), /sink roto/);
+            assert.doesNotMatch(JSON.stringify(advanced.body), /sink roto/);
             assert.deepEqual(await observe(world, card.id, seeded.id), before);
         },
         { eventSinks: [failingSink] },
@@ -149,7 +146,7 @@ void test("R1, R19: el redondeo ceil deja una deuda inicial mayor al total en me
             totalInstallments: 3,
             monthlyPaymentInCents: 3_334,
         });
-        assert.equal(created.remainingDebtInCents, 10_002);
+        assert.equal(created.remainingDebtInCents, 6_668);
         assert.equal(created.totalAmountInCents, 10_000);
     });
 });

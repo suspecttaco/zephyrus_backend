@@ -8,7 +8,7 @@ import { todayIn } from "../business-date.js";
 import { fixedTimeZoneResolver } from "../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../time-zone-resolver.js";
 import { cardDebtOf } from "../card-debt.js";
-import { installmentsDueAtCutOff } from "../installments-due.js";
+import { installmentsDueNextOpening } from "../installments-due.js";
 import { ownVsOwedOf } from "../own-vs-owed.js";
 import { paymentInfo, type PaymentInfo } from "../payment-info.js";
 import { requireOwnedAccount } from "../require-owned-account.js";
@@ -102,7 +102,7 @@ export class GetAccountSummary {
             nextCutOffDate: cutOff ? cutOff.nextCutOffDate : null,
             daysUntilCutOff: cutOff ? cutOff.daysUntilCutOff : null,
             ...paymentInfo(account, today),
-            nextInstallmentsTotalInCents: installmentsDueAtCutOff(account, purchases, today),
+            nextInstallmentsTotalInCents: installmentsDueNextOpening(account, purchases, today),
             pendingInstallments,
             ...ownVsOwed,
         };

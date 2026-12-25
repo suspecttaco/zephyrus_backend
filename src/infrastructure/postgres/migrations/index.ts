@@ -35,6 +35,7 @@ import { AccountRecovery1793788440000 } from "./1793788440000-account-recovery.j
 import { AccountChangeCode1793788500000 } from "./1793788500000-account-change-code.js";
 import { AccountDeletion1793788560000 } from "./1793788560000-account-deletion.js";
 import { SpanishMovementDescriptions1793788620000 } from "./1793788620000-spanish-movement-descriptions.js";
+import { InstallmentsCycleStart1793788680000 } from "./1793788680000-installments-cycle-start.js";
 
 export const migrations = [
     CreateUsers1793786400000,
@@ -74,4 +75,5 @@ export const migrations = [
     AccountChangeCode1793788500000,
     AccountDeletion1793788560000,
     SpanishMovementDescriptions1793788620000,
+    InstallmentsCycleStart1793788680000,
 ];

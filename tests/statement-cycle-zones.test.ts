@@ -5,7 +5,7 @@ import { civilToIso } from "../src/domain/civil-date.js";
 import { AccountType } from "../src/domain/enums.js";
 
 const card = { type: AccountType.CREDIT, cutOffDay: 15, cutOffDayPurchaseCycle: null, paymentDueDays: 20 };
-const purchase = (iso: string) => ({ date: new Date(iso), postedDate: null, installmentPurchaseId: null });
+const purchase = (iso: string) => ({ date: new Date(iso), postedDate: null, billedAtCutOff: false });
 const cycle = (iso: string, zone: string) => civilToIso(cycleOfMovement(card, purchase(iso), zone));
 const day = (iso: string, zone: string) => civilToIso(effectiveDateOf(purchase(iso), zone));
 
@@ -33,7 +33,7 @@ void test("N81 R5: bordes 23:59 y 00:00 del dia de corte en cada zona", () => {
 
 void test("N81 R7: con postedDate explicito la zona no interviene", () => {
     const posted = { date: new Date("2026-12-15T06:30:00Z"), postedDate: { year: 2026, month: 12, day: 20 } };
-    const withLink = { ...posted, installmentPurchaseId: null };
+    const withLink = { ...posted, billedAtCutOff: false };
     for (const zone of ["America/Mazatlan", "America/Mexico_City", "Pacific/Kiritimati"]) {
         assert.equal(civilToIso(effectiveDateOf(posted, zone)), "2026-12-20");
         assert.equal(civilToIso(cycleOfMovement(card, withLink, zone)), "2027-01-15");

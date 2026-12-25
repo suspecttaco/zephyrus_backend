@@ -1,9 +1,9 @@
 import { test } from "node:test";
+import { chargeNextOn } from "./support/charge-next-installment.js";
 import assert from "node:assert/strict";
 import { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
 import { InvalidInstallmentPurchaseError } from "../src/domain/errors.js";
 import { Money } from "../src/domain/value-objects/money.js";
-import { PurchaseCycle } from "../src/domain/enums.js";
 
 function plan(total = 3_000, installments = 10, monthly = 300): InstallmentPurchase {
     return InstallmentPurchase.create({
@@ -13,7 +13,7 @@ function plan(total = 3_000, installments = 10, monthly = 300): InstallmentPurch
         totalAmountInCents: total,
         totalInstallments: installments,
         monthlyPaymentInCents: monthly,
-        schedule: { chargeDay: 10, today: { year: 2026, month: 1, day: 1 }, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: 10, today: { year: 2026, month: 1, day: 1 }, cycle: null },
     });
 }
 
@@ -41,9 +41,9 @@ void test("R6: tras el adelanto de 2600 el primer cargo es de 300 y el segundo d
     const purchase = plan();
     purchase.prepayAmount(cents(2_600));
     assert.equal(purchase.nextChargeAmount.amountInCents, 300);
-    purchase.chargeNext();
+    chargeNextOn(purchase);
     assert.deepEqual(state(purchase), { remaining: 1, advanced: 8, partial: 200, debt: 100, next: 100, max: 0 });
-    purchase.chargeNext();
+    chargeNextOn(purchase);
     assert.equal(purchase.status, "SETTLED");
     assert.equal(purchase.partialPaidInCents, 0);
     assert.equal(purchase.remainingDebt.amountInCents, 0);
@@ -206,7 +206,7 @@ void test("R1/R7: para secuencias aleatorias cargado total + deuda == m * total 
                 }
             } else if (roll < 0.8) {
                 charged += purchase.nextChargeAmount.amountInCents;
-                purchase.chargeNext();
+                chargeNextOn(purchase);
             } else {
                 const count = 1 + Math.floor(random() * purchase.remainingInstallments);
                 charged += purchase.advanceCost(count).amountInCents;

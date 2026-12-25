@@ -1,4 +1,5 @@
 import { ChargeInstallment } from "../src/application/use-cases/installment-purchases/charge-installment.js";
+import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +8,6 @@ import { DomainEventBus } from "../src/application/domain-event-bus.js";
 import { TransactionalDomainEventRecorder } from "../src/application/domain-event-recorder.js";
 import { AdvanceInstallments } from "../src/application/use-cases/advance-installments.js";
 import { CreateInstallmentPurchase } from "../src/application/use-cases/create-installment-purchase.js";
-import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import { DEMO_FIXTURE_USER_ID } from "../src/application/request-context.js";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
 import { AccountType, SettlementStatus, UserRole } from "../src/domain/enums.js";
@@ -399,7 +399,7 @@ void test("R6: las operaciones MSI creadas, pagadas y adelantadas con el recorde
         monthlyPaymentInCents: 10_000,
     });
     const later = () => new Date(Date.now() + 35 * 86_400_000);
-    await new PayInstallment(...args, repos.unitOfWork, recorder, later).execute({ purchaseId: purchase.id });
+    await new ChargeNextInstallment(...args, repos.unitOfWork, recorder, later).execute({ purchaseId: purchase.id });
     await new AdvanceInstallments(...args, repos.unitOfWork, recorder).execute({ purchaseId: purchase.id, count: 3 });
     await new ChargeInstallment(...args, repos.unitOfWork, recorder).execute({
         purchaseId: purchase.id,
@@ -410,7 +410,7 @@ void test("R6: las operaciones MSI creadas, pagadas y adelantadas con el recorde
     const entries = (await allEntries(repos.auditLogRepository)).map((stored) => stored.entry);
     assert.deepEqual(actions(entries), [
         "installment_purchase.created",
-        "installment_purchase.paid",
+        "installment_purchase.charged",
         "installment_purchase.advanced",
         "installment_purchase.charged",
     ]);
@@ -614,8 +614,12 @@ void test("R12: guardar preferencias escribe una entrada de auditoria personal, 
 });
 
 // Va al final: los tests de un archivo corren en orden y acumulan las acciones observadas.
-void test("R2/R6: las 53 acciones del catalogo quedaron auditadas y ninguna clave de ninguna entrada es sensible", () => {
-    assert.deepEqual([...observed].sort(), Object.values(DomainEventType).sort());
+void test("R2/R6: las acciones emitibles del catalogo quedaron auditadas y ninguna clave de ninguna entrada es sensible", () => {
+    // Pagar a mano ya no escribe nada: el tipo solo queda en el historico.
+    const emittable = Object.values(DomainEventType).filter(
+        (type) => type !== DomainEventType.INSTALLMENT_PURCHASE_PAID,
+    );
+    assert.deepEqual([...observed].sort(), emittable.sort());
     assert.equal(SENSITIVE.test("passwordHash"), true);
     assert.deepEqual(
         keysDeep({ ok: { id: 1 } }).filter((key) => SENSITIVE.test(key)),

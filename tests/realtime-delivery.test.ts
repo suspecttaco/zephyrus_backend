@@ -1,9 +1,9 @@
 import { test } from "node:test";
+import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { AdvanceInstallments } from "../src/application/use-cases/advance-installments.js";
 import { CreateInstallmentPurchase } from "../src/application/use-cases/create-installment-purchase.js";
-import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { AccountType, GroupRole } from "../src/domain/enums.js";
 
@@ -298,7 +298,7 @@ void test("las parcialidades llegan solo al dueno de la cuenta, incluida la canc
             monthlyPaymentInCents: 10_000,
             context,
         });
-        await new PayInstallment(...kit).execute({ purchaseId: purchase.id, context });
+        await new ChargeNextInstallment(...kit).execute({ purchaseId: purchase.id, context });
         await new AdvanceInstallments(...kit).execute({ purchaseId: purchase.id, count: 2, context });
         const cancelled = await world.call(world.beto, "POST", `/installment-purchases/${purchase.id}/cancel`);
         assert.equal(cancelled.status, 200);
@@ -306,7 +306,7 @@ void test("las parcialidades llegan solo al dueno de la cuenta, incluida la canc
 
         assert.deepEqual(world.received(owner), [
             "installment.created",
-            "installment.paid",
+            "installment.charged",
             "installment.advanced",
             "installment.cancelled",
         ]);

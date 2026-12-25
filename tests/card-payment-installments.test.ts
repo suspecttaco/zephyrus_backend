@@ -14,7 +14,7 @@ void test("R5: un pago total no toca la compra a plazos, su reserva ni su calend
             description: "super",
         });
         assert.equal(spend.status, 201);
-        const purchase = String((await world.purchase(card.id, { totalAmountInCents: 6_000 })).id);
+        const purchase = String((await world.pending(card.id, { totalAmountInCents: 6_000 })).id);
         const before = (await world.get(world.ana, purchase)).body;
         const reservedBefore = (await world.account(world.ana, card.id)).body.installmentReservedInCents;
         assert.equal(reservedBefore, 6_000);
@@ -27,8 +27,7 @@ void test("R5: un pago total no toca la compra a plazos, su reserva ni su calend
         );
         assert.deepEqual((await world.get(world.ana, purchase)).body, before);
 
-        const charged = await world.app.call("POST", `/api/v1/compras-plazos/${purchase}/pagar`, world.ana);
-        assert.equal(charged.status, 200, JSON.stringify(charged.body));
+        await world.chargeNext(purchase);
         const account = (await world.account(world.ana, card.id)).body;
         assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [1_000, 5_000]);
 
@@ -43,7 +42,7 @@ void test("R4/R5: con reserva y deuda cero el pago es 409 y la reserva no se pag
     await withCardPaymentWorld(async (world) => {
         const card = await world.card(world.ana, 0);
         const debit = await world.debit();
-        await world.purchase(card.id, { totalAmountInCents: 6_000 });
+        await world.pending(card.id, { totalAmountInCents: 6_000 });
         const reply = await world.pay(world.ana, card.id, { sourceAccountId: debit.id, amountInCents: 1_000 });
         assert.equal(reply.status, 409);
         const account = (await world.account(world.ana, card.id)).body;

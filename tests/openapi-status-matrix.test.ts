@@ -1009,7 +1009,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
     const missing: string[] = [];
     for (const operation of NEW_OPERATIONS) {
         const codes = observed.codes(operation);
-        for (const status of [operation.success.status, ...operation.errors]) {
+        for (const status of [...(operation.retired ? [] : [operation.success.status]), ...operation.errors]) {
             if (!codes.has(status)) missing.push(`${key(operation)} declara ${String(status)} y no se observó`);
         }
     }

@@ -85,6 +85,7 @@ const ALL_NAMES = [
     "AccountChangeCode1793788500000",
     "AccountDeletion1793788560000",
     "SpanishMovementDescriptions1793788620000",
+    "InstallmentsCycleStart1793788680000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -1847,7 +1848,13 @@ void test("R15: la migracion de pagos recurrentes crea la tabla, las columnas y 
         recurringPaymentId: payment.id,
         occurrenceDate: { year: 2026, month: 12, day: 12 },
     });
-    await repos.movementRepository.save(movement);
+    // El esquema de este punto aun no tiene las columnas que escribe el repositorio actual.
+    await dataSource.query(
+        `INSERT INTO movements (id, account_id, type, amount_cents, description, date, created_at, posted_date,
+             recurring_payment_id, occurrence_date, es_prestamo_efectivo)
+         VALUES ($1, $2, 'EXPENSE', 59900, 'Internet', now(), now(), '2026-12-16', $3, '2026-12-12', false)`,
+        [movement.id, account.id, payment.id],
+    );
     await assert.rejects(
         dataSource.query(`DELETE FROM pagos_recurrentes WHERE id = $1`, [payment.id]),
         /fk_movements_recurring_payment/,

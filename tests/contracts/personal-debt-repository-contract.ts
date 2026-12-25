@@ -15,7 +15,6 @@ import {
     PersonalDebtCancelReason,
     PersonalDebtOrigin,
     PersonalDebtStatus,
-    PurchaseCycle,
 } from "../../src/domain/enums.js";
 import { UniqueConstraintViolationError } from "../../src/domain/errors.js";
 import { DEMO_USER_ID, OTHER_USER_ID } from "./fixtures.js";
@@ -60,7 +59,7 @@ export async function seedWorld(repos: ContractRepositories, userId = DEMO_USER_
         totalAmountInCents: 3_000,
         totalInstallments: 10,
         monthlyPaymentInCents: 300,
-        schedule: { chargeDay: 10, today, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: 10, today, cycle: null },
     });
     await repos.installmentPurchaseRepository.save(purchase);
     const contactOf = async (name: string) => {

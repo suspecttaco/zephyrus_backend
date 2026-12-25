@@ -90,14 +90,14 @@ void test("E2E resumen paso 1: tarjeta recien creada, con compra y sin deuda car
             withPurchase.body.installmentDebtInCents,
             withPurchase.body.totalDebtInCents,
         ],
-        [0, 12_000, 12_000],
+        [1_000, 11_000, 12_000],
     );
     assert.equal(withPurchase.body.nextInstallmentsTotalInCents, 1_000);
 });
 
-void test("E2E resumen paso 2: pagar y adelantar no cambian la deuda total y un abono la baja", async () => {
+void test("E2E resumen paso 2: pagar es 409, adelantar no cambia la deuda total y un abono la baja", async () => {
     const base = `${API}/compras-plazos/${known(state.purchaseId, "purchase")}`;
-    assert.equal((await contracted(server.base, "POST", `${base}/pagar`, who("ana").token, {})).status, 200);
+    assert.equal((await contracted(server.base, "POST", `${base}/pagar`, who("ana").token, {})).status, 409);
     assert.equal(
         (await contracted(server.base, "POST", `${base}/adelantar`, who("ana").token, { count: 2 })).status,
         200,

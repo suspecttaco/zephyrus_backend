@@ -1,3 +1,4 @@
+import { billedAtCutOff } from "./support/historic-movement.js";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -111,12 +112,14 @@ void test("R9: a deferred posting dated before the cutoff but posted after it is
     assert.equal((await load(repos, [card]))?.get(card.id)?.chargesAfterInCents, 3_000);
 });
 
-void test("R9: an installment charged on the cutoff day belongs to the statement that closes that day", async () => {
+void test("R2 R10: a new installment charged on the cutoff day is posterior and a historic one stays in the closed statement", async () => {
     const repos = world();
     const card = await newCard(repos, USER, { cutOffDay: 6 });
     await charge(repos, card, 2_500, "2026-12-06T19:00:00Z", { installmentPurchaseId: newId() });
     await charge(repos, card, 700, "2026-12-06T19:00:00Z");
-    assert.equal((await load(repos, [card]))?.get(card.id)?.chargesAfterInCents, 700);
+    const historic = await charge(repos, card, 900, "2026-12-06T19:00:00Z", { installmentPurchaseId: newId() });
+    await repos.movementRepository.save(billedAtCutOff(historic));
+    assert.equal((await load(repos, [card]))?.get(card.id)?.chargesAfterInCents, 3_200);
 });
 
 void test("R9: a confirmed recurring charge counts with its effective date", async () => {

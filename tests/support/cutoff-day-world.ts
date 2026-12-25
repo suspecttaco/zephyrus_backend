@@ -43,16 +43,7 @@ export function cutoffDayWorld(
             await realSync.sync(purchase);
         },
     };
-    const payUseCase = new PayInstallment(
-        repos.installmentPurchaseRepository,
-        repos.movementRepository,
-        repos.accountRepository,
-        repos.unitOfWork,
-        domainEvents,
-        now,
-        debtSync,
-        zones,
-    );
+    const payUseCase = new PayInstallment(repos.installmentPurchaseRepository);
     const chargeUseCase = new ChargeInstallment(
         repos.installmentPurchaseRepository,
         repos.movementRepository,
@@ -74,6 +65,7 @@ export function cutoffDayWorld(
     const createUseCase = new CreateInstallmentPurchaseForOwner(
         repos.installmentPurchaseRepository,
         repos.accountRepository,
+        repos.movementRepository,
         repos.unitOfWork,
         domainEvents,
         now,
@@ -173,7 +165,7 @@ export function cutoffDayWorld(
         at: (iso: string): void => {
             current = new Date(iso);
         },
-        pay: (owner: AuthenticatedContext, purchaseId: string) => payUseCase.execute({ purchaseId, context: owner }),
+        pay: (purchaseId: string) => payUseCase.execute({ purchaseId }),
         charge: (purchaseId: string, installmentNumber: number, iso: string) =>
             chargeUseCase.execute({ purchaseId, installmentNumber, now: new Date(iso) }),
         advance: (owner: AuthenticatedContext, purchaseId: string, count: number) =>

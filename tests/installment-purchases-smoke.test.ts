@@ -20,17 +20,12 @@ void test("R18: el flujo completo de compras a plazos sobre el servidor real en 
         });
         assert.equal(created.status, 201, JSON.stringify(created.body));
         const id = String(created.body.id);
-        assert.deepEqual([created.body.paidInstallments, created.body.remainingDebtInCents], [0, 9_000]);
-        assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 0);
-        assert.equal((await world.account(world.ana, card.id)).body.installmentReservedInCents, 9_000);
+        assert.deepEqual([created.body.paidInstallments, created.body.remainingDebtInCents], [1, 6_000]);
+        assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 3_000);
+        assert.equal((await world.account(world.ana, card.id)).body.installmentReservedInCents, 6_000);
         assert.equal(created.body.status, "ACTIVE");
 
-        const paid = await world.pay(world.ana, id, {});
-        assert.equal(paid.status, 200, JSON.stringify(paid.body));
-        const afterPay = paid.body.purchase as Body;
-        assert.deepEqual([afterPay.paidInstallments, afterPay.remainingInstallments], [1, 2]);
-        assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 3_000);
-        assert.equal((await world.pay(world.ana, id, {})).status, 409, "una mensualidad por ciclo");
+        assert.equal((await world.pay(world.ana, id, {})).status, 409, "la mensualidad ya esta cargada");
 
         assert.equal((await world.advance(world.ana, id, { count: 5 })).status, 409);
         const advanced = await world.advance(world.ana, id, { count: 1 });
@@ -66,7 +61,6 @@ void test("R18: el flujo completo de compras a plazos sobre el servidor real en 
                 })
             ).id,
         );
-        await world.pay(world.ana, other, {});
         assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 10_000);
         assert.equal((await world.cancel(world.beto, other, {})).status, 404);
         assert.equal((await world.pay(world.beto, other, {})).status, 404);

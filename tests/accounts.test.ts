@@ -1,6 +1,7 @@
 // CRUD de cuentas sobre
 // CreateAccount/UpdateAccount/DeleteAccount con serializador explícito,
 // PUT completo con type inmutable y DELETE con rechazo estricto.
+import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -13,7 +14,6 @@ import {
     readJson,
     DEMO_FIXTURE_USER_ID,
 } from "./helpers.js";
-import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import { RegisterMovement } from "../src/application/use-cases/register-movement.js";
 import { AccountType, MovementType } from "../src/domain/enums.js";
 import { demoContext } from "./support/demo-context.js";
@@ -448,7 +448,7 @@ void test("DELETE sobre cuenta con compra MSI ya cancelada también rechaza 409 
     });
 
     // Paga una mensualidad (crea movimiento vinculado y deuda) y cancela.
-    const payer = new PayInstallment(
+    const payer = new ChargeNextInstallment(
         ctx.repos.installmentPurchaseRepository,
         ctx.repos.movementRepository,
         ctx.repos.accountRepository,
@@ -638,5 +638,5 @@ void test("R1: PUT rechaza un limite menor que lo usado mas lo reservado por com
     assert.equal((await putAccount(id, { ...base, creditLimitInCents: 59999 })).status, 409);
     const ok = await readJson(await putAccount(id, { ...base, creditLimitInCents: 60000 }));
     assert.equal(ok.availableCreditInCents, 0);
-    assert.equal(ok.installmentReservedInCents, 60000);
+    assert.equal(ok.installmentReservedInCents, 50000);
 });

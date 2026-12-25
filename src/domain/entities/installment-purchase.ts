@@ -1,18 +1,21 @@
 import { Money } from "../value-objects/money.js";
-import { nextCutOffDate } from "../card-cutoff.js";
-import { addDays, daysBetween, type CivilDate } from "../civil-date.js";
-import type { PurchaseCycle } from "../enums.js";
+import { daysBetween, type CivilDate } from "../civil-date.js";
+import { PurchaseCycle } from "../enums.js";
 import { InvalidInstallmentPurchaseError } from "../errors.js";
-import { firstChargeDate, nextChargeDateAfter } from "../installment-schedule.js";
+import { firstChargeDate } from "../installment-schedule.js";
 
 export type InstallmentPurchaseStatus = "ACTIVE" | "SETTLED" | "CANCELLED";
-
-export type CycleChargeConflict = "CYCLE_CHARGED" | "CHARGED_FOR_CLOSING_CYCLE";
 
 export interface ChargeSchedule {
     chargeDay: number;
     today: CivilDate;
-    cycle: PurchaseCycle;
+    // null: tarjeta sin día de corte, que no tiene ciclos.
+    cycle: PurchaseCycle | null;
+}
+
+// Con ciclos la primera mensualidad vence el mismo día del alta.
+function firstScheduledCharge({ chargeDay, today, cycle }: ChargeSchedule): CivilDate {
+    return cycle === null ? firstChargeDate(chargeDay, today, PurchaseCycle.NEXT) : { ...today };
 }
 
 function assertChargeDay(day: number): void {
@@ -110,7 +113,7 @@ export class InstallmentPurchase {
             monthlyPayment: Money.fromCents(props.monthlyPaymentInCents),
             active: true,
             chargeDay: schedule ? schedule.chargeDay : startDate.getUTCDate(),
-            nextChargeDate: schedule ? firstChargeDate(schedule.chargeDay, schedule.today, schedule.cycle) : null,
+            nextChargeDate: schedule ? firstScheduledCharge(schedule) : null,
             startDate,
             createdAt: new Date(),
         });
@@ -230,9 +233,8 @@ export class InstallmentPurchase {
         }
     }
 
-    // Carga la siguiente mensualidad (por calendario o por «pagar»): el número sale del contador y la fecha siguiente,
-    // del cargo previo, no de hoy, para que pagar por adelantado no desplace el calendario.
-    chargeNext(effectiveDay: number = this.chargeDay): { number: number; chargeDate: CivilDate | null } {
+    // La fecha siguiente sale del cargo previo, no de hoy, para que un cargo atrasado no desplace el calendario.
+    chargeNext(next: (previous: CivilDate) => CivilDate): { number: number; chargeDate: CivilDate | null } {
         this.assertCanPayInstallment();
         const chargeDate = this.nextChargeDate;
         this._paidInstallments += 1;
@@ -241,7 +243,7 @@ export class InstallmentPurchase {
             this._nextChargeDate = null;
             this._partialPaidInCents = 0;
         } else if (chargeDate !== null) {
-            this._nextChargeDate = nextChargeDateAfter(effectiveDay, chargeDate);
+            this._nextChargeDate = next(chargeDate);
         }
         return { number: this._paidInstallments, chargeDate };
     }
@@ -250,23 +252,6 @@ export class InstallmentPurchase {
         if (!this.active) throw new InvalidInstallmentPurchaseError("purchase is not active");
         if (this._nextChargeDate !== null) throw new InvalidInstallmentPurchaseError("schedule is already set");
         this._nextChargeDate = nextChargeDate;
-    }
-
-    // El día del corte conviven el ciclo que cierra y el que abre: el que abre no tiene cargo previo solo si
-    // no se ha cargado ninguna mensualidad (paidInstallments === 0) y su fecha cae en el corte siguiente.
-    cycleChargeConflict(effectiveDay: number, today: CivilDate): CycleChargeConflict | null {
-        if (this._nextChargeDate === null) return null;
-        const closing = nextCutOffDate(effectiveDay, today);
-        if (daysBetween(closing, this._nextChargeDate) <= 0) return null;
-        if (daysBetween(today, closing) !== 0) return "CYCLE_CHARGED";
-        const opensToday =
-            this._paidInstallments === 0 &&
-            daysBetween(nextCutOffDate(effectiveDay, addDays(closing, 1)), this._nextChargeDate) <= 0;
-        return opensToday ? null : "CHARGED_FOR_CLOSING_CYCLE";
-    }
-
-    isCycleCharged(effectiveDay: number, today: CivilDate): boolean {
-        return this.cycleChargeConflict(effectiveDay, today) !== null;
     }
 
     isChargeDue(today: CivilDate): boolean {

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import { ChargeNextInstallment } from "./charge-next-installment.js";
 import { randomUUID } from "node:crypto";
 import { Account } from "../../src/domain/entities/account.js";
 import { InstallmentPurchase } from "../../src/domain/entities/installment-purchase.js";
 import { addDays, type CivilDate } from "../../src/domain/civil-date.js";
 import { Money } from "../../src/domain/value-objects/money.js";
 import { todayIn } from "../../src/application/business-date.js";
-import { AccountType, PurchaseCycle, UserRole } from "../../src/domain/enums.js";
+import { AccountType, UserRole } from "../../src/domain/enums.js";
 import { startEntitiesApp } from "./entities-support.js";
 import type { Actor, Body, EntitiesApp, Reply } from "./entities-support.js";
 import type { AppOverrides } from "./rbac-support.js";
@@ -62,7 +63,7 @@ export async function installmentHttpWorld(app: EntitiesApp) {
             schedule: {
                 chargeDay: card?.cutOffDay ?? today.day,
                 today,
-                cycle: card?.cutOffDayPurchaseCycle ?? PurchaseCycle.NEXT,
+                cycle: null,
             },
         });
         if (card?.type === AccountType.CREDIT) {
@@ -72,6 +73,24 @@ export async function installmentHttpWorld(app: EntitiesApp) {
         await app.repos.installmentPurchaseRepository.save(seeded);
         return seeded;
     }
+
+    // Compra aún sin ninguna mensualidad cargada: la primera cae en el corte siguiente.
+    async function pending(accountId: string, overrides: Body = {}, who: Actor = ana): Promise<Body> {
+        const seeded = await seedPurchase(
+            accountId,
+            Number(overrides.totalInstallments ?? 6),
+            Number(overrides.monthlyPaymentInCents ?? 1_000),
+        );
+        return (await app.call("GET", `${INSTALLMENT_PURCHASES}/${seeded.id}`, who)).body;
+    }
+
+    const chargeNext = (purchaseId: string) =>
+        new ChargeNextInstallment(
+            app.repos.installmentPurchaseRepository,
+            app.repos.movementRepository,
+            app.repos.accountRepository,
+            app.repos.unitOfWork,
+        ).execute({ purchaseId });
 
     async function namedCard(owner: Actor, name: string, type = AccountType.CREDIT) {
         const account = Account.create({
@@ -174,6 +193,8 @@ export async function installmentHttpWorld(app: EntitiesApp) {
         listAll,
         summary,
         seedPurchase,
+        pending,
+        chargeNext,
         purchaseBody,
         create,
         purchase,

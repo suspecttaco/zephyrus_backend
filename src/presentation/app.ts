@@ -535,6 +535,7 @@ export function createApp(deps: AppDependencies): Express {
         createInstallmentPurchase: new CreateInstallmentPurchaseForOwner(
             deps.installmentPurchaseRepository,
             deps.accountRepository,
+            deps.movementRepository,
             unitOfWork,
             domainEvents,
             deps.now,
@@ -543,17 +544,7 @@ export function createApp(deps: AppDependencies): Express {
         payInstallment: new PayInstallmentForOwner(
             deps.installmentPurchaseRepository,
             deps.accountRepository,
-            new PayInstallment(
-                deps.installmentPurchaseRepository,
-                deps.movementRepository,
-                deps.accountRepository,
-                unitOfWork,
-                domainEvents,
-                deps.now,
-                debtSync,
-                zones,
-            ),
-            unitOfWork,
+            new PayInstallment(deps.installmentPurchaseRepository),
         ),
         advanceInstallments: new AdvanceInstallmentsForOwner(
             deps.installmentPurchaseRepository,

@@ -317,7 +317,7 @@ function personalFinanceRows(): BolaRow[] {
             family: "personal",
             carriers: ["path"],
             request: (ids) => ({ path: `/compras-plazos/${ids.purchase}/pagar`, body: {} }),
-            expect: OWN_ONLY(200),
+            expect: OWN_ONLY(409),
             write: true,
             primary: "purchase",
         },

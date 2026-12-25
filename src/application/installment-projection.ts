@@ -1,7 +1,6 @@
-import { addDays, type CivilDate } from "../domain/civil-date.js";
-import { nextCutOffDate } from "../domain/card-cutoff.js";
+import type { CivilDate } from "../domain/civil-date.js";
 import type { InstallmentPurchase } from "../domain/entities/installment-purchase.js";
-import { cycleOfInstallmentCharge, type CycleAccount } from "../domain/statement-cycle.js";
+import { cycleContaining, type CycleAccount } from "../domain/statement-cycle.js";
 
 export interface ScheduledCharge {
     chargeDate: CivilDate;
@@ -26,7 +25,8 @@ export function scheduledInstallmentCharges(
     if (chargeDate === null) return charges;
     const remaining = Math.min(purchase.remainingInstallments, MAX_PROJECTED_STEPS);
     for (let step = 0; step < remaining; step += 1) {
-        const decision = decide({ chargeDate, cycle: cycleOfInstallmentCharge(card, chargeDate) });
+        const cycle = cycleContaining(card, chargeDate);
+        const decision = decide({ chargeDate, cycle: cycle.cutOffDate });
         if (decision === "stop") break;
         if (decision === "include") {
             const isLast = step === purchase.remainingInstallments - 1;
@@ -39,7 +39,7 @@ export function scheduledInstallmentCharges(
                 totalInstallments: purchase.totalInstallments,
             });
         }
-        chargeDate = nextCutOffDate(card.cutOffDay, addDays(chargeDate, 1));
+        chargeDate = cycle.endExclusive;
     }
     return charges;
 }

@@ -51,7 +51,7 @@ export class CreateInstallmentPurchase {
                           today,
                           cycle:
                               account.cutOffDay === null
-                                  ? PurchaseCycle.NEXT
+                                  ? null
                                   : (account.cutOffDayPurchaseCycle ?? PurchaseCycle.NEXT),
                       }
                     : undefined,

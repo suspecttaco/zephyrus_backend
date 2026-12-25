@@ -2,7 +2,7 @@ import { cutOffInfo } from "../../domain/card-cutoff.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../domain/repositories/movement-repository.js";
-import { installmentsDueAtCutOff } from "../installments-due.js";
+import { installmentsDueNextOpening } from "../installments-due.js";
 import { todayIn } from "../business-date.js";
 import { fixedTimeZoneResolver } from "../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../time-zone-resolver.js";
@@ -70,7 +70,7 @@ export class ListCardCutoffs {
                 balanceInCents: account.currentBalance.amountInCents,
                 creditLimitInCents: account.creditLimit ? account.creditLimit.amountInCents : null,
                 availableCreditInCents: account.availableCredit ? account.availableCredit.amountInCents : null,
-                installmentsDueAtCutOffInCents: installmentsDueAtCutOff(
+                installmentsDueAtCutOffInCents: installmentsDueNextOpening(
                     account,
                     purchases.filter((purchase) => purchase.accountId === account.id),
                     today,

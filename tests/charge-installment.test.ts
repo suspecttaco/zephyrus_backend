@@ -10,11 +10,7 @@ const at = (iso: string): Date => new Date(iso);
 
 async function cardAndPurchase(world: Awaited<ReturnType<typeof installmentWorld>>, total = 6) {
     const card = await world.account(OWNER_ID);
-    const purchase = await world.create(ctx(OWNER_ID), card.id, {
-        totalAmountInCents: total * 1_000,
-        totalInstallments: total,
-        monthlyPaymentInCents: 1_000,
-    });
+    const purchase = await world.seedPurchase(card.id, { totalInstallments: total, monthlyPaymentInCents: 1_000 });
     return { card, purchase };
 }
 
@@ -32,7 +28,7 @@ void test("R6: el cargo del corte crea el movimiento con la fecha civil del cort
     assert.equal(movement.description, "Cargo de mensualidad 1/6: Laptop");
     assert.equal(movement.installmentNumber, 1);
     assert.equal(movement.installmentPurchaseId, purchase.id);
-    assert.equal(movement.date.toISOString(), "2026-12-15T06:00:00.000Z");
+    assert.equal(movement.date.toISOString(), "2026-12-15T18:00:00.000Z");
 
     const stored = await world.repos.accountRepository.findById(card.id);
     assert.deepEqual([stored?.currentBalance.amountInCents, stored?.installmentReserved.amountInCents], [1_000, 5_000]);
@@ -74,9 +70,9 @@ void test("R6: un cargo atrasado de tres meses se procesa en orden, una mensuali
     assert.deepEqual(
         movements.map((movement) => [movement.installmentNumber, movement.date.toISOString()]),
         [
-            [1, "2026-12-15T06:00:00.000Z"],
-            [2, "2027-01-15T06:00:00.000Z"],
-            [3, "2027-02-15T06:00:00.000Z"],
+            [1, "2026-12-15T18:00:00.000Z"],
+            [2, "2027-01-15T18:00:00.000Z"],
+            [3, "2027-02-15T18:00:00.000Z"],
         ],
     );
     const updated = await world.repos.installmentPurchaseRepository.findById(purchase.id);
@@ -134,7 +130,7 @@ void test("R6, R12: el ultimo cargo liquida la compra: SETTLED, sin fecha y rese
     assert.deepEqual(await world.charge(purchase.id, 3, at("2027-06-01T18:00:00Z")), { charged: 0 });
 });
 
-void test("R6, R24: con CLOSING y compra el dia del corte el cargo cae ese mismo dia", async () => {
+void test("R3: con CLOSING y compra el dia del corte se carga ya la primera y la segunda al dia siguiente", async () => {
     const world = await installmentWorld();
     world.setNow(at("2026-12-15T18:00:00Z"));
     const closing = Account.create({
@@ -148,10 +144,9 @@ void test("R6, R24: con CLOSING y compra el dia del corte el cargo cae ese mismo
     });
     await world.repos.accountRepository.save(closing);
     const purchase = await world.create(ctx(OWNER_ID), closing.id);
-    assert.deepEqual(purchase.nextChargeDate, { year: 2026, month: 12, day: 15 });
-    assert.deepEqual(await world.charge(purchase.id, 1, at("2026-12-15T20:00:00Z")), { charged: 1 });
-    const [movement] = await world.repos.movementRepository.findByAccount(closing.id);
-    assert.equal(movement.date.toISOString(), "2026-12-15T06:00:00.000Z");
+    assert.deepEqual([purchase.paidInstallments, purchase.nextChargeDate], [1, { year: 2026, month: 12, day: 16 }]);
+    assert.deepEqual(await world.charge(purchase.id, 2, at("2026-12-15T20:00:00Z")), { charged: 0 });
+    assert.deepEqual(await world.charge(purchase.id, 2, at("2026-12-16T20:00:00Z")), { charged: 1 });
 });
 
 void test("R6: el cargo nunca falla por limite aunque la tarjeta ya exceda el limite con su reserva", async () => {
@@ -202,11 +197,7 @@ void test("R6: si falla una escritura o el evento se revierte todo y el reintent
 void test("R5, R6: 3000/10 con adelanto de 2600 carga 300 y despues 100, liquida y deja reserva 0", async () => {
     const world = await installmentWorld();
     const card = await world.account(OWNER_ID);
-    const purchase = await world.create(ctx(OWNER_ID), card.id, {
-        totalAmountInCents: 3_000,
-        totalInstallments: 10,
-        monthlyPaymentInCents: 300,
-    });
+    const purchase = await world.seedPurchase(card.id, { totalInstallments: 10, monthlyPaymentInCents: 300 });
     await world.advance(ctx(OWNER_ID), purchase.id, { amountInCents: 2_600 });
 
     assert.deepEqual(await world.charge(purchase.id, 1, at("2026-12-15T20:00:00Z")), { charged: 1 });
@@ -230,11 +221,7 @@ void test("R5, R6: 3000/10 con adelanto de 2600 carga 300 y despues 100, liquida
 void test("R5: un cargo atrasado de dos meses con abono cobra 300 y luego 100 en un solo job", async () => {
     const world = await installmentWorld();
     const card = await world.account(OWNER_ID);
-    const purchase = await world.create(ctx(OWNER_ID), card.id, {
-        totalAmountInCents: 3_000,
-        totalInstallments: 10,
-        monthlyPaymentInCents: 300,
-    });
+    const purchase = await world.seedPurchase(card.id, { totalInstallments: 10, monthlyPaymentInCents: 300 });
     await world.advance(ctx(OWNER_ID), purchase.id, { amountInCents: 2_600 });
     assert.deepEqual(await world.charge(purchase.id, 1, at("2027-01-20T18:00:00Z")), { charged: 2 });
     const stored = await world.repos.accountRepository.findById(card.id);

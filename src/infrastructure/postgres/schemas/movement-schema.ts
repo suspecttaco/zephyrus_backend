@@ -21,6 +21,7 @@ export interface MovementRow {
     posted_date: string | null;
     recurring_payment_id: string | null;
     occurrence_date: string | null;
+    billed_at_cut_off: boolean;
 }
 
 export const movementSchema = new EntitySchema<MovementRow>({
@@ -44,6 +45,7 @@ export const movementSchema = new EntitySchema<MovementRow>({
         posted_date: { type: "date", nullable: true },
         recurring_payment_id: { type: "uuid", nullable: true },
         occurrence_date: { type: "date", nullable: true },
+        billed_at_cut_off: { type: "boolean", default: false },
     },
     foreignKeys: [
         {

@@ -61,7 +61,6 @@ void test("R24/R25: flujo completo de deudas personales sobre el servidor real e
                 source: { type: "INSTALLMENT_PURCHASE", installmentPurchaseId: bought.id },
             }),
         );
-        await w.ok(w.call("POST", `/api/v1/compras-plazos/${String(bought.id)}/pagar`, w.ana), 200);
         assert.equal((await w.get(w.ana, String(msi.id))).body.dueNowInCents, 100);
 
         const summary = (await w.summary(w.ana)).body;

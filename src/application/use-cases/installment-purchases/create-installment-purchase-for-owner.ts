@@ -6,7 +6,9 @@ import { AccountType, PurchaseCycle } from "../../../domain/enums.js";
 import { NotFoundError, UnprocessableEntityError } from "../../../domain/errors.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
+import type { IMovementRepository } from "../../../domain/repositories/movement-repository.js";
 import { todayIn } from "../../business-date.js";
+import { chargeDueInstallments } from "../../charge-due-installments.js";
 import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
@@ -22,6 +24,7 @@ export class CreateInstallmentPurchaseForOwner {
     constructor(
         private readonly purchases: IInstallmentPurchaseRepository,
         private readonly accounts: Pick<IAccountRepository, "findById" | "findForUpdate" | "save">,
+        private readonly movements: Pick<IMovementRepository, "save">,
         private readonly unitOfWork: UnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
@@ -53,23 +56,24 @@ export class CreateInstallmentPurchaseForOwner {
                 schedule: {
                     chargeDay: account.cutOffDay ?? today.day,
                     today,
-                    cycle:
-                        account.cutOffDay === null
-                            ? PurchaseCycle.NEXT
-                            : (account.cutOffDayPurchaseCycle ?? PurchaseCycle.NEXT),
+                    cycle: account.cutOffDay === null ? null : (account.cutOffDayPurchaseCycle ?? PurchaseCycle.NEXT),
                 },
             });
             account.reserveCredit(purchase.remainingDebt);
+            const created = installmentPurchaseSnapshot(purchase);
+            const { movements, events } = chargeDueInstallments({ purchase, account, today, zone });
             await this.accounts.save(account);
             await this.purchases.save(purchase);
+            for (const movement of movements) await this.movements.save(movement);
             await this.domainEvents.record({
                 type: DomainEventType.INSTALLMENT_PURCHASE_CREATED,
                 aggregateId: purchase.id,
                 groupId: null,
                 context,
                 payload: { accountId: purchase.accountId },
-                after: installmentPurchaseSnapshot(purchase),
+                after: created,
             });
+            for (const event of events) await this.domainEvents.record(event);
             return purchase;
         });
     }

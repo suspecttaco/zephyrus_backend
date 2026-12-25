@@ -12,17 +12,17 @@ defineInstallmentConcurrencyScenarios("memoria", async () => ({
     dispose: () => Promise.resolve(),
 }));
 
-void test("R10: N pagos HTTP simultaneos de una compra dan un 200 y N-1 409 con el estado exacto", async () => {
+void test("R16: N pagos HTTP simultaneos de una compra responden 409 y no escriben nada", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
         const purchase = await world.seedPurchase(card.id, 5);
         const replies = await Promise.all(Array.from({ length: 5 }, () => world.pay(world.ana, purchase.id, {})));
-        assert.deepEqual(statuses(replies), [200, 409, 409, 409, 409]);
+        assert.deepEqual(statuses(replies), [409, 409, 409, 409, 409]);
         const detail = (await world.get(world.ana, purchase.id)).body;
-        assert.deepEqual([detail.paidInstallments, detail.active, detail.remainingDebtInCents], [1, true, 4_000]);
+        assert.deepEqual([detail.paidInstallments, detail.active, detail.remainingDebtInCents], [0, true, 5_000]);
         const account = (await world.account(world.ana, card.id)).body;
-        assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [1_000, 4_000]);
-        assert.equal((await world.movements(world.ana, card.id)).length, 1);
+        assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [0, 5_000]);
+        assert.equal((await world.movements(world.ana, card.id)).length, 0);
     });
 });
 
@@ -45,15 +45,15 @@ void test("R13: adelantos HTTP por monto simultaneos que no caben juntos dan un 
         const detail = (await world.get(world.ana, id)).body;
         assert.deepEqual(
             [detail.advancedInstallments, detail.partialPaidInCents, detail.remainingDebtInCents],
-            [5, 0, 1_500],
+            [5, 0, 1_200],
         );
         const account = (await world.account(world.ana, card.id)).body;
-        assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [1_500, 1_500]);
-        assert.equal((await world.movements(world.ana, card.id)).length, 1);
+        assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [1_800, 1_200]);
+        assert.equal((await world.movements(world.ana, card.id)).length, 2);
     });
 });
 
-void test("R10: pagar y cancelar HTTP a la vez dejan saldo cero, sin reserva y la cancelacion siempre gana el estado final", async () => {
+void test("R16: pagar y cancelar HTTP a la vez: el pago responde 409 y la cancelacion deja saldo cero sin reserva", async () => {
     await withInstallmentWorld(async (world) => {
         for (let round = 0; round < 5; round += 1) {
             const card = await world.card();
@@ -62,11 +62,11 @@ void test("R10: pagar y cancelar HTTP a la vez dejan saldo cero, sin reserva y l
                 world.pay(world.ana, seeded.id, {}),
                 world.cancel(world.ana, seeded.id, {}),
             ]);
-            assert.ok([200, 409].includes(paid.status));
+            assert.equal(paid.status, 409);
             assert.equal(cancelled.status, 200);
             const account = (await world.account(world.ana, card.id)).body;
             assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [0, 0]);
-            assert.equal((await world.movements(world.ana, card.id)).length, paid.status === 200 ? 2 : 0);
+            assert.equal((await world.movements(world.ana, card.id)).length, 0);
         }
     });
 });

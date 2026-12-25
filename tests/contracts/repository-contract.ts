@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { chargeNextOn } from "../support/charge-next-installment.js";
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { UnitOfWork } from "../../src/application/unit-of-work.js";
@@ -1269,7 +1270,7 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                     const account = newAccount({ type: AccountType.CREDIT });
                     await accountRepository.save(account);
                     const purchase = newPurchase(account.id);
-                    purchase.chargeNext();
+                    chargeNextOn(purchase);
                     purchase.advanceInstallments(2);
                     await installmentPurchaseRepository.save(purchase);
 
@@ -1362,7 +1363,7 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                         const account = newAccount({ type: AccountType.CREDIT });
                         await accountRepository.save(account);
                         const purchase = newPurchase(account.id);
-                        purchase.chargeNext();
+                        chargeNextOn(purchase);
                         await installmentPurchaseRepository.save(purchase);
                         const found = await installmentPurchaseRepository.findByIdForUpdate(purchase.id);
                         assert.ok(found);

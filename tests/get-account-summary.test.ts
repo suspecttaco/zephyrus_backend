@@ -24,9 +24,9 @@ void test("R2: solo aparece la compra activa; liquidada y cancelada se omiten y 
     const active = await world.seedPurchase(card.id, { totalInstallments: 6, monthlyPaymentInCents: 1_000 });
     const settled = await world.seedPurchase(card.id, { totalInstallments: 1, monthlyPaymentInCents: 500 });
     const cancelled = await world.seedPurchase(card.id, { totalInstallments: 3, monthlyPaymentInCents: 700 });
-    await world.pay(ctx(OWNER_ID), settled.id);
+    await world.chargeNext(settled.id);
     await world.cancel(ctx(OWNER_ID), cancelled.id);
-    await world.pay(ctx(OWNER_ID), active.id);
+    await world.chargeNext(active.id);
 
     const result = await summary(card.id);
     assert.deepEqual(
@@ -47,11 +47,11 @@ void test("R2: solo aparece la compra activa; liquidada y cancelada se omiten y 
         startDate: active.startDate,
         nextChargeDate: "2027-01-15",
     });
-    // La mensualidad del ciclo en curso ya se cargo con pagar: lo que traera el proximo corte es 0.
+    // La mensualidad del ciclo en curso ya se cargo: lo que traera el proximo corte es 0.
     assert.equal(result.nextInstallmentsTotalInCents, 0);
 });
 
-void test("R4: deuda total de la tarjeta es saldo mas deuda a plazos y pagar no la cambia", async () => {
+void test("R4: deuda total de la tarjeta es saldo mas deuda a plazos y cargar no la cambia", async () => {
     const { world, summary } = await summaryWorld();
     const card = await world.account(OWNER_ID);
     const purchase = await world.seedPurchase(card.id, { totalInstallments: 6, monthlyPaymentInCents: 1_000 });
@@ -60,7 +60,7 @@ void test("R4: deuda total de la tarjeta es saldo mas deuda a plazos y pagar no 
     assert.equal(before.installmentDebtInCents, 6_000);
     assert.equal(before.totalDebtInCents, 6_000);
 
-    await world.pay(ctx(OWNER_ID), purchase.id);
+    await world.chargeNext(purchase.id);
     const paid = await summary(card.id);
     assert.equal(paid.balanceInCents, 1_000);
     assert.equal(paid.installmentDebtInCents, 5_000);
@@ -246,7 +246,7 @@ void test("R13: una compra sin cargar suma su mensualidad al proximo corte y el 
     const purchase = await world.seedPurchase(card.id, { totalInstallments: 6, monthlyPaymentInCents: 1_000 });
     assert.equal((await summary(card.id)).nextInstallmentsTotalInCents, 1_000);
 
-    await world.pay(ctx(OWNER_ID), purchase.id);
+    await world.chargeNext(purchase.id);
     await world.cancel(ctx(OWNER_ID), purchase.id);
     const stored = await world.repos.accountRepository.findById(card.id);
     assert.ok(stored);

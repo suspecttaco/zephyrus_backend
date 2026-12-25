@@ -64,7 +64,6 @@ void test("E2E compras paso 1: dos usuarios, una tarjeta y el alta con sus recha
         type: "CREDIT",
         creditLimitInCents: 100_000,
         cutOffDay: 10,
-        // CLOSING: pagar el mismo dia del corte sigue siendo posible, sin depender de la fecha real de la corrida.
         cutOffDayPurchaseCycle: "CLOSING",
     });
     assert.equal(card.status, 201);
@@ -81,26 +80,32 @@ void test("E2E compras paso 1: dos usuarios, una tarjeta y el alta con sus recha
     assert.equal((await contracted(server.base, "POST", path, who("beto").token, body)).status, 422);
     const created = await contracted(server.base, "POST", path, who("ana").token, body);
     assert.equal(created.status, 201);
-    assert.equal(created.body.remainingDebtInCents, 12_000);
-    assert.equal(await balanceOf(who("ana").token), 0);
+    assert.deepEqual([created.body.paidInstallments, created.body.remainingDebtInCents], [1, 11_000]);
+    assert.equal(await balanceOf(who("ana").token), 1_000);
     assert.equal(created.body.status, "ACTIVE");
     assert.match(String(created.body.nextChargeDate), /^\d{4}-\d{2}-\d{2}$/);
     const reserved = (await contracted(server.base, "GET", `${API}/accounts/${state.cardId}`, who("ana").token)).body;
-    assert.deepEqual([reserved.installmentReservedInCents, reserved.availableCreditInCents], [12_000, 88_000]);
+    assert.deepEqual([reserved.installmentReservedInCents, reserved.availableCreditInCents], [11_000, 88_000]);
     state.purchaseId = String(created.body.id);
 });
 
-void test("E2E compras paso 2: pagar y adelantar mueven la tarjeta y actualizan los contadores", async () => {
+void test("E2E compras paso 2: pagar no escribe y adelantar mueve la tarjeta y actualiza los contadores", async () => {
     const base = `${API}/compras-plazos/${known(state.purchaseId, "purchase")}`;
-    const paid = await contracted(server.base, "POST", `${base}/pagar`, who("ana").token, {});
-    assert.equal(paid.status, 200);
-    assert.equal((paid.body.purchase as { paidInstallments: number }).paidInstallments, 1);
-    assert.equal((paid.body.movement as { amountInCents: number }).amountInCents, 1_000);
-    assert.equal((paid.body.movement as { description: string }).description, "Pago de mensualidad: Laptop");
+    const movements = await contracted(
+        server.base,
+        "GET",
+        `${API}/accounts/${known(state.cardId, "card")}/movements`,
+        who("ana").token,
+    );
+    const charged = (movements.body as unknown as { data: { amountInCents: number; description: string }[] }).data;
+    assert.deepEqual(
+        charged.map((row) => [row.amountInCents, row.description]),
+        [[1_000, "Cargo de mensualidad 1/12: Laptop"]],
+    );
     assert.equal(
         (await contracted(server.base, "POST", `${base}/pagar`, who("ana").token, {})).status,
         409,
-        "una mensualidad por ciclo",
+        "la mensualidad ya esta cargada",
     );
     const advanced = await contracted(server.base, "POST", `${base}/adelantar`, who("ana").token, { count: 3 });
     assert.equal(advanced.status, 200);
@@ -208,7 +213,7 @@ void test("E2E compras paso 6: el adelanto por monto aplica 2600 a 3000/10, rech
         400,
     );
 
-    const prepaid = await contracted(server.base, "POST", `${base}/adelantar`, ana, { amountInCents: 2_600 });
+    const prepaid = await contracted(server.base, "POST", `${base}/adelantar`, ana, { amountInCents: 2_300 });
     assert.equal(prepaid.status, 200);
     const purchase = prepaid.body.purchase as Record<string, number>;
     assert.deepEqual(
@@ -218,14 +223,15 @@ void test("E2E compras paso 6: el adelanto por monto aplica 2600 a 3000/10, rech
             purchase.remainingDebtInCents,
             purchase.nextChargeAmountInCents,
         ],
-        [8, 200, 400, 300],
+        [7, 200, 400, 300],
     );
-    assert.equal(await balanceOf(ana), before + 2_600);
+    assert.equal(await balanceOf(ana), before + 2_300);
     const card = (await contracted(server.base, "GET", `${API}/accounts/${known(state.cardId, "card")}`, ana)).body;
     assert.equal(card.installmentReservedInCents, 400);
 
     assert.equal((await contracted(server.base, "POST", `${base}/cancelar`, ana, {})).status, 200);
-    assert.equal(await balanceOf(ana), before);
+    // El reembolso incluye la primera mensualidad, cargada antes de tomar `before`.
+    assert.equal(await balanceOf(ana), before - 300);
     const movements = await contracted(
         server.base,
         "GET",
@@ -240,7 +246,8 @@ void test("E2E compras paso 6: el adelanto por monto aplica 2600 a 3000/10, rech
             .map((row) => [row.description, row.amountInCents])
             .sort(),
         [
-            ["Adelanto por monto: Pantalla", 2_600],
+            ["Adelanto por monto: Pantalla", 2_300],
+            ["Cargo de mensualidad 1/10: Pantalla", 300],
             ["Reembolso: Pantalla", 2_600],
         ],
     );

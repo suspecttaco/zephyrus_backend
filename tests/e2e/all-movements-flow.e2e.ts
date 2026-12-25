@@ -127,9 +127,9 @@ void test("E2E movimientos paso 2: el listado global pagina sin repetir ni omiti
     const everything = await get(token, "/movimientos?limit=50");
     assert.equal(everything.status, 200);
     assert.equal(everything.headers.get("cache-control"), "no-store");
-    assert.equal(everything.body.total, 5);
+    assert.equal(everything.body.total, 6);
     const expected = rows(everything.body).map((row) => String(row.id));
-    assert.equal(new Set(expected).size, 5);
+    assert.equal(new Set(expected).size, 6);
 
     const walked: string[] = [];
     for (const page of [1, 2, 3]) {
@@ -152,43 +152,40 @@ void test("E2E movimientos paso 2: el listado global pagina sin repetir ni omiti
     assert.equal(rows(everything.body).filter((row) => row.type === "TRANSFER").length, 2);
 
     const card = await get(token, `/movimientos?accountIds=${known(state.card, "card")}`);
-    assert.equal(card.body.total, 2);
+    assert.equal(card.body.total, 3);
     const both = await get(
         token,
         `/movimientos?accountIds=${known(state.card, "card")},${known(state.debit, "debit")}`,
     );
-    assert.equal(both.body.total, 5);
+    assert.equal(both.body.total, 6);
     const filtered = await get(token, "/movimientos?type=INCOME");
     assert.deepEqual(
         rows(filtered.body).map((row) => row.description),
         ["Nomina"],
     );
     const perAccount = await get(token, `/accounts/${known(state.card, "card")}/movements`);
-    assert.equal(perAccount.body.total, 2);
+    assert.equal(perAccount.body.total, 3);
     assert.equal(((await get(who("beto").token, "/movimientos")).body as Json).total, 0);
 });
 
-void test("E2E movimientos paso 3: el ciclo actual trae reales, la mensualidad y el pago recurrente proyectados, y navega", async () => {
+void test("E2E movimientos paso 3: el ciclo actual trae reales con la mensualidad cargada y el recurrente proyectado, y navega", async () => {
     const token = who("ana").token;
     const card = known(state.card, "card");
     const current = await get(token, `/cuentas/${card}/ciclos`);
     assert.equal(current.status, 200);
     const cycle = current.body.cycle as Json;
     assert.equal(cycle.status, "CURRENT");
-    assert.equal(current.body.total, 2);
+    assert.equal(current.body.total, 3);
     assert.deepEqual(
         rows(current.body)
             .map((row) => row.description)
             .sort(),
-        ["Cine", "Pago de tarjeta: Visa e2e"],
+        ["Cargo de mensualidad 1/3: Laptop", "Cine", "Pago de tarjeta: Visa e2e"],
     );
     const projected = current.body.projected as Json[];
-    const installment = projected.find((item) => item.kind === "INSTALLMENT");
-    assert.ok(installment);
-    assert.equal(installment.date, cycle.cutOffDate);
-    assert.deepEqual(
-        [installment.installmentNumber, installment.totalInstallments, installment.amountInCents],
-        [1, 3, 2_000],
+    assert.equal(
+        projected.find((item) => item.kind === "INSTALLMENT"),
+        undefined,
     );
     const recurring = projected.find((item) => item.kind === "RECURRING_PAYMENT");
     assert.ok(recurring);
@@ -200,11 +197,11 @@ void test("E2E movimientos paso 3: el ciclo actual trae reales, la mensualidad y
     const projectedSum = projected.reduce((sum, item) => sum + Number(item.amountInCents), 0);
     assert.deepEqual(
         [totals.chargesInCents, totals.chargesCount, totals.creditsInCents, totals.creditsCount],
-        [12_500, 1, 2_000, 1],
+        [14_500, 2, 2_000, 1],
     );
     assert.equal(totals.projectedInCents, projectedSum);
     assert.equal(totals.projectedCount, projected.length);
-    assert.equal(totals.cycleTotalInCents, 12_500 + projectedSum);
+    assert.equal(totals.cycleTotalInCents, 14_500 + projectedSum);
 
     const next = await get(
         token,
@@ -213,7 +210,11 @@ void test("E2E movimientos paso 3: el ciclo actual trae reales, la mensualidad y
     assert.equal(next.status, 200);
     assert.equal((next.body.cycle as Json).status, "FUTURE");
     assert.equal(next.body.total, 0);
-    assert.equal((next.body.projected as Json[]).find((item) => item.kind === "INSTALLMENT")?.installmentNumber, 2);
+    const installment = (next.body.projected as Json[]).find((item) => item.kind === "INSTALLMENT");
+    assert.deepEqual(
+        [installment?.date, installment?.installmentNumber, installment?.totalInstallments, installment?.amountInCents],
+        [cycle.cutOffDate, 2, 3, 2_000],
+    );
     const back = await get(
         token,
         `/cuentas/${card}/ciclos?cutOffDate=${String((next.body.previous as Json).cutOffDate)}`,
@@ -268,14 +269,14 @@ void test("E2E movimientos paso 5: busqueda por texto y totales contra PostgreSQ
     assert.equal((await search("q=super")).total, 1);
 
     const all = await search("includeTotals=true&limit=1");
-    assert.equal(all.total, 9);
+    assert.equal(all.total, 10);
     assert.deepEqual(all.totals, {
         incomeInCents: 148_500,
-        expenseInCents: 15_500,
+        expenseInCents: 17_500,
         transferInCents: 7_000,
-        netInCents: 133_000,
+        netInCents: 131_000,
         incomeCount: 5,
-        expenseCount: 2,
+        expenseCount: 3,
         transferCount: 2,
     });
     const page2 = await search("includeTotals=true&limit=1&page=2");
@@ -324,7 +325,7 @@ void test("E2E movimientos paso 5: busqueda por texto y totales contra PostgreSQ
     assert.equal((empty.body.totals as Json).incomeCount, 0);
     assert.equal((await get(token, "/movimientos?q=")).status, 400);
     assert.equal((await get(token, "/movimientos?includeTotals=1")).status, 400);
-    assert.equal(((await get(token, "/movimientos")).body as Json).total, 9);
+    assert.equal(((await get(token, "/movimientos")).body as Json).total, 10);
 });
 
 void test("E2E movimientos: las dos rutas estan documentadas", () => {

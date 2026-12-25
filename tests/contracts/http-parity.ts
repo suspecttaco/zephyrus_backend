@@ -415,12 +415,13 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 });
                 assert.equal(created.status, 201);
                 const purchaseId = String((created.body as Json).id);
-                assert.equal(await balanceOf(api, account), 0);
+                assert.equal((created.body as Json).paidInstallments, 1);
+                assert.equal(await balanceOf(api, account), 10_000);
 
                 const advanced = await api.call("POST", `/api/v1/compras-plazos/${purchaseId}/adelantar`, { count: 3 });
                 assert.equal(advanced.status, 200);
-                assert.equal(await balanceOf(api, account), 30_000);
-                assert.equal((await api.page(`/api/v1/accounts/${account}/movements`)).data.length, 1);
+                assert.equal(await balanceOf(api, account), 40_000);
+                assert.equal((await api.page(`/api/v1/accounts/${account}/movements`)).data.length, 2);
 
                 const cancelled = await api.call("POST", `/api/v1/installment-purchases/${purchaseId}/cancel`);
                 assert.equal(cancelled.status, 200);
@@ -429,7 +430,11 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 assert.equal(body.advancedInstallments, 3);
                 assert.equal(await balanceOf(api, account), 0);
                 const movements = (await api.page(`/api/v1/accounts/${account}/movements`)).data;
-                assert.equal(movements.length, 2, "el cargo se conserva y el reembolso se agrega");
+                assert.equal(movements.length, 3, "los cargos se conservan y el reembolso se agrega");
+                assert.deepEqual(
+                    movements.map((movement) => `${String(movement.type)} ${String(movement.amountInCents)}`).sort(),
+                    ["EXPENSE 10000", "EXPENSE 30000", "INCOME 40000"],
+                );
                 assert.equal((await api.repos.installmentPurchaseRepository.findById(purchaseId))?.isActive, false);
 
                 assert.equal(

@@ -712,9 +712,9 @@ void test("R5: every recorded response matches the documented status, headers an
 
 void test("R6: every documented operation has a validated 2xx response", () => {
     const { successes } = validateAll();
-    const missing = OPENAPI_OPERATIONS.map((op) => `${op.method.toUpperCase()} ${op.path}`).filter(
-        (key) => !successes.has(key),
-    );
+    const missing = OPENAPI_OPERATIONS.filter((op) => !op.retired)
+        .map((op) => `${op.method.toUpperCase()} ${op.path}`)
+        .filter((key) => !successes.has(key));
     assert.deepEqual(missing, [], `operaciones sin respuesta 2xx validada:\n${missing.join("\n")}`);
 });
 

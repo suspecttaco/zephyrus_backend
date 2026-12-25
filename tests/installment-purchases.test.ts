@@ -53,8 +53,8 @@ void test("R1: el 201 de alta trae la forma exacta, no-store, no mueve el saldo 
         assert.equal(reply.body.accountId, card.id);
         assert.equal(reply.body.description, "Laptop");
         assert.equal(reply.body.active, true);
-        assert.deepEqual([reply.body.paidInstallments, reply.body.advancedInstallments], [0, 0]);
-        assert.deepEqual([reply.body.remainingInstallments, reply.body.remainingDebtInCents], [6, 6_000]);
+        assert.deepEqual([reply.body.paidInstallments, reply.body.advancedInstallments], [1, 0]);
+        assert.deepEqual([reply.body.remainingInstallments, reply.body.remainingDebtInCents], [5, 5_000]);
         assert.match(String(reply.body.createdAt), ISO);
         assert.match(String(reply.body.startDate), ISO);
 
@@ -67,8 +67,8 @@ void test("R1: el 201 de alta trae la forma exacta, no-store, no mueve el saldo 
             [id],
         );
         const account = (await world.account(world.ana, card.id)).body;
-        assert.equal(account.balanceInCents, 0);
-        assert.equal(account.installmentReservedInCents, 6_000);
+        assert.equal(account.balanceInCents, 1_000);
+        assert.equal(account.installmentReservedInCents, 5_000);
         assert.equal(account.availableCreditInCents, 994_000);
         assert.equal(reply.body.status, "ACTIVE");
         assert.match(String(reply.body.nextChargeDate), /^\d{4}-\d{2}-\d{2}$/);
@@ -92,7 +92,7 @@ void test("R2: el alta que cabe justo es 201 y un centavo de mas es 409 sin toca
         const full = (await world.account(world.ana, card.id)).body;
         assert.deepEqual(
             [full.balanceInCents, full.installmentReservedInCents, full.availableCreditInCents],
-            [0, 6_000, 0],
+            [1_000, 5_000, 0],
         );
         const second = await world.create(world.ana, card.id, {
             totalAmountInCents: 1_200,
@@ -113,7 +113,7 @@ void test("R2: la reserva usa mensualidad por plazos y no el monto total (techo 
             monthlyPaymentInCents: 334,
         });
         assert.equal(reply.status, 201);
-        assert.equal((await world.account(world.ana, card.id)).body.installmentReservedInCents, 1_002);
+        assert.equal((await world.account(world.ana, card.id)).body.installmentReservedInCents, 668);
     });
 });
 
@@ -267,96 +267,63 @@ void test("R3: cuentas DEBIT y CASH propias responden 422", async () => {
     });
 });
 
-void test("R5, R8: pagar devuelve 200 con { purchase, movement }, contador 1/N, deuda decreciente y saldo exacto", async () => {
-    const clock = clockAt();
-    await withInstallmentWorld(
-        async (world) => {
-            const card = await world.card();
-            const created = await world.purchase(card.id, {
-                totalAmountInCents: 9_000,
-                totalInstallments: 3,
-                monthlyPaymentInCents: 3_000,
-            });
-            const id = String(created.id);
-            const reply = await world.pay(world.ana, id, {});
-            assert.equal(reply.status, 200);
-            assert.equal(reply.headers.get("cache-control"), "no-store");
-            assert.deepEqual(Object.keys(reply.body).sort(), ["movement", "purchase"]);
-            const purchase = reply.body.purchase as Body;
-            assert.deepEqual(
-                [purchase.paidInstallments, purchase.remainingInstallments, purchase.remainingDebtInCents],
-                [1, 2, 6_000],
-            );
-            const movement = reply.body.movement as Body;
-            assert.equal(movement.type, "EXPENSE");
-            assert.equal(movement.amountInCents, 3_000);
-            assert.equal(movement.accountId, card.id);
-            const account = (await world.account(world.ana, card.id)).body;
-            assert.deepEqual(
-                [account.balanceInCents, account.installmentReservedInCents, account.availableCreditInCents],
-                [3_000, 6_000, 991_000],
-            );
-            const listed = (await world.movements(world.ana, card.id)).map((row) => row.id);
-            assert.deepEqual(listed, [movement.id]);
-            assert.deepEqual((await world.get(world.ana, id)).body, purchase);
-            assert.equal(purchase.nextChargeDate, "2027-01-15");
-
-            const sameCycle = await world.pay(world.ana, id);
-            assert.equal(sameCycle.status, 409);
-            assert.equal(errorCode(sameCycle), "conflict");
-            assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 3_000);
-
-            clock.set("2026-12-16T18:00:00Z");
-            const nextCycle = await world.pay(world.ana, id);
-            assert.equal(nextCycle.status, 200);
-            assert.equal((nextCycle.body.purchase as Body).paidInstallments, 2);
-            assert.equal((nextCycle.body.purchase as Body).nextChargeDate, "2027-02-15");
-        },
-        { now: clock.now },
-    );
+void test("N92 R16: pagar responde 409 sin mover saldo, reserva ni movimientos", async () => {
+    await withInstallmentWorld(async (world) => {
+        const card = await world.card();
+        const created = await world.purchase(card.id, {
+            totalAmountInCents: 9_000,
+            totalInstallments: 3,
+            monthlyPaymentInCents: 3_000,
+        });
+        const id = String(created.id);
+        const reply = await world.pay(world.ana, id, {});
+        assert.equal(reply.status, 409);
+        assert.equal(errorCode(reply), "conflict");
+        const account = (await world.account(world.ana, card.id)).body;
+        assert.deepEqual(
+            [account.balanceInCents, account.installmentReservedInCents, account.availableCreditInCents],
+            [3_000, 6_000, 991_000],
+        );
+        assert.equal((await world.movements(world.ana, card.id)).length, 1);
+        assert.deepEqual((await world.get(world.ana, id)).body, created);
+    });
 });
 
-void test("R5: pagar con campos en el cuerpo es 400 y no cobra nada", async () => {
+void test("R5: pagar con campos en el cuerpo es 400", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
         const id = String((await world.purchase(card.id)).id);
         const reply = await world.pay(world.ana, id, { count: 1 });
         assert.equal(reply.status, 400);
         assert.deepEqual(detailFields(reply), ["count"]);
-        assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 0);
+        assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 1_000);
     });
 });
 
-void test("R5, R12: pagar hasta liquidar deja SETTLED, sin fecha, reserva en 0 y un pago mas responde 409", async () => {
-    const clock = clockAt();
-    await withInstallmentWorld(
-        async (world) => {
-            const card = await world.card();
-            const id = String((await world.purchase(card.id, { totalAmountInCents: 2_000, totalInstallments: 2 })).id);
-            assert.equal((await world.pay(world.ana, id, {})).status, 200);
-            clock.set("2026-12-16T18:00:00Z");
-            const last = await world.pay(world.ana, id, {});
-            assert.equal(last.status, 200);
-            const settled = last.body.purchase as Body;
-            assert.deepEqual(
-                [settled.active, settled.status, settled.nextChargeDate, settled.remainingInstallments],
-                [false, "SETTLED", null, 0],
-            );
-            clock.set("2027-02-16T18:00:00Z");
-            const extra = await world.pay(world.ana, id, {});
-            assert.equal(extra.status, 409);
-            assert.equal(errorCode(extra), "conflict");
-            const account = (await world.account(world.ana, card.id)).body;
-            assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [2_000, 0]);
-        },
-        { now: clock.now },
-    );
+void test("R4: la compra de una mensualidad nace liquidada y no se puede pagar", async () => {
+    await withInstallmentWorld(async (world) => {
+        const card = await world.card();
+        const created = await world.purchase(card.id, {
+            totalAmountInCents: 1_000,
+            totalInstallments: 1,
+            monthlyPaymentInCents: 1_000,
+        });
+        assert.deepEqual(
+            [created.active, created.status, created.nextChargeDate, created.remainingInstallments],
+            [false, "SETTLED", null, 0],
+        );
+        const extra = await world.pay(world.ana, String(created.id), {});
+        assert.equal(extra.status, 409);
+        assert.equal((extra.body.error as Body).details, undefined);
+        const account = (await world.account(world.ana, card.id)).body;
+        assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [1_000, 0]);
+    });
 });
 
 void test("R6: adelantar cuesta count mensualidades, sube advancedInstallments y liquidar desactiva la compra", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id)).id);
+        const id = String((await world.pending(card.id)).id);
         const reply = await world.advance(world.ana, id, { count: 4 });
         assert.equal(reply.status, 200);
         const purchase = reply.body.purchase as Body;
@@ -372,7 +339,7 @@ void test("R6: adelantar cuesta count mensualidades, sube advancedInstallments y
 void test("R6: count 0, 1.5, cadena, negativo, ausente o campo extra es 400 con details", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id)).id);
+        const id = String((await world.pending(card.id)).id);
         const cases: [unknown, string[]][] = [
             [{ count: 0 }, ["count"]],
             [{ count: 1.5 }, ["count"]],
@@ -393,7 +360,7 @@ void test("R6: count 0, 1.5, cadena, negativo, ausente o campo extra es 400 con 
 void test("R6, R7: count mayor que los pendientes responde 409 y deja compra y cuenta intactas", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const created = await world.purchase(card.id);
+        const created = await world.pending(card.id);
         const id = String(created.id);
         const reply = await world.advance(world.ana, id, { count: 7 });
         assert.equal(reply.status, 409);
@@ -406,7 +373,7 @@ void test("R6, R7: count mayor que los pendientes responde 409 y deja compra y c
 void test("R9: ajeno, administrador global, inexistente y mal formado reciben el mismo 404 en consulta, pagar, adelantar y cancelar", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const created = await world.purchase(card.id);
+        const created = await world.pending(card.id);
         const id = String(created.id);
         const calls = (who: typeof world.beto, target: string): Promise<Reply>[] => [
             world.get(who, target),
@@ -448,17 +415,17 @@ void test("R8: el listado filtra por activa, ordena, pagina y aisla por cuenta y
         const first = await world.card();
         const second = await world.card();
         const theirs = await world.card(world.beto);
-        const a = await world.purchase(first.id, {
+        const a = await world.pending(first.id, {
             totalAmountInCents: 1_000,
             totalInstallments: 1,
             monthlyPaymentInCents: 1_000,
         });
-        const b = await world.purchase(first.id, {
+        const b = await world.pending(first.id, {
             totalAmountInCents: 3_000,
             totalInstallments: 1,
             monthlyPaymentInCents: 3_000,
         });
-        const c = await world.purchase(first.id, {
+        const c = await world.pending(first.id, {
             totalAmountInCents: 2_000,
             totalInstallments: 1,
             monthlyPaymentInCents: 2_000,
@@ -487,10 +454,10 @@ void test("R8: el listado filtra por activa, ordena, pagina y aisla por cuenta y
     });
 });
 
-void test("R5, R8, R13: tras pagar y adelantar, cuenta, compra y reporte de balance reflejan el cambio y la deuda coincide", async () => {
+void test("R5, R8, R13: tras cargar y adelantar, cuenta, compra y reporte de balance reflejan el cambio y la deuda coincide", async () => {
     await withInstallmentWorld(async (world, app) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id)).id);
+        const id = String((await world.pending(card.id)).id);
         const group = await app.seedGroup(world.ana.user);
         const debt = async () => {
             const report = await app.call("GET", `/api/v1/reportes/balance?grupo=${group.id}`, world.ana);
@@ -498,7 +465,7 @@ void test("R5, R8, R13: tras pagar y adelantar, cuenta, compra y reporte de bala
             return ((report.body.data as Body).personal as Body).installmentDebtInCents;
         };
         assert.equal(await debt(), 6_000);
-        await world.pay(world.ana, id, {});
+        await world.chargeNext(id);
         assert.equal(await debt(), 5_000);
         await world.advance(world.ana, id, { count: 2 });
         const purchase = (await world.get(world.ana, id)).body;
@@ -511,10 +478,10 @@ void test("R5, R8, R13: tras pagar y adelantar, cuenta, compra y reporte de bala
 void test("R11: cancelar por la ruta en espanol y por la inglesa da respuestas identicas y 409 si ya esta cancelada", async () => {
     await withInstallmentWorld(async (world, app) => {
         const card = await world.card();
-        const viaSpanish = String((await world.purchase(card.id)).id);
-        const viaEnglish = String((await world.purchase(card.id)).id);
+        const viaSpanish = String((await world.pending(card.id)).id);
+        const viaEnglish = String((await world.pending(card.id)).id);
         for (const id of [viaSpanish, viaEnglish]) {
-            await world.pay(world.ana, id, {});
+            await world.chargeNext(id);
             await world.advance(world.ana, id, { count: 2 });
         }
         const spanish = await world.cancel(world.ana, viaSpanish, {});
@@ -609,7 +576,7 @@ void test("R13: en compras a plazos, un cuerpo grande es 413 y una codificacion 
 void test("R10: adelantar carga las ultimas mensualidades de la reserva sin cambiar el credito disponible", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id)).id);
+        const id = String((await world.pending(card.id)).id);
         const before = (await world.account(world.ana, card.id)).body;
         const reply = await world.advance(world.ana, id, { count: 2 });
         assert.equal(reply.status, 200);
@@ -630,7 +597,7 @@ void test("R10: adelantar carga las ultimas mensualidades de la reserva sin camb
 void test("R10, R12: adelantar con count igual a los restantes liquida la compra y libera la reserva", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id)).id);
+        const id = String((await world.pending(card.id)).id);
         const reply = await world.advance(world.ana, id, { count: 6 });
         assert.equal(reply.status, 200);
         const purchase = reply.body.purchase as Body;
@@ -648,14 +615,14 @@ void test("R10, R12: adelantar con count igual a los restantes liquida la compra
 void test("R10: adelantar no rechaza por limite aunque la tarjeta este llena de reserva", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card(world.ana, 6_000);
-        const id = String((await world.purchase(card.id)).id);
+        const id = String((await world.pending(card.id)).id);
         assert.equal((await world.advance(world.ana, id, { count: 3 })).status, 200);
-        assert.equal((await world.pay(world.ana, id, {})).status, 200);
+        await world.chargeNext(id);
         assert.equal((await world.account(world.ana, card.id)).body.availableCreditInCents, 0);
     });
 });
 
-void test("R4, R24: compra el dia del corte: NEXT carga el mes siguiente y CLOSING ese mismo dia", async () => {
+void test("R4, R24: compra el dia del corte: la siguiente es un mes despues con NEXT y al dia siguiente con CLOSING", async () => {
     const clock = clockAt("2026-12-15T18:00:00Z");
     await withInstallmentWorld(
         async (world, app) => {
@@ -668,13 +635,13 @@ void test("R4, R24: compra el dia del corte: NEXT carga el mes siguiente y CLOSI
             assert.equal(patched.status, 200);
             assert.equal(patched.body.cutOffDayPurchaseCycle, "CLOSING");
             assert.equal((await world.purchase(next.id)).nextChargeDate, "2027-01-15");
-            assert.equal((await world.purchase(closing.id)).nextChargeDate, "2026-12-15");
+            assert.equal((await world.purchase(closing.id)).nextChargeDate, "2026-12-16");
         },
         { now: clock.now },
     );
 });
 
-void test("R5, R11: una compra previa sin calendario se inicializa al pagar y cuenta como ciclo sin cargar", async () => {
+void test("R5, R11: una compra previa sin calendario no se inicializa al pagar", async () => {
     const clock = clockAt();
     await withInstallmentWorld(
         async (world, app) => {
@@ -693,10 +660,8 @@ void test("R5, R11: una compra previa sin calendario se inicializa al pagar y cu
             await app.repos.installmentPurchaseRepository.save(legacy);
             const before = await world.get(world.ana, legacy.id);
             assert.equal(before.body.nextChargeDate, null);
-            const paid = await world.pay(world.ana, legacy.id, {});
-            assert.equal(paid.status, 200);
-            assert.equal((paid.body.purchase as Body).nextChargeDate, "2027-01-15");
             assert.equal((await world.pay(world.ana, legacy.id, {})).status, 409);
+            assert.deepEqual((await world.get(world.ana, legacy.id)).body, before.body);
         },
         { now: clock.now },
     );

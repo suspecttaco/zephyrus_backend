@@ -166,22 +166,22 @@ void test("E2E tablero paso 2: GET /tablero devuelve los valores esperados con l
             card.nextPaymentDueDate,
             card.dueThisMonthInCents,
         ],
-        ["Visa e2e", 12_500, 6_000, 18_500, "2027-01-04", 12_500],
+        ["Visa e2e", 14_500, 4_000, 18_500, "2027-01-04", 14_500],
     );
     assert.deepEqual(owes.month, {
         month: "2026-12",
-        cardsInCents: 12_500,
+        cardsInCents: 14_500,
         householdsInCents: 0,
-        totalInCents: 12_500,
+        totalInCents: 14_500,
     });
     assert.deepEqual(
         [card.statementCutOffDate, card.statementDueDate, card.payableInCents, card.unbilledInCents],
-        ["2026-11-15", "2026-12-05", 0, 12_500],
+        ["2026-11-15", "2026-12-05", 0, 14_500],
     );
 
     const owed = body.owed as Json;
     assert.deepEqual([owed.householdsInCents, owed.personalDebtsInCents, owed.totalInCents], [14_000, 15_000, 29_000]);
-    assert.equal(body.netInCents, 29_000 - 12_500);
+    assert.equal(body.netInCents, 29_000 - 14_500);
     assert.deepEqual(
         (owed.persons as Json[]).map((person) => [person.kind, person.name, person.owedToMeInCents]),
         [
@@ -201,7 +201,7 @@ void test("E2E tablero paso 2: GET /tablero devuelve los valores esperados con l
             ["RECURRING_PAYMENT", "2027-01-09", 5_000],
         ],
     );
-    assert.equal((body.accounts as Json).creditUsedInCents, 12_500);
+    assert.equal((body.accounts as Json).creditUsedInCents, 14_500);
     assert.ok((body.recentMovements as Json[]).length >= 3);
     assert.ok(OPENAPI_OPERATIONS.some((operation) => operation.operationId === "getDashboardSummary"));
 });

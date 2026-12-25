@@ -45,7 +45,7 @@ void test("R15: adelanto por monto de punta a punta con cargo automatico, count 
             const detail = async (id: string) => (await app.call("GET", `${PURCHASES}/${id}`, world.ana)).body;
             const movements = async (id: string) =>
                 (await app.call("GET", `${ACCOUNTS}/${id}/movements?limit=100`, world.ana)).body.data as Body[];
-            const prepay = (purchase: string, who = world.ana, amountInCents = 2_600) =>
+            const prepay = (purchase: string, who = world.ana, amountInCents = 2_300) =>
                 app.call("POST", `${PURCHASES}/${purchase}/adelantar`, who, { amountInCents });
             try {
                 const created = await app.call("POST", ACCOUNTS, world.ana, {
@@ -62,7 +62,7 @@ void test("R15: adelanto por monto de punta a punta con cargo automatico, count 
                 });
                 assert.equal(planned.status, 201, JSON.stringify(planned.body));
                 const purchase = String(planned.body.id);
-                assert.equal((await card(id)).installmentReservedInCents, 3_000);
+                assert.equal((await card(id)).installmentReservedInCents, 2_700);
 
                 const over = await prepay(purchase, world.ana, 2_701);
                 assert.equal(over.status, 409);
@@ -84,7 +84,7 @@ void test("R15: adelanto por monto de punta a punta con cargo automatico, count 
                         advanced.nextChargeAmountInCents,
                         advanced.nextChargeDate,
                     ],
-                    [8, 200, 2, 400, 300, "2026-12-15"],
+                    [7, 200, 2, 400, 300, "2026-12-15"],
                 );
                 const afterPrepay = await card(id);
                 assert.deepEqual(
@@ -129,7 +129,7 @@ void test("R15: adelanto por monto de punta a punta con cargo automatico, count 
                 const settledCard = await card(id);
                 assert.deepEqual([settledCard.balanceInCents, settledCard.installmentReservedInCents], [3_000, 0]);
                 const charges = (await movements(id)).filter((row) => row.description !== "Adelanto por monto: Laptop");
-                assert.deepEqual(charges.map((row) => row.amountInCents).sort(), [100, 300]);
+                assert.deepEqual(charges.map((row) => row.amountInCents).sort(), [100, 300, 300]);
 
                 const second = await app.call("POST", PURCHASES, world.ana, {
                     accountId: id,
@@ -146,18 +146,18 @@ void test("R15: adelanto por monto de punta a punta con cargo automatico, count 
                         (byCount.body.purchase as Body).partialPaidInCents,
                         (byCount.body.purchase as Body).remainingDebtInCents,
                     ],
-                    [0, 2_100],
+                    [0, 1_800],
                 );
                 const report = (await app.call("GET", "/api/v1/reportes/mensual?mes=2027-01", world.ana)).body
                     .data as Body;
                 const [reportCard] = report.cards as Body[];
-                assert.equal(reportCard.installmentDebtInCents, 2_100);
+                assert.equal(reportCard.installmentDebtInCents, 1_800);
 
                 assert.equal((await prepay(tv, world.ana, 100)).status, 200);
                 const cancelled = await app.call("POST", `${PURCHASES}/${tv}/cancelar`, world.ana, {});
                 assert.equal(cancelled.status, 200);
                 const refund = (await movements(id)).find((row) => row.type === "INCOME");
-                assert.deepEqual([refund?.amountInCents, refund?.description], [1_000, "Reembolso: TV"]);
+                assert.deepEqual([refund?.amountInCents, refund?.description], [1_300, "Reembolso: TV"]);
                 const finalCard = await card(id);
                 assert.deepEqual([finalCard.balanceInCents, finalCard.installmentReservedInCents], [3_000, 0]);
             } finally {

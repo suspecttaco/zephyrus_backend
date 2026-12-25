@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { chargeNextOn } from "./support/charge-next-installment.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { errorCode, rows } from "./support/entities-support.js";
@@ -79,7 +80,7 @@ void test("N83 R13, R14: tras aplicar el cargo del dia 20 baja lo del mes, se mu
         const { fridge, computer } = await mockup(world);
         const stored = await app.repos.installmentPurchaseRepository.findById(computer.id);
         assert.ok(stored);
-        stored.chargeNext();
+        chargeNextOn(stored);
         await app.repos.installmentPurchaseRepository.save(stored);
         const reply = await world.summary(world.ana);
         const body = reply.body as Body & { nextCharge: Body; followingCharge: Body };

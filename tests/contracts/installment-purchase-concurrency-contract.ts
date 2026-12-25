@@ -39,17 +39,15 @@ export function defineInstallmentConcurrencyScenarios(
                 (movement) => movement.installmentPurchaseId === purchaseId,
             ).length;
 
-        void test("R10: N pagos simultaneos de una compra cargan una sola mensualidad y rechazan el resto por ciclo ya cargado", () =>
+        void test("R10: N cargos simultaneos de una compra cargan una sola mensualidad y rechazan el resto porque nada queda por cargar", () =>
             withWorld(async (world) => {
                 const card = await world.account(OWNER_ID);
-                const purchase = await world.seedPurchase(card.id, { totalInstallments: 6 });
-                const results = await Promise.allSettled(
-                    Array.from({ length: 6 }, () => world.pay(ctx(OWNER_ID), purchase.id)),
-                );
+                const purchase = await world.seedPurchase(card.id, { due: true, totalInstallments: 6 });
+                const results = await Promise.allSettled(Array.from({ length: 6 }, () => world.chargeDue(purchase.id)));
                 assert.equal(fulfilled(results).length, 1);
                 const errors = rejected(results);
                 assert.equal(errors.length, 5);
-                assert.ok(errors.every((error) => error instanceof BusinessConflictError));
+                assert.ok(errors.every((error) => error instanceof InvalidInstallmentPurchaseError));
                 const stored = await world.repos.installmentPurchaseRepository.findById(purchase.id);
                 assert.ok(stored);
                 assert.equal(stored.paidInstallments, 1);
@@ -62,16 +60,16 @@ export function defineInstallmentConcurrencyScenarios(
                 );
             }));
 
-        void test("R10: pagos en ciclos sucesivos con el reloj avanzado cargan una mensualidad por ciclo hasta liquidar", () =>
+        void test("R10: cargos en ciclos sucesivos con el reloj avanzado cargan una mensualidad por ciclo hasta liquidar", () =>
             withWorld(async (world) => {
                 const card = await world.account(OWNER_ID);
-                const purchase = await world.seedPurchase(card.id, { totalInstallments: 3 });
+                const purchase = await world.seedPurchase(card.id, { due: true, totalInstallments: 3 });
                 for (let cycle = 0; cycle < 3; cycle += 1) {
                     const due = (await world.repos.installmentPurchaseRepository.findById(purchase.id))?.nextChargeDate;
                     assert.ok(due);
-                    world.setNow(new Date(Date.UTC(due.year, due.month - 1, due.day - 1, 18)));
+                    world.setNow(new Date(Date.UTC(due.year, due.month - 1, due.day, 18)));
                     const results = await Promise.allSettled(
-                        Array.from({ length: 4 }, () => world.pay(ctx(OWNER_ID), purchase.id)),
+                        Array.from({ length: 4 }, () => world.chargeDue(purchase.id)),
                     );
                     assert.equal(fulfilled(results).length, 1, `ciclo ${String(cycle)}`);
                     assert.ok(
@@ -92,13 +90,13 @@ export function defineInstallmentConcurrencyScenarios(
                 );
             }));
 
-        void test("R10: pagos y adelantos mezclados nunca superan las mensualidades y suman el cargo exacto", () =>
+        void test("R10: cargos y adelantos mezclados nunca superan las mensualidades y suman el cargo exacto", () =>
             withWorld(async (world) => {
                 const card = await world.account(OWNER_ID);
-                const purchase = await world.seedPurchase(card.id, { totalInstallments: 6 });
+                const purchase = await world.seedPurchase(card.id, { due: true, totalInstallments: 6 });
                 const results = await Promise.allSettled([
-                    world.pay(ctx(OWNER_ID), purchase.id),
-                    world.pay(ctx(OWNER_ID), purchase.id),
+                    world.chargeDue(purchase.id),
+                    world.chargeDue(purchase.id),
                     world.advance(ctx(OWNER_ID), purchase.id, 3),
                     world.advance(ctx(OWNER_ID), purchase.id, 3),
                     world.advance(ctx(OWNER_ID), purchase.id, 2),
@@ -127,15 +125,12 @@ export function defineInstallmentConcurrencyScenarios(
                 );
             }));
 
-        void test("R10: dos pagos con credito de sobra dan un aceptado y un rechazo y el disponible no cambia al cargar", () =>
+        void test("R10: dos cargos con credito de sobra dan un aceptado y un rechazo y el disponible no cambia al cargar", () =>
             withWorld(async (world) => {
                 const card = await world.account(OWNER_ID, undefined, 100_000);
-                const purchase = await world.seedPurchase(card.id, { monthlyPaymentInCents: 10_000 });
+                const purchase = await world.seedPurchase(card.id, { due: true, monthlyPaymentInCents: 10_000 });
                 const availableBefore = (await world.repos.accountRepository.findById(card.id))?.availableCredit;
-                const results = await Promise.allSettled([
-                    world.pay(ctx(OWNER_ID), purchase.id),
-                    world.pay(ctx(OWNER_ID), purchase.id),
-                ]);
+                const results = await Promise.allSettled([world.chargeDue(purchase.id), world.chargeDue(purchase.id)]);
                 assert.equal(fulfilled(results).length, 1);
                 assert.equal(rejected(results).length, 1);
                 assert.equal(
@@ -149,12 +144,12 @@ export function defineInstallmentConcurrencyScenarios(
                 );
             }));
 
-        void test("R10: pagar y cancelar a la vez dejan la tarjeta sin deuda ni reserva y con el reembolso de lo cargado", () =>
+        void test("R10: cargar y cancelar a la vez dejan la tarjeta sin deuda ni reserva y con el reembolso de lo cargado", () =>
             withWorld(async (world) => {
                 const card = await world.account(OWNER_ID);
-                const purchase = await world.seedPurchase(card.id);
+                const purchase = await world.seedPurchase(card.id, { due: true });
                 const results = await Promise.allSettled([
-                    world.pay(ctx(OWNER_ID), purchase.id),
+                    world.chargeDue(purchase.id),
                     world.cancel(ctx(OWNER_ID), purchase.id),
                 ]);
                 assert.equal(fulfilled<unknown>(results).length >= 1, true);

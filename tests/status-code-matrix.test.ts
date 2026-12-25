@@ -616,7 +616,7 @@ void test("la matriz de codigos de compras a plazos se observa por ruta", async 
             ["GET /compras-plazos", 404, () => world.list(world.beto, card.id)],
             ["GET /compras-plazos/:id", 200, () => world.get(world.ana, id)],
             ["GET /compras-plazos/:id", 404, () => world.get(world.beto, id)],
-            ["POST /compras-plazos/:id/pagar", 200, () => world.pay(world.ana, id, {})],
+            ["POST /compras-plazos/:id/pagar", 409, () => world.pay(world.ana, id, {})],
             ["POST /compras-plazos/:id/pagar", 400, () => world.pay(world.ana, id, { count: 1 })],
             ["POST /compras-plazos/:id/pagar", 403, () => world.pay(world.lector, id, {})],
             ["POST /compras-plazos/:id/pagar", 404, () => world.pay(world.ana, ghost, {})],

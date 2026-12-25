@@ -8,7 +8,6 @@ import { PASSWORD } from "../support/live-api.js";
 
 const API = "/api/v1";
 const MAZATLAN = "America/Mazatlan";
-const CLOSING = "an installment of this purchase was already charged for the cycle that closes today";
 const CYCLE = "the installment of the current cycle is already charged";
 
 // 00:00 del 18 de diciembre de 2026 en Mazatlan (UTC-7): el reloj del servidor arranca aqui y sigue corriendo.
@@ -76,6 +75,16 @@ async function register(name: string): Promise<Person> {
     return { id: (created.body.user as { id: string }).id, email, token: String(login.body.accessToken) };
 }
 
+async function eventually<T>(read: () => Promise<T | null>): Promise<T> {
+    const deadline = Date.now() + 20_000;
+    while (Date.now() < deadline) {
+        const found = await read();
+        if (found !== null) return found;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    throw new Error("the server did not reach the expected state");
+}
+
 const call = (person: Person | undefined, method: string, path: string, body?: unknown) =>
     contracted(server.base, method, `${API}${path}`, person?.token, body);
 
@@ -117,24 +126,19 @@ void test("E2E corte paso 1: ana en Mazatlan con tarjeta de corte 18 NEXT compra
     });
     assert.equal(created.status, 201);
     assert.equal(created.body.nextChargeDate, "2027-01-18");
+    assert.equal(created.body.paidInstallments, 1);
     state.purchaseId = String(created.body.id);
-    const summary = (await call(who("ana"), "GET", cardPath("/resumen"))).body;
-    assert.deepEqual([summary.balanceInCents, summary.installmentDebtInCents], [0, 6_000]);
-});
-
-void test("E2E corte paso 2: pagar la mensualidad el dia del corte es 200, sube la deuda cargada y el pago de tarjeta la ve", async () => {
-    const paid = await call(who("ana"), "POST", purchasePath("/pagar"), {});
-    assert.equal(paid.status, 200, JSON.stringify(paid.body));
-    const purchase = paid.body.purchase as Json;
-    assert.deepEqual(
-        [purchase.paidInstallments, purchase.advancedInstallments, purchase.nextChargeDate],
-        [1, 0, "2027-02-18"],
-    );
     const summary = (await call(who("ana"), "GET", cardPath("/resumen"))).body;
     assert.deepEqual(
         [summary.balanceInCents, summary.installmentDebtInCents, summary.totalDebtInCents],
         [1_000, 5_000, 6_000],
     );
+});
+
+void test("E2E corte paso 2: pagar la mensualidad es 409 sin escribir y el pago de tarjeta cubre lo cargado al registrar", async () => {
+    const paid = await call(who("ana"), "POST", purchasePath("/pagar"), {});
+    assert.equal(paid.status, 409, JSON.stringify(paid.body));
+    assert.deepEqual(detailsOf(paid.body), [{ field: "installmentPurchase", message: CYCLE }]);
     const payment = await call(who("ana"), "POST", cardPath("/pagos"), {
         sourceAccountId: state.debitId,
         amountInCents: 1_000,
@@ -143,42 +147,39 @@ void test("E2E corte paso 2: pagar la mensualidad el dia del corte es 200, sube 
     assert.equal((payment.body.card as Json).balanceInCents, 0);
 });
 
-void test("E2E corte paso 3: el segundo pago del dia es 409 con motivo, el ajeno 404 y el anonimo 401", async () => {
-    const again = await call(who("ana"), "POST", purchasePath("/pagar"), {});
-    assert.equal(again.status, 409);
-    assert.deepEqual(detailsOf(again.body), [{ field: "installmentPurchase", message: CLOSING }]);
+void test("E2E corte paso 3: el ajeno recibe 404, el anonimo 401 y la compra no cambia", async () => {
     assert.equal((await call(who("beto"), "POST", purchasePath("/pagar"), {})).status, 404);
     assert.equal((await call(undefined, "POST", purchasePath("/pagar"), {})).status, 401);
     const stored = (await call(who("ana"), "GET", purchasePath(""))).body;
-    assert.deepEqual([stored.paidInstallments, stored.nextChargeDate], [1, "2027-02-18"]);
+    assert.deepEqual([stored.paidInstallments, stored.nextChargeDate], [1, "2027-01-18"]);
 });
 
-void test("E2E corte paso 4: el ciclo del 18 dic cuenta la mensualidad como cargo y el del 18 ene ya no la proyecta", async () => {
+void test("E2E corte paso 4: el cargo del dia del corte cuenta en el ciclo que abre y no en el cerrado", async () => {
     const closed = (await call(who("ana"), "GET", cardPath("/ciclos?cutOffDate=2026-12-18"))).body;
     assert.equal((closed.cycle as Json).status, "CLOSED");
-    assert.equal((closed.totals as Json).chargesInCents, 1_000);
+    assert.equal((closed.totals as Json).chargesInCents, 0);
     const current = (await call(who("ana"), "GET", cardPath("/ciclos?cutOffDate=2027-01-18"))).body;
-    assert.equal((current.totals as Json).projectedInCents, 0);
+    assert.deepEqual([(current.totals as Json).chargesInCents, (current.totals as Json).projectedInCents], [1_000, 0]);
 });
 
-void test("E2E corte paso 5: al dia siguiente el pago es 409 de ciclo y el 19 de enero vuelve a ser 200 sin doble cargo", async () => {
-    await boot(new Date("2026-12-19T07:00:00.000Z"));
-    const next = await call(who("ana"), "POST", purchasePath("/pagar"), {});
-    assert.equal(next.status, 409);
-    assert.deepEqual(detailsOf(next.body), [{ field: "installmentPurchase", message: CYCLE }]);
-
+void test("E2E corte paso 5: en la siguiente apertura el barrido carga la mensualidad y una compra nueva se carga al registrar", async () => {
     await boot(new Date("2027-01-18T07:00:00.000Z"));
-    const closing = await call(who("ana"), "POST", purchasePath("/pagar"), {});
-    assert.equal(closing.status, 409);
-    assert.deepEqual(detailsOf(closing.body), [{ field: "installmentPurchase", message: CLOSING }]);
-
-    await boot(new Date("2027-01-19T07:00:00.000Z"));
-    const second = await call(who("ana"), "POST", purchasePath("/pagar"), {});
-    assert.equal(second.status, 200, JSON.stringify(second.body));
-    assert.deepEqual(
-        [(second.body.purchase as Json).paidInstallments, (second.body.purchase as Json).nextChargeDate],
-        [2, "2027-03-18"],
-    );
-    const stored = (await call(who("ana"), "GET", purchasePath(""))).body;
-    assert.equal(stored.remainingInstallments, 4);
+    const created = await call(who("ana"), "POST", "/compras-plazos", {
+        accountId: state.cardId,
+        description: "Pantalla",
+        totalAmountInCents: 3_000,
+        totalInstallments: 3,
+        monthlyPaymentInCents: 1_000,
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.deepEqual([created.body.paidInstallments, created.body.nextChargeDate], [1, "2027-02-18"]);
+    // El barrido del servidor carga en segundo plano la segunda mensualidad de la primera compra.
+    const swept = await eventually(async () => {
+        const stored = (await call(who("ana"), "GET", purchasePath(""))).body;
+        return stored.paidInstallments === 2 ? stored : null;
+    });
+    assert.equal(swept.nextChargeDate, "2027-02-18");
+    const opened = (await call(who("ana"), "GET", cardPath("/ciclos?cutOffDate=2027-02-18"))).body;
+    assert.equal((opened.totals as Json).chargesInCents, 2_000);
+    assert.equal((await call(who("ana"), "POST", purchasePath("/pagar"), {})).status, 409);
 });

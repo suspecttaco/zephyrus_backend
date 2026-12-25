@@ -10,7 +10,7 @@ import { PreferencesTimeZoneResolver } from "../../src/application/time-zone-res
 import { Account } from "../../src/domain/entities/account.js";
 import { UserPreferences } from "../../src/domain/entities/user-preferences.js";
 import { InstallmentPurchase } from "../../src/domain/entities/installment-purchase.js";
-import { AccountType, PurchaseCycle } from "../../src/domain/enums.js";
+import { AccountType } from "../../src/domain/enums.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
 import { BullMqJobQueue } from "../../src/infrastructure/queue/bullmq-job-queue.js";
 import { ConnectionWatcher } from "../../src/infrastructure/queue/queue-connection.js";
@@ -80,7 +80,7 @@ async function seedPurchase(repos: Repos, installments = 6): Promise<{ card: Acc
         totalAmountInCents: 1_000 * installments,
         totalInstallments: installments,
         monthlyPaymentInCents: 1_000,
-        schedule: { chargeDay: 15, today: { year: 2026, month: 12, day: 1 }, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: 15, today: { year: 2026, month: 12, day: 1 }, cycle: null },
     });
     card.reserveCredit(purchase.remainingDebt);
     await repos.accountRepository.save(card);
@@ -222,9 +222,9 @@ redisTest("R6: un barrido atrasado carga las mensualidades vencidas en orden con
         assert.deepEqual(
             rows.map((row) => [row.installment_number, row.date.toISOString()]),
             [
-                [1, "2026-12-15T06:00:00.000Z"],
-                [2, "2027-01-15T06:00:00.000Z"],
-                [3, "2027-02-15T06:00:00.000Z"],
+                [1, "2026-12-15T18:00:00.000Z"],
+                [2, "2027-01-15T18:00:00.000Z"],
+                [3, "2027-02-15T18:00:00.000Z"],
             ],
         );
         const stored = await counts(card.id);
@@ -320,7 +320,7 @@ redisTest(
             const [row] = await dataSource.query<{ date: Date }[]>(`SELECT date FROM movements WHERE account_id = $1`, [
                 card.id,
             ]);
-            assert.equal(row.date.toISOString(), "2026-12-15T07:00:00.000Z");
+            assert.equal(row.date.toISOString(), "2026-12-15T19:00:00.000Z");
 
             await repos.userPreferencesRepository.save(
                 UserPreferences.empty(DEMO_USER_ID).apply({ timeZone: "America/Mexico_City" }, clock).preferences,

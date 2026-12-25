@@ -9,10 +9,9 @@ import { ERROR_MESSAGES, errorToResponse } from "../src/presentation/http.js";
 
 const MESSAGES = {
     CYCLE_CHARGED: "the installment of the current cycle is already charged",
-    CHARGED_FOR_CLOSING_CYCLE: "an installment of this purchase was already charged for the cycle that closes today",
 } as const;
 
-for (const reason of ["CYCLE_CHARGED", "CHARGED_FOR_CLOSING_CYCLE"] as const) {
+for (const reason of ["CYCLE_CHARGED"] as const) {
     void test(`R7: ${reason} responde 409 conflict con details[0] installmentPurchase y mensaje general intacto`, () => {
         const result = errorToResponse(new InstallmentCycleChargedError(reason, MESSAGES[reason]));
         assert.equal(result.status, 409);

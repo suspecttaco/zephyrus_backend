@@ -42,12 +42,12 @@ void test("R10: un fallo tras guardar la cuenta revierte movimiento, cuenta y co
             }),
     });
     const card = await world.account(OWNER_ID);
-    const purchase = await world.seedPurchase(card.id);
+    const purchase = await world.seedPurchase(card.id, { due: true });
     const movementsBefore = await count("movements");
     const eventsBefore = await count("eventos_dominio");
 
     fail = true;
-    await assert.rejects(world.pay(ctx(OWNER_ID), purchase.id), injected);
+    await assert.rejects(world.chargeDue(purchase.id), injected);
     await assert.rejects(world.advance(ctx(OWNER_ID), purchase.id, 2), injected);
     fail = false;
 
@@ -58,7 +58,7 @@ void test("R10: un fallo tras guardar la cuenta revierte movimiento, cuenta y co
     assert.deepEqual([stored?.paidInstallments, stored?.advancedInstallments, stored?.isActive], [0, 0, true]);
 });
 
-void test("R12: pagar y adelantar en PostgreSQL emiten un evento cada uno, como ultima escritura de la transaccion", async () => {
+void test("R12: el cargo y el adelanto en PostgreSQL emiten un evento cada uno, como ultima escritura de la transaccion", async () => {
     const order: string[] = [];
     const world = await postgresWorld({
         movements: (inner) =>
@@ -77,12 +77,12 @@ void test("R12: pagar y adelantar en PostgreSQL emiten un evento cada uno, como 
             }),
     });
     const card = await world.account(OWNER_ID);
-    const purchase = await world.seedPurchase(card.id);
-    await world.pay(ctx(OWNER_ID), purchase.id);
+    const purchase = await world.seedPurchase(card.id, { due: true });
+    await world.chargeDue(purchase.id);
     await world.advance(ctx(OWNER_ID), purchase.id, 2);
     assert.deepEqual(order, [
         "movement",
-        DomainEventType.INSTALLMENT_PURCHASE_PAID,
+        DomainEventType.INSTALLMENT_PURCHASE_CHARGED,
         "movement",
         DomainEventType.INSTALLMENT_PURCHASE_ADVANCED,
     ]);

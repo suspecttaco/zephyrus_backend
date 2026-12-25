@@ -570,7 +570,7 @@ function installmentPurchaseCases(): BodyCase[] {
             title: "POST /compras-plazos/{id}/pagar: compra de otro usuario",
             method: "POST",
             request: act("pagar", {}),
-            expect: [404, 404, 404, 200, 404],
+            expect: [404, 404, 404, 409, 404],
         },
         {
             title: "POST /compras-plazos/{id}/adelantar: compra de otro usuario",

@@ -42,7 +42,7 @@ void test("R12: el flujo completo del resumen por cuenta sobre el servidor real 
         );
 
         const start = await summary(card.id);
-        assert.deepEqual(totals(start.body), [0, 11_000, 11_000]);
+        assert.deepEqual(totals(start.body), [4_000, 7_000, 11_000]);
         assert.equal(start.body.nextInstallmentsTotalInCents, 4_000);
         assert.deepEqual(
             (start.body.pendingInstallments as Body[]).map((row) => row.purchaseId),
@@ -59,10 +59,8 @@ void test("R12: el flujo completo del resumen por cuenta sobre el servidor real 
             [null, 0, []],
         );
 
-        assert.equal((await world.pay(world.ana, laptop, {})).status, 200);
-        assert.deepEqual(totals((await summary(card.id)).body), [3_000, 8_000, 11_000]);
         assert.equal((await world.advance(world.ana, laptop, { count: 1 })).status, 200);
-        assert.deepEqual(totals((await summary(card.id)).body), [6_000, 5_000, 11_000]);
+        assert.deepEqual(totals((await summary(card.id)).body), [7_000, 4_000, 11_000]);
 
         const payback = await app.call("POST", `/api/v1/accounts/${card.id}/movements`, world.ana, {
             type: "INCOME",
@@ -71,17 +69,17 @@ void test("R12: el flujo completo del resumen por cuenta sobre el servidor real 
         });
         assert.equal(payback.status, 201);
         const lowered = await summary(card.id);
-        assert.deepEqual(totals(lowered.body), [4_000, 5_000, 9_000]);
+        assert.deepEqual(totals(lowered.body), [5_000, 4_000, 9_000]);
         assert.equal(lowered.body.availableCreditInCents, 41_000);
 
         assert.equal((await world.pay(world.ana, laptop, {})).status, 409, "una mensualidad por ciclo");
         assert.equal((await world.advance(world.ana, laptop, { count: 1 })).status, 200);
-        assert.equal((await world.pay(world.ana, phone, {})).status, 200);
+        assert.equal((await world.pay(world.ana, phone, {})).status, 409);
         assert.equal((await world.cancel(world.ana, phone, {})).status, 200);
         const end = await summary(card.id);
         assert.deepEqual(totals(end.body), [7_000, 0, 7_000]);
         assert.deepEqual(end.body.pendingInstallments, []);
-        assert.deepEqual(totals((await summary(foreign.id, world.beto)).body), [0, 4_000, 4_000]);
+        assert.deepEqual(totals((await summary(foreign.id, world.beto)).body), [2_000, 2_000, 4_000]);
 
         assert.equal((await summary(card.id, world.beto)).status, 404);
         assert.equal((await summary("00000000-0000-4000-8000-00000000dead")).status, 404);

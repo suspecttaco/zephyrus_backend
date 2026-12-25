@@ -20,7 +20,7 @@ void test("R16: el flujo completo de abonos a tarjeta sobre el servidor real en 
             description: "super",
         });
         assert.equal(spend.status, 201);
-        const purchase = String((await world.purchase(card.id, { totalAmountInCents: 6_000 })).id);
+        const purchase = String((await world.pending(card.id, { totalAmountInCents: 6_000 })).id);
         const summary = async () => (await app.call("GET", `/api/v1/cuentas/${card.id}/resumen`, world.ana)).body;
 
         const partial = await world.pay(world.ana, card.id, {
@@ -75,7 +75,7 @@ void test("R16: el flujo completo de abonos a tarjeta sobre el servidor real en 
 
         const charged = await world.pay(world.ana, card.id, { sourceAccountId: debit.id, amountInCents: 1 });
         assert.equal(charged.status, 409);
-        assert.equal((await app.call("POST", `/api/v1/compras-plazos/${purchase}/pagar`, world.ana, {})).status, 200);
+        await world.chargeNext(purchase);
         assert.equal((await summary()).balanceInCents, 1_000);
         assert.equal((await world.payments(world.beto, card.id)).status, 404);
         assert.equal(

@@ -1,14 +1,14 @@
 import { test } from "node:test";
+import { chargeNextOn } from "./support/charge-next-installment.js";
+import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import assert from "node:assert/strict";
 import { INSTALLMENT_CHARGE_JOB, installmentChargeJobId } from "../src/application/installment-charge-job.js";
 import { ScheduleInstallmentCharges } from "../src/application/use-cases/installment-purchases/schedule-installment-charges.js";
-import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import type { IInstallmentPurchaseRepository } from "../src/domain/repositories/installment-purchase-repository.js";
 import { PreferencesTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 import { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
 import { UserPreferences } from "../src/domain/entities/user-preferences.js";
 import type { IAccountRepository } from "../src/domain/repositories/account-repository.js";
-import { PurchaseCycle } from "../src/domain/enums.js";
 import { RecordingQueue, at, cutoffWorld } from "./support/card-cutoff-support.js";
 
 const settings = (batch = 200) => ({ batch, enqueueTimeoutMs: 200 });
@@ -35,9 +35,9 @@ async function setup(batch = 200) {
             totalAmountInCents: 6_000,
             totalInstallments: 6,
             monthlyPaymentInCents: 1_000,
-            schedule: { chargeDay: 15, today: { year, month, day }, cycle: PurchaseCycle.NEXT },
+            schedule: { chargeDay: 15, today: { year, month, day }, cycle: null },
         });
-        for (let index = 0; index < paid; index += 1) created.chargeNext(15);
+        for (let index = 0; index < paid; index += 1) chargeNextOn(created, 15);
         await world.repos.installmentPurchaseRepository.save(created);
         return created;
     };
@@ -125,7 +125,7 @@ void test("R7: shouldStop detiene el barrido antes de leer y entre compras", asy
     assert.equal(queue.recorded.length, 0);
 });
 
-void test("R7, R15: una compra activa sin calendario se inicializa en el primer corte posterior a hoy y no se cobra", async () => {
+void test("R6: una compra activa sin calendario se agenda en la apertura del ciclo en curso y se encola su cargo", async () => {
     const { card, scheduler, queue, repos } = await setup();
     const account = await card(15);
     const legacy = InstallmentPurchase.create({
@@ -139,11 +139,11 @@ void test("R7, R15: una compra activa sin calendario se inicializa en el primer 
     await repos.installmentPurchaseRepository.save(legacy);
     assert.equal(legacy.nextChargeDate, null);
     const report = await scheduler.execute({ now: at("2026-12-15") });
-    assert.deepEqual(report, { found: 0, enqueued: 0, duplicates: 0, failed: 0 });
-    assert.equal(queue.recorded.length, 0);
+    assert.deepEqual(report, { found: 1, enqueued: 1, duplicates: 0, failed: 0 });
+    assert.equal(queue.recorded.length, 1);
     const stored = await repos.installmentPurchaseRepository.findById(legacy.id);
     assert.ok(stored);
-    assert.deepEqual(stored.nextChargeDate, { year: 2027, month: 1, day: 15 });
+    assert.deepEqual(stored.nextChargeDate, { year: 2026, month: 12, day: 15 });
     assert.equal(stored.paidInstallments, 0);
 });
 
@@ -161,7 +161,7 @@ void test("R7, H1: inicializar una compra heredada no pisa un pagar confirmado e
     account.reserveCredit(legacy.remainingDebt);
     await repos.accountRepository.save(account);
     await repos.installmentPurchaseRepository.save(legacy);
-    const pay = new PayInstallment(
+    const pay = new ChargeNextInstallment(
         repos.installmentPurchaseRepository,
         repos.movementRepository,
         repos.accountRepository,

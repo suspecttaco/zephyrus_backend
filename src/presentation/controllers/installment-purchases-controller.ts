@@ -82,11 +82,10 @@ export class InstallmentPurchasesController {
         res.status(200).json(serializeInstallmentPurchase(purchase));
     });
 
-    pay = asyncHandler(async (req: Request, res: Response) => {
+    pay = asyncHandler(async (req: Request) => {
         const context = getAuthenticatedContext(req);
         parseBody(cancelPurchaseSchema, req.body ?? {});
-        const result = await this.deps.payInstallment.execute({ context, purchaseId: routeParams(idParams, req).id });
-        res.status(200).json(paymentResult(result));
+        await this.deps.payInstallment.execute({ context, purchaseId: routeParams(idParams, req).id });
     });
 
     advance = asyncHandler(async (req: Request, res: Response) => {

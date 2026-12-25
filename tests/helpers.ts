@@ -27,7 +27,7 @@ import type { Account as AccountEntity } from "../src/domain/entities/account.js
 import type { CutOffAccountBatchQuery, IAccountRepository } from "../src/domain/repositories/account-repository.js";
 import type { SnapshotCapable } from "../src/infrastructure/memory/memory-store.js";
 import { InlineComputePool } from "../src/infrastructure/compute/inline-compute-pool.js";
-import { AccountType, PurchaseCycle, UserRole } from "../src/domain/enums.js";
+import { AccountType, UserRole } from "../src/domain/enums.js";
 import { todayIn } from "../src/application/business-date.js";
 import { addDays } from "../src/domain/civil-date.js";
 import { makeUser } from "./support/auth-support.js";
@@ -317,7 +317,7 @@ export async function seedInstallmentPurchase(
         totalAmountInCents: props.totalAmountInCents,
         totalInstallments: props.totalInstallments,
         monthlyPaymentInCents: props.monthlyPaymentInCents,
-        schedule: { chargeDay: card?.cutOffDay ?? today.day, today, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: card?.cutOffDay ?? today.day, today, cycle: null },
     });
     if (card?.type === AccountType.CREDIT) {
         card.reserveCredit(purchase.remainingDebt);

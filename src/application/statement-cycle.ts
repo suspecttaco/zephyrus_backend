@@ -11,10 +11,10 @@ export function effectiveDateOf(movement: Pick<Movement, "date" | "postedDate">,
 
 export function cycleOfMovement(
     account: CycleAccount,
-    movement: Pick<Movement, "date" | "postedDate" | "installmentPurchaseId">,
+    movement: Pick<Movement, "date" | "postedDate" | "billedAtCutOff">,
     timeZone: string,
 ): CivilDate {
-    if (movement.installmentPurchaseId !== null) {
+    if (movement.billedAtCutOff) {
         return cycleOfInstallmentCharge(account, todayIn(movement.date, timeZone));
     }
     const cycle = statementCutOffFor(account, effectiveDateOf(movement, timeZone));

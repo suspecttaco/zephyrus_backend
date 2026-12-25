@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { chargeNextOn } from "./support/charge-next-installment.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { civilToIso } from "../src/domain/civil-date.js";
@@ -26,9 +27,9 @@ function purchase(total: number, charged: number, monthly = 1_000): InstallmentP
         totalAmountInCents: total * monthly,
         totalInstallments: total,
         monthlyPaymentInCents: monthly,
-        schedule: { chargeDay: 15, today: { year: 2026, month: 10, day: 1 }, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: 15, today: { year: 2026, month: 10, day: 1 }, cycle: null },
     });
-    for (let index = 0; index < charged; index += 1) created.chargeNext(15);
+    for (let index = 0; index < charged; index += 1) chargeNextOn(created, 15);
     return created;
 }
 
@@ -66,7 +67,7 @@ void test("R14: stop ends the iteration and skip omits a charge without ending i
         stopped.map((charge) => charge.installmentNumber),
         [3],
     );
-    assert.deepEqual(seen, ["2026-12-15>2026-12-15", "2027-01-15>2027-01-15"]);
+    assert.deepEqual(seen, ["2026-12-15>2027-01-15", "2027-01-15>2027-02-15"]);
     const skipped = scheduledInstallmentCharges(cycleCard, purchase(6, 2), ({ chargeDate }) =>
         civilToIso(chargeDate) === "2027-01-15" ? "skip" : "include",
     );

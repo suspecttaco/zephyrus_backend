@@ -1,4 +1,6 @@
+import { billedAtCutOff as asHistoric } from "./historic-movement.js";
 import { randomUUID } from "node:crypto";
+import { chargeNextOn } from "./charge-next-installment.js";
 import { Account } from "../../src/domain/entities/account.js";
 import { InstallmentPurchase } from "../../src/domain/entities/installment-purchase.js";
 import { Movement } from "../../src/domain/entities/movement.js";
@@ -52,6 +54,7 @@ export async function seedMovement(
         recurring?: { paymentId: string; occurrenceDate: CivilDate };
         description?: string;
         createdAt?: Date;
+        billedAtCutOff?: boolean;
     },
 ): Promise<Movement> {
     const type = props.type ?? MovementType.EXPENSE;
@@ -71,8 +74,9 @@ export async function seedMovement(
         recurringPaymentId: props.recurring?.paymentId ?? null,
         occurrenceDate: props.recurring?.occurrenceDate ?? null,
     });
-    await repos.movementRepository.save(movement);
-    return movement;
+    const stored = props.billedAtCutOff ? asHistoric(movement) : movement;
+    await repos.movementRepository.save(stored);
+    return stored;
 }
 
 // Compra a plazos con la proxima mensualidad el dia de corte indicado; `charged` mensualidades ya cargadas.
@@ -91,10 +95,10 @@ export async function seedInstallments(
         schedule: {
             chargeDay: card.cutOffDay ?? 15,
             today: props.today,
-            cycle: card.cutOffDayPurchaseCycle ?? PurchaseCycle.NEXT,
+            cycle: null,
         },
     });
-    for (let index = 0; index < (props.charged ?? 0); index += 1) purchase.chargeNext(card.cutOffDay ?? 15);
+    for (let index = 0; index < (props.charged ?? 0); index += 1) chargeNextOn(purchase, card.cutOffDay ?? 15);
     await repos.installmentPurchaseRepository.save(purchase);
     return purchase;
 }

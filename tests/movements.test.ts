@@ -1,6 +1,7 @@
 // Lista/detalle/POST de
 // movimientos con transferencias, PUT por reversión y reaplicación, y
 // DELETE con política de dependencias.
+import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -12,7 +13,6 @@ import {
     FailOnAccountSaveRepository,
     readJson,
 } from "./helpers.js";
-import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import { RegisterMovement } from "../src/application/use-cases/register-movement.js";
 import { AccountType, MovementType } from "../src/domain/enums.js";
 import { demoContext } from "./support/demo-context.js";
@@ -417,7 +417,7 @@ void test("PUT de movimiento generado por MSI rechaza 409 sin cambios", async ()
         totalInstallments: 12,
         monthlyPaymentInCents: 10000,
     });
-    const payer = new PayInstallment(
+    const payer = new ChargeNextInstallment(
         ctx.repos.installmentPurchaseRepository,
         ctx.repos.movementRepository,
         ctx.repos.accountRepository,
@@ -497,7 +497,7 @@ void test("DELETE de movimiento simple → 204 con reversión de saldo; transfer
         totalInstallments: 12,
         monthlyPaymentInCents: 10000,
     });
-    const payer = new PayInstallment(
+    const payer = new ChargeNextInstallment(
         ctx.repos.installmentPurchaseRepository,
         ctx.repos.movementRepository,
         ctx.repos.accountRepository,

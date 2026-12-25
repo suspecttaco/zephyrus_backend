@@ -6,7 +6,7 @@ import { InstallmentPurchase } from "../../src/domain/entities/installment-purch
 import { Movement } from "../../src/domain/entities/movement.js";
 import { Notification } from "../../src/domain/entities/notification.js";
 import type { User } from "../../src/domain/entities/user.js";
-import { AccountType, MovementType, NotificationType, PurchaseCycle, UserRole } from "../../src/domain/enums.js";
+import { AccountType, MovementType, NotificationType, UserRole } from "../../src/domain/enums.js";
 import type { IUserRepository } from "../../src/domain/repositories/user-repository.js";
 import type { IAccountRepository } from "../../src/domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../src/domain/repositories/installment-purchase-repository.js";
@@ -285,7 +285,7 @@ async function seedHousehold(
         totalAmountInCents: 12_000,
         totalInstallments: 12,
         monthlyPaymentInCents: 1_000,
-        schedule: { chargeDay: 10, today: yesterday, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: 10, today: yesterday, cycle: null },
     });
     card.reserveCredit(purchase.remainingDebt);
     await harness.repos.accountRepository.save(card);

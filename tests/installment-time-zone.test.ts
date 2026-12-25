@@ -4,12 +4,10 @@ import assert from "node:assert/strict";
 import { PreferencesTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 import { ChargeInstallment } from "../src/application/use-cases/installment-purchases/charge-installment.js";
 import { CreateInstallmentPurchaseForOwner } from "../src/application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
-import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import { Account } from "../src/domain/entities/account.js";
 import { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
 import { UserPreferences } from "../src/domain/entities/user-preferences.js";
-import { AccountType, PurchaseCycle, UserRole } from "../src/domain/enums.js";
-import { BusinessConflictError } from "../src/domain/errors.js";
+import { AccountType, UserRole } from "../src/domain/enums.js";
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
 
 const MAZATLAN = "America/Mazatlan";
@@ -50,7 +48,7 @@ function setup(start = LATE) {
             totalAmountInCents: 6_000,
             totalInstallments: 6,
             monthlyPaymentInCents: 1_000,
-            schedule: { chargeDay: 15, today, cycle: PurchaseCycle.NEXT },
+            schedule: { chargeDay: 15, today, cycle: null },
         });
         account.reserveCredit(purchase.remainingDebt);
         await repos.accountRepository.save(account);
@@ -66,19 +64,10 @@ function setup(start = LATE) {
         undefined,
         zones,
     );
-    const pay = new PayInstallment(
-        repos.installmentPurchaseRepository,
-        repos.movementRepository,
-        repos.accountRepository,
-        repos.unitOfWork,
-        undefined,
-        () => now,
-        undefined,
-        zones,
-    );
     const create = new CreateInstallmentPurchaseForOwner(
         repos.installmentPurchaseRepository,
         repos.accountRepository,
+        repos.movementRepository,
         repos.unitOfWork,
         undefined,
         () => now,
@@ -90,7 +79,6 @@ function setup(start = LATE) {
         card,
         seed,
         charge,
-        pay,
         create,
         setNow: (iso: string) => {
             now = new Date(iso);
@@ -100,7 +88,7 @@ function setup(start = LATE) {
 
 const FIRST_CHARGE_DAY = { year: 2026, month: 11, day: 20 };
 
-void test("N81 R8: el cargo automatico no vence a las 23:30 locales del 14 en UTC-7 y si en UTC-6, y su fecha es la medianoche de la zona", async () => {
+void test("N81 R8: el cargo automatico no vence a las 23:30 locales del 14 en UTC-7 y si en UTC-6, y su fecha es el mediodia de la zona", async () => {
     const world = setup();
     const mazatlan = await world.card(await world.user(MAZATLAN));
     const mexico = await world.card(await world.user(null));
@@ -115,14 +103,14 @@ void test("N81 R8: el cargo automatico no vence a las 23:30 locales del 14 en UT
         charged: 1,
     });
     const [movement] = await world.repos.movementRepository.findByAccount(mexico.id);
-    assert.equal(movement.date.toISOString(), "2026-12-15T06:00:00.000Z");
+    assert.equal(movement.date.toISOString(), "2026-12-15T18:00:00.000Z");
 
     const midnight = new Date("2026-12-15T07:00:00Z");
     assert.deepEqual(await world.charge.execute({ purchaseId: mine.id, installmentNumber: 1, now: midnight }), {
         charged: 1,
     });
     const [local] = await world.repos.movementRepository.findByAccount(mazatlan.id);
-    assert.equal(local.date.toISOString(), "2026-12-15T07:00:00.000Z");
+    assert.equal(local.date.toISOString(), "2026-12-15T19:00:00.000Z");
 });
 
 void test("N81 R8: 23:59 y 00:00 de cada zona en el borde del cargo", async () => {
@@ -137,25 +125,6 @@ void test("N81 R8: 23:59 y 00:00 de cada zona en el borde del cargo", async () =
     assert.deepEqual(await at(mine, "2026-12-15T06:59:00Z"), { charged: 0 });
     assert.deepEqual(await at(theirs, "2026-12-15T06:00:00Z"), { charged: 1 });
     assert.deepEqual(await at(mine, "2026-12-15T07:00:00Z"), { charged: 1 });
-});
-
-void test("N81 R8: el dia siguiente al corte pagar sigue siendo el ciclo cargado en UTC-7 (23:30 del 15) y ya es el siguiente en UTC-6", async () => {
-    const world = setup();
-    const mazatlan = await world.card(await world.user(MAZATLAN));
-    const mexico = await world.card(await world.user(null));
-    const mine = await world.seed(mazatlan, FIRST_CHARGE_DAY);
-    const theirs = await world.seed(mexico, FIRST_CHARGE_DAY);
-    for (const purchase of [mine, theirs]) {
-        purchase.chargeNext(15);
-        await world.repos.installmentPurchaseRepository.save(purchase);
-    }
-    world.setNow("2026-12-16T06:30:00Z");
-
-    await assert.rejects(world.pay.execute({ purchaseId: mine.id }), BusinessConflictError);
-    const paid = await world.pay.execute({ purchaseId: theirs.id });
-    assert.equal(paid.installmentNumber, 2);
-    world.setNow("2026-12-16T07:00:00Z");
-    assert.equal((await world.pay.execute({ purchaseId: mine.id })).installmentNumber, 2);
 });
 
 void test("N81 R8: crear una compra calcula el primer cargo con el dia civil de la zona del dueno", async () => {

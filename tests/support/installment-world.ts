@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { InvalidInstallmentPurchaseError } from "../../src/domain/errors.js";
 import { DomainEventBus } from "../../src/application/domain-event-bus.js";
 import { TransactionalDomainEventRecorder } from "../../src/application/domain-event-recorder.js";
 import type { AuthenticatedContext } from "../../src/application/request-context.js";
@@ -25,6 +26,7 @@ import type { ContractRepositories } from "../contracts/repository-contract.js";
 import { addDays } from "../../src/domain/civil-date.js";
 import { todayIn } from "../../src/application/business-date.js";
 import { DEMO_USER_ID, OTHER_USER_ID, seedFixtures } from "../contracts/fixtures.js";
+import { ChargeNextInstallment } from "./charge-next-installment.js";
 import { around } from "./loan-world.js";
 import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
@@ -75,17 +77,18 @@ export async function installmentWorldOn(repos: ContractRepositories, wraps: Ins
     });
     let fixedNow = new Date("2026-12-11T18:00:00Z");
     const now = (): Date => fixedNow;
-    const payBase = new PayInstallment(purchases, movements, accounts, repos.unitOfWork, domainEvents, now);
+    const payBase = new PayInstallment(purchases);
     const advanceBase = new AdvanceInstallments(purchases, movements, accounts, repos.unitOfWork, domainEvents, now);
     const createUseCase = new CreateInstallmentPurchaseForOwner(
         purchases,
         accounts,
+        movements,
         repos.unitOfWork,
         domainEvents,
         now,
     );
     const chargeUseCase = new ChargeInstallment(purchases, movements, accounts, repos.unitOfWork, domainEvents);
-    const payUseCase = new PayInstallmentForOwner(purchases, accounts, payBase, repos.unitOfWork);
+    const payUseCase = new PayInstallmentForOwner(purchases, accounts, payBase);
     const advanceUseCase = new AdvanceInstallmentsForOwner(purchases, accounts, advanceBase, repos.unitOfWork);
     const getUseCase = new GetInstallmentPurchase(purchases, accounts);
     const listUseCase = new ListInstallmentPurchases(purchases, accounts);
@@ -118,7 +121,8 @@ export async function installmentWorldOn(repos: ContractRepositories, wraps: Ins
 
     async function seedPurchase(
         accountId: string,
-        overrides: Partial<{ totalInstallments: number; monthlyPaymentInCents: number }> = {},
+        // due: la primera mensualidad ya esta vencida; sin el, cae en el corte siguiente.
+        overrides: Partial<{ totalInstallments: number; monthlyPaymentInCents: number; due: boolean }> = {},
     ): Promise<InstallmentPurchase> {
         const totalInstallments = overrides.totalInstallments ?? 6;
         const monthlyPaymentInCents = overrides.monthlyPaymentInCents ?? 1_000;
@@ -134,7 +138,7 @@ export async function installmentWorldOn(repos: ContractRepositories, wraps: Ins
             schedule: {
                 chargeDay: card?.cutOffDay ?? today.day,
                 today,
-                cycle: card?.cutOffDayPurchaseCycle ?? PurchaseCycle.NEXT,
+                cycle: overrides.due ? PurchaseCycle.NEXT : null,
             },
         });
         if (card?.type === AccountType.CREDIT) {
@@ -178,9 +182,30 @@ export async function installmentWorldOn(repos: ContractRepositories, wraps: Ins
         };
     }
 
+    // Ejecuta el cargo del siguiente número; si no hay nada vencido lo rechaza como lo haría una operación manual.
+    async function chargeDue(purchaseId: string) {
+        const seen = await repos.installmentPurchaseRepository.findById(purchaseId);
+        if (!seen?.isActive) throw new InvalidInstallmentPurchaseError("purchase is not active");
+        const number = seen.paidInstallments + 1;
+        const { charged } = await chargeUseCase.execute({ purchaseId, installmentNumber: number, now: now() });
+        if (charged === 0) throw new InvalidInstallmentPurchaseError("nothing to charge");
+        const purchase = await repos.installmentPurchaseRepository.findById(purchaseId);
+        const movement = (await repos.movementRepository.findByAccount(seen.accountId)).find(
+            (row) => row.installmentPurchaseId === purchaseId && row.installmentNumber === number,
+        );
+        if (!purchase || !movement) throw new Error("the charge is missing");
+        return { purchase, movement };
+    }
+
     return {
         repos,
         create,
+        chargeDue,
+        // Cobra la mensualidad siguiente en su fecha programada, aunque aun no haya llegado.
+        chargeNext: (purchaseId: string) =>
+            new ChargeNextInstallment(purchases, movements, accounts, repos.unitOfWork, domainEvents).execute({
+                purchaseId,
+            }),
         pay: (context: AuthenticatedContext, purchaseId: string) => payUseCase.execute({ context, purchaseId }),
         advance: (context: AuthenticatedContext, purchaseId: string, input: number | { amountInCents: number }) =>
             advanceUseCase.execute(

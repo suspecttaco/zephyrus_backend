@@ -23,10 +23,13 @@ let previous: DataSource;
 let current: DataSource;
 
 before(async () => {
-    const position = migrations.findIndex((migration) => new migration().name === NAME);
-    previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, position) });
+    // La app actual necesita las migraciones posteriores para escribir: la que se prueba queda como unica pendiente.
+    previous = await connectTestDataSource({
+        dropSchema: true,
+        migrations: migrations.filter((migration) => new migration().name !== NAME),
+    });
     await migrateToLatest(previous);
-    current = await connectTestDataSource({ migrations: migrations.slice(0, position + 1) });
+    current = await connectTestDataSource({ migrations });
 });
 
 after(async () => {
@@ -102,20 +105,26 @@ void test("R6, R7, R8, R9, R12: la migración traduce solo el texto del sistema,
         const movementId = (body: unknown): string => (body as { id: string }).id;
 
         const debit = await create("/accounts", { name: "Débito", type: "DEBIT" });
-        const card = await create("/accounts", { name: "Tarjeta", type: "CREDIT", creditLimitInCents: 500_000 });
+        const card = await create("/accounts", {
+            name: "Tarjeta",
+            type: "CREDIT",
+            creditLimitInCents: 500_000,
+            cutOffDay: 15,
+        });
         const renamed = await create("/accounts", { name: "Vieja", type: "CREDIT", creditLimitInCents: 500_000 });
         const movement = async (accountId: string, body: Record<string, unknown>): Promise<string> =>
             create(`/accounts/${accountId}/movements`, { amountInCents: 100, ...body });
         await movement(debit, { type: "INCOME", amountInCents: 100_000, description: "nómina" });
 
-        const purchase = await create("/compras-plazos", {
+        await create("/compras-plazos", {
             accountId: card,
             description: "Prepayment: Tele",
             totalAmountInCents: 24_000,
             totalInstallments: 12,
             monthlyPaymentInCents: 2_000,
         });
-        const paid = movementId((await send("POST", `/compras-plazos/${purchase}/pagar`, {})).movement);
+        const charged = await api("GET", `/accounts/${card}/movements`, token);
+        const paid = movementId((charged.body as unknown as { data: unknown[] }).data[0]);
         const cardPayment = movementId(
             (await send("POST", `/cuentas/${card}/pagos`, { sourceAccountId: debit, amountInCents: 500 })).payment,
         );

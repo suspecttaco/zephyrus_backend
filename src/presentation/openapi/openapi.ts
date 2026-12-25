@@ -132,6 +132,8 @@ export interface DocumentedOperation {
     tag: OperationTag;
     summary: string;
     description?: string;
+    // Ruta que ya solo responde errores: se publica como obsoleta y sin respuesta de exito.
+    retired?: boolean;
     public: boolean;
     // Ruta publica con credencial propia (METRICS_TOKEN): no acepta el JWT de usuario.
     metricsToken?: boolean;
@@ -1150,8 +1152,9 @@ export const OPENAPI_OPERATIONS: readonly DocumentedOperation[] = DECLARED_OPERA
 );
 
 function buildOperation(op: DocumentedOperation): Json {
-    const responses: Record<string, Json> = {
-        [String(op.success.status)]: {
+    const responses: Record<string, Json> = {};
+    if (!op.retired) {
+        responses[String(op.success.status)] = {
             description: op.success.description,
             ...(op.success.schema && {
                 content: { "application/json": { schema: { $ref: `#/components/schemas/${op.success.schema}` } } },
@@ -1163,8 +1166,8 @@ function buildOperation(op: DocumentedOperation): Json {
                 content: { [op.success.text.contentType]: { schema: { type: "string" } } },
             }),
             headers: { ...op.success.headers, ...REQUEST_ID_HEADER_REF },
-        },
-    };
+        };
+    }
     if (op.replay) {
         responses[String(op.replay.status)] = {
             description: op.replay.description,
@@ -1191,6 +1194,7 @@ function buildOperation(op: DocumentedOperation): Json {
         tags: [op.tag],
         summary: op.summary,
         ...(op.description && { description: op.description }),
+        ...(op.retired && { deprecated: true }),
         security: op.metricsToken ? [{ metricsToken: [] }] : op.public ? [] : [{ bearerAuth: [] }],
         ...(parameters.length > 0 && { parameters }),
         ...(op.body && { requestBody: jsonBody(op.body) }),

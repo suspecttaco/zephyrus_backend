@@ -8,7 +8,7 @@ type Row = Record<string, unknown>;
 
 const OWED_KEYS = ["owedFromChargesInCents", "owedFromProjectedInCents", "owedToMeInCents", "ownShareInCents"];
 
-void test("R4 R5 R6: ciclo en curso con cargo comun, mensualidad cargada y mensualidad por cargar (ejemplo de design.md)", async () => {
+void test("R4 R5 R6: ciclo en curso con cargo comun, mensualidad cargada; la siguiente se proyecta en el ciclo que abre", async () => {
     await withCycleWorld(async ({ app, ana }) => {
         const world = await oweWorld(app.repos, ana.user.id);
         const body = await read(app, ana, accountPath(world.card.id, "ciclos"));
@@ -18,20 +18,25 @@ void test("R4 R5 R6: ciclo en curso con cargo comun, mensualidad cargada y mensu
             chargesCount: 2,
             creditsInCents: 0,
             creditsCount: 0,
-            projectedInCents: 40_000,
-            projectedCount: 1,
-            cycleTotalInCents: 180_000,
+            projectedInCents: 0,
+            projectedCount: 0,
+            cycleTotalInCents: 140_000,
             owedFromChargesInCents: 120_000,
-            owedFromProjectedInCents: 20_000,
-            owedToMeInCents: 140_000,
-            ownShareInCents: 40_000,
+            owedFromProjectedInCents: 0,
+            owedToMeInCents: 120_000,
+            ownShareInCents: 20_000,
             statementBalanceInCents: null,
             statementPaidInCents: null,
             payableInCents: null,
         });
-        const projected = body.projected as Row[];
+        assert.deepEqual(body.projected, []);
+        const opening = await read(app, ana, `${accountPath(world.card.id, "ciclos")}?cutOffDate=2027-01-15`);
         assert.deepEqual(
-            projected.map((item) => [item.installmentNumber, item.amountInCents, item.owedToMeInCents]),
+            (opening.projected as Row[]).map((item) => [
+                item.installmentNumber,
+                item.amountInCents,
+                item.owedToMeInCents,
+            ]),
             [[3, 40_000, 20_000]],
         );
     });
@@ -44,7 +49,7 @@ void test("R4 R5: cobro parcial de la deuda del gasto y cobro FIFO de la compra"
         let totals = (await read(app, ana, accountPath(world.card.id, "ciclos"))).totals as Row;
         assert.deepEqual(
             OWED_KEYS.map((key) => totals[key]),
-            [80_000, 20_000, 100_000, 80_000],
+            [80_000, 0, 80_000, 60_000],
         );
 
         // 30000 cubren la cuota 1 y la mitad de la 2: de la 2 restan 10000.
@@ -52,7 +57,7 @@ void test("R4 R5: cobro parcial de la deuda del gasto y cobro FIFO de la compra"
         totals = (await read(app, ana, accountPath(world.card.id, "ciclos"))).totals as Row;
         assert.deepEqual(
             OWED_KEYS.map((key) => totals[key]),
-            [70_000, 20_000, 90_000, 90_000],
+            [70_000, 0, 70_000, 70_000],
         );
     });
 });
@@ -115,7 +120,7 @@ void test("R4: dos deudas en un cargo suman con tope en el monto del cargo; liqu
         // Cena: 100000 + 30000 con tope en 100000; mensualidad 2: 20000.
         assert.deepEqual(
             OWED_KEYS.map((key) => totals[key]),
-            [120_000, 20_000, 140_000, 40_000],
+            [120_000, 0, 120_000, 20_000],
         );
         assert.equal(totals.creditsInCents, 8_000);
     });
@@ -127,18 +132,19 @@ void test("R5: pago recurrente aporta 0, mensualidad adelantada fuera del calend
         await seedRecurring(app.repos, { userId: ana.user.id, accountId: world.card.id, payDay: 12 });
         world.purchase.advanceInstallments(1);
         await app.repos.installmentPurchaseRepository.save(world.purchase);
-        const body = await read(app, ana, accountPath(world.card.id, "ciclos"));
+        const opening = `${accountPath(world.card.id, "ciclos")}?cutOffDate=2027-01-15`;
+        const body = await read(app, ana, opening);
         const projected = body.projected as Row[];
         assert.deepEqual(
             projected.map((item) => [item.kind, item.installmentNumber, item.owedToMeInCents]),
             [
-                ["RECURRING_PAYMENT", null, 0],
                 ["INSTALLMENT", 3, 20_000],
+                ["RECURRING_PAYMENT", null, 0],
             ],
         );
         const totals = body.totals as Row;
         assert.deepEqual([totals.owedFromProjectedInCents, totals.projectedInCents], [20_000, 99_900]);
-        assert.equal(totals.ownShareInCents, 99_900);
+        assert.equal(totals.ownShareInCents, 79_900);
 
         const cancelled = world.carlos.cancel(PersonalDebtCancelReason.PURCHASE_CANCELLED, new Date());
         await app.repos.personalDebtRepository.save(cancelled);
@@ -188,7 +194,7 @@ void test("R6: ciclo cerrado sin parte propia, ciclo futuro con ambas cifras", a
         );
         assert.deepEqual(
             (future.projected as Row[]).map((item) => [item.installmentNumber, item.owedToMeInCents]),
-            [[4, 20_000]],
+            [[3, 20_000]],
         );
     });
 });
@@ -200,7 +206,7 @@ void test("R6: los totales son los mismos en la pagina 1 y la 2", async () => {
         const first = await read(app, ana, `${path}?page=1&limit=1`);
         const second = await read(app, ana, `${path}?page=2&limit=1`);
         assert.deepEqual(second.totals, first.totals);
-        assert.equal((first.totals as Row).owedToMeInCents, 140_000);
+        assert.equal((first.totals as Row).owedToMeInCents, 120_000);
         assert.notDeepEqual(first.data, second.data);
     });
 });

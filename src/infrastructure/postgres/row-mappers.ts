@@ -218,6 +218,7 @@ export function toMovementRow(movement: Movement): MovementRow {
         posted_date: movement.postedDate === null ? null : civilToIso(movement.postedDate),
         recurring_payment_id: movement.recurringPaymentId,
         occurrence_date: movement.occurrenceDate === null ? null : civilToIso(movement.occurrenceDate),
+        billed_at_cut_off: movement.billedAtCutOff,
     };
 }
 
@@ -240,6 +241,7 @@ export function toMovement(row: MovementRow): Movement {
             postedDate: row.posted_date === null ? null : civilDate(row.posted_date),
             recurringPaymentId: row.recurring_payment_id,
             occurrenceDate: row.occurrence_date === null ? null : civilDate(row.occurrence_date),
+            billedAtCutOff: row.billed_at_cut_off,
         }),
     );
 }

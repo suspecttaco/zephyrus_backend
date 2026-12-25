@@ -1,4 +1,5 @@
 import { MemberEmailThrottle } from "../src/application/member-email-throttle.js";
+import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import { MemoryLoginAttemptStore } from "../src/application/memory-login-attempt-store.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -24,7 +25,6 @@ import { CrossBalanceLedger } from "../src/application/cross-balance-ledger.js";
 import { Expense } from "../src/domain/entities/expense.js";
 import { ExpenseParticipation } from "../src/domain/entities/expense-participation.js";
 import { AddMember } from "../src/application/use-cases/members/add-member.js";
-import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import { RegisterCardPayment } from "../src/application/use-cases/register-card-payment.js";
 import { RegisterMovement } from "../src/application/use-cases/register-movement.js";
 import { UpdateAccount } from "../src/application/use-cases/update-account.js";
@@ -34,7 +34,7 @@ import { Account } from "../src/domain/entities/account.js";
 import { Group } from "../src/domain/entities/group.js";
 import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
-import { AccountType, GroupRole, MovementType, PurchaseCycle, UserRole } from "../src/domain/enums.js";
+import { AccountType, GroupRole, MovementType, UserRole } from "../src/domain/enums.js";
 import { ForbiddenError, NotFoundError } from "../src/domain/errors.js";
 import { Permission } from "../src/domain/permissions.js";
 import type { IAccountRepository } from "../src/domain/repositories/account-repository.js";
@@ -254,7 +254,7 @@ async function seedPurchase(repos: ReturnType<typeof createMemoryRepositories>, 
         totalAmountInCents: 30_000,
         totalInstallments: 3,
         monthlyPaymentInCents: 10_000,
-        schedule: { chargeDay: card?.cutOffDay ?? today.day, today, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: card?.cutOffDay ?? today.day, today, cycle: null },
     });
     if (card?.type === AccountType.CREDIT) {
         card.reserveCredit(purchase.remainingDebt);
@@ -280,7 +280,7 @@ void test("pagar, adelantar y cancelar una compra bloquean primero la compra y d
         [
             "pagar",
             () =>
-                new PayInstallment(purchases, movements, accounts, repos.unitOfWork).execute({
+                new ChargeNextInstallment(purchases, movements, accounts, repos.unitOfWork).execute({
                     purchaseId: purchase.id,
                 }),
         ],
@@ -756,7 +756,7 @@ void test("el cargo y el pago de una compra con deudas bloquean compra, cuenta y
         schedule: {
             chargeDay: 10,
             today: addDays(todayIn(new Date(), DEFAULT_TIME_ZONE), -1),
-            cycle: PurchaseCycle.NEXT,
+            cycle: null,
         },
     });
     await repos.installmentPurchaseRepository.save(second);
@@ -779,7 +779,7 @@ void test("el cargo y el pago de una compra con deudas bloquean compra, cuenta y
         }),
     );
     log.length = 0;
-    await new PayInstallment(
+    await new ChargeNextInstallment(
         spy.purchases,
         spy.movements,
         spy.accounts,

@@ -56,12 +56,20 @@ export function defineAccountSummaryConcurrencyScenarios(
         void test("R8: pagos y adelantos simultaneos con resumenes dejan resumenes validos y la deuda total final exacta", () =>
             withWorld(async (world, read) => {
                 const card = await world.account(OWNER_ID, undefined, 1_000_000);
-                const a = await world.seedPurchase(card.id, { totalInstallments: 6, monthlyPaymentInCents: 1_000 });
-                const b = await world.seedPurchase(card.id, { totalInstallments: 5, monthlyPaymentInCents: 2_000 });
+                const a = await world.seedPurchase(card.id, {
+                    due: true,
+                    totalInstallments: 6,
+                    monthlyPaymentInCents: 1_000,
+                });
+                const b = await world.seedPurchase(card.id, {
+                    due: true,
+                    totalInstallments: 5,
+                    monthlyPaymentInCents: 2_000,
+                });
                 const writes = [
-                    ...Array.from({ length: 4 }, () => world.pay(ctx(OWNER_ID), a.id)),
+                    ...Array.from({ length: 4 }, () => world.chargeDue(a.id)),
                     world.advance(ctx(OWNER_ID), b.id, 2),
-                    world.pay(ctx(OWNER_ID), b.id),
+                    world.chargeDue(b.id),
                 ];
                 const reads = Array.from({ length: 12 }, () => read(card.id));
                 const [seen] = await Promise.all([Promise.all(reads), Promise.allSettled(writes)]);
@@ -86,12 +94,13 @@ export function defineAccountSummaryConcurrencyScenarios(
             withWorld(async (world, read) => {
                 const card = await world.account(OWNER_ID, undefined, 1_000_000);
                 const purchase = await world.seedPurchase(card.id, {
+                    due: true,
                     totalInstallments: 6,
                     monthlyPaymentInCents: 1_000,
                 });
                 const writes = Promise.allSettled([
-                    world.pay(ctx(OWNER_ID), purchase.id),
-                    world.pay(ctx(OWNER_ID), purchase.id),
+                    world.chargeDue(purchase.id),
+                    world.chargeDue(purchase.id),
                     world.cancel(ctx(OWNER_ID), purchase.id),
                 ]);
                 const reads = Promise.all(Array.from({ length: 8 }, () => read(card.id)));

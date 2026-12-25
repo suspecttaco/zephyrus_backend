@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { chargeNextOn } from "../support/charge-next-installment.js";
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { Account } from "../../src/domain/entities/account.js";
@@ -237,7 +238,7 @@ export function defineInstallmentPurchaseRepositoryContract(
                 const [found] = (await repos.installmentPurchaseRepository.search({ ...PAGE, accountIds: [card.id] }))
                     .items;
                 assert.ok(found);
-                found.chargeNext();
+                chargeNextOn(found);
                 const reloaded = await repos.installmentPurchaseRepository.findById(purchases[0].id);
                 assert.equal(reloaded?.paidInstallments, 0);
             }));
@@ -252,7 +253,7 @@ export function defineInstallmentPurchaseRepositoryContract(
                 totalAmountInCents: 6_000,
                 totalInstallments: 6,
                 monthlyPaymentInCents: 1_000,
-                schedule: { chargeDay: 13, today, cycle: PurchaseCycle.NEXT },
+                schedule: { chargeDay: 13, today, cycle: null },
             });
         }
 

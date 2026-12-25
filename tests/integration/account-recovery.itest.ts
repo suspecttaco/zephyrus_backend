@@ -13,11 +13,12 @@ import { dormantProjection } from "../support/dormant-projection.js";
 import { fastPasswordHasher } from "../support/hasher-support.js";
 import { connectTestDataSource, createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
 
-const LATEST = "SpanishMovementDescriptions1793788620000";
+const LATEST = "InstallmentsCycleStart1793788680000";
 const PENDING = [
     "AccountRecovery1793788440000",
     "AccountChangeCode1793788500000",
     "AccountDeletion1793788560000",
+    "SpanishMovementDescriptions1793788620000",
     LATEST,
 ];
 
@@ -97,7 +98,7 @@ void test("R12: sin Redis y tras reiniciar, el access token anterior al cambio d
 });
 
 void test("R26: la migración deja las cuentas previas sin verificar y con sus sesiones, y se revierte", async () => {
-    const previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, -4) });
+    const previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, -5) });
     await migrateToLatest(previous);
     await previous.query(
         `INSERT INTO users (id, email, password_hash, name, role, created_at)
@@ -128,6 +129,7 @@ void test("R26: la migración deja las cuentas previas sin verificar y con sus s
              VALUES (gen_random_uuid(), 'auth.password_changed', 'auth', now(), 'success')`,
         );
         assert.equal(await revertLastMigration(current), LATEST);
+        assert.equal(await revertLastMigration(current), "SpanishMovementDescriptions1793788620000");
         assert.equal(await revertLastMigration(current), "AccountDeletion1793788560000");
         assert.equal(await revertLastMigration(current), "AccountChangeCode1793788500000");
         assert.equal(await revertLastMigration(current), "AccountRecovery1793788440000");
@@ -142,7 +144,7 @@ void test("R26: la migración deja las cuentas previas sin verificar y con sus s
 });
 
 void test("N86 R23: la migración de los códigos sube y baja conservando los enlaces vigentes", async () => {
-    const previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, -3) });
+    const previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, -4) });
     await migrateToLatest(previous);
     await previous.query(
         `INSERT INTO users (id, email, password_hash, name, role, created_at)
@@ -155,7 +157,7 @@ void test("N86 R23: la migración de los códigos sube y baja conservando los en
     );
     await previous.destroy();
 
-    const current = await connectTestDataSource({ migrations: migrations.slice(0, -2) });
+    const current = await connectTestDataSource({ migrations: migrations.slice(0, -3) });
     const links = () =>
         current.query<{ purpose: string; used_at: Date | null }[]>(`SELECT purpose, used_at FROM tokens_cuenta`);
     try {

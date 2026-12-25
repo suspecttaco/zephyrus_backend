@@ -1,5 +1,6 @@
 // CancelInstallmentPurchase y su ruta POST /installment-purchases/:id/cancel (modelo de reembolso): la cancelacion
 // libera la reserva, no borra ni edita los cargos ya hechos y abona lo cargado con un movimiento de reembolso.
+import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -11,7 +12,6 @@ import {
     FailOnAccountSaveRepository,
     readJson,
 } from "./helpers.js";
-import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import { AdvanceInstallments } from "../src/application/use-cases/advance-installments.js";
 import { RegisterMovement } from "../src/application/use-cases/register-movement.js";
 import { AccountType, MovementType } from "../src/domain/enums.js";
@@ -30,9 +30,9 @@ after(async () => {
 const DAY_MS = 86_400_000;
 
 // Cada llamada a payer.execute avanza el reloj 35 dias: la mensualidad del ciclo siguiente ya es pagable.
-function payerWithClock(repos: typeof ctx.repos): PayInstallment {
+function payerWithClock(repos: typeof ctx.repos): ChargeNextInstallment {
     let clock = Date.now();
-    return new PayInstallment(
+    return new ChargeNextInstallment(
         repos.installmentPurchaseRepository,
         repos.movementRepository,
         repos.accountRepository,
@@ -342,7 +342,7 @@ void test("fallo inyectado durante la cancelacion conserva el estado previo: com
         totalInstallments: 12,
         monthlyPaymentInCents: 10000,
     });
-    await new PayInstallment(
+    await new ChargeNextInstallment(
         repos.installmentPurchaseRepository,
         repos.movementRepository,
         repos.accountRepository,

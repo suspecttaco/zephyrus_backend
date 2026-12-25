@@ -156,7 +156,7 @@ void test("E2E deudas paso 3: idempotencia, compra a plazos y resumen", async ()
     state.msi = String(msi.body.id);
     assert.equal(
         (await call(token, "POST", `${API}/compras-plazos/${String(bought.body.id)}/pagar`, undefined)).status,
-        200,
+        409,
     );
     assert.equal((await call(token, "GET", `${DEBTS}/${state.msi}`)).body.dueNowInCents, 100);
     const summary = await call(token, "GET", `${DEBTS}/resumen`);

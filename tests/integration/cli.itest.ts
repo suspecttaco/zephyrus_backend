@@ -47,6 +47,7 @@ const ALL_NAMES = [
     "AccountChangeCode1793788500000",
     "AccountDeletion1793788560000",
     "SpanishMovementDescriptions1793788620000",
+    "InstallmentsCycleStart1793788680000",
 ];
 
 let dataSource: DataSource;

@@ -1,7 +1,7 @@
 import { nextCutOffDate, previousCutOffDate } from "./card-cutoff.js";
 import { addDays, daysBetween, type CivilDate } from "./civil-date.js";
 import { PurchaseCycle } from "./enums.js";
-import type { StatementAccount } from "./statement-cutoff.js";
+import { statementCutOffFor, type StatementAccount } from "./statement-cutoff.js";
 
 export type CycleAccount = StatementAccount & { cutOffDay: number };
 
@@ -21,6 +21,16 @@ export function cycleRange(account: CycleAccount, cutOffDate: CivilDate): CycleR
     return { cutOffDate, start, endExclusive, end: addDays(endExclusive, -1) };
 }
 
+export function cycleContaining(account: CycleAccount, date: CivilDate): CycleRange {
+    const cycle = statementCutOffFor(account, date);
+    if (cycle === null) throw new Error("a card with cutOffDay always has a statement cycle");
+    return cycleRange(account, cycle.cutOffDate);
+}
+
+export function nextCycleOpening(account: CycleAccount, date: CivilDate): CivilDate {
+    return cycleContaining(account, date).endExclusive;
+}
+
 export function isCutOffDate(account: CycleAccount, date: CivilDate): boolean {
     return daysBetween(nextCutOffDate(account.cutOffDay, date), date) === 0;
 }
@@ -32,7 +42,7 @@ export function adjacentCycles(account: CycleAccount, cutOffDate: CivilDate): { 
     };
 }
 
-// Una mensualidad pertenece al estado que cierra el día de su cargo, sin importar el ciclo de compra.
+// Solo para cargos anteriores a la carga al abrir el ciclo: pertenecen al estado que cierra el día de su cargo.
 export function cycleOfInstallmentCharge(account: CycleAccount, chargeDate: CivilDate): CivilDate {
     return nextCutOffDate(account.cutOffDay, chargeDate);
 }

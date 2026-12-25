@@ -20,7 +20,7 @@ async function snapshot(world: InstallmentHttpWorld, accountId: string, purchase
 void test("R2/R6: adelanto de 2600 sobre 3000/10 deja 8 adelantadas, abono de 200 y deuda de 400", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const created = await world.purchase(card.id, PLAN);
+        const created = await world.pending(card.id, PLAN);
         const id = String(created.id);
         const before = await snapshot(world, card.id, id);
         assert.equal(before.reserved, 3_000);
@@ -57,7 +57,7 @@ void test("R2/R6: adelanto de 2600 sobre 3000/10 deja 8 adelantadas, abono de 20
 void test("R2: el adelanto por monto no mueve nextChargeDate y el credito disponible no cambia", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const created = await world.purchase(card.id, PLAN);
+        const created = await world.pending(card.id, PLAN);
         const reply = await world.advance(world.ana, String(created.id), { amountInCents: 1 });
         assert.equal(reply.status, 200);
         const purchase = reply.body.purchase as Record<string, unknown>;
@@ -70,7 +70,7 @@ void test("R2: el adelanto por monto no mueve nextChargeDate y el credito dispon
 void test("R1/R3: abonos acumulados 250 + 250 dejan una adelantada y 200 de abono", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id, PLAN)).id);
+        const id = String((await world.pending(card.id, PLAN)).id);
         await world.advance(world.ana, id, { amountInCents: 250 });
         const second = await world.advance(world.ana, id, { amountInCents: 250 });
         const purchase = second.body.purchase as Record<string, unknown>;
@@ -84,7 +84,7 @@ void test("R1/R3: abonos acumulados 250 + 250 dejan una adelantada y 200 de abon
 void test("R3: el maximo exacto deja una sola mensualidad y un centavo mas es 409 sin cambios", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id, PLAN)).id);
+        const id = String((await world.pending(card.id, PLAN)).id);
         const before = await snapshot(world, card.id, id);
         const over = await world.advance(world.ana, id, { amountInCents: 2_701 });
         assert.equal(over.status, 409);
@@ -104,7 +104,7 @@ void test("R3: el maximo exacto deja una sola mensualidad y un centavo mas es 40
 void test("R3: con una sola mensualidad restante cualquier monto es 409 y liquidar es adelantar por count", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id, PLAN)).id);
+        const id = String((await world.pending(card.id, PLAN)).id);
         assert.equal((await world.advance(world.ana, id, { amountInCents: 2_700 })).status, 200);
         const before = await snapshot(world, card.id, id);
         assert.equal((await world.advance(world.ana, id, { amountInCents: 1 })).status, 409);
@@ -118,7 +118,7 @@ void test("R3: con una sola mensualidad restante cualquier monto es 409 y liquid
 void test("R5: adelantar por count con abono cuesta m * count - p y deja p = 0", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id, PLAN)).id);
+        const id = String((await world.pending(card.id, PLAN)).id);
         await world.advance(world.ana, id, { amountInCents: 250 });
         const reply = await world.advance(world.ana, id, { count: 3 });
         assert.equal(reply.status, 200);
@@ -136,7 +136,7 @@ void test("R5: adelantar por count con abono cuesta m * count - p y deja p = 0",
 void test("R2: cuerpo vacio, ambas claves, extras, decimal, cero y negativo son 400 sin cambios", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id, PLAN)).id);
+        const id = String((await world.pending(card.id, PLAN)).id);
         const before = await snapshot(world, card.id, id);
         for (const body of [
             {},
@@ -158,15 +158,15 @@ void test("R2: cuerpo vacio, ambas claves, extras, decimal, cero y negativo son 
 void test("R4: compra cancelada o liquidada es 409; ajena e inexistente son 404 uniformes", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const cancelled = String((await world.purchase(card.id, PLAN)).id);
+        const cancelled = String((await world.pending(card.id, PLAN)).id);
         await world.cancel(world.ana, cancelled);
         assert.equal((await world.advance(world.ana, cancelled, { amountInCents: 100 })).status, 409);
 
-        const settled = String((await world.purchase(card.id, PLAN)).id);
+        const settled = String((await world.pending(card.id, PLAN)).id);
         await world.advance(world.ana, settled, { count: 10 });
         assert.equal((await world.advance(world.ana, settled, { amountInCents: 100 })).status, 409);
 
-        const live = String((await world.purchase(card.id, PLAN)).id);
+        const live = String((await world.pending(card.id, PLAN)).id);
         const foreign = await world.advance(world.beto, live, { amountInCents: 100 });
         const missing = await world.advance(world.ana, "00000000-0000-4000-8000-000000000000", {
             amountInCents: 100,
@@ -180,7 +180,7 @@ void test("R4: compra cancelada o liquidada es 409; ajena e inexistente son 404 
 void test("R4: 400 antes que 404 en una compra ajena", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const live = String((await world.purchase(card.id, PLAN)).id);
+        const live = String((await world.pending(card.id, PLAN)).id);
         assert.equal((await world.advance(world.beto, live, { amountInCents: 0 })).status, 400);
     });
 });
@@ -188,7 +188,7 @@ void test("R4: 400 antes que 404 en una compra ajena", async () => {
 void test("R8: cancelar tras adelantar 2600 reembolsa 2600 y deja reserva 0 y saldo previo", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const id = String((await world.purchase(card.id, PLAN)).id);
+        const id = String((await world.pending(card.id, PLAN)).id);
         await world.advance(world.ana, id, { amountInCents: 2_600 });
         const cancelled = await world.cancel(world.ana, id);
         assert.equal(cancelled.status, 200);

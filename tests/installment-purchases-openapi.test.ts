@@ -45,18 +45,10 @@ void test("R16: en compras a plazos, los codigos documentados de cada operacion 
     assert.deepEqual(codes("get", "/compras-plazos"), ["200", "400", "401", "404", "405"]);
     assert.deepEqual(codes("get", "/compras-plazos/resumen"), ["200", "400", "401", "405"]);
     assert.deepEqual(codes("get", "/compras-plazos/{id}"), ["200", "400", "401", "404", "405"]);
-    for (const action of ["pagar", "adelantar", "cancelar"]) {
-        assert.deepEqual(codes("post", `/compras-plazos/{id}/${action}`), [
-            "200",
-            "400",
-            "401",
-            "403",
-            "404",
-            "405",
-            "409",
-            "413",
-            "415",
-        ]);
+    const errors = ["400", "401", "403", "404", "405", "409", "413", "415"];
+    assert.deepEqual(codes("post", "/compras-plazos/{id}/pagar"), errors);
+    for (const action of ["adelantar", "cancelar"]) {
+        assert.deepEqual(codes("post", `/compras-plazos/{id}/${action}`), ["200", ...errors]);
     }
 });
 
@@ -127,18 +119,15 @@ void test("R14: advanceInstallments documenta ambas ramas, la regla de aplicacio
     assert.match(String(doc.paths["/compras-plazos/{id}/cancelar"].post.description), /abono parcial/);
 });
 
-void test("N80 R7 R11 R14: payInstallment documenta la ventana del dia del corte, la zona del usuario, los dos motivos del 409 y el 409 con details cumple el contrato", async () => {
-    const description = String(doc.paths["/compras-plazos/{id}/pagar"].post.description);
+void test("R16: payInstallment se publica obsoleta, sin exito y con el 409 que cumple el contrato", async () => {
+    const operation = doc.paths["/compras-plazos/{id}/pagar"].post;
+    assert.equal(operation.deprecated, true);
+    const description = String(operation.description);
     for (const fragment of [
-        "cutOffDayPurchaseCycle",
-        "paidInstallments",
-        "zona horaria del usuario",
-        "ciclo que cierra ese mismo día",
-        "advancedInstallments",
-        'details[0] = { field: "installmentPurchase", message }',
-        "the installment of the current cycle is already charged",
-        "an installment of this purchase was already charged for the cycle that closes today",
-        "Una compra cancelada o liquidada responde 409 sin `details`",
+        "Ya no escribe nada",
+        'details[0] = { field: "installmentPurchase", message: "the installment of the current cycle is already charged" }',
+        "sin `details`",
+        "404",
     ]) {
         assert.ok(description.includes(fragment), fragment);
     }
@@ -148,7 +137,6 @@ void test("N80 R7 R11 R14: payInstallment documenta la ventana del dia del corte
         await withInstallmentWorld(async (world) => {
             const card = await world.card();
             const id = String((await world.purchase(card.id)).id);
-            assert.equal((await world.pay(world.ana, id, {})).status, 200);
             const again = await world.pay(world.ana, id, {});
             assert.equal(again.status, 409);
             assert.deepEqual((again.body.error as Json).details, [
@@ -190,5 +178,11 @@ void test("R16: las respuestas reales de cada ruta cumplen el contrato", async (
         const result = validator.validate(response);
         if (result.status.startsWith("2")) ok.add(result.key);
     }
-    assert.deepEqual([...ok].filter((entry) => entry.includes("/compras-plazos")).sort(), operations.map(key).sort());
+    assert.deepEqual(
+        [...ok].filter((entry) => entry.includes("/compras-plazos")).sort(),
+        operations
+            .filter((operation) => !operation.retired)
+            .map(key)
+            .sort(),
+    );
 });

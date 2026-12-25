@@ -1,3 +1,5 @@
+import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
+import { createChargeInstallment } from "../src/application/installment-charge-wiring.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { personalDebtSnapshot } from "../src/application/event-snapshots.js";
@@ -195,7 +197,19 @@ void test("R20: el cargo de una compra a plazos con deuda emite installments_syn
         const types = async () =>
             (await app.repos.eventRepository.readAfter(0, 200)).map(({ event }) => event.type as string);
         assert.equal((await types()).filter((type) => type === "personal_debt.installments_synced").length, 0);
-        await w.ok(w.call("POST", `/api/v1/compras-plazos/${String(bought.id)}/pagar`, w.ana), 200);
+        const { repos } = app;
+        const charge = createChargeInstallment({
+            zones: fixedTimeZoneResolver(),
+            purchases: repos.installmentPurchaseRepository,
+            movements: repos.movementRepository,
+            accounts: repos.accountRepository,
+            events: repos.eventRepository,
+            auditLogs: repos.auditLogRepository,
+            unitOfWork: repos.unitOfWork,
+            debts: repos.personalDebtRepository,
+        });
+        const due = new Date(`${String(bought.nextChargeDate)}T18:00:00Z`);
+        await charge.execute({ purchaseId: String(bought.id), installmentNumber: 2, now: due });
         assert.equal((await types()).filter((type) => type === "personal_debt.installments_synced").length, 1);
         const state: Body = (await w.list(w.ana)).body;
         assert.equal(state.total, 1);

@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { chargeNextOn } from "./support/charge-next-installment.js";
 import assert from "node:assert/strict";
 import { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
 import { civilToIso, type CivilDate } from "../src/domain/civil-date.js";
@@ -11,7 +12,7 @@ const iso = (date: CivilDate | null): string | null => (date === null ? null : c
 function scheduled(
     chargeDay: number,
     today: CivilDate,
-    cycle: PurchaseCycle = PurchaseCycle.NEXT,
+    cycle: PurchaseCycle | null = null,
     overrides: Partial<Parameters<typeof InstallmentPurchase.create>[0]> = {},
 ): InstallmentPurchase {
     return purchase({ schedule: { chargeDay, today, cycle }, ...overrides });
@@ -57,7 +58,7 @@ void test("R8: contadores y deuda restante cambian al pagar y adelantar", () => 
     const item = purchase();
     assert.equal(item.remainingInstallments, 12);
     assert.equal(item.remainingDebt.amountInCents, 12_000);
-    item.chargeNext();
+    chargeNextOn(item);
     assert.equal(item.paidInstallments, 1);
     assert.equal(item.remainingInstallments, 11);
     assert.equal(item.remainingDebt.amountInCents, 11_000);
@@ -70,12 +71,12 @@ void test("R8: contadores y deuda restante cambian al pagar y adelantar", () => 
 
 void test("R8: liquidar la compra la desactiva y rechaza pagos y adelantos posteriores", () => {
     const item = purchase({ totalInstallments: 2, totalAmountInCents: 2_000 });
-    item.chargeNext();
+    chargeNextOn(item);
     item.advanceInstallments(1);
     assert.equal(item.remainingInstallments, 0);
     assert.equal(item.isActive, false);
     assert.throws(() => {
-        item.chargeNext();
+        chargeNextOn(item);
     }, InvalidInstallmentPurchaseError);
     assert.throws(() => {
         item.advanceInstallments(1);
@@ -116,10 +117,10 @@ void test("R5: sin calendario nextChargeDate es null y chargeDay sale del dia de
 void test("R5: chargeNext numera la mensualidad y avanza la fecha desde el cargo previo", () => {
     const item = scheduled(31, day(2026, 12, 20));
     assert.equal(iso(item.nextChargeDate), "2026-12-31");
-    const first = item.chargeNext();
+    const first = chargeNextOn(item);
     assert.deepEqual({ number: first.number, date: iso(first.chargeDate) }, { number: 1, date: "2026-12-31" });
     assert.equal(iso(item.nextChargeDate), "2027-01-31");
-    item.chargeNext();
+    chargeNextOn(item);
     assert.equal(iso(item.nextChargeDate), "2027-02-28");
     assert.equal(item.paidInstallments, 2);
 });
@@ -129,9 +130,9 @@ void test("R12: la ultima mensualidad liquida: SETTLED, inactiva y sin fecha", (
         totalInstallments: 2,
         totalAmountInCents: 2_000,
     });
-    item.chargeNext();
+    chargeNextOn(item);
     assert.equal(item.status, "ACTIVE");
-    item.chargeNext();
+    chargeNextOn(item);
     assert.equal(item.status, "SETTLED");
     assert.equal(item.isActive, false);
     assert.equal(item.nextChargeDate, null);
@@ -145,7 +146,7 @@ void test("R12: adelantar todo liquida y cancelar deja CANCELLED sin fecha", () 
     assert.equal(advanced.nextChargeDate, null);
 
     const cancelled = scheduled(13, day(2026, 12, 1));
-    cancelled.chargeNext();
+    chargeNextOn(cancelled);
     cancelled.cancel();
     assert.equal(cancelled.status, "CANCELLED");
     assert.equal(cancelled.nextChargeDate, null);
@@ -157,17 +158,6 @@ void test("R5: adelantar parte del plan no mueve la fecha del proximo cargo", ()
     item.advanceInstallments(3);
     assert.equal(iso(item.nextChargeDate), "2026-12-13");
     assert.equal(item.remainingInstallments, 9);
-});
-
-void test("R11: isCycleCharged compara la fecha con el proximo corte", () => {
-    const item = scheduled(13, day(2026, 12, 11));
-    assert.equal(item.isCycleCharged(13, day(2026, 12, 11)), false);
-    item.chargeNext();
-    assert.equal(iso(item.nextChargeDate), "2027-01-13");
-    assert.equal(item.isCycleCharged(13, day(2026, 12, 11)), true);
-    assert.equal(item.isCycleCharged(13, day(2026, 12, 13)), true);
-    assert.equal(item.isCycleCharged(13, day(2026, 12, 14)), false);
-    assert.equal(purchase().isCycleCharged(13, day(2026, 12, 11)), false);
 });
 
 void test("R7: isChargeDue exige activa, fecha y que hoy la alcance", () => {
@@ -195,7 +185,7 @@ void test("R7: initializeSchedule solo sirve en compras activas sin calendario",
 void test("R5: clone y restore conservan chargeDay y nextChargeDate", () => {
     const item = scheduled(20, day(2026, 12, 11));
     const copy = item.clone();
-    copy.chargeNext();
+    chargeNextOn(copy);
     assert.equal(iso(item.nextChargeDate), "2026-12-20");
     assert.equal(iso(copy.nextChargeDate), "2027-01-20");
     assert.equal(copy.chargeDay, 20);

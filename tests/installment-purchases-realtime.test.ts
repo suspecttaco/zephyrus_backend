@@ -7,7 +7,7 @@ import { withRealtimeWorld } from "./support/realtime-world.js";
 
 const BASE = "/compras-plazos";
 
-void test("R12: el dueno recibe installment.created|paid|advanced|cancelled y nadie mas, ni miembros de su hogar", async () => {
+void test("R12: el dueno recibe installment.created|charged|advanced|cancelled y nadie mas, ni miembros de su hogar", async () => {
     await withRealtimeWorld(async (world) => {
         const card = Account.create({
             id: crypto.randomUUID(),
@@ -30,14 +30,13 @@ void test("R12: el dueno recibe installment.created|paid|advanced|cancelled y na
         });
         assert.equal(created.status, 201);
         const id = ((await created.json()) as { id: string }).id;
-        assert.equal((await world.call(world.beto, "POST", `${BASE}/${id}/pagar`, {})).status, 200);
         assert.equal((await world.call(world.beto, "POST", `${BASE}/${id}/adelantar`, { count: 2 })).status, 200);
         assert.equal((await world.call(world.beto, "POST", `${BASE}/${id}/cancelar`, {})).status, 200);
         await world.quiet();
 
         assert.deepEqual(world.received(owner), [
             "installment.created",
-            "installment.paid",
+            "installment.charged",
             "installment.advanced",
             "installment.cancelled",
         ]);
@@ -73,7 +72,6 @@ void test("R12: un pago rechazado por 409 o 404 no emite ningun mensaje", async 
             monthlyPaymentInCents: 1_000,
         });
         const id = ((await created.json()) as { id: string }).id;
-        await world.call(world.beto, "POST", `${BASE}/${id}/pagar`, {});
         await world.quiet();
         const owner = await world.listen(world.beto);
         const stranger = await world.listen(world.carla);

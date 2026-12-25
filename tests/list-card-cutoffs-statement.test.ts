@@ -1,3 +1,4 @@
+import { billedAtCutOff } from "./support/historic-movement.js";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -149,18 +150,20 @@ void test("R3 R1: an open cycle never reaches the payable and an overdue stateme
     );
 });
 
-void test("R9: cutoff day with NEXT: the installment belongs to the closed statement, the purchase and the payment do not", async () => {
+void test("R2 R10: on the cutoff day with NEXT a new installment belongs to the open cycle and a historic one to the closed statement", async () => {
     const repos = world();
     const card = await newCard(repos, USER, { cutOffDay: 18 });
     const debit = await newDebit(repos, USER);
     const now = new Date("2026-12-18T19:00:00Z");
     await charge(repos, card, 2_000, "2026-11-10T19:00:00Z");
     await charge(repos, card, 3_000, "2026-12-18T19:00:00Z", { installmentPurchaseId: newId() });
+    const historic = await charge(repos, card, 700, "2026-12-18T19:00:00Z", { installmentPurchaseId: newId() });
+    await repos.movementRepository.save(billedAtCutOff(historic));
     await charge(repos, card, 5_000, "2026-12-18T19:00:00Z");
     await pay(repos, debit, card, 1_000, "2026-12-18T19:30:00Z");
     const row = await rowOf(repos, card, now);
     assert.equal(row.statementCutOffDate, "2026-12-18");
-    assert.deepEqual(statement(row), [5_000, 1_000, 4_000, 5_000]);
+    assert.deepEqual(statement(row), [2_700, 1_000, 1_700, 8_000]);
 });
 
 void test("R9: cutoff day with CLOSING keeps the day open until the next day", async () => {

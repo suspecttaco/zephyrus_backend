@@ -1,3 +1,4 @@
+import { billedAtCutOff as asHistoric } from "../support/historic-movement.js";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -95,23 +96,22 @@ async function spend(
     account: Account,
     cents: number,
     date: string,
-    extra: { postedDate?: CivilDate; installmentPurchaseId?: string } = {},
+    extra: { postedDate?: CivilDate; installmentPurchaseId?: string; billedAtCutOff?: boolean } = {},
 ): Promise<void> {
     account.applyMovement(MovementType.EXPENSE, Money.fromCents(cents));
     await repos.accountRepository.save(account);
-    await repos.movementRepository.save(
-        Movement.create({
-            id: randomUUID(),
-            accountId: account.id,
-            type: MovementType.EXPENSE,
-            amountInCents: cents,
-            description: "Compra",
-            date: new Date(date),
-            postedDate: extra.postedDate ?? null,
-            installmentPurchaseId: extra.installmentPurchaseId ?? null,
-            installmentNumber: extra.installmentPurchaseId === undefined ? null : 1,
-        }),
-    );
+    const movement = Movement.create({
+        id: randomUUID(),
+        accountId: account.id,
+        type: MovementType.EXPENSE,
+        amountInCents: cents,
+        description: "Compra",
+        date: new Date(date),
+        postedDate: extra.postedDate ?? null,
+        installmentPurchaseId: extra.installmentPurchaseId ?? null,
+        installmentNumber: extra.installmentPurchaseId === undefined ? null : 1,
+    });
+    await repos.movementRepository.save(extra.billedAtCutOff ? asHistoric(movement) : movement);
 }
 
 type Row = Record<string, unknown>;
@@ -122,7 +122,7 @@ const statement = (row: Row) => [
     row.unbilledInCents,
 ];
 
-void test("R9 R11: several cards, a deferred posting, a cutoff-day installment and a payment over PostgreSQL in one band read", async () => {
+void test("R9 R11: several cards, a deferred posting, a historic cutoff-day installment and a payment over PostgreSQL in one band read", async () => {
     const { user, token } = await owner();
     const azul = await card(user.id, "Azul", 6, PurchaseCycle.NEXT);
     const verde = await card(user.id, "Verde", 18, PurchaseCycle.NEXT);
@@ -157,11 +157,11 @@ void test("R9 R11: several cards, a deferred posting, a cutoff-day installment a
         totalAmountInCents: 18_000,
         totalInstallments: 6,
         monthlyPaymentInCents: 3_000,
-        schedule: { chargeDay: 18, today: { year: 2026, month: 10, day: 1 }, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: 18, today: { year: 2026, month: 10, day: 1 }, cycle: null },
     });
     await repos.installmentPurchaseRepository.save(purchase);
     await spend(verde, 2_000, "2026-11-10T19:00:00Z");
-    await spend(verde, 3_000, "2026-12-18T19:00:00Z", { installmentPurchaseId: purchase.id });
+    await spend(verde, 3_000, "2026-12-18T19:00:00Z", { installmentPurchaseId: purchase.id, billedAtCutOff: true });
     await spend(verde, 5_000, "2026-12-18T19:00:00Z");
 
     await spend(roja, 4_000, "2026-12-06T19:00:00Z");

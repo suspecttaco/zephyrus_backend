@@ -4,7 +4,7 @@ import type { Account } from "../../../domain/entities/account.js";
 import type { InstallmentPurchase } from "../../../domain/entities/installment-purchase.js";
 import { owedOfAccount, ownShareOf, type DebtIndex } from "../../../domain/own-vs-owed.js";
 import { cardDebtOf } from "../../card-debt.js";
-import { installmentsDueAtCutOff } from "../../installments-due.js";
+import { installmentsDueNextOpening } from "../../installments-due.js";
 import { paymentInfo } from "../../payment-info.js";
 import { safeSum } from "../../safe-sum.js";
 import { NO_STATEMENT_INFO } from "../../statement-info.js";
@@ -83,7 +83,7 @@ export function buildDashboardCards(input: {
                       ...paymentInfo(account, input.today),
                       creditLimitInCents: account.creditLimit ? account.creditLimit.amountInCents : null,
                       availableCreditInCents: account.availableCredit ? account.availableCredit.amountInCents : null,
-                      installmentsDueAtCutOffInCents: installmentsDueAtCutOff(account, own, input.today),
+                      installmentsDueAtCutOffInCents: installmentsDueNextOpening(account, own, input.today),
                       ...NO_STATEMENT_INFO,
                   };
             return card;

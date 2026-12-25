@@ -143,6 +143,7 @@ export const expectedTables: ExpectedTable[] = [
             posted_date: { type: "date", nullable: true },
             recurring_payment_id: { type: "uuid", nullable: true },
             occurrence_date: { type: "date", nullable: true },
+            billed_at_cut_off: { type: "boolean", nullable: false },
         },
         pk: "pk_movements",
         uniques: [],

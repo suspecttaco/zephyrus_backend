@@ -99,6 +99,7 @@ void test("R4: la migración rellena los folios previos por hogar en orden de cr
         "AccountChangeCode1793788500000",
         "AccountDeletion1793788560000",
         "SpanishMovementDescriptions1793788620000",
+        "InstallmentsCycleStart1793788680000",
     ]);
     assert.deepEqual(await foliosOf(dataSource, GROUP_A), [1, 2, 3, 4]);
     assert.deepEqual(await foliosOf(dataSource, GROUP_B), [1]);
@@ -127,6 +128,8 @@ void test("R4: la migración rellena los folios previos por hogar en orden de cr
         ),
         /folio/,
     );
+
+    assert.equal(await revertLastMigration(dataSource), "InstallmentsCycleStart1793788680000");
 
     assert.equal(await revertLastMigration(dataSource), "SpanishMovementDescriptions1793788620000");
     assert.equal(await revertLastMigration(dataSource), "AccountDeletion1793788560000");
@@ -174,6 +177,7 @@ void test("R4: la migración rellena los folios previos por hogar en orden de cr
         "AccountChangeCode1793788500000",
         "AccountDeletion1793788560000",
         "SpanishMovementDescriptions1793788620000",
+        "InstallmentsCycleStart1793788680000",
     ]);
     assert.deepEqual(await foliosOf(dataSource, GROUP_A), [1, 2, 3, 4]);
 });

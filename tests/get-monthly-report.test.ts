@@ -158,7 +158,7 @@ void test("R3: el cargo de una mensualidad a plazos es un gasto y no un ingreso 
     const card = await world.account(OWNER.ownerUserId);
     const purchase = await world.seedPurchase(card.id, { totalInstallments: 6, monthlyPaymentInCents: 1_000 });
     const movementsBefore = (await repos.movementRepository.findByAccount(card.id)).length;
-    await world.pay(OWNER, purchase.id);
+    await world.chargeNext(purchase.id);
     const charge = (await repos.movementRepository.findByAccount(card.id))[movementsBefore];
     assert.equal(charge.installmentPurchaseId, purchase.id);
     const now = charge.date;
@@ -205,9 +205,9 @@ void test("R8: cards trae una fila por tarjeta propia, con y sin actividad, y co
     const settled = await world.seedPurchase(active.id, { totalInstallments: 1, monthlyPaymentInCents: 500 });
     const cancelled = await world.seedPurchase(active.id, { totalInstallments: 3, monthlyPaymentInCents: 700 });
     await world.seedPurchase(idle.id, { totalInstallments: 2, monthlyPaymentInCents: 300 });
-    await world.pay(OWNER, settled.id);
+    await world.chargeNext(settled.id);
     await world.cancel(OWNER, cancelled.id);
-    await world.pay(OWNER, live.id);
+    await world.chargeNext(live.id);
     await world.advance(OWNER, live.id, 1);
     const dated = new Date(
         Math.max(...(await repos.movementRepository.findByAccount(active.id)).map((m) => m.date.getTime())),
@@ -456,8 +456,8 @@ void test("R15: el cargo automatico cae en el mes de su fecha de cargo y el reem
         totalInstallments: 6,
         monthlyPaymentInCents: 1_000,
     });
-    // Un barrido atrasado carga octubre y noviembre en diciembre: cada cargo conserva su fecha de corte.
-    assert.deepEqual(await world.charge(purchase.id, 1, new Date("2026-12-02T18:00:00Z")), { charged: 2 });
+    // La primera se carga al registrar; un barrido atrasado carga octubre y noviembre en diciembre: cada cargo conserva su fecha de corte.
+    assert.deepEqual(await world.charge(purchase.id, 2, new Date("2026-12-02T18:00:00Z")), { charged: 2 });
     world.setNow(new Date("2026-12-10T18:00:00Z"));
     await world.cancel(OWNER, purchase.id);
 
@@ -466,9 +466,9 @@ void test("R15: el cargo automatico cae en el mes de su fecha de cargo y el reem
         const row = result.byAccount.find((account) => account.accountId === card.id);
         return [row?.expensesInCents ?? 0, row?.incomeInCents ?? 0];
     };
-    assert.deepEqual(await monthOf(10), [1_000, 0]);
+    assert.deepEqual(await monthOf(10), [2_000, 0]);
     assert.deepEqual(await monthOf(11), [1_000, 0]);
-    assert.deepEqual(await monthOf(12), [0, 2_000]);
+    assert.deepEqual(await monthOf(12), [0, 3_000]);
     const stored = await world.repos.accountRepository.findById(card.id);
     assert.equal(stored?.currentBalance.amountInCents, 0);
 });

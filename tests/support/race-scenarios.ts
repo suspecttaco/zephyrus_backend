@@ -2,7 +2,6 @@ import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { AdvanceInstallments } from "../../src/application/use-cases/advance-installments.js";
-import { PayInstallment } from "../../src/application/use-cases/pay-installment.js";
 import type { UnitOfWork } from "../../src/application/unit-of-work.js";
 import { addDays } from "../../src/domain/civil-date.js";
 import { todayIn } from "../../src/application/business-date.js";
@@ -169,15 +168,32 @@ async function reserved(h: RaceHarness, accountId: string): Promise<number> {
 
 function installmentUseCases(h: RaceHarness) {
     const { installmentPurchaseRepository, movementRepository, accountRepository, unitOfWork } = h.repos;
+    const charge = new ChargeInstallment(
+        installmentPurchaseRepository,
+        movementRepository,
+        accountRepository,
+        unitOfWork,
+    );
     return {
-        pay: new PayInstallment(installmentPurchaseRepository, movementRepository, accountRepository, unitOfWork),
+        // El cargo de la mensualidad vigente, que exige que algo quede por cargar.
+        chargeDue: {
+            execute: async ({ purchaseId }: { purchaseId: string }) => {
+                const seen = await installmentPurchaseRepository.findById(purchaseId);
+                const { charged } = await charge.execute({
+                    purchaseId,
+                    installmentNumber: (seen?.paidInstallments ?? 0) + 1,
+                    now: new Date(),
+                });
+                if (charged === 0) throw new InvalidInstallmentPurchaseError("nothing to charge");
+            },
+        },
         advance: new AdvanceInstallments(
             installmentPurchaseRepository,
             movementRepository,
             accountRepository,
             unitOfWork,
         ),
-        charge: new ChargeInstallment(installmentPurchaseRepository, movementRepository, accountRepository, unitOfWork),
+        charge,
     };
 }
 
@@ -472,8 +488,8 @@ const SCENARIOS: Scenario[] = [
             const api = await accountApi(h);
             const account = await creditAccount(api);
             const purchase = await newPurchase(h, account, 3);
-            const { pay } = installmentUseCases(h);
-            const results = await many(6, () => outcome(pay.execute({ purchaseId: purchase.id })));
+            const { chargeDue } = installmentUseCases(h);
+            const results = await many(6, () => outcome(chargeDue.execute({ purchaseId: purchase.id })));
             assert.equal(results.filter((result) => result === "applied").length, 1);
             const stored = await h.repos.installmentPurchaseRepository.findById(purchase.id);
             assert.equal(stored?.paidInstallments, 1);
@@ -490,11 +506,11 @@ const SCENARIOS: Scenario[] = [
             const api = await accountApi(h);
             const account = await creditAccount(api);
             const purchase = await newPurchase(h, account, 6);
-            const { pay, advance } = installmentUseCases(h);
+            const { chargeDue, advance } = installmentUseCases(h);
             const results = await Promise.all([
                 outcome(advance.execute({ purchaseId: purchase.id, count: 4 })),
                 outcome(advance.execute({ purchaseId: purchase.id, count: 4 })),
-                outcome(pay.execute({ purchaseId: purchase.id })),
+                outcome(chargeDue.execute({ purchaseId: purchase.id })),
             ]);
             assert.equal(results.filter((result) => result === "applied").length, 2);
             const stored = await h.repos.installmentPurchaseRepository.findById(purchase.id);
@@ -511,9 +527,9 @@ const SCENARIOS: Scenario[] = [
             const api = await accountApi(h);
             const account = await creditAccount(api);
             const purchase = await newPurchase(h, account, 6);
-            const { pay } = installmentUseCases(h);
+            const { chargeDue } = installmentUseCases(h);
             const { advance } = installmentUseCases(h);
-            await pay.execute({ purchaseId: purchase.id });
+            await chargeDue.execute({ purchaseId: purchase.id });
             await advance.execute({ purchaseId: purchase.id, count: 1 });
             assert.equal(await api.balance(account), 20_000);
             const replies = await many(4, () => api.send("POST", h.routes.cancelPurchase(purchase.id)));
@@ -532,10 +548,10 @@ const SCENARIOS: Scenario[] = [
             const api = await accountApi(h);
             const account = await creditAccount(api);
             const purchase = await newPurchase(h, account, 6);
-            const { pay } = installmentUseCases(h);
+            const { chargeDue } = installmentUseCases(h);
             const [cancelled, paid] = await Promise.all([
                 api.send("POST", h.routes.cancelPurchase(purchase.id)),
-                outcome(pay.execute({ purchaseId: purchase.id })),
+                outcome(chargeDue.execute({ purchaseId: purchase.id })),
             ]);
             assert.equal(cancelled.status, 200);
             assert.equal(await api.balance(account), 0);
@@ -923,7 +939,7 @@ const SCENARIOS: Scenario[] = [
     },
     {
         id: "S24",
-        title: "pagos HTTP simultaneos de una compra cargan exactamente una mensualidad por ciclo y rechazan el resto con 409",
+        title: "pagos HTTP simultaneos de una compra responden 409 y no escriben nada",
         rounds: 2,
         run: async (h) => {
             const api = await accountApi(h);
@@ -931,18 +947,17 @@ const SCENARIOS: Scenario[] = [
             const purchase = await newPurchase(h, account, 6);
             const pay = (id: string) => api.send("POST", `${API}/compras-plazos/${id}/pagar`, {});
             const replies = await many(6, () => pay(purchase.id));
-            assert.equal(count(replies, 200), 1, JSON.stringify(statuses(replies)));
-            assert.equal(count(replies, 409), 5);
+            assert.equal(count(replies, 409), 6, JSON.stringify(statuses(replies)));
             const stored = await h.repos.installmentPurchaseRepository.findById(purchase.id);
-            assert.equal(stored?.paidInstallments, 1);
-            assert.equal(await generated(h, account, purchase.id), 1);
-            assert.equal(await api.balance(account), 10_000);
-            assert.equal(await reserved(h, account), 50_000);
+            assert.equal(stored?.paidInstallments, 0);
+            assert.equal(await generated(h, account, purchase.id), 0);
+            assert.equal(await api.balance(account), 0);
+            assert.equal(await reserved(h, account), 60_000);
         },
     },
     {
         id: "S25",
-        title: "dos pagos HTTP sobre una tarjeta con credito de sobra dan 200 y 409 y el disponible no cambia por cargar",
+        title: "dos pagos HTTP sobre una tarjeta con credito de sobra dan 409 y el disponible no cambia",
         rounds: 3,
         run: async (h) => {
             const api = await accountApi(h);
@@ -957,16 +972,16 @@ const SCENARIOS: Scenario[] = [
                 (await h.repos.accountRepository.findById(card))?.availableCredit?.amountInCents;
             const before = await available();
             const replies = await many(2, () => api.send("POST", `${API}/compras-plazos/${purchase.id}/pagar`, {}));
-            assert.deepEqual(statuses(replies), [200, 409]);
-            assert.equal(await api.balance(card), 10_000);
+            assert.deepEqual(statuses(replies), [409, 409]);
+            assert.equal(await api.balance(card), 0);
             assert.equal(await available(), before);
-            assert.equal((await h.repos.installmentPurchaseRepository.findById(purchase.id))?.paidInstallments, 1);
-            assert.equal(await generated(h, card, purchase.id), 1);
+            assert.equal((await h.repos.installmentPurchaseRepository.findById(purchase.id))?.paidInstallments, 0);
+            assert.equal(await generated(h, card, purchase.id), 0);
         },
     },
     {
         id: "S26",
-        title: "pagar y cancelar una compra por HTTP a la vez deja la tarjeta sin deuda ni reserva y con el reembolso de lo cargado",
+        title: "pagar y cancelar una compra por HTTP a la vez deja la tarjeta sin deuda ni reserva y con el pago siempre rechazado",
         rounds: 5,
         run: async (h) => {
             const api = await accountApi(h);
@@ -976,17 +991,17 @@ const SCENARIOS: Scenario[] = [
                 api.send("POST", `${API}/compras-plazos/${purchase.id}/pagar`, {}),
                 api.send("POST", `${API}/compras-plazos/${purchase.id}/cancelar`, {}),
             ]);
-            assert.ok([200, 409].includes(paid.status), `pagar: ${String(paid.status)}`);
+            assert.equal(paid.status, 409);
             assert.equal(cancelled.status, 200);
             assert.equal(await api.balance(account), 0);
             assert.equal(await reserved(h, account), 0);
             assert.equal((await h.repos.installmentPurchaseRepository.findById(purchase.id))?.isActive, false);
-            assert.equal(await generated(h, account, purchase.id), paid.status === 200 ? 2 : 0);
+            assert.equal(await generated(h, account, purchase.id), 0);
         },
     },
     {
         id: "S27",
-        title: "pagos HTTP de una compra y movimientos manuales sobre la misma tarjeta suman todo el cargo sin interbloqueo: un pago por ciclo",
+        title: "pagos HTTP de una compra y movimientos manuales sobre la misma tarjeta suman los gastos sin interbloqueo y ningun pago escribe",
         rounds: 3,
         run: async (h) => {
             const api = await accountApi(h);
@@ -996,11 +1011,10 @@ const SCENARIOS: Scenario[] = [
                 ...Array.from({ length: 3 }, () => api.send("POST", `${API}/compras-plazos/${purchase.id}/pagar`, {})),
                 ...Array.from({ length: 3 }, () => api.move(account, { type: "EXPENSE", amountInCents: 100 })),
             ]);
-            assert.equal(count(replies, 200), 1, JSON.stringify(statuses(replies)));
-            assert.equal(count(replies, 409), 2);
+            assert.equal(count(replies, 409), 3, JSON.stringify(statuses(replies)));
             assert.equal(count(replies, 201), 3);
-            assert.equal(await api.balance(account), 10_300);
-            assert.equal(await generated(h, account, purchase.id), 1);
+            assert.equal(await api.balance(account), 300);
+            assert.equal(await generated(h, account, purchase.id), 0);
         },
     },
     {
@@ -1057,8 +1071,9 @@ const SCENARIOS: Scenario[] = [
             assert.equal(count(replies, 201), 1, JSON.stringify(statuses(replies)));
             assert.equal(count(replies, 409), 3);
             assert.equal((await h.repos.installmentPurchaseRepository.findByAccount(card)).length, 1);
-            assert.equal(await reserved(h, card), 60_000);
-            assert.equal(await api.balance(card), 0);
+            // La primera mensualidad se carga dentro del alta: deja de estar reservada y pasa a saldo.
+            assert.equal(await reserved(h, card), 50_000);
+            assert.equal(await api.balance(card), 10_000);
         },
     },
     {
@@ -1069,12 +1084,12 @@ const SCENARIOS: Scenario[] = [
             const api = await accountApi(h);
             const account = await creditAccount(api);
             const purchase = await newPurchase(h, account, 6, 40);
-            const { pay, advance, charge } = installmentUseCases(h);
+            const { chargeDue, advance, charge } = installmentUseCases(h);
             const later = new Date(Date.now() + 5 * 86_400_000);
             const results = await Promise.all([
                 outcome(charge.execute({ purchaseId: purchase.id, installmentNumber: 1, now: later })),
                 outcome(charge.execute({ purchaseId: purchase.id, installmentNumber: 1, now: later })),
-                outcome(pay.execute({ purchaseId: purchase.id })),
+                outcome(chargeDue.execute({ purchaseId: purchase.id })),
                 outcome(advance.execute({ purchaseId: purchase.id, count: 1 })),
                 api.move(account, { type: "EXPENSE", amountInCents: 100 }),
             ]);
@@ -1099,7 +1114,7 @@ const SCENARIOS: Scenario[] = [
         rounds: 5,
         run: async (h) => {
             const api = await accountApi(h);
-            const { pay, advance, charge } = installmentUseCases(h);
+            const { chargeDue, advance, charge } = installmentUseCases(h);
 
             const only = await creditAccount(api);
             const capped = await newPurchase(h, only, 6, 40);
@@ -1124,7 +1139,7 @@ const SCENARIOS: Scenario[] = [
                 outcome(advance.execute({ purchaseId: purchase.id, amountInCents: 15_000 })),
                 outcome(advance.execute({ purchaseId: purchase.id, amountInCents: 15_000 })),
                 outcome(charge.execute({ purchaseId: purchase.id, installmentNumber: 1, now: later })),
-                outcome(pay.execute({ purchaseId: purchase.id })),
+                outcome(chargeDue.execute({ purchaseId: purchase.id })),
                 outcome(advance.execute({ purchaseId: purchase.id, count: 1 })),
                 api.move(account, { type: "EXPENSE", amountInCents: 100 }),
             ]);
@@ -1174,10 +1189,10 @@ const SCENARIOS: Scenario[] = [
                 undefined,
                 h.repos.unitOfWork,
             );
-            const { pay } = installmentUseCases(h);
+            const { chargeDue } = installmentUseCases(h);
             await Promise.all([
                 scheduler.execute({ now: new Date() }),
-                outcome(pay.execute({ purchaseId: legacy.id })),
+                outcome(chargeDue.execute({ purchaseId: legacy.id })),
             ]);
             const stored = await h.repos.installmentPurchaseRepository.findById(legacy.id);
             assert.ok(stored);

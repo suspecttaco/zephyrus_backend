@@ -125,7 +125,7 @@ void test("E2E por cobrar paso 2: resumen, ciclo en curso, ciclo cerrado y table
     assert.equal(summary.status, 200);
     assert.deepEqual(
         pick(summary.body, ["balanceInCents", "installmentDebtInCents", "totalDebtInCents"]),
-        [100_000, 240_000, 340_000],
+        [140_000, 200_000, 340_000],
     );
     assert.deepEqual(pick(summary.body, OWED), [180_000, 160_000]);
     const debit = await get(token, `/cuentas/${known(state.debit, "debit")}/resumen`);
@@ -143,10 +143,15 @@ void test("E2E por cobrar paso 2: resumen, ciclo en curso, ciclo cerrado y table
             "owedToMeInCents",
             "ownShareInCents",
         ]),
-        [100_000, 40_000, 140_000, 60_000, 20_000, 80_000, 60_000],
+        [140_000, 0, 140_000, 80_000, 0, 80_000, 60_000],
     );
-    const installment = (current.body.projected as Json[]).find((item) => item.kind === "INSTALLMENT");
-    assert.deepEqual(pick(installment ?? {}, ["installmentNumber", "owedToMeInCents"]), [1, 20_000]);
+    assert.deepEqual(current.body.projected, []);
+    const next = await get(
+        token,
+        `/cuentas/${card}/ciclos?cutOffDate=${String((current.body.next as Json).cutOffDate)}`,
+    );
+    const installment = (next.body.projected as Json[]).find((item) => item.kind === "INSTALLMENT");
+    assert.deepEqual(pick(installment ?? {}, ["installmentNumber", "owedToMeInCents"]), [2, 20_000]);
 
     const previous = String((current.body.previous as Json).cutOffDate);
     const closed = await get(token, `/cuentas/${card}/ciclos?cutOffDate=${previous}`);
@@ -158,7 +163,7 @@ void test("E2E por cobrar paso 2: resumen, ciclo en curso, ciclo cerrado y table
     const cards = (board.body.owes as Json).cards as Json[];
     assert.deepEqual(
         pick(cards[0], ["usedCreditInCents", "totalDebtInCents", ...OWED]),
-        [100_000, 340_000, 180_000, 160_000],
+        [140_000, 340_000, 180_000, 160_000],
     );
     const items = (board.body.accounts as Json).items as Json[];
     const byName = (name: string): Json => items.find((item) => item.name === name) ?? {};
@@ -178,7 +183,7 @@ void test("E2E por cobrar paso 3: un cobro parcial cambia las cifras y otro usua
     const totals = (await get(token, `/cuentas/${card}/ciclos`)).body.totals as Json;
     assert.deepEqual(
         pick(totals, ["owedFromChargesInCents", "owedToMeInCents", "ownShareInCents"]),
-        [40_000, 60_000, 80_000],
+        [60_000, 60_000, 80_000],
     );
 
     const beto = who("beto").token;

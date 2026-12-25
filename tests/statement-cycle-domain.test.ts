@@ -1,3 +1,4 @@
+import { billedAtCutOff } from "./support/historic-movement.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -10,6 +11,7 @@ import {
     cycleOfInstallmentCharge,
     cycleRange,
     isCutOffDate,
+    nextCycleOpening,
     type CycleAccount,
 } from "../src/domain/statement-cycle.js";
 import { statementCutOffFor } from "../src/domain/statement-cutoff.js";
@@ -119,11 +121,13 @@ void test("R9 caso real de N62: pago el 12 con asiento el 16 y corte 15 cuenta a
     assert.equal(iso(cycleOfMovement(card, immediate, DEFAULT_TIME_ZONE)), "2026-12-15");
 });
 
-void test("R9: una mensualidad en dia de corte con NEXT cuenta al ciclo que cierra, no al siguiente", () => {
+void test("R2 R10: en dia de corte con NEXT la mensualidad nueva cuenta al ciclo que abre y la historica al que cierra", () => {
     const card = account(15, PurchaseCycle.NEXT);
     const chargeDay = "2026-12-15T06:00:00.000Z";
     const installment = movement(chargeDay, { installmentPurchaseId: randomUUID() });
-    assert.equal(iso(cycleOfMovement(card, installment, DEFAULT_TIME_ZONE)), "2026-12-15");
+    assert.equal(iso(cycleOfMovement(card, installment, DEFAULT_TIME_ZONE)), "2027-01-15");
+    const historic = billedAtCutOff(installment);
+    assert.equal(iso(cycleOfMovement(card, historic, DEFAULT_TIME_ZONE)), "2026-12-15");
     assert.equal(iso(cycleOfMovement(card, movement(chargeDay), DEFAULT_TIME_ZONE)), "2027-01-15");
     assert.equal(iso(cycleOfInstallmentCharge(card, day(2026, 12, 15))), "2026-12-15");
     assert.equal(iso(cycleOfInstallmentCharge(card, day(2026, 12, 16))), "2027-01-15");
@@ -136,4 +140,16 @@ void test("R9: cycleOfMovement usa el dia civil de la zona de negocio, no el de 
     assert.equal(iso(cycleOfMovement(card, lateNight, DEFAULT_TIME_ZONE)), "2026-12-15");
     const morning = movement("2026-12-16T06:30:00.000Z");
     assert.equal(iso(cycleOfMovement(card, morning, DEFAULT_TIME_ZONE)), "2027-01-15");
+});
+
+void test("R1 R18: la apertura siguiente es el dia del corte con NEXT y el posterior con CLOSING", () => {
+    const account = (cutOffDayPurchaseCycle: PurchaseCycle) => ({
+        cutOffDay: 18,
+        cutOffDayPurchaseCycle,
+        paymentDueDays: null,
+    });
+    const day = (date: number) => ({ year: 2026, month: 12, day: date });
+    assert.deepEqual(nextCycleOpening(account(PurchaseCycle.NEXT), day(17)), day(18));
+    assert.deepEqual(nextCycleOpening(account(PurchaseCycle.CLOSING), day(18)), day(19));
+    assert.deepEqual(nextCycleOpening(account(PurchaseCycle.NEXT), day(18)), { year: 2027, month: 1, day: 18 });
 });

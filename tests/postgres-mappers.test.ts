@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { chargeNextOn } from "./support/charge-next-installment.js";
 import assert from "node:assert/strict";
 import { inspect } from "node:util";
 import { Account } from "../src/domain/entities/account.js";
@@ -166,7 +167,7 @@ void test("compra a MSI ida y vuelta conserva contadores y estado", () => {
         totalInstallments: 12,
         monthlyPaymentInCents: 10_000,
     });
-    purchase.chargeNext();
+    chargeNextOn(purchase);
     purchase.advanceInstallments(3);
     purchase.cancel();
     const back = toPurchase(toPurchaseRow(purchase));
@@ -220,7 +221,7 @@ void test("R17: reserva, ciclo, calendario y numero de mensualidad ida y vuelta"
         totalAmountInCents: 120_000,
         totalInstallments: 12,
         monthlyPaymentInCents: 10_000,
-        schedule: { chargeDay: 13, today: { year: 2026, month: 12, day: 11 }, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: 13, today: { year: 2026, month: 12, day: 11 }, cycle: null },
     });
     const purchaseRow = toPurchaseRow(purchase);
     assert.equal(purchaseRow.charge_day, 13);

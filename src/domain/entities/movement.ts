@@ -24,6 +24,8 @@ export class Movement {
     // Solo EXPENSE: el pago recurrente confirmado y la ocurrencia del calendario que cubre.
     readonly recurringPaymentId: string | null;
     readonly occurrenceDate: CivilDate | null;
+    // Cargo anterior a la carga al abrir el ciclo: sigue contando en el estado que cerró en su fecha.
+    readonly billedAtCutOff: boolean;
 
     private constructor(props: {
         id: string;
@@ -42,6 +44,7 @@ export class Movement {
         postedDate: CivilDate | null;
         recurringPaymentId: string | null;
         occurrenceDate: CivilDate | null;
+        billedAtCutOff: boolean;
     }) {
         this.id = props.id;
         this.accountId = props.accountId;
@@ -59,6 +62,7 @@ export class Movement {
         this.postedDate = props.postedDate;
         this.recurringPaymentId = props.recurringPaymentId;
         this.occurrenceDate = props.occurrenceDate;
+        this.billedAtCutOff = props.billedAtCutOff;
     }
 
     static create(props: {
@@ -155,6 +159,7 @@ export class Movement {
             postedDate,
             recurringPaymentId,
             occurrenceDate,
+            billedAtCutOff: false,
         });
     }
 
@@ -175,9 +180,11 @@ export class Movement {
         postedDate?: CivilDate | null;
         recurringPaymentId?: string | null;
         occurrenceDate?: CivilDate | null;
+        billedAtCutOff?: boolean;
     }): Movement {
         return new Movement({
             ...props,
+            billedAtCutOff: props.billedAtCutOff ?? false,
             postedDate: props.postedDate ?? null,
             recurringPaymentId: props.recurringPaymentId ?? null,
             occurrenceDate: props.occurrenceDate ?? null,
@@ -205,6 +212,7 @@ export class Movement {
             postedDate: this.postedDate,
             recurringPaymentId: null,
             occurrenceDate: null,
+            billedAtCutOff: this.billedAtCutOff,
         });
     }
 

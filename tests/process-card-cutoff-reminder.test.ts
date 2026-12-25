@@ -8,7 +8,7 @@ import { PreferencesTimeZoneResolver } from "../src/application/time-zone-resolv
 import { Account } from "../src/domain/entities/account.js";
 import { UserPreferences } from "../src/domain/entities/user-preferences.js";
 import { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
-import { AccountType, MovementType, NotificationType, PurchaseCycle } from "../src/domain/enums.js";
+import { AccountType, MovementType, NotificationType } from "../src/domain/enums.js";
 import { Money } from "../src/domain/value-objects/money.js";
 import type { Notification } from "../src/domain/entities/notification.js";
 import type { INotificationRepository } from "../src/domain/repositories/notification-repository.js";
@@ -239,13 +239,32 @@ void test("R14: saldo cero con mensualidad por cargar avisa con el total del est
         totalAmountInCents: 6_000,
         totalInstallments: 6,
         monthlyPaymentInCents: 1_000,
-        schedule: { chargeDay: 15, today: { year: 2026, month: 12, day: 1 }, cycle: PurchaseCycle.NEXT },
+        // Cargo vencido del 15 de noviembre que el barrido aun no aplica: entra en el estado que cierra.
+        schedule: { chargeDay: 15, today: { year: 2026, month: 11, day: 1 }, cycle: null },
     });
     await repos.installmentPurchaseRepository.save(purchase);
     assert.deepEqual(await handler(jobOf({ accountId: withPurchase.id, cutOffDate: "2026-12-15" })), ACK);
     const [notification] = await inbox();
     assert.equal(notification.amountInCents, 1_000);
     assert.ok(notification.message.includes("Mensualidades por cargar en este corte: $10.00."));
+});
+
+void test("R14: la mensualidad que se carga al abrir el ciclo siguiente no entra en el aviso del corte", async () => {
+    const { card, handler, inbox, repos } = await setup();
+    const account = await card(15, { spent: 0 });
+    await repos.installmentPurchaseRepository.save(
+        InstallmentPurchase.create({
+            id: randomUUID(),
+            accountId: account.id,
+            description: "TV",
+            totalAmountInCents: 6_000,
+            totalInstallments: 6,
+            monthlyPaymentInCents: 1_000,
+            schedule: { chargeDay: 15, today: { year: 2026, month: 12, day: 1 }, cycle: null },
+        }),
+    );
+    assert.deepEqual(await handler(jobOf({ accountId: account.id, cutOffDate: "2026-12-15" })), ACK);
+    assert.equal((await inbox()).length, 0);
 });
 
 void test("R14, R25: un saldo a favor mayor que las mensualidades descarta; menor avisa por el neto", async () => {
@@ -260,7 +279,8 @@ void test("R14, R25: un saldo a favor mayor que las mensualidades descarta; meno
         totalAmountInCents: 6_000,
         totalInstallments: 6,
         monthlyPaymentInCents: 1_000,
-        schedule: { chargeDay: 15, today: { year: 2026, month: 12, day: 1 }, cycle: PurchaseCycle.NEXT },
+        // Cargo vencido del 15 de noviembre que el barrido aun no aplica: entra en el estado que cierra.
+        schedule: { chargeDay: 15, today: { year: 2026, month: 11, day: 1 }, cycle: null },
     });
     await repos.installmentPurchaseRepository.save(purchase);
     assert.deepEqual(await handler(jobOf({ accountId: account.id, cutOffDate: "2026-12-15" })), ACK);
@@ -291,7 +311,7 @@ void test("R10: la ultima mensualidad con abono parcial avisa por lo que falta, 
             monthlyPayment: Money.fromCents(300),
             active: true,
             chargeDay: 15,
-            nextChargeDate: { year: 2026, month: 12, day: 15 },
+            nextChargeDate: { year: 2026, month: 11, day: 15 },
             startDate: new Date(),
             createdAt: new Date(),
         }),

@@ -32,7 +32,7 @@ void test("R8: pagos HTTP simultaneos con lecturas del resumen no producen 5xx y
         const final = (await app.call("GET", path, world.ana)).body;
         assert.deepEqual(
             [final.balanceInCents, final.installmentDebtInCents, final.totalDebtInCents],
-            [1_000, 5_000, 6_000],
+            [0, 6_000, 6_000],
         );
     });
 });

@@ -9,7 +9,7 @@ import type { IAccountRepository } from "../../../domain/repositories/account-re
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import type { INotificationRepository } from "../../../domain/repositories/notification-repository.js";
 import { todayIn } from "../../business-date.js";
-import { installmentsDueAtCutOff } from "../../installments-due.js";
+import { installmentsPendingForCutOff } from "../../installments-due.js";
 import { ack, nack } from "../../job-queue.js";
 import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import type { JobHandler } from "../../job-queue.js";
@@ -46,7 +46,15 @@ export function createCardCutoffReminderHandler(deps: CardCutoffReminderDeps): J
         const info = cutOffInfo(account.cutOffDay, today);
         if (info.nextCutOffDate !== cutOffDate) return ack();
         const cutOff = parseCivilIso(cutOffDate);
-        const due = installmentsDueAtCutOff(account, await deps.purchases.findByAccount(account.id), today);
+        const due = installmentsPendingForCutOff(
+            {
+                cutOffDay: account.cutOffDay,
+                cutOffDayPurchaseCycle: account.cutOffDayPurchaseCycle,
+                paymentDueDays: account.paymentDueDays,
+            },
+            await deps.purchases.findByAccount(account.id),
+            today,
+        );
         const statement = account.currentBalance.amountInCents + due;
         if (statement <= 0) return ack();
         const paymentDueDate =

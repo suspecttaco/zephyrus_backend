@@ -10,7 +10,7 @@ void test("R8: el dueno consulta una compra con contadores y deuda restante actu
     const world = await installmentWorld();
     const card = await world.account(OWNER_ID);
     const purchase = await world.seedPurchase(card.id, { totalInstallments: 6, monthlyPaymentInCents: 1_000 });
-    await world.pay(ctx(OWNER_ID), purchase.id);
+    await world.chargeNext(purchase.id);
     await world.advance(ctx(OWNER_ID), purchase.id, 2);
     const found = await world.get(ctx(OWNER_ID), purchase.id);
     assert.equal(found.paidInstallments, 1);

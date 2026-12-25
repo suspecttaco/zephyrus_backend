@@ -11,7 +11,7 @@ import { withInstallmentWorld } from "./support/installment-http.js";
 const ACCOUNTS = "/api/v1/accounts";
 const PURCHASES = "/api/v1/compras-plazos";
 
-void test("R22: compra a meses con cargo automatico, pagar una vez por ciclo y cancelar con reembolso, de punta a punta", async () => {
+void test("R22: compra a meses con cargo al registrar y automatico, sin pago manual, y cancelar con reembolso, de punta a punta", async () => {
     let current = new Date("2026-12-10T18:00:00Z");
     await withInstallmentWorld(
         async (world, app) => {
@@ -65,10 +65,10 @@ void test("R22: compra a meses con cargo automatico, pagar una vez por ciclo y c
                 const purchase = String(planned.body.id);
                 assert.deepEqual(
                     [(await card(id)).balanceInCents, (await card(id)).installmentReservedInCents],
-                    [0, 6_000],
+                    [1_000, 5_000],
                 );
                 assert.equal((await card(id)).availableCreditInCents, 94_000);
-                assert.equal((await movements(id)).length, 0);
+                assert.equal((await movements(id)).length, 1);
                 assert.equal((await summary(id)).nextInstallmentsTotalInCents, 1_000);
 
                 assert.deepEqual(await sweep(), { found: 0, enqueued: 0, duplicates: 0, failed: 0 });
@@ -76,22 +76,20 @@ void test("R22: compra a meses con cargo automatico, pagar una vez por ciclo y c
                 assert.equal((await sweep()).enqueued, 1);
                 assert.deepEqual(
                     [(await card(id)).balanceInCents, (await card(id)).installmentReservedInCents],
-                    [1_000, 5_000],
+                    [2_000, 4_000],
                 );
                 assert.equal((await card(id)).availableCreditInCents, 94_000);
                 const charges = await movements(id);
-                assert.equal(charges.length, 1);
-                assert.equal(charges[0].date, "2026-12-15T06:00:00.000Z");
-                assert.equal(charges[0].description, "Cargo de mensualidad 1/6: Laptop");
+                assert.equal(charges.length, 2);
+                const second = charges.find((row) => row.description === "Cargo de mensualidad 2/6: Laptop");
+                assert.equal(second?.date, "2026-12-15T18:00:00.000Z");
                 assert.equal((await sweep()).found, 0);
-                assert.equal((await movements(id)).length, 1);
+                assert.equal((await movements(id)).length, 2);
 
-                const early = await app.call("POST", `${PURCHASES}/${purchase}/pagar`, world.ana, {});
-                assert.equal(early.status, 200, "la mensualidad del ciclo en curso se puede adelantar con pagar");
                 assert.equal(
                     (await app.call("POST", `${PURCHASES}/${purchase}/pagar`, world.ana, {})).status,
                     409,
-                    "una vez por ciclo",
+                    "la mensualidad no se paga a mano",
                 );
                 assert.deepEqual(
                     [(await card(id)).balanceInCents, (await card(id)).installmentReservedInCents],
@@ -99,16 +97,16 @@ void test("R22: compra a meses con cargo automatico, pagar una vez por ciclo y c
                 );
 
                 current = new Date("2027-01-16T18:00:00Z");
-                assert.equal((await sweep()).found, 0, "enero ya lo cubrio pagar");
+                assert.equal((await sweep()).enqueued, 1);
                 current = new Date("2027-02-16T18:00:00Z");
                 assert.equal((await sweep()).enqueued, 1);
                 const detail = (await app.call("GET", `${PURCHASES}/${purchase}`, world.ana)).body;
-                assert.deepEqual([detail.paidInstallments, detail.nextChargeDate], [3, "2027-03-15"]);
-                assert.equal((await card(id)).balanceInCents, 3_000);
+                assert.deepEqual([detail.paidInstallments, detail.nextChargeDate], [4, "2027-03-15"]);
+                assert.equal((await card(id)).balanceInCents, 4_000);
 
                 const advanced = await app.call("POST", `${PURCHASES}/${purchase}/adelantar`, world.ana, { count: 1 });
                 assert.equal(advanced.status, 200);
-                assert.equal((await card(id)).installmentReservedInCents, 2_000);
+                assert.equal((await card(id)).installmentReservedInCents, 1_000);
                 assert.equal((await app.call("POST", `${PURCHASES}/${purchase}/pagar`, world.beto, {})).status, 404);
 
                 const cancelled = await app.call("POST", `${PURCHASES}/${purchase}/cancelar`, world.ana, {});
@@ -123,12 +121,12 @@ void test("R22: compra a meses con cargo automatico, pagar una vez por ciclo y c
                     [0, 0, 100_000],
                 );
                 const rows = await movements(id);
-                assert.equal(rows.length, 5);
+                assert.equal(rows.length, 6);
                 const refund = rows.find((row) => row.type === "INCOME");
                 assert.ok(refund);
-                assert.deepEqual([refund.amountInCents, refund.description], [4_000, "Reembolso: Laptop"]);
+                assert.deepEqual([refund.amountInCents, refund.description], [5_000, "Reembolso: Laptop"]);
                 assert.equal((await sweep()).found, 0);
-                assert.equal((await movements(id)).length, 5);
+                assert.equal((await movements(id)).length, 6);
             } finally {
                 await worker.stop();
                 await queue.close();

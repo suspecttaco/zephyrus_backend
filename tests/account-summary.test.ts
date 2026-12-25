@@ -51,7 +51,6 @@ void test("R1/R2: tarjeta con compras responde 200 con la forma exacta, no-store
     await withInstallmentWorld(async (world, app) => {
         const card = await world.card();
         const purchase = await world.purchase(card.id);
-        await world.pay(world.ana, String(purchase.id));
         const reply = await app.call("GET", summaryPath(card.id), world.ana);
         assert.equal(reply.status, 200);
         assert.equal(reply.headers.get("cache-control"), "no-store");
@@ -72,7 +71,7 @@ void test("R1/R2: tarjeta con compras responde 200 con la forma exacta, no-store
             [reply.body.balanceInCents, reply.body.installmentDebtInCents, reply.body.totalDebtInCents],
             [1_000, 5_000, 6_000],
         );
-        assert.equal(reply.body.nextInstallmentsTotalInCents, 0);
+        assert.equal(reply.body.nextInstallmentsTotalInCents, 1_000);
 
         const account = (await world.account(world.ana, card.id)).body;
         for (const key of [

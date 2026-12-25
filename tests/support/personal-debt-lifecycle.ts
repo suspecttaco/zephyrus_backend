@@ -47,5 +47,5 @@ export async function debtLifecycle(w: DebtWorld): Promise<void> {
             source: { type: "INSTALLMENT_PURCHASE", installmentPurchaseId: bought.id },
         }),
     );
-    await w.ok(w.call("POST", `/api/v1/compras-plazos/${String(bought.id)}/pagar`, w.ana), 200);
+    await w.ok(w.call("POST", `/api/v1/compras-plazos/${String(bought.id)}/adelantar`, w.ana, { count: 1 }), 200);
 }

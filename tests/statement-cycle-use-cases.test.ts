@@ -101,7 +101,7 @@ void test("R9: un movimiento real cuenta al ciclo de su fecha efectiva y las ori
     assert.equal(view.total, 3);
 });
 
-void test("R9: una mensualidad en dia de corte pertenece al ciclo que cierra", async () => {
+void test("R2 R10: en dia de corte la mensualidad nueva abre ciclo y la historica cierra el anterior", async () => {
     const repos = createMemoryRepositories();
     const card = await seedCard(repos, OWNER);
     const purchase = await seedInstallments(repos, card, { total: 6, charged: 2, today: day(2026, 10, 14) });
@@ -110,12 +110,17 @@ void test("R9: una mensualidad en dia de corte pertenece al ciclo que cierra", a
         date: "2026-12-15T06:00:00.000Z",
         installmentPurchaseId: purchase.id,
     });
-    const view = await run(repos, card.id);
-    assert.deepEqual(
-        view.items.map((entry) => entry.movement.id),
-        [charge.id],
-    );
-    assert.equal((await run(repos, card.id, day(2027, 1, 15))).total, 0);
+    const historic = await seedMovement(repos, {
+        accountId: card.id,
+        date: "2026-12-15T06:00:00.000Z",
+        installmentPurchaseId: purchase.id,
+        installmentNumber: 2,
+        billedAtCutOff: true,
+    });
+    const idsOf = async (cutOff?: CivilDate) =>
+        (await run(repos, card.id, cutOff)).items.map((entry) => entry.movement.id);
+    assert.deepEqual(await idsOf(), [historic.id]);
+    assert.deepEqual(await idsOf(day(2027, 1, 15)), [charge.id]);
 });
 
 void test("R12: totals cubre todo el ciclo con cargos, abono, reembolso y proyectados; la pagina 2 no lo cambia", async () => {
@@ -144,7 +149,7 @@ void test("R12: totals cubre todo el ciclo con cargos, abono, reembolso y proyec
         type: MovementType.TRANSFER,
         destinationAccountId: card.id,
     });
-    await seedInstallments(repos, card, { total: 6, charged: 2, monthly: 1_500, today: day(2026, 10, 14) });
+    await seedInstallments(repos, card, { total: 6, charged: 2, monthly: 1_500, today: day(2026, 9, 14) });
     const first = await run(repos, card.id, undefined, { page: 1, limit: 2 });
     const second = await run(repos, card.id, undefined, { page: 2, limit: 2 });
     const expected = {
@@ -170,22 +175,23 @@ void test("R12: totals cubre todo el ciclo con cargos, abono, reembolso y proyec
     assert.equal(second.items.length, 2);
 });
 
-void test("R10: una compra de 6 meses con 2 cargadas proyecta las 4 restantes, cada una en el ciclo que cierra su dia", async () => {
+void test("R10: una compra de 6 meses con 2 cargadas proyecta las 4 restantes, cada una en el ciclo que abre su fecha", async () => {
     const repos = createMemoryRepositories();
     const card = await seedCard(repos, OWNER);
     const purchase = await seedInstallments(repos, card, { total: 6, charged: 2, today: day(2026, 10, 14) });
     const seen: Record<string, string[]> = {};
-    for (const cutOff of [day(2026, 11, 15), day(2026, 12, 15), day(2027, 1, 15), day(2027, 2, 15), day(2027, 3, 15)]) {
+    for (const month of [1, 2, 3, 4]) {
+        const cutOff = day(2027, month, 15);
         seen[civilToIso(cutOff)] = dates(await run(repos, card.id, cutOff));
     }
     assert.deepEqual(seen, {
-        "2026-11-15": [],
-        "2026-12-15": ["2026-12-15"],
-        "2027-01-15": ["2027-01-15"],
-        "2027-02-15": ["2027-02-15"],
-        "2027-03-15": ["2027-03-15"],
+        "2027-01-15": ["2026-12-15"],
+        "2027-02-15": ["2027-01-15"],
+        "2027-03-15": ["2027-02-15"],
+        "2027-04-15": ["2027-03-15"],
     });
-    const item = (await run(repos, card.id)).projected[0];
+    assert.deepEqual(dates(await run(repos, card.id)), []);
+    const item = (await run(repos, card.id, day(2027, 1, 15))).projected[0];
     assert.deepEqual(item, {
         kind: "INSTALLMENT",
         sourceId: purchase.id,
@@ -197,7 +203,7 @@ void test("R10: una compra de 6 meses con 2 cargadas proyecta las 4 restantes, c
         occurrenceStatus: null,
         owedToMeInCents: 0,
     });
-    assert.equal((await run(repos, card.id, day(2027, 4, 15))).projected.length, 0);
+    assert.equal((await run(repos, card.id, day(2027, 5, 15))).projected.length, 0);
 });
 
 void test("R10: la ultima mensualidad descuenta el abono parcial y una compra cancelada o sin calendario no se proyecta", async () => {
@@ -209,13 +215,13 @@ void test("R10: la ultima mensualidad descuenta el abono parcial y una compra ca
     const cancelled = await seedInstallments(repos, card, { total: 3, today: day(2026, 12, 14), description: "Baja" });
     cancelled.cancel();
     await repos.installmentPurchaseRepository.save(cancelled);
-    const last = (await run(repos, card.id, day(2027, 2, 15))).projected;
+    const last = (await run(repos, card.id, day(2027, 3, 15))).projected;
     assert.deepEqual(
         last.map((item) => [item.sourceId, item.amountInCents, item.installmentNumber]),
         [[partial.id, 500, 3]],
     );
     assert.deepEqual(
-        (await run(repos, card.id)).projected.map((item) => item.sourceId),
+        (await run(repos, card.id, day(2027, 1, 15))).projected.map((item) => item.sourceId),
         [partial.id],
     );
 });

@@ -47,6 +47,7 @@ import {
     CreditLimitExceededError,
 } from "../src/domain/errors.js";
 import { CreateInstallmentPurchase } from "../src/application/use-cases/create-installment-purchase.js";
+import { ChargeInstallment } from "../src/application/use-cases/installment-purchases/charge-installment.js";
 import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import { AdvanceInstallments } from "../src/application/use-cases/advance-installments.js";
 
@@ -536,9 +537,10 @@ async function main() {
     assertEqual("reporte: gasto en el debito", byAccount.get(debit.id), 2_000_00);
 
     // --- Compras a plazos (MSI): pagar la mensualidad, adelantar y atomicidad ---
-    // Con el calendario nuevo la primera mensualidad vence en el siguiente corte: el reloj avanza para poder pagarla.
-    const later = (): Date => new Date(Date.now() + 35 * 86_400_000);
-    const payInstallment = new PayInstallment(purchasesPort, movementsPort, accountsPort, undefined, undefined, later);
+    // La tarjeta no tiene corte, así que la primera mensualidad vence un mes después: el reloj avanza para cargarla.
+    const later = new Date(Date.now() + 35 * 86_400_000);
+    const chargeInstallment = new ChargeInstallment(purchasesPort, movementsPort, accountsPort);
+    const payInstallment = new PayInstallment(purchasesPort);
     const advanceInstallments = new AdvanceInstallments(purchasesPort, movementsPort, accountsPort);
     const createPurchase = new CreateInstallmentPurchase(purchasesPort, undefined, undefined, accountsPort);
 
@@ -551,8 +553,8 @@ async function main() {
         monthlyPaymentInCents: 100_00,
         context: { ownerUserId: ana.id },
     });
-    await payInstallment.execute({ purchaseId: tablet.id });
-    assertEqual("msi: pagar la mensualidad avanza el contador", tablet.remainingInstallments, 11);
+    await chargeInstallment.execute({ purchaseId: tablet.id, installmentNumber: 1, now: later });
+    assertEqual("msi: cargar la mensualidad avanza el contador", tablet.remainingInstallments, 11);
     assertEqual("msi: la mensualidad se carga a la tarjeta", await balanceOf(account.id), 100_00);
 
     // Adelantar 3: se quitan las ultimas 3; el contador del mes no cambia

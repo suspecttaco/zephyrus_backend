@@ -1,4 +1,5 @@
 import { ChargeInstallment } from "../src/application/use-cases/installment-purchases/charge-installment.js";
+import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +7,6 @@ import { DomainEventBus } from "../src/application/domain-event-bus.js";
 import { TransactionalDomainEventRecorder } from "../src/application/domain-event-recorder.js";
 import { AdvanceInstallments } from "../src/application/use-cases/advance-installments.js";
 import { CreateInstallmentPurchase } from "../src/application/use-cases/create-installment-purchase.js";
-import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import { DEMO_FIXTURE_USER_ID } from "../src/application/request-context.js";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
 import type { DomainEvent } from "../src/domain/entities/domain-event.js";
@@ -620,13 +620,18 @@ function msiKit(repos: ReturnType<typeof createMemoryRepositories>) {
             recorder,
             repos.accountRepository,
         ),
-        pay: new PayInstallment(...args, repos.unitOfWork, recorder, () => new Date(Date.now() + 35 * 86_400_000)),
+        pay: new ChargeNextInstallment(
+            ...args,
+            repos.unitOfWork,
+            recorder,
+            () => new Date(Date.now() + 35 * 86_400_000),
+        ),
         charge: new ChargeInstallment(...args, repos.unitOfWork, recorder),
         advance: new AdvanceInstallments(...args, repos.unitOfWork, recorder),
     };
 }
 
-void test("R12: crear, pagar y adelantar una compra MSI registran sus eventos con el propietario como actor", async () => {
+void test("R12: crear, cargar y adelantar una compra MSI registran sus eventos con el propietario como actor", async () => {
     const repos = createMemoryRepositories();
     const app = { repos };
     const account = await seedAccount(repos, { name: "Nu", type: AccountType.CREDIT, creditLimitInCents: 1_000_000 });
@@ -653,7 +658,7 @@ void test("R12: crear, pagar y adelantar una compra MSI registran sus eventos co
     const paid = await emitted(app, async () => {
         await kit.pay.execute({ purchaseId });
     });
-    assert.deepEqual(typesOf(paid), ["installment_purchase.paid"]);
+    assert.deepEqual(typesOf(paid), ["installment_purchase.charged"]);
     assert.equal(paid[0].before?.paidInstallments, 0);
     assert.equal(paid[0].after?.paidInstallments, 1);
     assert.equal(paid[0].actorId, account.userId);
@@ -1068,5 +1073,9 @@ void test("R12: guardar preferencias emite un evento user_preferences.updated pe
 
 // Va al final: los tests de un archivo corren en orden y acumulan los tipos observados.
 void test("R2/R15: cada tipo del catalogo se emitio al menos una vez en esta suite", () => {
-    assert.deepEqual([...observedTypes].sort(), Object.values(DomainEventType).sort());
+    // Pagar a mano ya no escribe nada: el tipo solo queda en el historico.
+    const emittable = Object.values(DomainEventType).filter(
+        (type) => type !== DomainEventType.INSTALLMENT_PURCHASE_PAID,
+    );
+    assert.deepEqual([...observedTypes].sort(), emittable.sort());
 });

@@ -1,4 +1,5 @@
 import { after, before, test } from "node:test";
+import { chargeNextOn } from "../support/charge-next-installment.js";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { DataSource } from "typeorm";
@@ -10,7 +11,6 @@ import { BASE_EXPENSE_CATEGORIES } from "../../src/domain/expense-category-catal
 import { AccountType, GroupRole, MovementType, UserRole } from "../../src/domain/enums.js";
 import { Account } from "../../src/domain/entities/account.js";
 import { InstallmentPurchase } from "../../src/domain/entities/installment-purchase.js";
-import { PurchaseCycle } from "../../src/domain/enums.js";
 import { Money } from "../../src/domain/value-objects/money.js";
 import { InlineComputePool } from "../../src/infrastructure/compute/inline-compute-pool.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
@@ -140,10 +140,10 @@ void test("R17: the dashboard over PostgreSQL returns the memory example values 
         totalAmountInCents: 240_000,
         totalInstallments: 6,
         monthlyPaymentInCents: 40_000,
-        schedule: { chargeDay: 15, today: { year: 2026, month: 10, day: 1 }, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: 15, today: { year: 2026, month: 10, day: 1 }, cycle: null },
     });
-    purchase.chargeNext(15);
-    purchase.chargeNext(15);
+    chargeNextOn(purchase, 15);
+    chargeNextOn(purchase, 15);
     azul.reserveCredit(purchase.remainingDebt);
     await repos.accountRepository.save(azul);
     await repos.installmentPurchaseRepository.save(purchase);

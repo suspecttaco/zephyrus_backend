@@ -23,7 +23,7 @@ void test("R8: forma exacta de la vista del ciclo actual con un movimiento, una 
             total: 6,
             charged: 2,
             monthly: 1_500,
-            today: day(2026, 10, 14),
+            today: day(2026, 9, 14),
             description: "Laptop",
         });
         const expense = await seedMovement(app.repos, {
@@ -81,7 +81,7 @@ void test("R8: forma exacta de la vista del ciclo actual con un movimiento, una 
                 kind: "INSTALLMENT",
                 sourceId: purchase.id,
                 description: "Laptop",
-                date: "2026-12-15",
+                date: "2026-11-15",
                 amountInCents: 1_500,
                 installmentNumber: 3,
                 totalInstallments: 6,

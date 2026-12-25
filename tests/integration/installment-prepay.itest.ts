@@ -10,7 +10,7 @@ import { AdvanceInstallments } from "../../src/application/use-cases/advance-ins
 import { CancelInstallmentPurchase } from "../../src/application/use-cases/cancel-installment-purchase.js";
 import { Account } from "../../src/domain/entities/account.js";
 import { InstallmentPurchase } from "../../src/domain/entities/installment-purchase.js";
-import { AccountType, PurchaseCycle } from "../../src/domain/enums.js";
+import { AccountType } from "../../src/domain/enums.js";
 import { InvalidInstallmentPurchaseError } from "../../src/domain/errors.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
 import { DEMO_USER_ID, seedFixtures } from "../contracts/fixtures.js";
@@ -86,7 +86,7 @@ async function seed(repos: Repos, installments = 10, monthly = 300) {
         totalAmountInCents: monthly * installments,
         totalInstallments: installments,
         monthlyPaymentInCents: monthly,
-        schedule: { chargeDay: 15, today: { year: 2026, month: 12, day: 1 }, cycle: PurchaseCycle.NEXT },
+        schedule: { chargeDay: 15, today: { year: 2026, month: 12, day: 1 }, cycle: null },
     });
     card.reserveCredit(purchase.remainingDebt);
     await repos.accountRepository.save(card);

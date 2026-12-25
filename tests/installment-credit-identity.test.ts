@@ -69,11 +69,7 @@ void test("R7, R10: con adelanto por monto, cargo de la ultima parcial y cancela
     const reserved = async () =>
         (await world.repos.accountRepository.findById(card.id))?.installmentReserved.amountInCents;
 
-    const purchase = await world.create(ctx(OWNER_ID), card.id, {
-        totalAmountInCents: 3_000,
-        totalInstallments: 10,
-        monthlyPaymentInCents: 300,
-    });
+    const purchase = await world.seedPurchase(card.id, { totalInstallments: 10, monthlyPaymentInCents: 300 });
     await world.advance(ctx(OWNER_ID), purchase.id, { amountInCents: 2_600 });
     let current = await view();
     assert.deepEqual([current.installmentDebtInCents, await reserved()], [400, 400]);

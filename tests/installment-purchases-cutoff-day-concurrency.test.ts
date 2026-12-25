@@ -1,64 +1,35 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { InstallmentCycleChargedError } from "../src/domain/errors.js";
-import { cutoffDayWorld } from "./support/cutoff-day-world.js";
-import type { CutoffDayWorld } from "./support/cutoff-day-world.js";
+import { withCutoffHttp } from "./support/cutoff-day-http.js";
+import { CUTOFF_NOON } from "./support/cutoff-day-world.js";
+import { read } from "./support/own-vs-owed-world.js";
 
-const EDGES = [
-    { name: "compra del 17 con primer cargo hoy", boughtAt: "2026-12-17T18:00:00Z" },
-    { name: "compra de hoy con primer cargo el siguiente corte", boughtAt: "2026-12-18T18:00:00Z" },
-];
-const CUT_OFF_DAY = "2026-12-18T18:00:00Z";
+type Row = Record<string, unknown>;
 
-async function settle(world: CutoffDayWorld, attempts: number, boughtAt: string) {
-    const owner = await world.user();
-    world.at(boughtAt);
-    const card = await world.card(owner);
-    const purchase = await world.buy(owner, card.id);
-    world.at(CUT_OFF_DAY);
-    const results = await Promise.allSettled(Array.from({ length: attempts }, () => world.pay(owner, purchase.id)));
-    return { card, purchase, results };
-}
-
-for (const edge of EDGES) {
-    for (const attempts of [2, 8]) {
-        void test(`R4: ${String(attempts)} pagar simultaneos (${edge.name}): una 200, el resto 409 de cierre, un movimiento y una mensualidad`, async () => {
-            const world = cutoffDayWorld();
-            const { card, purchase, results } = await settle(world, attempts, edge.boughtAt);
-            const fulfilled = results.filter((result) => result.status === "fulfilled");
-            assert.equal(fulfilled.length, 1);
-            for (const result of results) {
-                if (result.status === "rejected") {
-                    assert.ok(result.reason instanceof InstallmentCycleChargedError);
-                    assert.equal(result.reason.reason, "CHARGED_FOR_CLOSING_CYCLE");
-                }
-            }
-            const state = await world.state(card.id, purchase.id);
-            assert.deepEqual([state.paid, state.movements, state.balance, state.reserved], [1, 1, 1_000, 5_000]);
-            assert.equal(state.syncCalls, 1);
-            assert.equal((await world.charges(card.id)).length, 1);
-        });
-    }
-
-    void test(`R4 R6: pagar y ChargeInstallment a la vez (${edge.name}): un solo cargo en cualquier orden`, async () => {
-        for (let round = 0; round < 5; round += 1) {
-            const world = cutoffDayWorld();
-            const owner = await world.user();
-            world.at(edge.boughtAt);
-            const card = await world.card(owner);
-            const purchase = await world.buy(owner, card.id);
-            world.at(CUT_OFF_DAY);
-            const settled = await Promise.allSettled([
-                world.pay(owner, purchase.id),
-                world.charge(purchase.id, 1, CUT_OFF_DAY),
-                world.pay(owner, purchase.id),
-                world.charge(purchase.id, 1, CUT_OFF_DAY),
-            ]);
-            const numbers = (await world.charges(card.id)).map((movement) => movement.installmentNumber);
-            assert.deepEqual(numbers, [1], `ronda ${String(round)}`);
-            const state = await world.state(card.id, purchase.id);
-            assert.deepEqual([state.paid, state.balance, state.reserved], [1, 1_000, 5_000]);
-            assert.ok(settled.every((result) => result.status === "fulfilled" || result.reason instanceof Error));
-        }
+void test("R7 R16: ocho pagar y ocho cargos simultaneos dejan una sola mensualidad por ciclo", async () => {
+    await withCutoffHttp(CUTOFF_NOON, async (world) => {
+        const card = await world.card(world.ana);
+        const purchase = await world.purchase(world.ana, card.id);
+        const id = String(purchase.id);
+        const replies = await Promise.all(Array.from({ length: 8 }, () => world.pay(world.ana, id)));
+        assert.deepEqual(
+            replies.map((reply) => reply.status),
+            Array.from({ length: 8 }, () => 409),
+        );
+        const opening = "2027-01-18T18:00:00Z";
+        world.setClock(opening);
+        const results = await Promise.all(Array.from({ length: 8 }, () => world.charge(id, 2, opening)));
+        assert.equal(
+            results.reduce((sum, result) => sum + result.charged, 0),
+            1,
+        );
+        const rows = (await read(world.app, world.ana, `/api/v1/accounts/${card.id}/movements?limit=100`))
+            .data as Row[];
+        assert.deepEqual(rows.map((row) => row.description).sort(), [
+            "Cargo de mensualidad 1/6: Laptop",
+            "Cargo de mensualidad 2/6: Laptop",
+        ]);
+        const account = await read(world.app, world.ana, `/api/v1/accounts/${card.id}`);
+        assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [2_000, 4_000]);
     });
-}
+});

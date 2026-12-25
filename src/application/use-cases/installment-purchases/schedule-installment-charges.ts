@@ -1,11 +1,13 @@
 import { addDays, civilToIso } from "../../../domain/civil-date.js";
 import type { CivilDate } from "../../../domain/civil-date.js";
 import { nextCutOffDate } from "../../../domain/card-cutoff.js";
+import { cycleContaining } from "../../../domain/statement-cycle.js";
 import { DEFAULT_TIME_ZONE } from "../../../domain/time-zone-catalog.js";
 import type { InstallmentPurchase } from "../../../domain/entities/installment-purchase.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import { todayIn } from "../../business-date.js";
+import { hasStatementCycle } from "../../statement-activity.js";
 import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { tryEnqueue } from "../../enqueue-best-effort.js";
@@ -26,7 +28,7 @@ export interface InstallmentChargeScheduleSettings {
 }
 
 // El barrido solo propone qué mensualidades vencieron; ChargeInstallment relee bajo bloqueo y decide. Las compras de
-// datos previos sin calendario se inicializan aquí una sola vez, sin cargar nada.
+// datos previos sin calendario se inicializan aquí una sola vez.
 export class ScheduleInstallmentCharges {
     constructor(
         private readonly purchases: IInstallmentPurchaseRepository,
@@ -55,13 +57,11 @@ export class ScheduleInstallmentCharges {
             for (const purchase of purchases) {
                 if (shouldStop?.()) return report;
                 const today = todayIn(now, zoneOf(purchase.accountId));
-                if (purchase.nextChargeDate === null) {
-                    await this.initializeLegacy(purchase.id, today);
-                    continue;
-                }
-                if (!purchase.isChargeDue(today)) continue;
+                const scheduled =
+                    purchase.nextChargeDate === null ? await this.initializeLegacy(purchase.id, today) : purchase;
+                if (!scheduled?.isChargeDue(today)) continue;
                 report.found += 1;
-                const number = purchase.paidInstallments + 1;
+                const number = scheduled.paidInstallments + 1;
                 const outcome = await tryEnqueue(
                     this.queue,
                     INSTALLMENT_CHARGE_JOB,
@@ -90,15 +90,19 @@ export class ScheduleInstallmentCharges {
         };
     }
 
-    // Bajo el bloqueo compra -> cuenta se relee: un pagar concurrente que ya fijó el calendario no debe pisarse.
-    private initializeLegacy(purchaseId: string, today: CivilDate): Promise<void> {
+    // Bajo el bloqueo compra -> cuenta se relee: otro barrido que ya fijó el calendario no debe pisarse.
+    private initializeLegacy(purchaseId: string, today: CivilDate): Promise<InstallmentPurchase | null> {
         return this.unitOfWork.run(async () => {
             const purchase = await this.purchases.findByIdForUpdate(purchaseId);
-            if (!purchase?.isActive || purchase.nextChargeDate !== null) return;
+            if (!purchase?.isActive || purchase.nextChargeDate !== null) return null;
             const account = (await this.accounts.findForUpdate([purchase.accountId])).at(0);
-            const day = account?.cutOffDay ?? purchase.chargeDay;
-            purchase.initializeSchedule(nextCutOffDate(day, addDays(today, 1)));
+            purchase.initializeSchedule(
+                account && hasStatementCycle(account)
+                    ? cycleContaining(account, today).start
+                    : nextCutOffDate(purchase.chargeDay, addDays(today, 1)),
+            );
             await this.purchases.save(purchase);
+            return purchase;
         });
     }
 }

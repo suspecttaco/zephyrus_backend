@@ -34,19 +34,21 @@ void test("R1, R4, R12: el alta bloquea la cuenta, guarda la compra activa y emi
     });
     const card = await world.account(OWNER_ID);
     const purchase = await world.create(ctx(OWNER_ID), card.id);
-    assert.deepEqual(calls, ["account.lock", "purchase.save", "event"]);
+    assert.deepEqual(calls, ["account.lock", "purchase.save", "event", "event"]);
     assert.equal(purchase.isActive, true);
-    assert.equal(purchase.paidInstallments, 0);
+    assert.equal(purchase.paidInstallments, 1);
     assert.equal(purchase.advancedInstallments, 0);
-    assert.equal(purchase.remainingDebt.amountInCents, 6_000);
-    assert.equal((await world.repos.accountRepository.findById(card.id))?.currentBalance.amountInCents, 0);
+    assert.equal(purchase.remainingDebt.amountInCents, 5_000);
+    assert.equal((await world.repos.accountRepository.findById(card.id))?.currentBalance.amountInCents, 1_000);
 
-    const [{ event }] = await world.events();
+    const [{ event }, { event: charged }] = await world.events();
+    assert.equal(charged.type, DomainEventType.INSTALLMENT_PURCHASE_CHARGED);
+    assert.deepEqual(charged.after, installmentPurchaseSnapshot(purchase));
     assert.equal(event.type, DomainEventType.INSTALLMENT_PURCHASE_CREATED);
     assert.equal(event.groupId, null);
     assert.equal(event.actorId, OWNER_ID);
     assert.equal(event.before, null);
-    assert.deepEqual(event.after, installmentPurchaseSnapshot(purchase));
+    assert.equal(event.after?.paidInstallments, 0);
     assert.deepEqual(event.payload, { accountId: card.id });
 });
 
@@ -127,7 +129,7 @@ void test("R4: si falla el guardado o el evento no queda compra ni evento y se p
     assert.deepEqual(await failingEvent.repos.installmentPurchaseRepository.findByAccount(cardB.id), []);
 });
 
-void test("R2: el alta reserva mensualidad por plazos, no crea movimiento ni cambia el saldo y guarda el calendario", async () => {
+void test("R3: el alta reserva mensualidad por plazos y carga la primera hoy, dejando la siguiente en la apertura", async () => {
     const world = await installmentWorld();
     const card = await world.account(OWNER_ID);
     const purchase = await world.create(ctx(OWNER_ID), card.id, {
@@ -136,12 +138,28 @@ void test("R2: el alta reserva mensualidad por plazos, no crea movimiento ni cam
         monthlyPaymentInCents: 334,
     });
     const stored = await world.repos.accountRepository.findById(card.id);
-    assert.equal(stored?.installmentReserved.amountInCents, 1_002);
-    assert.ok(stored);
-    assert.equal(stored.currentBalance.amountInCents, 0);
-    assert.equal((await world.repos.movementRepository.findByAccount(card.id)).length, 0);
+    assert.deepEqual([stored?.installmentReserved.amountInCents, stored?.currentBalance.amountInCents], [668, 334]);
+    const [movement] = await world.repos.movementRepository.findByAccount(card.id);
+    assert.deepEqual(
+        [movement.amount.amountInCents, movement.installmentNumber, movement.date.toISOString()],
+        [334, 1, "2026-12-11T18:00:00.000Z"],
+    );
     assert.equal(purchase.chargeDay, 15);
     assert.deepEqual(purchase.nextChargeDate, { year: 2026, month: 12, day: 15 });
+});
+
+void test("R5: si falla el movimiento o la cuenta al registrar no queda compra, reserva, movimiento ni evento", async () => {
+    const failures: Parameters<typeof installmentWorld>[0][] = [
+        { movements: (inner) => around(inner, { save: () => Promise.reject(new Error("falla escritura")) }) },
+        { accounts: (inner) => around(inner, { save: () => Promise.reject(new Error("falla escritura")) }) },
+    ];
+    for (const wraps of failures) {
+        const world = await installmentWorld(wraps);
+        const card = await world.account(OWNER_ID);
+        await assert.rejects(world.create(ctx(OWNER_ID), card.id), /falla escritura/);
+        assert.deepEqual(await world.state(card.id), { purchases: [], balance: 0, movements: 0, events: 0 });
+        assert.equal((await world.repos.accountRepository.findById(card.id))?.installmentReserved.amountInCents, 0);
+    }
 });
 
 void test("R2: cabe exacto es alta; un centavo de mas lanza CreditLimitExceededError sin tocar cuenta, compras ni eventos", async () => {
@@ -166,7 +184,7 @@ void test("R2: cabe exacto es alta; un centavo de mas lanza CreditLimitExceededE
     );
 });
 
-void test("R24: con CLOSING y compra el dia del corte el primer cargo es hoy y con NEXT el mes siguiente", async () => {
+void test("R3: el dia del corte con NEXT la siguiente es un mes despues y con CLOSING el dia siguiente", async () => {
     const world = await installmentWorld();
     world.setNow(new Date("2026-12-15T18:00:00Z"));
     const next = await world.account(OWNER_ID);
@@ -184,6 +202,6 @@ void test("R24: con CLOSING y compra el dia del corte el primer cargo es hoy y c
     assert.deepEqual((await world.create(ctx(OWNER_ID), closing.id)).nextChargeDate, {
         year: 2026,
         month: 12,
-        day: 15,
+        day: 16,
     });
 });

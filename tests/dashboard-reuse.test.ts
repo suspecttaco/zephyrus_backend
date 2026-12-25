@@ -35,7 +35,7 @@ void test("R14: every block equals the answer of its source endpoint over the sa
         assert.equal(card.nextPaymentDueDate, cutoffs.find((row) => row.accountId === azul.id)?.nextPaymentDueDate);
         assert.equal(card.totalDebtInCents, summary.totalDebtInCents);
 
-        const cycle = await call(`/api/v1/cuentas/${azul.id}/ciclos?cutOffDate=2026-12-15`);
+        const cycle = await call(`/api/v1/cuentas/${azul.id}/ciclos?cutOffDate=2027-01-15`);
         const projected = (cycle.projected as Row[]).filter((item) => item.kind === "INSTALLMENT");
         const items = ((body.upcoming as Row).items as Row[]).filter((item) => item.kind === "INSTALLMENT");
         assert.deepEqual(
