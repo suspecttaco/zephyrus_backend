@@ -1,6 +1,6 @@
 {
   "name": "finanzas-personales-compartidas",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Backend for personal and shared finances for families and roommates",
   "main": "dist/server.js",
   "directories": {

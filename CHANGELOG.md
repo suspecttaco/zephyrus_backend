@@ -4,6 +4,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ## [Sin publicar]
 
+## [1.2.2] - 2026-12-25
+
 ### Corregido
 
 - La búsqueda `q` de movimientos (`GET /api/v1/movimientos`, `GET /api/v1/cuentas/{id}/movimientos` y sus `totals`) ignora acentos además de mayúsculas: "prestamo" encuentra "Préstamo" y viceversa. La ñ sigue siendo distinta de la n. Sin migración ni cambios en lo guardado.
@@ -268,7 +270,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 - Secreto JWT de desarrollo solo fuera de producción.
 
-[Sin publicar]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.1...HEAD
+[Sin publicar]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/suspecttaco/zephyrus_backend/releases/tag/v1.1.0
