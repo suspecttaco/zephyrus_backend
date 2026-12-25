@@ -8,6 +8,7 @@ import { createPostgresRepositories } from "../../src/infrastructure/postgres/in
 import { SettlementStatus } from "../../src/domain/enums.js";
 import { PENDING_SETTLEMENT_STATUSES } from "../../src/domain/settlement-status-groups.js";
 import { monthRange } from "../../src/application/month-range.js";
+import { stripAccents } from "../../src/domain/search-text.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID } from "../contracts/fixtures.js";
 import { openParityApi } from "../contracts/entities-http-parity.js";
 import { connectTestDataSource, createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
@@ -534,7 +535,8 @@ void test("la búsqueda por texto y los totales parten de las cuentas propias, s
         assert.ok(
             captured.some((entry) =>
                 entry.parameters.some(
-                    (value) => typeof value === "string" && value.includes(filter.q.replace(/[\\%_]/g, "\\$&")),
+                    (value) =>
+                        typeof value === "string" && value.includes(stripAccents(filter.q).replace(/[\\%_]/g, "\\$&")),
                 ),
             ),
         );
