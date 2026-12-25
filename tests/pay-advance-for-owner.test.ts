@@ -32,11 +32,17 @@ void test("R6: el dueno adelanta mensualidades y el movimiento cuesta count por 
     assert.equal(result.purchase.advancedInstallments, 4);
     assert.equal(result.purchase.remainingInstallments, 2);
     assert.equal(result.movement.amount.amountInCents, 4_000);
+    assert.equal(result.movement.description, "Adelanto de 4 mensualidades: Laptop");
     const [{ event }] = await world.events();
     assert.equal(event.type, DomainEventType.INSTALLMENT_PURCHASE_ADVANCED);
     assert.deepEqual(event.payload, { accountId: card.id, count: 4, amountInCents: 4_000 });
     const liquidated = await world.advance(ctx(OWNER_ID), purchase.id, 2);
     assert.equal(liquidated.purchase.isActive, false);
+    assert.equal(liquidated.movement.description, "Adelanto de 2 mensualidades: Laptop");
+
+    const single = await world.seedPurchase(card.id, { totalInstallments: 3, monthlyPaymentInCents: 1_000 });
+    const one = await world.advance(ctx(OWNER_ID), single.id, 1);
+    assert.equal(one.movement.description, "Adelanto de 1 mensualidad: Laptop");
 });
 
 void test("R9: ajeno, administrador global, inexistente y mal formado reciben NotFoundError sin escrituras ni bloqueos", async () => {
@@ -184,14 +190,14 @@ void test("R10: si falla movements.save, accounts.save, purchases.save o el even
     }
 });
 
-void test("R2, R11: el adelanto por monto crea el EXPENSE Prepayment, ajusta reserva y emite el evento ampliado", async () => {
+void test("R2, R11: el adelanto por monto crea el EXPENSE del adelanto por monto, ajusta reserva y emite el evento ampliado", async () => {
     const world = await installmentWorld();
     const card = await world.account(OWNER_ID);
     const purchase = await world.seedPurchase(card.id, { totalInstallments: 10, monthlyPaymentInCents: 300 });
     const result = await world.advance(ctx(OWNER_ID), purchase.id, { amountInCents: 2_600 });
     assert.deepEqual(
         [result.movement.amount.amountInCents, result.movement.description, result.movement.installmentNumber],
-        [2_600, "Prepayment: Laptop", null],
+        [2_600, "Adelanto por monto: Laptop", null],
     );
     assert.deepEqual(
         [

@@ -60,7 +60,7 @@ export class ChargeInstallment {
                     accountId: purchase.accountId,
                     type: MovementType.EXPENSE,
                     amountInCents: purchase.nextChargeAmount.amountInCents,
-                    description: `Installment charge ${String(number)}/${String(purchase.totalInstallments)}: ${purchase.description}`,
+                    description: `Cargo de mensualidad ${String(number)}/${String(purchase.totalInstallments)}: ${purchase.description}`,
                     date: startOfCivilDay(chargeDate, zone),
                     installmentPurchaseId: purchase.id,
                     installmentNumber: number,

@@ -42,7 +42,7 @@ void test("R2/R6: adelanto de 2600 sobre 3000/10 deja 8 adelantadas, abono de 20
         const movement = reply.body.movement as Record<string, unknown>;
         assert.deepEqual(
             [movement.type, movement.amountInCents, movement.description],
-            ["EXPENSE", 2_600, "Prepayment: Laptop"],
+            ["EXPENSE", 2_600, "Adelanto por monto: Laptop"],
         );
 
         const after = await snapshot(world, card.id, id);

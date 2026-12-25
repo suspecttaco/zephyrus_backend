@@ -40,7 +40,7 @@ void test("R2: pago parcial responde 201 con la forma exacta y deja saldos coher
             [payment.type, payment.accountId, payment.destinationAccountId, payment.category, payment.amountInCents],
             ["TRANSFER", debit.id, card.id, null, 25_000],
         );
-        assert.equal(payment.description, "Card payment: Visa");
+        assert.equal(payment.description, "Pago de tarjeta: Visa");
         assert.deepEqual(reply.body.card, {
             accountId: card.id,
             balanceInCents: 75_000,

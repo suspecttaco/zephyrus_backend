@@ -180,7 +180,7 @@ void test("E2E movimientos paso 3: el ciclo actual trae reales, la mensualidad y
         rows(current.body)
             .map((row) => row.description)
             .sort(),
-        ["Card payment: Visa e2e", "Cine"],
+        ["Cine", "Pago de tarjeta: Visa e2e"],
     );
     const projected = current.body.projected as Json[];
     const installment = projected.find((item) => item.kind === "INSTALLMENT");

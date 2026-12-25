@@ -25,7 +25,7 @@ void test("R25: prestamo de efectivo: 201 con forma exacta, saldo, salida sin ca
         assert.ok(outflow);
         assert.equal(outflow.type, "EXPENSE");
         assert.equal(outflow.category, null);
-        assert.equal(outflow.description, "Prestamo: Taxi (Eva)");
+        assert.equal(outflow.description, "Préstamo: Taxi (Eva)");
         assert.deepEqual(outflow.cashLoan, { debtId: reply.body.id });
         assert.equal((outflow.receivable as Body[]).length, 1);
 
@@ -35,7 +35,7 @@ void test("R25: prestamo de efectivo: 201 con forma exacta, saldo, salida sin ca
             (m) => m.id === (collected.collection as Body).movementId,
         );
         assert.ok(income);
-        assert.equal(income.description, "Devolucion: Taxi (Eva)");
+        assert.equal(income.description, "Devolución: Taxi (Eva)");
         assert.deepEqual(income.reimbursement, {
             debtId: reply.body.id,
             collectionId: (collected.collection as Body).id,
@@ -99,7 +99,7 @@ void test("R25/R11/R17: la salida no se anula, borra ni edita (salvo descripcion
                 type: "EXPENSE",
                 amountInCents: 300,
                 accountId: debit,
-                description: "Prestamo: p",
+                description: "Préstamo: p",
                 date: loan.date as string,
                 ...patch,
             });

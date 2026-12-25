@@ -64,7 +64,7 @@ export class PayInstallment {
                 accountId: purchase.accountId,
                 type: MovementType.EXPENSE,
                 amountInCents: purchase.nextChargeAmount.amountInCents,
-                description: `Installment payment: ${purchase.description}`,
+                description: `Pago de mensualidad: ${purchase.description}`,
                 date: instant,
                 installmentPurchaseId: purchase.id,
                 installmentNumber: purchase.paidInstallments + 1,

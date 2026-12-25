@@ -279,7 +279,7 @@ export class CreatePersonalDebt {
             accountId: account.id,
             type: MovementType.EXPENSE,
             amountInCents: input.amountInCents,
-            description: describeDebtMovement("Prestamo", input.concept.trim(), contactName),
+            description: describeDebtMovement("Préstamo", input.concept.trim(), contactName),
             date: source.date,
             context: input.context,
             isCashLoan: true,

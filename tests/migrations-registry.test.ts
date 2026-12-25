@@ -84,6 +84,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "AccountRecovery1793788440000",
             "AccountChangeCode1793788500000",
             "AccountDeletion1793788560000",
+            "SpanishMovementDescriptions1793788620000",
         ],
     );
 });

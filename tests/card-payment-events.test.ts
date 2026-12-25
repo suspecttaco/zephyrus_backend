@@ -30,7 +30,7 @@ void test("R12: un pago emite un unico movement.created con la cuenta de destino
         });
         const stored = (await app.repos.eventRepository.readAfter(0, 100)).map((entry) => entry.event);
         assert.equal(stored.length, 1);
-        assert.equal(stored[0].after?.description, "Card payment: Visa");
+        assert.equal(stored[0].after?.description, "Pago de tarjeta: Visa");
     });
 });
 

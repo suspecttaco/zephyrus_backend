@@ -96,6 +96,7 @@ void test("E2E compras paso 2: pagar y adelantar mueven la tarjeta y actualizan 
     assert.equal(paid.status, 200);
     assert.equal((paid.body.purchase as { paidInstallments: number }).paidInstallments, 1);
     assert.equal((paid.body.movement as { amountInCents: number }).amountInCents, 1_000);
+    assert.equal((paid.body.movement as { description: string }).description, "Pago de mensualidad: Laptop");
     assert.equal(
         (await contracted(server.base, "POST", `${base}/pagar`, who("ana").token, {})).status,
         409,
@@ -103,6 +104,10 @@ void test("E2E compras paso 2: pagar y adelantar mueven la tarjeta y actualizan 
     );
     const advanced = await contracted(server.base, "POST", `${base}/adelantar`, who("ana").token, { count: 3 });
     assert.equal(advanced.status, 200);
+    assert.equal(
+        (advanced.body.movement as { description: string }).description,
+        "Adelanto de 3 mensualidades: Laptop",
+    );
     assert.equal(await balanceOf(who("ana").token), 4_000);
     assert.equal(
         (await contracted(server.base, "POST", `${base}/adelantar`, who("ana").token, { count: 99 })).status,
@@ -235,7 +240,7 @@ void test("E2E compras paso 6: el adelanto por monto aplica 2600 a 3000/10, rech
             .map((row) => [row.description, row.amountInCents])
             .sort(),
         [
-            ["Prepayment: Pantalla", 2_600],
+            ["Adelanto por monto: Pantalla", 2_600],
             ["Reembolso: Pantalla", 2_600],
         ],
     );

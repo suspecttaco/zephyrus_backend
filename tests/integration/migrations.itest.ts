@@ -84,6 +84,7 @@ const ALL_NAMES = [
     "AccountRecovery1793788440000",
     "AccountChangeCode1793788500000",
     "AccountDeletion1793788560000",
+    "SpanishMovementDescriptions1793788620000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",

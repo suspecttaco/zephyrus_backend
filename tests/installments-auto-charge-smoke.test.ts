@@ -82,7 +82,7 @@ void test("R22: compra a meses con cargo automatico, pagar una vez por ciclo y c
                 const charges = await movements(id);
                 assert.equal(charges.length, 1);
                 assert.equal(charges[0].date, "2026-12-15T06:00:00.000Z");
-                assert.equal(charges[0].description, "Installment charge 1/6: Laptop");
+                assert.equal(charges[0].description, "Cargo de mensualidad 1/6: Laptop");
                 assert.equal((await sweep()).found, 0);
                 assert.equal((await movements(id)).length, 1);
 

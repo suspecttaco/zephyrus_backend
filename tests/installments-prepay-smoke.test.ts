@@ -128,7 +128,7 @@ void test("R15: adelanto por monto de punta a punta con cargo automatico, count 
                 );
                 const settledCard = await card(id);
                 assert.deepEqual([settledCard.balanceInCents, settledCard.installmentReservedInCents], [3_000, 0]);
-                const charges = (await movements(id)).filter((row) => row.description !== "Prepayment: Laptop");
+                const charges = (await movements(id)).filter((row) => row.description !== "Adelanto por monto: Laptop");
                 assert.deepEqual(charges.map((row) => row.amountInCents).sort(), [100, 300]);
 
                 const second = await app.call("POST", PURCHASES, world.ana, {

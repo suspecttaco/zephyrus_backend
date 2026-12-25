@@ -64,7 +64,7 @@ export class RegisterCardPayment {
                 destinationAccountId: card.id,
                 type: MovementType.TRANSFER,
                 amountInCents: input.amountInCents,
-                description: input.description ?? `Card payment: ${card.name}`,
+                description: input.description ?? `Pago de tarjeta: ${card.name}`,
                 date: input.date,
             });
 

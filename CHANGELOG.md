@@ -4,6 +4,10 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ## [Sin publicar]
 
+### Corregido
+
+- Las descripciones que genera el sistema salen en español y con tildes: `Pago de mensualidad:`, `Cargo de mensualidad n/N:`, `Adelanto de n mensualidades:`, `Adelanto por monto:`, `Pago de tarjeta:` (pago sin `description`), `Préstamo:` y `Devolución:`. La migración reversible `spanish-movement-descriptions` traduce los movimientos ya guardados sin tocar lo escrito por el usuario ni el historial de eventos y auditoría; los pagos de tarjetas renombradas después conservan el texto en inglés.
+
 ## [1.2.1] - 2026-12-24
 
 ### Cambiado

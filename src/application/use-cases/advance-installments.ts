@@ -49,7 +49,7 @@ export class AdvanceInstallments {
                 purchase.assertCanAdvance(input.count);
                 movement = this.newMovement(purchase, {
                     amountInCents: purchase.advanceCost(input.count).amountInCents,
-                    description: `Advance of ${String(input.count)} installment(s): ${purchase.description}`,
+                    description: `Adelanto de ${String(input.count)} ${input.count === 1 ? "mensualidad" : "mensualidades"}: ${purchase.description}`,
                 });
                 account.chargeReservedInstallment(movement.amount);
                 purchase.advanceInstallments(input.count);
@@ -63,7 +63,7 @@ export class AdvanceInstallments {
                 purchase.assertCanPrepayAmount(amount);
                 movement = this.newMovement(purchase, {
                     amountInCents: amount.amountInCents,
-                    description: `Prepayment: ${purchase.description}`,
+                    description: `Adelanto por monto: ${purchase.description}`,
                 });
                 account.chargeReservedInstallment(movement.amount);
                 const applied = purchase.prepayAmount(amount);

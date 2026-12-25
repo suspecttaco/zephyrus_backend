@@ -281,10 +281,11 @@ void test("R21: PostgreSQL rechaza crear datos privados de una cuenta eliminada,
 });
 
 void test("R26: la migración del borrado sube y baja", async () => {
-    const previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, -1) });
+    const position = migrations.findIndex((migration) => new migration().name === NAME);
+    const previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, position) });
     await migrateToLatest(previous);
     await previous.destroy();
-    const current = await connectTestDataSource();
+    const current = await connectTestDataSource({ migrations: migrations.slice(0, position + 1) });
     const columns = () =>
         current.query<unknown[]>(
             `SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'deleted_at'`,

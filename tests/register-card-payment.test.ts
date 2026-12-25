@@ -69,7 +69,7 @@ void test("R2/R10: bloquea ambas cuentas antes de escribir y el evento es la ult
     assert.equal(result.movement.accountId, source.id);
     assert.equal(result.movement.destinationAccountId, card.id);
     assert.equal(result.movement.category, null);
-    assert.equal(result.movement.description, "Card payment: Visa");
+    assert.equal(result.movement.description, "Pago de tarjeta: Visa");
     assert.equal(result.card.currentBalance.amountInCents, 30_000);
     assert.equal(result.source.currentBalance.amountInCents, 60_000);
     assert.equal(events.length, 1);

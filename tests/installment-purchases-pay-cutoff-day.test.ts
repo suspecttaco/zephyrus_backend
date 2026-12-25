@@ -45,7 +45,7 @@ void test("R1 R7: compra del 18 dic con NEXT se paga el mismo dia: 200, calendar
         const movement = reply.body.movement as Body;
         assert.deepEqual(
             [movement.type, movement.amountInCents, movement.description],
-            ["EXPENSE", 1_000, "Installment payment: Laptop"],
+            ["EXPENSE", 1_000, "Pago de mensualidad: Laptop"],
         );
         const account = (await world.app.call("GET", `/api/v1/accounts/${card.id}`, ana)).body;
         assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [1_000, 5_000]);

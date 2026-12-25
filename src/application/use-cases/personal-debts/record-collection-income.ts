@@ -17,7 +17,7 @@ export class RecordCollectionIncome {
         contactName: string;
         date: Date;
     }): Promise<Movement> {
-        const prefix = input.debt.isCashLoan ? "Devolucion" : "Cobro";
+        const prefix = input.debt.isCashLoan ? "Devolución" : "Cobro";
         return this.registerMovement.execute({
             accountId: input.collection.accountId,
             type: MovementType.INCOME,

@@ -29,7 +29,7 @@ void test("R6: el cargo del corte crea el movimiento con la fecha civil del cort
     const [movement] = await world.repos.movementRepository.findByAccount(card.id);
     assert.equal(movement.type, MovementType.EXPENSE);
     assert.equal(movement.amount.amountInCents, 1_000);
-    assert.equal(movement.description, "Installment charge 1/6: Laptop");
+    assert.equal(movement.description, "Cargo de mensualidad 1/6: Laptop");
     assert.equal(movement.installmentNumber, 1);
     assert.equal(movement.installmentPurchaseId, purchase.id);
     assert.equal(movement.date.toISOString(), "2026-12-15T06:00:00.000Z");
@@ -66,6 +66,10 @@ void test("R6: un cargo atrasado de tres meses se procesa en orden, una mensuali
 
     const movements = (await world.repos.movementRepository.findByAccount(card.id)).sort(
         (a, b) => (a.installmentNumber ?? 0) - (b.installmentNumber ?? 0),
+    );
+    assert.deepEqual(
+        movements.map((movement) => movement.description),
+        [1, 2, 3].map((number) => `Cargo de mensualidad ${String(number)}/6: Laptop`),
     );
     assert.deepEqual(
         movements.map((movement) => [movement.installmentNumber, movement.date.toISOString()]),
