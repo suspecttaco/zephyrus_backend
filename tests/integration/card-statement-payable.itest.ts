@@ -182,6 +182,6 @@ void test("R9 R11: several cards, a deferred posting, a cutoff-day installment a
     assert.equal(board.status, 200);
     assert.equal((movementReads.findByAccountsInBand ?? 0) - before, 2);
     const owes = (board.body as Row).owes as Row;
-    // Verde cierra el 18 dic y vence el 7 ene: no entra en diciembre.
-    assert.equal((owes.month as Row).cardsInCents, 60_000 + 4_000);
+    // Verde vence el 7 ene y lo posterior al corte de las tres tambien entra.
+    assert.equal((owes.month as Row).cardsInCents, 98_000 + 10_000 + 5_000);
 });

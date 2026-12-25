@@ -123,13 +123,13 @@ void test("E2E estado paso 1: ana en Mazatlan con la tarjeta del caso del humano
     await spend(known(state.visa, "visa"), 30_000, "2026-12-10T19:00:00.000Z");
 });
 
-void test("E2E estado paso 2: el estado cerrado en cero no genera pago y el saldo completo sigue visible", async () => {
+void test("E2E estado paso 2: el estado cerrado en cero no genera pago y lo gastado despues del corte se suma al mes", async () => {
     const body = await board();
     const azul = cardRow(body, known(state.azul, "azul"));
     assert.deepEqual(statement(azul), [0, 0, 0, 182_483]);
     assert.deepEqual(
         [azul.usedCreditInCents, azul.dueThisMonthInCents, azul.statementDueDate],
-        [182_483, 0, "2026-12-26"],
+        [182_483, 182_483, "2026-12-26"],
     );
     const visa = cardRow(body, known(state.visa, "visa"));
     assert.deepEqual(statement(visa), [100_000, 0, 100_000, 30_000]);
@@ -137,7 +137,7 @@ void test("E2E estado paso 2: el estado cerrado en cero no genera pago y el sald
         cardPayments(body).map((item) => [item.accountName, item.dueDate, item.amountInCents, item.overdue]),
         [["Visa", "2026-12-26", 100_000, false]],
     );
-    assert.equal(((body.owes as Json).month as Json).cardsInCents, 100_000);
+    assert.equal(((body.owes as Json).month as Json).cardsInCents, 182_483 + 130_000);
 
     const cutoffs = await call("GET", "/cuentas/cortes");
     assert.equal(cutoffs.status, 200);

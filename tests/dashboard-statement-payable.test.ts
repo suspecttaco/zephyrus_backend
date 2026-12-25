@@ -33,40 +33,40 @@ async function humanCase(w: DashboardWorld) {
     return card;
 }
 
-void test("R3 R6 R7: the human's case: the closed statement at zero adds nothing and creates no payment", async () => {
+void test("R1 R3: with the closed statement at zero the spending after the cutoff counts and creates no payment", async () => {
     await withDashboardWorld(
         async (w) => {
             const card = await humanCase(w);
             const body = await w.board(w.ana);
             const row = cardOf(body, card.id);
-            assert.deepEqual(fields(row), [0, 0, 0, 182_483, 0]);
+            assert.deepEqual(fields(row), [0, 0, 0, 182_483, 182_483]);
             assert.deepEqual(
                 [row.usedCreditInCents, row.totalDebtInCents, row.statementDueDate],
                 [182_483, 182_483, "2026-12-26"],
             );
             assert.deepEqual(owes(body).month, {
                 month: "2026-12",
-                cardsInCents: 0,
+                cardsInCents: 182_483,
                 householdsInCents: 0,
-                totalInCents: 0,
+                totalInCents: 182_483,
             });
             assert.deepEqual(payments(body), []);
-            assert.equal(body.netInCents, 0);
+            assert.equal(body.netInCents, -182_483);
             assert.equal((body.accounts as Row).creditUsedInCents, 182_483);
         },
         { now: DEC_20 },
     );
 });
 
-void test("R2 R6 R7: an unpaid statement counts in the month and appears as a payment on its due date", async () => {
+void test("R2 R6 R7: an unpaid statement and the later charges count in the month and the statement appears as a payment on its due date", async () => {
     await withDashboardWorld(
         async (w) => {
             const card = await newCard(w.repos, w.ana.user.id, { cutOffDay: 6 });
             await charge(w.repos, card, 100_000, "2026-11-20T19:00:00Z");
             await charge(w.repos, card, 30_000, "2026-12-10T19:00:00Z");
             const body = await w.board(w.ana);
-            assert.deepEqual(fields(cardOf(body, card.id)), [100_000, 0, 100_000, 30_000, 100_000]);
-            assert.equal((owes(body).month as Row).cardsInCents, 100_000);
+            assert.deepEqual(fields(cardOf(body, card.id)), [100_000, 0, 100_000, 30_000, 130_000]);
+            assert.equal((owes(body).month as Row).cardsInCents, 130_000);
             const [payment] = payments(body);
             assert.deepEqual(
                 [payment.dueDate, payment.amountInCents, payment.daysUntilDue, payment.overdue, payment.sourceId],
@@ -87,7 +87,7 @@ void test("R2 R6: a partial payment lowers the statement and a full payment remo
             await charge(w.repos, card, 30_000, "2026-12-10T19:00:00Z");
             await pay(w.repos, debit, card, 40_000, "2026-12-15T19:00:00Z");
             let body = await w.board(w.ana);
-            assert.deepEqual(fields(cardOf(body, card.id)), [100_000, 40_000, 60_000, 30_000, 60_000]);
+            assert.deepEqual(fields(cardOf(body, card.id)), [100_000, 40_000, 60_000, 30_000, 90_000]);
             assert.equal(payments(body)[0].amountInCents, 60_000);
             await pay(w.repos, debit, card, 90_000, "2026-12-16T19:00:00Z");
             body = await w.board(w.ana);
@@ -109,9 +109,9 @@ void test("R2: a refund does not count as payment, with and without later charge
             await charge(w.repos, plain, 100_000, "2026-11-20T19:00:00Z");
             await refund(w.repos, plain, 20_000, "2026-12-12T19:00:00Z");
             const body = await w.board(w.ana);
-            assert.deepEqual(fields(cardOf(body, withCharges.id)), [100_000, 0, 100_000, 10_000, 100_000]);
+            assert.deepEqual(fields(cardOf(body, withCharges.id)), [100_000, 0, 100_000, 10_000, 110_000]);
             assert.deepEqual(fields(cardOf(body, plain.id)), [100_000, 0, 80_000, 0, 80_000]);
-            assert.equal((owes(body).month as Row).cardsInCents, 180_000);
+            assert.equal((owes(body).month as Row).cardsInCents, 190_000);
         },
         { now: DEC_20 },
     );
@@ -131,7 +131,7 @@ void test("R6 R7: an overdue statement stays in the month with overdue true and 
     );
 });
 
-void test("R6: a statement due in a previous month and still unpaid counts, one due next month does not", async () => {
+void test("R1: a statement due in a previous month and still unpaid counts, and so does one due next month", async () => {
     await withDashboardWorld(
         async (w) => {
             const old = await newCard(w.repos, w.ana.user.id, { cutOffDay: 28, paymentDueDays: 1, name: "Vencida" });
@@ -144,9 +144,9 @@ void test("R6: a statement due in a previous month and still unpaid counts, one 
             const nextRow = cardOf(body, next.id);
             assert.deepEqual(
                 [nextRow.statementDueDate, nextRow.payableInCents, nextRow.dueThisMonthInCents],
-                ["2027-01-07", 40_000, 0],
+                ["2027-01-07", 40_000, 40_000],
             );
-            assert.equal((owes(body).month as Row).cardsInCents, 25_000);
+            assert.equal((owes(body).month as Row).cardsInCents, 65_000);
             assert.deepEqual(
                 payments(body).map((item) => [item.dueDate, item.amountInCents, item.overdue]),
                 [
@@ -163,7 +163,7 @@ void test("R6: a statement due in a previous month and still unpaid counts, one 
     );
 });
 
-void test("R3: a card without cutoff keeps the old rule and has the seven fields in null", async () => {
+void test("R3: a card without cutoff counts its balance and has the seven fields in null", async () => {
     await withDashboardWorld(
         async (w) => {
             const card = await w.card(w.ana, { name: "Sin corte", cutOffDay: null, debtInCents: 20_000 });
@@ -181,7 +181,7 @@ void test("R3: a card without cutoff keeps the old rule and has the seven fields
     );
 });
 
-void test("R3: a card with a cutoff but no payment days counts its payable and creates no payment", async () => {
+void test("R3: a card with a cutoff but no payment days counts its charged debt and creates no payment", async () => {
     await withDashboardWorld(
         async (w) => {
             const card = await newCard(w.repos, w.ana.user.id, { cutOffDay: 6, paymentDueDays: null });
@@ -189,7 +189,7 @@ void test("R3: a card with a cutoff but no payment days counts its payable and c
             await charge(w.repos, card, 10_000, "2026-12-10T19:00:00Z");
             const body = await w.board(w.ana);
             const row = cardOf(body, card.id);
-            assert.deepEqual(fields(row), [30_000, 0, 30_000, 10_000, 30_000]);
+            assert.deepEqual(fields(row), [30_000, 0, 30_000, 10_000, 40_000]);
             assert.deepEqual([row.statementDueDate, row.daysUntilStatementDue], [null, null]);
             assert.deepEqual(payments(body), []);
         },
@@ -224,14 +224,14 @@ void test("R8: net is recomputed and the other figures keep their meaning", asyn
                 [130_000, 130_000, 0, 130_000],
             );
             assert.equal((body.accounts as Row).creditUsedInCents, 130_000);
-            assert.equal(body.netInCents, ((body.owed as Row).totalInCents as number) - 100_000);
-            assert.equal((owes(body).month as Row).totalInCents, 100_000);
+            assert.equal(body.netInCents, ((body.owed as Row).totalInCents as number) - 130_000);
+            assert.equal((owes(body).month as Row).totalInCents, 130_000);
         },
         { now: DEC_20 },
     );
 });
 
-void test("R11: an overflowing band falls back to the old rule instead of failing the board", async () => {
+void test("R11: an overflowing band counts the balance instead of failing the board", async () => {
     await withDashboardWorld(
         async (w) => {
             const card = await newCard(w.repos, w.ana.user.id, { cutOffDay: 6 });

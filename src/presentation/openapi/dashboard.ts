@@ -60,12 +60,12 @@ function withBounds(query: Json): Json {
 const DESCRIPTION =
     "Resumen del solicitante en una sola llamada y en centavos enteros (objeto simple, sin `{ data }`). Solo lo suyo: cuentas, hogares de los que es miembro y contactos propios; ni el administrador global ve datos ajenos y no se acepta ningún id. " +
     "`accounts` usa la misma fórmula que el bloque `personal` de GET /reportes/balance. " +
-    "`owes.month.totalInCents` es lo que vence en el mes civil actual: cada tarjeta con día de corte aporta `payableInCents` (lo que falta por pagar de su último estado cerrado, sin los cargos posteriores al corte) si la fecha límite de ese estado es de este mes o anterior (un estado vencido sin pagar sigue siendo deuda) o si no tiene fecha límite; una tarjeta sin día de corte, o con `payableInCents` null, aporta su saldo por pagar `max(saldo, 0)` con la regla anterior. Se suman `iOweInCents` de los hogares (sin fecha límite, exigible ya). Cambio de compatibilidad: antes cada tarjeta aportaba su saldo completo; `usedCreditInCents` y `totalDebtInCents` siguen dando el saldo completo y la reserva. " +
+    "`owes.month.totalInCents` es lo que debes este mes: cada tarjeta aporta toda su deuda cargada `max(saldo, 0)` (`usedCreditInCents`), es decir, lo que falta por pagar de su último estado cerrado (`payableInCents`, venza en el mes que venza) más lo gastado después del corte (`unbilledInCents`); una tarjeta sin día de corte, o con ambos campos en null, aporta la misma deuda cargada sin desglose. La reserva de mensualidades aún no cargadas no entra. Se suman `iOweInCents` de los hogares (sin fecha límite, exigible ya). Cambio de compatibilidad: antes solo entraba el estado cerrado que vencía en el mes en curso o antes. " +
     "Cada tarjeta trae además el último estado cerrado (`statementCutOffDate`, `statementDueDate`, `daysUntilStatementDue`, `statementBalanceInCents`, `statementPaidInCents`, `payableInCents`, `unbilledInCents`; como GET /cuentas/cortes), todos null sin día de corte o si la franja de movimientos desborda el tope. " +
     "Cada tarjeta de `owes.cards` y cada elemento de `accounts.items` trae `owedToMeInCents` (lo que otras personas aún te deben de las deudas personales ACTIVE ligadas a la cuenta, pendiente hoy) y `ownShareInCents` (`max(0, totalDebtInCents - owedToMeInCents)` en tarjetas; `null` en débito y efectivo); son informativas, no cambian `usedCreditInCents`, `creditUtilizationPercent` ni `owes.month`, no se suman a `owed.*` y el cliente segmenta la barra de uso y suma la cabecera. " +
     "`owes.persons` y `owed.persons` son otro corte de los mismos importes por contraparte, no se suman al total del mes; el neto de una persona no compensa entre hogares, así que cada cifra coincide con GET /grupos/{id}/mi-parte de su hogar. `kind` USER es un co-miembro (`id` = userId) y CONTACT un contacto propio (`id` = contactId); no se fusionan. " +
     "Privacidad: `name` de un USER es solo `User.name` y solo si sigue siendo miembro de un hogar donde hay saldo con esa persona; si no, null. Nunca se devuelven correos ni roles. " +
-    "`owed.personalDebtsInCents` es lo que resta de las deudas personales activas (GET /deudas-personales/resumen). `netInCents` = `owed.totalInCents` - `owes.month.totalInCents`: cifra orientativa (lo que le deben hoy contra lo que vence este mes). " +
+    "`owed.personalDebtsInCents` es lo que resta de las deudas personales activas (GET /deudas-personales/resumen). `netInCents` = `owed.totalInCents` - `owes.month.totalInCents`: cifra orientativa (lo que le deben hoy contra lo que debe este mes). " +
     "`upcoming.items` ordena por fecha límite (CARD_PAYMENT, INSTALLMENT, RECURRING_PAYMENT y, al final y sin fecha, DEBT: las deudas de hogar y préstamos no tienen fecha límite en el modelo); vencidos hasta 30 días atrás siempre entran, máximo 50 y `truncated` lo avisa. " +
     "`owes.households` y `owed.households` incluyen a lo sumo los 20 hogares más antiguos del usuario (`householdsTruncated`). " +
     "`recentMovements` son los movimientos más recientes de todas sus cuentas (como GET /movimientos) y `monthMovements` los totales del mes civil actual. " +
@@ -148,7 +148,7 @@ export function dashboardSchemas(): Record<string, Json> {
         dueThisMonthInCents: {
             ...CENTS,
             description:
-                "Lo que esta tarjeta aporta a owes.month: payableInCents si statementDueDate es de este mes o anterior (o no tiene fecha); 0 si el estado vence en un mes posterior. Sin día de corte o con payableInCents null, el saldo completo bajo la regla anterior.",
+                "Lo que esta tarjeta aporta a owes.month: su deuda cargada (igual a usedCreditInCents), que con estado cerrado se compone de payableInCents + unbilledInCents, sin importar el mes de statementDueDate. Sin día de corte o con ambos en null, la misma deuda sin desglose.",
         },
         statementCutOffDate: nullable({ ...CIVIL_DATE, description: "Corte del último estado cerrado." }),
         statementDueDate: nullable({
@@ -256,7 +256,7 @@ export function dashboardSchemas(): Record<string, Json> {
                     cardsInCents: {
                         ...CENTS,
                         description:
-                            "Suma de dueThisMonthInCents de las tarjetas: lo que falta por pagar de sus estados cerrados.",
+                            "Suma de dueThisMonthInCents de las tarjetas: estados cerrados por pagar más lo gastado después del corte.",
                     },
                     householdsInCents: CENTS,
                     totalInCents: {

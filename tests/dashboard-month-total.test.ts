@@ -7,15 +7,15 @@ type Row = Record<string, unknown>;
 
 const monthOf = async (w: DashboardWorld): Promise<Row> => ((await w.board(w.ana)).owes as Row).month as Row;
 
-void test("R6: a statement due inside the month counts its payable, one due in the next month counts zero", async () => {
+void test("R1 R2: a statement counts whether it is due this month or the next", async () => {
     await withDashboardWorld(async (w) => {
         await w.card(w.ana, { name: "Este mes", cutOffDay: 5, debtInCents: 70_000 });
         await w.card(w.ana, { name: "Proximo", cutOffDay: 12, debtInCents: 350_000 });
         assert.deepEqual(await monthOf(w), {
             month: "2026-12",
-            cardsInCents: 70_000,
+            cardsInCents: 420_000,
             householdsInCents: 0,
-            totalInCents: 70_000,
+            totalInCents: 420_000,
         });
     });
 });
@@ -29,7 +29,7 @@ void test("R5: a card without payment date or without balance, and the open paym
     });
 });
 
-void test("R5: the last day of the month counts and the first day of the next month does not", async () => {
+void test("R1: a payment date on either side of the month end counts the same", async () => {
     await withDashboardWorld(async (w) => {
         await w.card(w.ana, { name: "Ultimo dia", cutOffDay: 11, debtInCents: 5_000 });
         await w.card(w.ana, { name: "Primer dia", cutOffDay: 12, debtInCents: 7_000 });
@@ -42,7 +42,7 @@ void test("R5: the last day of the month counts and the first day of the next mo
             ]),
             [
                 ["Ultimo dia", "2026-12-31", 5_000],
-                ["Primer dia", "2027-01-01", 0],
+                ["Primer dia", "2027-01-01", 7_000],
             ],
         );
     });

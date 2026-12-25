@@ -83,7 +83,7 @@ export class GetDashboardSummary {
         ]);
 
         const debtIndex = indexActiveDebts(activeDebts);
-        const cards = buildDashboardCards({ accounts, purchases, cutoffs, today, month, debts: debtIndex });
+        const cards = buildDashboardCards({ accounts, purchases, cutoffs, today, debts: debtIndex });
         const installmentDebtInCents = safeSum(cards.map((card) => card.installmentDebtInCents));
         const names = await resolveUserNames(this.deps.users, loaded.households);
         const nameOf = (id: string): string | null => names.get(id) ?? null;

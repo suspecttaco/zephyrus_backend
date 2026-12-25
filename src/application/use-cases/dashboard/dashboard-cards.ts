@@ -1,5 +1,5 @@
 import { AccountType } from "../../../domain/enums.js";
-import { civilToIso, daysInMonth, type CivilDate } from "../../../domain/civil-date.js";
+import type { CivilDate } from "../../../domain/civil-date.js";
 import type { Account } from "../../../domain/entities/account.js";
 import type { InstallmentPurchase } from "../../../domain/entities/installment-purchase.js";
 import { owedOfAccount, ownShareOf, type DebtIndex } from "../../../domain/own-vs-owed.js";
@@ -26,30 +26,12 @@ function deadlineOf(
     return card.statementDueDate ?? paymentDeadlineOf(card);
 }
 
-function endOfMonthIso(month: string): string {
-    const year = Number(month.slice(0, 4));
-    const monthNumber = Number(month.slice(5, 7));
-    return civilToIso({ year, month: monthNumber, day: daysInMonth(year, monthNumber) });
-}
-
-// Un estado vencido y sin pagar sigue siendo deuda, por eso entra aunque su fecha sea de un mes anterior.
-function dueThisMonth(card: DashboardCard, month: string): number {
-    if (card.payableInCents === null) {
-        const deadline = paymentDeadlineOf(card);
-        if (deadline !== null && deadline.slice(0, 7) !== month) return 0;
-        return card.usedCreditInCents;
-    }
-    if (card.statementDueDate === null || card.statementDueDate <= endOfMonthIso(month)) return card.payableInCents;
-    return 0;
-}
-
 // Una tarjeta sin día de corte no sale de ListCardCutoffs: se arma desde la cuenta con los campos de corte en null.
 export function buildDashboardCards(input: {
     accounts: readonly Account[];
     purchases: readonly InstallmentPurchase[];
     cutoffs: readonly CardCutoff[];
     today: CivilDate;
-    month: string;
     debts: DebtIndex;
 }): DashboardCard[] {
     const cutoffOf = new Map(input.cutoffs.map((row) => [row.accountId, row]));
@@ -60,14 +42,15 @@ export function buildDashboardCards(input: {
             const debt = cardDebtOf(account, own);
             const cutoff = cutoffOf.get(account.id);
             const owedToMeInCents = owedOfAccount(input.debts, account.id);
-            const balanceInCents = account.currentBalance.amountInCents;
+            const usedCreditInCents = Math.max(account.currentBalance.amountInCents, 0);
             const base = {
                 accountId: account.id,
                 name: account.name,
-                usedCreditInCents: Math.max(balanceInCents, 0),
+                usedCreditInCents,
                 installmentDebtInCents: debt.installmentDebtInCents,
                 totalDebtInCents: debt.totalDebtInCents,
-                dueThisMonthInCents: 0,
+                // Estado cerrado por pagar más lo gastado después del corte: toda la deuda cargada.
+                dueThisMonthInCents: usedCreditInCents,
                 owedToMeInCents,
                 ownShareInCents: ownShareOf(debt.totalDebtInCents, owedToMeInCents),
             };
@@ -103,7 +86,7 @@ export function buildDashboardCards(input: {
                       installmentsDueAtCutOffInCents: installmentsDueAtCutOff(account, own, input.today),
                       ...NO_STATEMENT_INFO,
                   };
-            return { ...card, dueThisMonthInCents: dueThisMonth(card, input.month) };
+            return card;
         });
     return cards.sort((a, b) => {
         const left = deadlineOf(a);
