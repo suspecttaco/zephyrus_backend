@@ -261,7 +261,7 @@ void test("E2E movimientos paso 5: busqueda por texto y totales contra PostgreSQ
     assert.deepEqual(names(await search("q=_")), ["a_b ahorro"]);
     assert.deepEqual(names(await search("q=%5C")), ["C:\\dir backup"]);
     assert.deepEqual(names(await search("q=NOMINA")), ["Nomina"]);
-    assert.equal((await search("q=n%C3%B3mina")).total, 0);
+    assert.deepEqual(names(await search("q=n%C3%B3mina")), ["Nomina"]);
     const injection = await search(`q=${encodeURIComponent("'; DROP TABLE movements; --")}`);
     assert.equal(injection.total, 0);
     assert.equal((await search("q=%20SUPER%20")).total, 1);
@@ -296,7 +296,7 @@ void test("E2E movimientos paso 5: busqueda por texto y totales contra PostgreSQ
     assert.deepEqual([transfers.total, (transfers.totals as Json).transferCount], [2, 2]);
     assert.equal((transfers.totals as Json).transferInCents, 7_000);
     const combined = await search("includeTotals=true&q=%C3%91ANDU&type=INCOME&from=2026-11-01T00:00:00Z");
-    assert.equal(combined.total, 0);
+    assert.equal(combined.total, 1);
 
     const perAccount = await get(token, `/accounts/${savings}/movements?includeTotals=true&limit=1`);
     assert.equal(perAccount.status, 200);

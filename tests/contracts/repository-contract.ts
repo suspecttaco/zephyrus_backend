@@ -839,7 +839,7 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                     });
                 }));
 
-            void test("q busca la subcadena literal sin distinguir mayúsculas, con acentos, comodines, barra, comilla y vacíos", () =>
+            void test("q busca la subcadena literal sin distinguir mayúsculas ni acentos, con comodines, barra, comilla y vacíos", () =>
                 withBackend(async ({ accountRepository, movementRepository }) => {
                     const account = newAccount();
                     const outside = newAccount();
@@ -903,7 +903,8 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                     assert.deepEqual(await found("\\"), ["C:\\dir\\x"]);
                     assert.deepEqual(await found("o'brien"), ["O'Brien"]);
                     assert.deepEqual(await found("'; DROP TABLE movements; --"), ["'; DROP TABLE movements; --"]);
-                    assert.deepEqual(await found("nomina"), []);
+                    assert.deepEqual(await found("nomina"), ["Nómina diciembre", "NÓMINA extra"]);
+                    assert.deepEqual(await found("\u0301"), []);
                     assert.deepEqual(await found("zzz"), []);
                     assert.equal(
                         (await movementRepository.searchByAccounts([account.id], { page: 1, limit: 50 })).total,
@@ -920,6 +921,76 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                         ["NÓMINA extra"],
                     );
                     assert.equal(combined.total, 1);
+                }));
+
+            void test("q ignora acentos en NFC y NFD, distingue la ñ y coincide en search, searchByAccounts y totals", () =>
+                withBackend(async ({ accountRepository, movementRepository }) => {
+                    const account = newAccount();
+                    await accountRepository.save(account);
+                    const descriptions = [
+                        "Préstamo a Luis",
+                        "Prestamo pagado",
+                        "Préstamo en NFD".normalize("NFD"),
+                        "Pingüino",
+                        "Año nuevo",
+                        "Ano viejo",
+                        "Ñandú".normalize("NFD"),
+                        "100% crédito",
+                    ];
+                    for (const [index, description] of descriptions.entries()) {
+                        await movementRepository.save(
+                            Movement.create({
+                                id: randomUUID(),
+                                accountId: account.id,
+                                type: MovementType.EXPENSE,
+                                amountInCents: 100 + index,
+                                category: MovementCategory.GROCERIES,
+                                description,
+                                date: new Date(`2026-05-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`),
+                            }),
+                        );
+                    }
+                    const loans = descriptions.slice(0, 3);
+                    for (const [q, expected] of [
+                        ["prestamo", loans],
+                        ["préstamo", loans],
+                        ["PRÉSTAMO", loans],
+                        ["préstamo".normalize("NFD"), loans],
+                        ["pinguino", ["Pingüino"]],
+                        ["ano", ["Ano viejo"]],
+                        ["año", ["Año nuevo"]],
+                        ["año".normalize("NFD"), ["Año nuevo"]],
+                        ["ñandu", [descriptions[6]]],
+                        ["ÑANDÚ", [descriptions[6]]],
+                        ["nandu", []],
+                        ["100% credito", ["100% crédito"]],
+                        ["é%", []],
+                        ["\u0301", []],
+                        ["\u0301\u0308", []],
+                    ] as const) {
+                        const query = { page: 1, limit: 50, order: "asc", q } as const;
+                        const listed = await movementRepository.searchByAccounts([account.id], query);
+                        assert.deepEqual(
+                            listed.items.map((movement) => movement.description),
+                            expected,
+                            q,
+                        );
+                        assert.equal(listed.total, expected.length, q);
+                        const single = await movementRepository.search(account.id, query);
+                        assert.deepEqual(
+                            single.items.map((movement) => movement.description),
+                            expected,
+                            q,
+                        );
+                        assert.equal(single.total, expected.length, q);
+                        const totals = await movementRepository.totals([account.id], { q });
+                        assert.equal(totals.expenseCount, expected.length, q);
+                        assert.equal(
+                            totals.expenseInCents,
+                            listed.items.reduce((sum, movement) => sum + movement.amount.amountInCents, 0),
+                            q,
+                        );
+                    }
                 }));
 
             void test("totals suma y cuenta por tipo con el mismo filtro, cuenta la transferencia una vez y da ceros sin coincidencias", () =>

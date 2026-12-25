@@ -11,6 +11,7 @@ import type {
     MovementsByAccountsQuery,
 } from "../../domain/repositories/movement-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
+import { ACCENT_MARKS_PATTERN, stripAccents } from "../../domain/search-text.js";
 import type { SelectQueryBuilder } from "typeorm";
 import { containsPattern } from "./like.js";
 import { applyOrder, pageWithTotal } from "./pagination.js";
@@ -32,10 +33,20 @@ function applyFilter(builder: SelectQueryBuilder<MovementRow>, filter: MovementL
     if (filter.category !== undefined) builder.andWhere("movement.category = :category", { category: filter.category });
     if (filter.from !== undefined) builder.andWhere("movement.date >= :from", { from: filter.from });
     if (filter.to !== undefined) builder.andWhere("movement.date < :to", { to: filter.to });
-    // `q` viaja siempre como parámetro enlazado y con los comodines escapados.
-    if (filter.q !== undefined) {
-        builder.andWhere("movement.description ILIKE :q ESCAPE '\\'", { q: containsPattern(filter.q) });
+    if (filter.q !== undefined) applyTextFilter(builder, filter.q);
+}
+
+// Mismo plegado que stripAccents, para que ambos adaptadores coincidan.
+const FOLDED_DESCRIPTION = `normalize(regexp_replace(normalize(movement.description, NFD), '${ACCENT_MARKS_PATTERN}', '', 'g'), NFC)`;
+
+function applyTextFilter(builder: SelectQueryBuilder<MovementRow>, q: string): void {
+    const needle = stripAccents(q);
+    if (needle === "") {
+        builder.andWhere("FALSE");
+        return;
     }
+    // `q` viaja siempre como parámetro enlazado y con los comodines escapados.
+    builder.andWhere(`${FOLDED_DESCRIPTION} ILIKE :q ESCAPE '\\'`, { q: containsPattern(needle) });
 }
 
 const TOTALS_SELECT: readonly (readonly [string, string])[] = [

@@ -6,6 +6,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Corregido
 
+- La búsqueda `q` de movimientos (`GET /api/v1/movimientos`, `GET /api/v1/cuentas/{id}/movimientos` y sus `totals`) ignora acentos además de mayúsculas: "prestamo" encuentra "Préstamo" y viceversa. La ñ sigue siendo distinta de la n. Sin migración ni cambios en lo guardado.
 - Las descripciones que genera el sistema salen en español y con tildes: `Pago de mensualidad:`, `Cargo de mensualidad n/N:`, `Adelanto de n mensualidades:`, `Adelanto por monto:`, `Pago de tarjeta:` (pago sin `description`), `Préstamo:` y `Devolución:`. La migración reversible `spanish-movement-descriptions` traduce los movimientos ya guardados sin tocar lo escrito por el usuario ni el historial de eventos y auditoría; los pagos de tarjetas renombradas después conservan el texto en inglés.
 
 ## [1.2.1] - 2026-12-24

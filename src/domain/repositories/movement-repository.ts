@@ -10,7 +10,7 @@ export interface MovementListFilter {
     category?: MovementCategory;
     from?: Date;
     to?: Date;
-    // Subcadena literal de la descripción, sin distinguir mayúsculas; ya viene validada por la capa de presentación.
+    // Subcadena literal de la descripción, sin distinguir mayúsculas ni acentos (la ñ sí); ya viene validada por la capa de presentación.
     q?: string;
 }
 

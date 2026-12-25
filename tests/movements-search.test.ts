@@ -68,15 +68,38 @@ void test("R1: q encuentra la subcadena sin distinguir mayúsculas, al inicio, m
     });
 });
 
-void test("R1: sin resultados responde 200 con total 0; la búsqueda distingue acentos", async () => {
+void test("R1: sin resultados responde 200 con total 0; la ñ no equivale a n", async () => {
     await withCycleWorld(async (world) => {
         const { app, ana } = world;
         await seedCorpus(world);
-        for (const q of ["zzz", "nomina", "NANDU"]) {
+        for (const q of ["zzz", "NANDU", "%CC%81"]) {
             const reply = await app.call("GET", `${ALL}?q=${q}`, ana);
             assert.equal(reply.status, 200, q);
             assert.deepEqual(reply.body, { data: [], page: 1, limit: 50, total: 0, totalPages: 0 }, q);
         }
+    });
+});
+
+void test("R2: q ignora acentos en ambos endpoints y en totals, y devuelve la descripción intacta", async () => {
+    await withCycleWorld(async (world) => {
+        const { app, ana } = world;
+        const { account } = await seedCorpus(world);
+        for (const q of ["nomina", "NÓMINA", "nómina".normalize("NFD")]) {
+            const reply = await app.call("GET", `${ALL}?q=${encode(q)}&includeTotals=true`, ana);
+            assert.equal(reply.status, 200, q);
+            assert.deepEqual(descriptions(reply), ["NÓMINA extra", "Nómina diciembre"], q);
+            assert.equal(reply.body.total, 2, q);
+            assert.equal(reply.body.totalPages, 1, q);
+            const totals = reply.body.totals as Body;
+            assert.equal(totals.expenseCount, 2, q);
+            assert.equal(totals.expenseInCents, 201, q);
+        }
+        const scoped = await app.call("GET", `${own(account.id)}?q=nomina&includeTotals=true`, ana);
+        assert.deepEqual(descriptions(scoped), ["Nómina diciembre"]);
+        assert.equal((scoped.body.totals as Body).expenseInCents, 100);
+        assert.deepEqual(descriptions(await app.call("GET", `${ALL}?q=walmárt`, ana)), ["Super Walmart"]);
+        const enye = await app.call("GET", `${ALL}?q=${encode("ñandu")}`, ana);
+        assert.deepEqual(descriptions(enye), ["Ñandú"]);
     });
 });
 
