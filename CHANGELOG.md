@@ -4,6 +4,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ## [Sin publicar]
 
+## [1.2.1] - 2026-12-24
+
 ### Cambiado
 
 - Cambio de compatibilidad del tablero (N88, sin campos nuevos ni migración): `owes.cards[].dueThisMonthInCents` es toda la deuda cargada de la tarjeta (`usedCreditInCents`): lo que falta por pagar del estado cerrado (`payableInCents`), aunque venza el mes siguiente, más lo gastado después del corte (`unbilledInCents`). Con ello cambian `owes.month.cardsInCents`, `owes.month.totalInCents` y `netInCents`. La reserva de mensualidades sin cargar sigue fuera, y `upcoming`, `accounts.*`, `owed.*` y `GET /cuentas/cortes` no cambian. Nota para el frontend: el total del mes subirá; mostrar de qué se compone con `payableInCents` y `unbilledInCents`, y revisar los textos que hablen de lo que vence este mes.
@@ -261,6 +263,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 - Secreto JWT de desarrollo solo fuera de producción.
 
-[Sin publicar]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.0...HEAD
+[Sin publicar]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/suspecttaco/zephyrus_backend/releases/tag/v1.1.0
