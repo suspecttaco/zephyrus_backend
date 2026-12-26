@@ -42,7 +42,7 @@ void test("R21: el flujo del caso real de los pagos recurrentes sobre el servido
                 },
             });
             const movement = confirmed.body.movement as Body;
-            const movementUrl = `${ACCOUNTS}/${card}/movements/${String(movement.id)}`;
+            const movementUrl = `${ACCOUNTS}/${card}/movimientos/${String(movement.id)}`;
 
             const corrected = await app.call("PUT", movementUrl, world.ana, {
                 accountId: card,

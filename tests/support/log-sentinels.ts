@@ -69,7 +69,7 @@ export async function sentinelTraffic(baseURL: string): Promise<string> {
             headers: { "x-request-id": `${SENTINELS.headerAttack} {"event":"access_denied"}` },
         }),
     );
-    await drain(await fetch(`${baseURL}/api/v1/accounts/cualquiera`, { headers: authed }));
+    await drain(await fetch(`${baseURL}/api/v1/cuentas/cualquiera`, { headers: authed }));
     await drain(await post("/auth/logout", {}, authed));
     return accessToken;
 }

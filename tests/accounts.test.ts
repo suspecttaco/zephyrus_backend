@@ -29,15 +29,15 @@ after(async () => {
 });
 
 async function createAccount(body: Record<string, unknown>): Promise<Response> {
-    return ctx.api(`/accounts`, {
+    return ctx.api(`/cuentas`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
     });
 }
 
-void test("GET /accounts con contexto vacío responde 200 []", async () => {
-    const response = await ctx.api(`/accounts`);
+void test("GET /cuentas con contexto vacío responde 200 []", async () => {
+    const response = await ctx.api(`/cuentas`);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), []);
 });
@@ -74,7 +74,7 @@ void test("POST débito/crédito/efectivo → 201 con balance 0 y representació
     assert.equal(cashAccount.creditLimitInCents, null);
 
     // Recuperables vía GET con los mismos valores.
-    const detail = await ctx.api(`/accounts/${String(creditAccount.id)}`);
+    const detail = await ctx.api(`/cuentas/${String(creditAccount.id)}`);
     assert.equal(detail.status, 200);
     const detailAccount = await readJson(detail);
     assert.equal(detailAccount.balanceInCents, 0);
@@ -82,7 +82,7 @@ void test("POST débito/crédito/efectivo → 201 con balance 0 y representació
 });
 
 void test("POST con datos inválidos rechaza sin persistir (lista intacta)", async () => {
-    const before = (await (await ctx.api(`/accounts`)).json()) as unknown[];
+    const before = (await (await ctx.api(`/cuentas`)).json()) as unknown[];
 
     const invalidBodies: Record<string, unknown>[] = [
         { name: "", type: "DEBIT" }, // nombre vacío
@@ -104,12 +104,12 @@ void test("POST con datos inválidos rechaza sin persistir (lista intacta)", asy
         );
     }
 
-    const afterList = (await (await ctx.api(`/accounts`)).json()) as unknown[];
+    const afterList = (await (await ctx.api(`/cuentas`)).json()) as unknown[];
     assert.equal(afterList.length, before.length, "ninguna cuenta inválida se persistió");
 });
 
-void test("GET /accounts/:id inexistente → 404", async () => {
-    const response = await ctx.api(`/accounts/00000000-0000-4000-8000-000000000000`);
+void test("GET /cuentas/:id inexistente → 404", async () => {
+    const response = await ctx.api(`/cuentas/00000000-0000-4000-8000-000000000000`);
     assert.equal(response.status, 404);
 });
 
@@ -124,7 +124,7 @@ void test("PUT corrige por separado nombre, límite y corte; conserva id/owner/t
     const id = original.id as string;
 
     // Nombre
-    const rename = await ctx.api(`/accounts/${id}`, {
+    const rename = await ctx.api(`/cuentas/${id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -143,7 +143,7 @@ void test("PUT corrige por separado nombre, límite y corte; conserva id/owner/t
     assert.equal(renamed.createdAt, original.createdAt);
 
     // Límite
-    const limit = await ctx.api(`/accounts/${id}`, {
+    const limit = await ctx.api(`/cuentas/${id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -156,7 +156,7 @@ void test("PUT corrige por separado nombre, límite y corte; conserva id/owner/t
     assert.equal((await readJson(limit)).creditLimitInCents, 200000);
 
     // Corte
-    const cutOff = await ctx.api(`/accounts/${id}`, {
+    const cutOff = await ctx.api(`/cuentas/${id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -170,7 +170,7 @@ void test("PUT corrige por separado nombre, límite y corte; conserva id/owner/t
     assert.equal(cutOffAccount.cutOffDay, 25);
 
     // GET posterior coherente con el último PUT.
-    const detail = await ctx.api(`/accounts/${id}`);
+    const detail = await ctx.api(`/cuentas/${id}`);
     const detailAccount = await readJson(detail);
     assert.equal(detailAccount.name, "Renombrada");
     assert.equal(detailAccount.creditLimitInCents, 200000);
@@ -187,7 +187,7 @@ void test("PUT rechaza type distinto, límite bajo deuda, límite en CASH y entr
     const creditAccount = (await credit.json()) as { id: string };
 
     // Genera deuda: gasto de 40000 en la tarjeta.
-    const expense = await ctx.api(`/accounts/${creditAccount.id}/movements`, {
+    const expense = await ctx.api(`/cuentas/${creditAccount.id}/movimientos`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -200,7 +200,7 @@ void test("PUT rechaza type distinto, límite bajo deuda, límite en CASH y entr
     assert.equal(expense.status, 201);
 
     // type distinto → 409 sin cambios.
-    const typeChange = await ctx.api(`/accounts/${creditAccount.id}`, {
+    const typeChange = await ctx.api(`/cuentas/${creditAccount.id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -212,7 +212,7 @@ void test("PUT rechaza type distinto, límite bajo deuda, límite en CASH y entr
     assert.equal(typeChange.status, 409);
 
     // Límite bajo la deuda usada → 409 sin cambios.
-    const lowLimit = await ctx.api(`/accounts/${creditAccount.id}`, {
+    const lowLimit = await ctx.api(`/cuentas/${creditAccount.id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -223,7 +223,7 @@ void test("PUT rechaza type distinto, límite bajo deuda, límite en CASH y entr
     assert.equal(lowLimit.status, 409);
 
     // Entrada inválida (nombre vacío) → 400 sin cambios.
-    const invalid = await ctx.api(`/accounts/${creditAccount.id}`, {
+    const invalid = await ctx.api(`/cuentas/${creditAccount.id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -234,7 +234,7 @@ void test("PUT rechaza type distinto, límite bajo deuda, límite en CASH y entr
     assert.equal(invalid.status, 400);
 
     // Estado intacto: nombre, límite, deuda y type sin cambios.
-    const detail = await ctx.api(`/accounts/${creditAccount.id}`);
+    const detail = await ctx.api(`/cuentas/${creditAccount.id}`);
     const account = await readJson(detail);
     assert.equal(account.name, "Tarjeta");
     assert.equal(account.type, "CREDIT");
@@ -244,7 +244,7 @@ void test("PUT rechaza type distinto, límite bajo deuda, límite en CASH y entr
     // Límite en CASH → 409.
     const cash = await createAccount({ name: "Efectivo", type: "CASH" });
     const cashAccount = (await cash.json()) as { id: string };
-    const cashLimit = await ctx.api(`/accounts/${cashAccount.id}`, {
+    const cashLimit = await ctx.api(`/cuentas/${cashAccount.id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -259,15 +259,15 @@ void test("DELETE elegible → 204 y GET posterior 404; inexistente → 404", as
     const created = await createAccount({ name: "A borrar", type: "DEBIT" });
     const account = (await created.json()) as { id: string };
 
-    const removed = await ctx.api(`/accounts/${account.id}`, {
+    const removed = await ctx.api(`/cuentas/${account.id}`, {
         method: "DELETE",
     });
     assert.equal(removed.status, 204);
 
-    const afterDelete = await ctx.api(`/accounts/${account.id}`);
+    const afterDelete = await ctx.api(`/cuentas/${account.id}`);
     assert.equal(afterDelete.status, 404);
 
-    const missing = await ctx.api(`/accounts/00000000-0000-4000-8000-000000000000`, {
+    const missing = await ctx.api(`/cuentas/00000000-0000-4000-8000-000000000000`, {
         method: "DELETE",
     });
     assert.equal(missing.status, 404);
@@ -277,7 +277,7 @@ void test("DELETE rechaza 409 sin perder datos: movimiento origen, destino, MSI 
     // 1) Cuenta con movimiento como origen.
     const withExpense = await createAccount({ name: "Con gasto", type: "DEBIT" });
     const expenseAccount = (await withExpense.json()) as { id: string };
-    const fund = await ctx.api(`/accounts/${expenseAccount.id}/movements`, {
+    const fund = await ctx.api(`/cuentas/${expenseAccount.id}/movimientos`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -287,7 +287,7 @@ void test("DELETE rechaza 409 sin perder datos: movimiento origen, destino, MSI 
         }),
     });
     assert.equal(fund.status, 201);
-    const expense = await ctx.api(`/accounts/${expenseAccount.id}/movements`, {
+    const expense = await ctx.api(`/cuentas/${expenseAccount.id}/movimientos`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -298,12 +298,12 @@ void test("DELETE rechaza 409 sin perder datos: movimiento origen, destino, MSI 
     });
     assert.equal(expense.status, 201);
 
-    const deleteWithExpense = await ctx.api(`/accounts/${expenseAccount.id}`, { method: "DELETE" });
+    const deleteWithExpense = await ctx.api(`/cuentas/${expenseAccount.id}`, { method: "DELETE" });
     assert.equal(deleteWithExpense.status, 409);
     // Intacta: cuenta y movimiento siguen ahí.
-    const expenseDetail = await ctx.api(`/accounts/${expenseAccount.id}`);
+    const expenseDetail = await ctx.api(`/cuentas/${expenseAccount.id}`);
     assert.equal(expenseDetail.status, 200);
-    const expenseMovements = await ctx.api(`/accounts/${expenseAccount.id}/movements`);
+    const expenseMovements = await ctx.api(`/cuentas/${expenseAccount.id}/movimientos`);
     assert.equal((await readJson(expenseMovements)).total, 2);
 
     // 2) Cuenta con movimiento como destino (transferencia entrante).
@@ -311,7 +311,7 @@ void test("DELETE rechaza 409 sin perder datos: movimiento origen, destino, MSI 
     const sourceAccount = (await source.json()) as { id: string };
     const target = await createAccount({ name: "Destino t", type: "DEBIT" });
     const targetAccount = (await target.json()) as { id: string };
-    const fundSource = await ctx.api(`/accounts/${sourceAccount.id}/movements`, {
+    const fundSource = await ctx.api(`/cuentas/${sourceAccount.id}/movimientos`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -321,7 +321,7 @@ void test("DELETE rechaza 409 sin perder datos: movimiento origen, destino, MSI 
         }),
     });
     assert.equal(fundSource.status, 201);
-    const transfer = await ctx.api(`/accounts/${sourceAccount.id}/movements`, {
+    const transfer = await ctx.api(`/cuentas/${sourceAccount.id}/movimientos`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -333,11 +333,11 @@ void test("DELETE rechaza 409 sin perder datos: movimiento origen, destino, MSI 
     });
     assert.equal(transfer.status, 201);
 
-    const deleteTarget = await ctx.api(`/accounts/${targetAccount.id}`, {
+    const deleteTarget = await ctx.api(`/cuentas/${targetAccount.id}`, {
         method: "DELETE",
     });
     assert.equal(deleteTarget.status, 409);
-    const targetDetail = await ctx.api(`/accounts/${targetAccount.id}`);
+    const targetDetail = await ctx.api(`/cuentas/${targetAccount.id}`);
     assert.equal(targetDetail.status, 200);
 
     // 3) Cuenta con compra MSI vinculada.
@@ -350,17 +350,17 @@ void test("DELETE rechaza 409 sin perder datos: movimiento origen, destino, MSI 
         totalInstallments: 12,
         monthlyPaymentInCents: 10000,
     });
-    const deleteMsi = await ctx.api(`/accounts/${msiAccountData.id}`, {
+    const deleteMsi = await ctx.api(`/cuentas/${msiAccountData.id}`, {
         method: "DELETE",
     });
     assert.equal(deleteMsi.status, 409);
-    const msiDetail = await ctx.api(`/accounts/${msiAccountData.id}`);
+    const msiDetail = await ctx.api(`/cuentas/${msiAccountData.id}`);
     assert.equal(msiDetail.status, 200);
 
     // 4) Cuenta con saldo ≠ 0.
     const funded = await createAccount({ name: "Con saldo", type: "DEBIT" });
     const fundedAccount = (await funded.json()) as { id: string };
-    const income = await ctx.api(`/accounts/${fundedAccount.id}/movements`, {
+    const income = await ctx.api(`/cuentas/${fundedAccount.id}/movimientos`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
@@ -371,11 +371,11 @@ void test("DELETE rechaza 409 sin perder datos: movimiento origen, destino, MSI 
     });
     assert.equal(income.status, 201);
 
-    const deleteFunded = await ctx.api(`/accounts/${fundedAccount.id}`, {
+    const deleteFunded = await ctx.api(`/cuentas/${fundedAccount.id}`, {
         method: "DELETE",
     });
     assert.equal(deleteFunded.status, 409);
-    const fundedDetail = await ctx.api(`/accounts/${fundedAccount.id}`);
+    const fundedDetail = await ctx.api(`/cuentas/${fundedAccount.id}`);
     assert.equal(fundedDetail.status, 200);
     assert.equal((await readJson(fundedDetail)).balanceInCents, 5000);
 });
@@ -400,7 +400,7 @@ void test("fallo injectado en save deja el snapshot previo intacto (rollback obs
         accountRepository: new FailOnAccountSaveRepository(repos.accountRepository, target.id),
     });
     try {
-        const transfer = await failing.api(`/accounts/${source.id}/movements`, {
+        const transfer = await failing.api(`/cuentas/${source.id}/movimientos`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
@@ -414,19 +414,19 @@ void test("fallo injectado en save deja el snapshot previo intacto (rollback obs
 
         // Sin movimiento nuevo y sin cambios de saldo en ninguna cuenta.
         const sourceMovements = (
-            (await (await failing.api(`/accounts/${source.id}/movements`)).json()) as {
+            (await (await failing.api(`/cuentas/${source.id}/movimientos`)).json()) as {
                 data: { description: string }[];
             }
         ).data;
         assert.equal(sourceMovements.length, 1, "solo el fondo: la transferencia fallida no dejó asiento");
         assert.equal(sourceMovements[0]?.description, "fondo fallo");
 
-        const targetMovements = await failing.api(`/accounts/${target.id}/movements`);
+        const targetMovements = await failing.api(`/cuentas/${target.id}/movimientos`);
         assert.deepEqual((await readJson(targetMovements)).data, []);
 
-        const sourceDetail = await failing.api(`/accounts/${source.id}`);
+        const sourceDetail = await failing.api(`/cuentas/${source.id}`);
         assert.equal((await readJson(sourceDetail)).balanceInCents, 5000);
-        const targetDetail = await failing.api(`/accounts/${target.id}`);
+        const targetDetail = await failing.api(`/cuentas/${target.id}`);
         assert.equal((await readJson(targetDetail)).balanceInCents, 0);
     } finally {
         await failing.close();
@@ -455,20 +455,20 @@ void test("DELETE sobre cuenta con compra MSI ya cancelada también rechaza 409 
     );
     await payer.execute({ purchaseId: purchase.id });
 
-    const cancel = await ctx.api(`/installment-purchases/${purchase.id}/cancel`, { method: "POST" });
+    const cancel = await ctx.api(`/compras-plazos/${purchase.id}/cancelar`, { method: "POST" });
     assert.equal(cancel.status, 200);
 
     // La cuenta sigue teniendo la compra MSI vinculada (histórica): 409.
-    const removed = await ctx.api(`/accounts/${account.id}`, {
+    const removed = await ctx.api(`/cuentas/${account.id}`, {
         method: "DELETE",
     });
     assert.equal(removed.status, 409);
-    const detail = await ctx.api(`/accounts/${account.id}`);
+    const detail = await ctx.api(`/cuentas/${account.id}`);
     assert.equal(detail.status, 200);
 });
 
 async function putAccount(id: string, body: Record<string, unknown>): Promise<Response> {
-    return ctx.api(`/accounts/${id}`, {
+    return ctx.api(`/cuentas/${id}`, {
         method: "PUT",
         headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
@@ -486,8 +486,8 @@ void test("R2: alta de tarjeta con paymentDueDays lo serializa y lo devuelven GE
     assert.equal(created.status, 201);
     const account = await readJson(created);
     assert.equal(account.paymentDueDays, 20);
-    assert.equal((await readJson(await ctx.api(`/accounts/${String(account.id)}`))).paymentDueDays, 20);
-    const list = (await (await ctx.api(`/accounts`)).json()) as { id: string; paymentDueDays: number | null }[];
+    assert.equal((await readJson(await ctx.api(`/cuentas/${String(account.id)}`))).paymentDueDays, 20);
+    const list = (await (await ctx.api(`/cuentas`)).json()) as { id: string; paymentDueDays: number | null }[];
     assert.equal(list.find((item) => item.id === account.id)?.paymentDueDays, 20);
     const bare = await readJson(await createAccount({ name: "Sin plazo", type: "DEBIT" }));
     assert.equal(bare.paymentDueDays, null);
@@ -516,7 +516,7 @@ void test("R2: PUT fija, conserva y borra paymentDueDays y el GET refleja el ult
     assert.equal((await readJson(await putAccount(id, { ...base, paymentDueDays: 25 }))).paymentDueDays, 25);
     assert.equal((await readJson(await putAccount(id, base))).paymentDueDays, 25);
     assert.equal((await readJson(await putAccount(id, { ...base, paymentDueDays: null }))).paymentDueDays, null);
-    assert.equal((await readJson(await ctx.api(`/accounts/${id}`))).paymentDueDays, null);
+    assert.equal((await readJson(await ctx.api(`/cuentas/${id}`))).paymentDueDays, null);
 });
 
 void test("R2: PUT con conflictos de paymentDueDays responde 409 y con formato invalido 400, sin mutar", async () => {
@@ -539,7 +539,7 @@ void test("R2: PUT con conflictos de paymentDueDays responde 409 y con formato i
     assert.equal((await putAccount(id, { name: "Conflicto", paymentDueDays: 29 })).status, 400);
     const debit = await readJson(await createAccount({ name: "Debito plazo", type: "DEBIT" }));
     assert.equal((await putAccount(debit.id as string, { name: "Debito plazo", paymentDueDays: 5 })).status, 409);
-    const after = await readJson(await ctx.api(`/accounts/${id}`));
+    const after = await readJson(await ctx.api(`/cuentas/${id}`));
     assert.equal(after.paymentDueDays, null);
     assert.equal(after.cutOffDay, null);
 });
@@ -568,8 +568,8 @@ void test("R24: la tarjeta nueva usa NEXT, acepta CLOSING con corte y lo devuelv
     assert.equal(closing.status, 201);
     const account = await readJson(closing);
     assert.equal(account.cutOffDayPurchaseCycle, "CLOSING");
-    assert.equal((await readJson(await ctx.api(`/accounts/${String(account.id)}`))).cutOffDayPurchaseCycle, "CLOSING");
-    const list = (await (await ctx.api(`/accounts`)).json()) as { id: string; cutOffDayPurchaseCycle: string | null }[];
+    assert.equal((await readJson(await ctx.api(`/cuentas/${String(account.id)}`))).cutOffDayPurchaseCycle, "CLOSING");
+    const list = (await (await ctx.api(`/cuentas`)).json()) as { id: string; cutOffDayPurchaseCycle: string | null }[];
     assert.equal(list.find((item) => item.id === account.id)?.cutOffDayPurchaseCycle, "CLOSING");
     const debit = await readJson(await createAccount({ name: "Debito ciclo", type: "DEBIT" }));
     assert.equal(debit.cutOffDayPurchaseCycle, null);
@@ -609,7 +609,7 @@ void test("R24: PUT cambia el ciclo, lo conserva si se omite y quitar el corte c
     assert.equal((await readJson(await putAccount(id, base))).cutOffDayPurchaseCycle, "CLOSING");
     const conflict = await putAccount(id, { name: "Ciclo", cutOffDay: null });
     assert.equal(conflict.status, 409);
-    assert.equal((await readJson(await ctx.api(`/accounts/${id}`))).cutOffDayPurchaseCycle, "CLOSING");
+    assert.equal((await readJson(await ctx.api(`/cuentas/${id}`))).cutOffDayPurchaseCycle, "CLOSING");
     assert.equal((await putAccount(id, { ...base, cutOffDayPurchaseCycle: null })).status, 400);
     assert.equal(
         (await readJson(await putAccount(id, { ...base, cutOffDayPurchaseCycle: "NEXT" }))).cutOffDayPurchaseCycle,

@@ -72,21 +72,21 @@ const OWED = ["owedToMeInCents", "ownShareInCents"];
 void test("E2E por cobrar paso 1: tarjeta con gasto y compra a plazos, debito con prestamo y deudas de Eva", async () => {
     people.ana = await register("ana");
     people.beto = await register("beto");
-    state.card = await create("/accounts", {
+    state.card = await create("/cuentas", {
         name: "Tarjeta Azul",
         type: "CREDIT",
         creditLimitInCents: 1_000_000,
         cutOffDay: 15,
         paymentDueDays: 20,
     });
-    state.debit = await create("/accounts", { name: "Nomina", type: "DEBIT" });
-    await create(`/accounts/${state.debit}/movements`, {
+    state.debit = await create("/cuentas", { name: "Nomina", type: "DEBIT" });
+    await create(`/cuentas/${state.debit}/movimientos`, {
         type: "INCOME",
         amountInCents: 100_000,
         description: "Nomina",
     });
     const contactId = await create("/contactos", { name: "Eva" });
-    const dinner = await create(`/accounts/${state.card}/movements`, {
+    const dinner = await create(`/cuentas/${state.card}/movimientos`, {
         type: "EXPENSE",
         amountInCents: 100_000,
         description: "Cena",

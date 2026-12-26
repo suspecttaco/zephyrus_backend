@@ -86,9 +86,6 @@ void test("health es público y devuelve status, timestamp y services", async ()
         const post = await fetch(`${app.baseURL}/api/v1/health`, { method: "POST" });
         assert.equal(post.status, 405);
         assert.equal(post.headers.get("allow"), "GET, HEAD");
-
-        const legacy = await fetch(`${app.baseURL}/api/health`);
-        assert.deepEqual(await legacy.json(), { status: "ok" });
     } finally {
         await app.close();
     }
@@ -593,24 +590,6 @@ void test("el protectedRouter real deniega todos los métodos sin token", async 
     }
 });
 
-void test("las rutas de cuentas y las heredadas responden igual con y sin Authorization", async () => {
-    const app = await startTestApp();
-    try {
-        for (const path of ["/api/health", "/api/movements/export"]) {
-            const anonymous = await fetch(`${app.baseURL}${path}`);
-            const invalid = await fetch(`${app.baseURL}${path}`, { headers: { authorization: "Bearer basura" } });
-            assert.equal(anonymous.status, 200, path);
-            assert.equal(invalid.status, 200, path);
-            await anonymous.arrayBuffer();
-            await invalid.arrayBuffer();
-        }
-        const missing = await fetch(`${app.baseURL}/api/no-existe`);
-        assert.equal(missing.status, 404);
-    } finally {
-        await app.close();
-    }
-});
-
 void test("createApp real expone login, me y health", async () => {
     const app = await startTestApp();
     try {
@@ -637,10 +616,6 @@ void test("los endpoints /api/users retirados responden 404 con el envelope", as
                 assert.equal(body.error.code, "not_found");
             }
         }
-        assert.equal((await fetch(`${app.baseURL}/api/health`)).status, 200);
-        const csv = await fetch(`${app.baseURL}/api/movements/export`);
-        assert.equal(csv.status, 200);
-        await csv.arrayBuffer();
     } finally {
         await app.close();
     }

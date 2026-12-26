@@ -23,8 +23,8 @@ async function householdOfThree(app: EntitiesApp) {
     const names = ["ana", "beto", "carla"];
     for (const [index, who] of members.entries()) {
         const name = names[index];
-        const account = await post(app, "/api/v1/accounts", who, { name: MARKER("cuenta", name), type: "DEBIT" });
-        await post(app, `/api/v1/accounts/${String(account.id)}/movements`, who, {
+        const account = await post(app, "/api/v1/cuentas", who, { name: MARKER("cuenta", name), type: "DEBIT" });
+        await post(app, `/api/v1/cuentas/${String(account.id)}/movimientos`, who, {
             type: "INCOME",
             amountInCents: AMOUNTS[index],
             description: MARKER("movimiento", name),
@@ -70,7 +70,7 @@ function viewPaths(groupId: string): string[] {
         `/api/v1/reportes/analitica?grupo=${groupId}`,
         `/api/v1/reportes/mensual?grupo=${groupId}`,
         `/api/v1/gastos?grupo=${groupId}&limit=100`,
-        `/api/v1/liquidacionpagos?grupo=${groupId}&limit=100`,
+        `/api/v1/liquidaciones?grupo=${groupId}&limit=100`,
         `/api/v1/eventos?grupo=${groupId}&limit=100`,
     ];
 }
@@ -120,7 +120,7 @@ void test("R5: los datos distintivos si aparecen en las vistas personales de su 
     const app = await startEntitiesApp();
     try {
         const { world } = await householdOfThree(app);
-        const own = await app.call("GET", "/api/v1/accounts", world.ana);
+        const own = await app.call("GET", "/api/v1/cuentas", world.ana);
         assert.match(JSON.stringify(own.body), markersOf("ana", 0));
     } finally {
         await app.close();
@@ -132,10 +132,10 @@ void test("R5: los mensajes de tiempo real del hogar no llevan datos personales 
         const anaSocket = await world.listen(world.ana);
         const betoSocket = await world.listen(world.beto);
         const secret = MARKER("cuenta", "beto");
-        const account = await world.call(world.beto, "POST", "/accounts", { name: secret, type: "DEBIT" });
+        const account = await world.call(world.beto, "POST", "/cuentas", { name: secret, type: "DEBIT" });
         assert.equal(account.status, 201);
         const { id } = (await account.json()) as { id: string };
-        const movement = await world.call(world.beto, "POST", `/accounts/${id}/movements`, {
+        const movement = await world.call(world.beto, "POST", `/cuentas/${id}/movimientos`, {
             type: "INCOME",
             amountInCents: AMOUNTS[1],
             description: MARKER("movimiento", "beto"),

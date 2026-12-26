@@ -91,7 +91,7 @@ void test("R4/R11: D+1, deuda cero, saldo a favor y reserva sin deuda dan 409 si
         assert.equal(noDebt.status, 409);
 
         const favor = await world.card(world.ana, 0);
-        const credit = await world.app.call("POST", `/api/v1/accounts/${favor.id}/movements`, world.ana, {
+        const credit = await world.app.call("POST", `/api/v1/cuentas/${favor.id}/movimientos`, world.ana, {
             type: "INCOME",
             amountInCents: 5_000,
             description: "reembolso",

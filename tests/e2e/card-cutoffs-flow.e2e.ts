@@ -80,7 +80,7 @@ void test("E2E cortes paso 1: dos tarjetas con corte en dos dias y el listado co
     state.expectedDate = civilToIso(target);
     state.dueDate = civilToIso(addDays(target, PAYMENT_DUE_DAYS));
     const createCard = async (name: string, cutOffDay: number, paymentDueDays?: number) => {
-        const card = await contracted(server.base, "POST", `${API}/accounts`, who("ana").token, {
+        const card = await contracted(server.base, "POST", `${API}/cuentas`, who("ana").token, {
             name,
             type: "CREDIT",
             creditLimitInCents: 500_000,
@@ -95,12 +95,18 @@ void test("E2E cortes paso 1: dos tarjetas con corte en dos dias y el listado co
     state.cardId = await createCard("Visa e2e", target.day, PAYMENT_DUE_DAYS);
     const cutoffJob = cardCutOffJobId(state.cardId, state.expectedDate);
     await untilJobCompleted(server.queuePrefix, cutoffJob, "barrido de corte anterior al gasto");
-    const spend = await contracted(server.base, "POST", `${API}/accounts/${state.cardId}/movements`, who("ana").token, {
-        type: "EXPENSE",
-        amountInCents: 12_500,
-        category: "GROCERIES",
-        description: "compra",
-    });
+    const spend = await contracted(
+        server.base,
+        "POST",
+        `${API}/cuentas/${state.cardId}/movimientos`,
+        who("ana").token,
+        {
+            type: "EXPENSE",
+            amountInCents: 12_500,
+            category: "GROCERIES",
+            description: "compra",
+        },
+    );
     assert.equal(spend.status, 201);
 
     const list = await cutoffs(who("ana").token);
@@ -147,7 +153,7 @@ void test("E2E cortes paso 2: el worker avisa una vez a la bandeja del dueno y s
 });
 
 void test("E2E cortes paso 3: cuenta en el contador, marca leida y resumen con la fecha", async () => {
-    const count = await contracted(server.base, "GET", `${API}/notificaciones/unread-count`, who("ana").token);
+    const count = await contracted(server.base, "GET", `${API}/notificaciones/no-leidas`, who("ana").token);
     assert.equal(count.body.unreadCount, 1);
     const list = (await reminders(who("ana").token)).body.data as Record<string, unknown>[];
     const read = await contracted(
@@ -159,7 +165,7 @@ void test("E2E cortes paso 3: cuenta en el contador, marca leida y resumen con l
     );
     assert.equal(read.status, 200);
     assert.equal(
-        (await contracted(server.base, "GET", `${API}/notificaciones/unread-count`, who("ana").token)).body.unreadCount,
+        (await contracted(server.base, "GET", `${API}/notificaciones/no-leidas`, who("ana").token)).body.unreadCount,
         0,
     );
     const summary = await contracted(

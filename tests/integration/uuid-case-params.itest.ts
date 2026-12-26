@@ -17,6 +17,6 @@ after(async () => {
 void test("R3/R5: un id en mayusculas da lo mismo que en minusculas en cada recurso sobre Postgres", async () => {
     assert.ok(rowsWithPathIds().length >= 60);
     const rows = rowsOnePerResource();
-    assert.ok(rows.length >= 20, `solo ${String(rows.length)} recursos con ids en la ruta`);
+    assert.ok(rows.length >= 17, `solo ${String(rows.length)} recursos con ids en la ruta`);
     assert.ok((await assertUuidCaseParams(opened.harness, rows)) > rows.length * 3);
 });

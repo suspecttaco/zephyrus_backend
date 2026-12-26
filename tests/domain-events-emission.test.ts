@@ -304,7 +304,7 @@ void test("R10: editar notas o monto registra settlement.updated; eliminar regis
         const h = await settlementWorld(app, 0);
         const id = await h.create(40);
         const updated = await emitted(app, async () => {
-            const reply = await app.call("PATCH", `/api/v1/liquidacionpagos/${id}`, h.ana, { notes: "efectivo" });
+            const reply = await app.call("PATCH", `/api/v1/liquidaciones/${id}`, h.ana, { notes: "efectivo" });
             assert.equal(reply.status, 200, JSON.stringify(reply.body));
         });
         assert.deepEqual(typesOf(updated), ["settlement.updated"]);
@@ -313,21 +313,18 @@ void test("R10: editar notas o monto registra settlement.updated; eliminar regis
         assert.equal(updated[0].after?.notes, "efectivo");
 
         const amount = await emitted(app, async () => {
-            await app.call("PATCH", `/api/v1/liquidacionpagos/${id}`, h.ana, { amountInCents: 55 });
+            await app.call("PATCH", `/api/v1/liquidaciones/${id}`, h.ana, { amountInCents: 55 });
         });
         assert.deepEqual(amount[0].payload, { changed: ["amountInCents"] });
 
         const denied = await emitted(app, async () => {
-            assert.equal(
-                (await app.call("PATCH", `/api/v1/liquidacionpagos/${id}`, h.dani, { notes: "x" })).status,
-                403,
-            );
-            assert.equal((await app.call("DELETE", `/api/v1/liquidacionpagos/${id}`, h.lector)).status, 403);
+            assert.equal((await app.call("PATCH", `/api/v1/liquidaciones/${id}`, h.dani, { notes: "x" })).status, 403);
+            assert.equal((await app.call("DELETE", `/api/v1/liquidaciones/${id}`, h.lector)).status, 403);
         });
         assert.deepEqual(denied, []);
 
         const deleted = await emitted(app, async () => {
-            assert.equal((await app.call("DELETE", `/api/v1/liquidacionpagos/${id}`, h.ana)).status, 204);
+            assert.equal((await app.call("DELETE", `/api/v1/liquidaciones/${id}`, h.ana)).status, 204);
         });
         assert.deepEqual(typesOf(deleted), ["settlement.deleted"]);
         assert.equal(deleted[0].after, null);
@@ -470,7 +467,7 @@ void test("R11: cuentas registran created, updated y deleted con groupId null, a
     try {
         let id = "";
         const created = await emitted(app, async () => {
-            const reply = await personal(app, "POST", "/accounts", { name: "Ahorro", type: "DEBIT" });
+            const reply = await personal(app, "POST", "/cuentas", { name: "Ahorro", type: "DEBIT" });
             assert.equal(reply.status, 201);
             id = String(reply.body.id);
         });
@@ -483,21 +480,21 @@ void test("R11: cuentas registran created, updated y deleted con groupId null, a
         assert.equal(created[0].after?.name, "Ahorro");
 
         const updated = await emitted(app, async () => {
-            assert.equal((await personal(app, "PUT", `/accounts/${id}`, { name: "Ahorro 2" })).status, 200);
+            assert.equal((await personal(app, "PUT", `/cuentas/${id}`, { name: "Ahorro 2" })).status, 200);
         });
         assert.deepEqual(typesOf(updated), ["account.updated"]);
         assert.equal(updated[0].before?.name, "Ahorro");
         assert.equal(updated[0].after?.name, "Ahorro 2");
 
         const rejected = await emitted(app, async () => {
-            assert.equal((await personal(app, "PUT", `/accounts/${id}`, { name: "x", type: "CASH" })).status, 409);
-            assert.equal((await personal(app, "PUT", `/accounts/${randomUUID()}`, { name: "x" })).status, 404);
-            assert.equal((await personal(app, "POST", "/accounts", { name: "", type: "DEBIT" })).status, 400);
+            assert.equal((await personal(app, "PUT", `/cuentas/${id}`, { name: "x", type: "CASH" })).status, 409);
+            assert.equal((await personal(app, "PUT", `/cuentas/${randomUUID()}`, { name: "x" })).status, 404);
+            assert.equal((await personal(app, "POST", "/cuentas", { name: "", type: "DEBIT" })).status, 400);
         });
         assert.deepEqual(rejected, []);
 
         const deleted = await emitted(app, async () => {
-            assert.equal((await personal(app, "DELETE", `/accounts/${id}`)).status, 204);
+            assert.equal((await personal(app, "DELETE", `/cuentas/${id}`)).status, 204);
         });
         assert.deepEqual(typesOf(deleted), ["account.deleted"]);
         assert.equal(deleted[0].after, null);
@@ -511,14 +508,14 @@ void test("R11: un borrado de cuenta rechazado por tener saldo no deja evento", 
     const app = await startTestAppWith(createMemoryRepositories());
     try {
         const account = await seedAccount(app.repos, { name: "Con saldo", type: AccountType.DEBIT });
-        const income = await personal(app, "POST", `/accounts/${account.id}/movements`, {
+        const income = await personal(app, "POST", `/cuentas/${account.id}/movimientos`, {
             type: "INCOME",
             amountInCents: 100,
             description: "x",
         });
         assert.equal(income.status, 201);
         const events = await emitted(app, async () => {
-            assert.equal((await personal(app, "DELETE", `/accounts/${account.id}`)).status, 409);
+            assert.equal((await personal(app, "DELETE", `/cuentas/${account.id}`)).status, 409);
         });
         assert.deepEqual(events, []);
     } finally {
@@ -532,7 +529,7 @@ void test("R11: movimientos registran created, updated y deleted; la transferenc
         const source = await seedAccount(app.repos, { name: "Origen", type: AccountType.DEBIT });
         const destination = await seedAccount(app.repos, { name: "Destino", type: AccountType.DEBIT });
         const created = await emitted(app, async () => {
-            const reply = await personal(app, "POST", `/accounts/${source.id}/movements`, {
+            const reply = await personal(app, "POST", `/cuentas/${source.id}/movimientos`, {
                 type: "INCOME",
                 amountInCents: 1000,
                 description: "sueldo",
@@ -546,7 +543,7 @@ void test("R11: movimientos registran created, updated y deleted; la transferenc
         assert.equal(created[0].after?.description, "sueldo");
 
         const transfer = await emitted(app, async () => {
-            const reply = await personal(app, "POST", `/accounts/${source.id}/movements`, {
+            const reply = await personal(app, "POST", `/cuentas/${source.id}/movimientos`, {
                 type: MovementType.TRANSFER,
                 amountInCents: 400,
                 description: "traspaso",
@@ -558,7 +555,7 @@ void test("R11: movimientos registran created, updated y deleted; la transferenc
         assert.equal(transfer[0].payload.destinationAccountId, destination.id);
 
         const insufficient = await emitted(app, async () => {
-            const reply = await personal(app, "POST", `/accounts/${source.id}/movements`, {
+            const reply = await personal(app, "POST", `/cuentas/${source.id}/movimientos`, {
                 type: MovementType.TRANSFER,
                 amountInCents: 999_999,
                 description: "demasiado",
@@ -568,14 +565,14 @@ void test("R11: movimientos registran created, updated y deleted; la transferenc
         });
         assert.deepEqual(insufficient, []);
 
-        const extra = await personal(app, "POST", `/accounts/${source.id}/movements`, {
+        const extra = await personal(app, "POST", `/cuentas/${source.id}/movimientos`, {
             type: "INCOME",
             amountInCents: 200,
             description: "bono",
         });
         const incomeId = String(extra.body.id);
         const updated = await emitted(app, async () => {
-            const reply = await personal(app, "PUT", `/accounts/${source.id}/movements/${incomeId}`, {
+            const reply = await personal(app, "PUT", `/cuentas/${source.id}/movimientos/${incomeId}`, {
                 type: "INCOME",
                 amountInCents: 300,
                 accountId: source.id,
@@ -589,7 +586,7 @@ void test("R11: movimientos registran created, updated y deleted; la transferenc
         assert.equal(updated[0].after?.amountInCents, 300);
 
         const deleted = await emitted(app, async () => {
-            assert.equal((await personal(app, "DELETE", `/accounts/${source.id}/movements/${incomeId}`)).status, 204);
+            assert.equal((await personal(app, "DELETE", `/cuentas/${source.id}/movimientos/${incomeId}`)).status, 204);
         });
         assert.deepEqual(typesOf(deleted), ["movement.deleted"]);
         assert.equal(deleted[0].after, null);
@@ -597,7 +594,7 @@ void test("R11: movimientos registran created, updated y deleted; la transferenc
 
         const missing = await emitted(app, async () => {
             assert.equal(
-                (await personal(app, "DELETE", `/accounts/${source.id}/movements/${randomUUID()}`)).status,
+                (await personal(app, "DELETE", `/cuentas/${source.id}/movimientos/${randomUUID()}`)).status,
                 404,
             );
         });
@@ -745,7 +742,7 @@ void test("R12: cancelar por HTTP registra installment_purchase.cancelled con be
             monthlyPaymentInCents: 100,
         });
         const events = await emitted(app, async () => {
-            assert.equal((await personal(app, "POST", `/installment-purchases/${purchase.id}/cancel`)).status, 200);
+            assert.equal((await personal(app, "POST", `/compras-plazos/${purchase.id}/cancelar`)).status, 200);
         });
         assert.deepEqual(typesOf(events), ["installment_purchase.cancelled"]);
         assert.equal(events[0].groupId, null);
@@ -755,8 +752,8 @@ void test("R12: cancelar por HTTP registra installment_purchase.cancelled con be
         assert.equal(events[0].after?.active, false);
 
         const again = await emitted(app, async () => {
-            assert.equal((await personal(app, "POST", `/installment-purchases/${purchase.id}/cancel`)).status, 409);
-            assert.equal((await personal(app, "POST", `/installment-purchases/${randomUUID()}/cancel`)).status, 404);
+            assert.equal((await personal(app, "POST", `/compras-plazos/${purchase.id}/cancelar`)).status, 409);
+            assert.equal((await personal(app, "POST", `/compras-plazos/${randomUUID()}/cancelar`)).status, 404);
         });
         assert.deepEqual(again, []);
     } finally {

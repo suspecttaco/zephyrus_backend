@@ -31,7 +31,6 @@ const exportRoutes = [
     ["/api/v1/reportes/exportar/excel", "exportExcel"],
     ["/api/v1/reportes/exportar/pdf", "exportPdf"],
     ["/api/v1/reportes/exportar/csv", "exportCsv"],
-    ["/api/v1/reports/export-csv", "exportCsv"],
 ] as const;
 
 function addReportExportRoutes(router: Router, controller: ReportsController): void {

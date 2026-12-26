@@ -20,7 +20,7 @@ void test("R10: crear un movimiento sin postedDate lo deja en null y con las cla
     await withRecurringWorld(async (world, app) => {
         const accountId = await world.account(world.ana);
         await world.fund(world.ana, accountId);
-        const reply = await app.call("POST", `${ACCOUNTS}/${accountId}/movements`, world.ana, movement());
+        const reply = await app.call("POST", `${ACCOUNTS}/${accountId}/movimientos`, world.ana, movement());
         assert.equal(reply.status, 201);
         assert.equal(reply.body.postedDate, null);
         assert.equal(reply.body.recurringPaymentId, null);
@@ -34,7 +34,7 @@ void test("R10: crear con postedDate lo guarda y GET y el listado lo reflejan; u
         await world.fund(world.ana, accountId);
         const created = await app.call(
             "POST",
-            `${ACCOUNTS}/${accountId}/movements`,
+            `${ACCOUNTS}/${accountId}/movimientos`,
             world.ana,
             movement({ postedDate: "2026-12-16" }),
         );
@@ -42,19 +42,19 @@ void test("R10: crear con postedDate lo guarda y GET y el listado lo reflejan; u
         assert.equal(created.body.postedDate, "2026-12-16");
         const detail = await app.call(
             "GET",
-            `${ACCOUNTS}/${accountId}/movements/${String(created.body.id)}`,
+            `${ACCOUNTS}/${accountId}/movimientos/${String(created.body.id)}`,
             world.ana,
         );
         assert.equal(detail.body.postedDate, "2026-12-16");
         const income = await app.call(
             "POST",
-            `${ACCOUNTS}/${accountId}/movements`,
+            `${ACCOUNTS}/${accountId}/movimientos`,
             world.ana,
             movement({ type: "INCOME", postedDate: "2026-12-13" }),
         );
         assert.equal(income.status, 201);
         assert.equal(income.body.postedDate, "2026-12-13");
-        const list = await app.call("GET", `${ACCOUNTS}/${accountId}/movements?limit=100`, world.ana);
+        const list = await app.call("GET", `${ACCOUNTS}/${accountId}/movimientos?limit=100`, world.ana);
         const found = (list.body.data as Body[]).find((row) => row.id === created.body.id);
         assert.equal(found?.postedDate, "2026-12-16");
     });
@@ -67,7 +67,7 @@ void test("R10: postedDate igual, +30 dias se aceptan; -1 y +31 dan 400 y no cre
         for (const postedDate of ["2026-12-12", "2027-01-11"]) {
             const reply = await app.call(
                 "POST",
-                `${ACCOUNTS}/${accountId}/movements`,
+                `${ACCOUNTS}/${accountId}/movimientos`,
                 world.ana,
                 movement({ postedDate }),
             );
@@ -76,14 +76,14 @@ void test("R10: postedDate igual, +30 dias se aceptan; -1 y +31 dan 400 y no cre
         for (const postedDate of ["2026-12-11", "2027-01-12"]) {
             const reply = await app.call(
                 "POST",
-                `${ACCOUNTS}/${accountId}/movements`,
+                `${ACCOUNTS}/${accountId}/movimientos`,
                 world.ana,
                 movement({ postedDate }),
             );
             assert.equal(reply.status, 400, postedDate);
             assert.equal(errorCode(reply), "invalid_request");
         }
-        const list = await app.call("GET", `${ACCOUNTS}/${accountId}/movements`, world.ana);
+        const list = await app.call("GET", `${ACCOUNTS}/${accountId}/movimientos`, world.ana);
         assert.equal(list.body.total, 3);
     });
 });
@@ -93,7 +93,7 @@ void test("R10: postedDate mal formado, en una transferencia o con el vinculo de
         const from = await world.account(world.ana);
         const to = await world.account(world.ana, { name: "Otra", type: "DEBIT" });
         await world.fund(world.ana, from);
-        const url = `${ACCOUNTS}/${from}/movements`;
+        const url = `${ACCOUNTS}/${from}/movimientos`;
         const bad = await app.call("POST", url, world.ana, movement({ postedDate: "2026-02-30" }));
         assert.equal(bad.status, 400);
         assert.deepEqual(detailFields(bad), ["postedDate"]);
@@ -121,11 +121,11 @@ void test("R10: PUT fija, corrige y, al omitirlo, anula postedDate", async () =>
         await world.fund(world.ana, accountId);
         const created = await app.call(
             "POST",
-            `${ACCOUNTS}/${accountId}/movements`,
+            `${ACCOUNTS}/${accountId}/movimientos`,
             world.ana,
             movement({ postedDate: "2026-12-16" }),
         );
-        const url = `${ACCOUNTS}/${accountId}/movements/${String(created.body.id)}`;
+        const url = `${ACCOUNTS}/${accountId}/movimientos/${String(created.body.id)}`;
         const put = (extra: Body = {}) => app.call("PUT", url, world.ana, { ...movement(), accountId, ...extra });
         const fixed = await put({ postedDate: "2026-12-14" });
         assert.equal(fixed.status, 200);
@@ -146,8 +146,8 @@ void test("R10: PUT que convierte en transferencia un movimiento con postedDate 
         const accountId = await world.account(world.ana);
         const to = await world.account(world.ana, { name: "Otra", type: "DEBIT" });
         await world.fund(world.ana, accountId);
-        const created = await app.call("POST", `${ACCOUNTS}/${accountId}/movements`, world.ana, movement());
-        const url = `${ACCOUNTS}/${accountId}/movements/${String(created.body.id)}`;
+        const created = await app.call("POST", `${ACCOUNTS}/${accountId}/movimientos`, world.ana, movement());
+        const url = `${ACCOUNTS}/${accountId}/movimientos/${String(created.body.id)}`;
         const reply = await app.call("PUT", url, world.ana, {
             ...movement({ type: "TRANSFER", destinationAccountId: to, postedDate: "2026-12-13" }),
             accountId,
@@ -162,7 +162,7 @@ void test("R22: el cuerpo antiguo sin los campos nuevos se comporta igual y resp
         await world.fund(world.ana, accountId, 5000);
         const reply = await app.call(
             "POST",
-            `${ACCOUNTS}/${accountId}/movements`,
+            `${ACCOUNTS}/${accountId}/movimientos`,
             world.ana,
             movement({ amountInCents: 2000 }),
         );

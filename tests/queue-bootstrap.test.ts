@@ -153,7 +153,7 @@ void test("R8: con cola en memoria y worker embebido una transicion real llega a
             ["SETTLEMENT_NOTIFIED", "SETTLEMENT_CREATED"],
         );
         assert.equal(
-            (await liveCall(base, "GET", "/api/v1/notificaciones/unread-count", house.beto.token)).body.unreadCount,
+            (await liveCall(base, "GET", "/api/v1/notificaciones/no-leidas", house.beto.token)).body.unreadCount,
             2,
         );
     } finally {

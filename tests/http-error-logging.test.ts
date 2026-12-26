@@ -31,7 +31,7 @@ async function provoke(failure: Error): Promise<Outcome> {
     const app = await startTestApp({ accountRepository: new ThrowingAccountRepository(failure) });
     const capture = captureConsole();
     try {
-        const response = await app.api("/accounts/cualquiera");
+        const response = await app.api("/cuentas/cualquiera");
         const body = await readJson(response);
         await new Promise((resolve) => setTimeout(resolve, 30));
         const output = capture.output();
@@ -140,7 +140,7 @@ void test("los errores de dominio 4xx no emiten http_error", async () => {
     const app = await startTestApp();
     const capture = captureConsole();
     try {
-        await (await app.api("/accounts/00000000-0000-4000-8000-000000000000")).arrayBuffer();
+        await (await app.api("/cuentas/00000000-0000-4000-8000-000000000000")).arrayBuffer();
         await (await app.api("/nada")).arrayBuffer();
         await new Promise((resolve) => setTimeout(resolve, 30));
     } finally {

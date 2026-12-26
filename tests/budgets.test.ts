@@ -5,7 +5,7 @@ import { GroupRole, UserRole } from "../src/domain/enums.js";
 import { errorCode, rows, withEntities } from "./support/entities-support.js";
 import type { Actor, Body, EntitiesApp } from "./support/entities-support.js";
 
-const PATHS = ["/api/v1/presupuestos", "/api/v1/budgets"] as const;
+const PATHS = ["/api/v1/presupuestos"] as const;
 const NOV = { periodStart: "2026-11-01T06:00:00.000Z", periodEnd: "2026-12-01T06:00:00.000Z" };
 
 interface World {
@@ -166,7 +166,7 @@ void test("R5: dos POST simultáneos idénticos dan exactamente un 201 y un 409,
     await withWorld(async ({ app, ana, groupId, body }) => {
         const replies = await Promise.all([
             app.call("POST", PATHS[0], ana, body()),
-            app.call("POST", PATHS[1], ana, body()),
+            app.call("POST", PATHS[0], ana, body()),
             app.call("POST", PATHS[0], ana, body()),
         ]);
         assert.deepEqual(replies.map((reply) => reply.status).sort(), [201, 409, 409]);
@@ -205,7 +205,7 @@ void test("R7: cada filtro solo y combinado, con total y totalPages", async () =
     await withWorld(async (world) => {
         const { app, lector, groupId, categoryId, otherCategoryId } = world;
         const ids = await seedBudgets(world);
-        const get = (query: string) => app.call("GET", `${PATHS[1]}?grupo=${groupId}${query}`, lector);
+        const get = (query: string) => app.call("GET", `${PATHS[0]}?grupo=${groupId}${query}`, lector);
 
         const all = await get("&sortBy=limitAmountInCents&order=asc");
         assert.equal(all.status, 200);
@@ -360,7 +360,7 @@ void test("R6: borrar una categoría con presupuestos asociados da 409 y se pued
         const blocked = await app.call("DELETE", `/api/v1/categoriagastos/${categoryId}`, admin);
         assert.equal(blocked.status, 409);
         assert.equal(errorCode(blocked), "conflict");
-        const free = await app.call("POST", "/api/v1/categories", admin, { name: "Libre" });
-        assert.equal((await app.call("DELETE", `/api/v1/categories/${String(free.body.id)}`, admin)).status, 204);
+        const free = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Libre" });
+        assert.equal((await app.call("DELETE", `/api/v1/categoriagastos/${String(free.body.id)}`, admin)).status, 204);
     });
 });

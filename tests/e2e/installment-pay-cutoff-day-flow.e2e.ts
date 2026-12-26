@@ -8,7 +8,6 @@ import { PASSWORD } from "../support/live-api.js";
 
 const API = "/api/v1";
 const MAZATLAN = "America/Mazatlan";
-const CYCLE = "the installment of the current cycle is already charged";
 
 // 00:00 del 18 de diciembre de 2026 en Mazatlan (UTC-7): el reloj del servidor arranca aqui y sigue corriendo.
 const CUT_OFF_MIDNIGHT = new Date("2026-12-18T07:00:00.000Z");
@@ -90,14 +89,13 @@ const call = (person: Person | undefined, method: string, path: string, body?: u
 
 const purchasePath = (tail: string): string => `/compras-plazos/${known(state.purchaseId, "purchase")}${tail}`;
 const cardPath = (tail: string): string => `/cuentas/${known(state.cardId, "card")}${tail}`;
-const detailsOf = (body: Json): Json[] => (body.error as Json).details as Json[];
 
 void test("E2E corte paso 1: ana en Mazatlan con tarjeta de corte 18 NEXT compra a plazos el dia del corte", async () => {
     people.ana = await register("ana");
     people.beto = await register("beto");
     const zone = await call(who("ana"), "PATCH", `/usuarios/${who("ana").id}/preferencias`, { timeZone: MAZATLAN });
     assert.equal(zone.status, 200);
-    const card = await call(who("ana"), "POST", "/accounts", {
+    const card = await call(who("ana"), "POST", "/cuentas", {
         name: "Tarjeta e2e",
         type: "CREDIT",
         creditLimitInCents: 100_000,
@@ -107,10 +105,10 @@ void test("E2E corte paso 1: ana en Mazatlan con tarjeta de corte 18 NEXT compra
     });
     assert.equal(card.status, 201);
     state.cardId = String(card.body.id);
-    const debit = await call(who("ana"), "POST", "/accounts", { name: "Nomina", type: "DEBIT" });
+    const debit = await call(who("ana"), "POST", "/cuentas", { name: "Nomina", type: "DEBIT" });
     assert.equal(debit.status, 201);
     state.debitId = String(debit.body.id);
-    const funds = await call(who("ana"), "POST", `/accounts/${state.debitId}/movements`, {
+    const funds = await call(who("ana"), "POST", `/cuentas/${state.debitId}/movimientos`, {
         type: "INCOME",
         amountInCents: 50_000,
         description: "fondos",
@@ -135,10 +133,7 @@ void test("E2E corte paso 1: ana en Mazatlan con tarjeta de corte 18 NEXT compra
     );
 });
 
-void test("E2E corte paso 2: pagar la mensualidad es 409 sin escribir y el pago de tarjeta cubre lo cargado al registrar", async () => {
-    const paid = await call(who("ana"), "POST", purchasePath("/pagar"), {});
-    assert.equal(paid.status, 409, JSON.stringify(paid.body));
-    assert.deepEqual(detailsOf(paid.body), [{ field: "installmentPurchase", message: CYCLE }]);
+void test("E2E corte paso 2: el pago de tarjeta cubre lo cargado al registrar", async () => {
     const payment = await call(who("ana"), "POST", cardPath("/pagos"), {
         sourceAccountId: state.debitId,
         amountInCents: 1_000,
@@ -148,8 +143,8 @@ void test("E2E corte paso 2: pagar la mensualidad es 409 sin escribir y el pago 
 });
 
 void test("E2E corte paso 3: el ajeno recibe 404, el anonimo 401 y la compra no cambia", async () => {
-    assert.equal((await call(who("beto"), "POST", purchasePath("/pagar"), {})).status, 404);
-    assert.equal((await call(undefined, "POST", purchasePath("/pagar"), {})).status, 401);
+    assert.equal((await call(who("beto"), "GET", purchasePath(""))).status, 404);
+    assert.equal((await call(undefined, "GET", purchasePath(""))).status, 401);
     const stored = (await call(who("ana"), "GET", purchasePath(""))).body;
     assert.deepEqual([stored.paidInstallments, stored.nextChargeDate], [1, "2027-01-18"]);
 });
@@ -181,5 +176,4 @@ void test("E2E corte paso 5: en la siguiente apertura el barrido carga la mensua
     assert.equal(swept.nextChargeDate, "2027-02-18");
     const opened = (await call(who("ana"), "GET", cardPath("/ciclos?cutOffDate=2027-02-18"))).body;
     assert.equal((opened.totals as Json).chargesInCents, 2_000);
-    assert.equal((await call(who("ana"), "POST", purchasePath("/pagar"), {})).status, 409);
 });

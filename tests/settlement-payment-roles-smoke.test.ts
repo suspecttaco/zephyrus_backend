@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { UserRole } from "../src/domain/enums.js";
 import { withEntities } from "./support/entities-support.js";
 
-const MACHINE_PREFIX = "/api/v1/liquidacionpagos/1/";
+const MACHINE_PREFIX = "/api/v1/liquidaciones/1/";
 const ALLOWED = [200, 400, 401, 403, 404, 422];
 const STATE_BODY = { estado: "CONFIRMADO" };
 
@@ -66,7 +66,7 @@ void test("R16: el id 1 da 403 al miembro y 404 al administrador global en las c
     });
 });
 
-void test("R16/R18: PATCH /liquidacionpagos/1/estado con { estado: CONFIRMADO } da 401 anonimo, 403 lector y 400 a miembro y administrador", async () => {
+void test("R16/R18: PATCH /liquidaciones/1/estado con { estado: CONFIRMADO } da 401 anonimo, 403 lector y 400 a miembro y administrador", async () => {
     const line = LINES.find((entry) => entry.path.endsWith("/estado"));
     assert.ok(line);
     await withEntities(async (app) => {

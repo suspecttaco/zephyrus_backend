@@ -2,26 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
 import { UserRole } from "../src/domain/enums.js";
-import { InstallmentCycleChargedError, InvalidInstallmentPurchaseError, NotFoundError } from "../src/domain/errors.js";
+import { InvalidInstallmentPurchaseError, NotFoundError } from "../src/domain/errors.js";
 import { GLOBAL_ADMIN_ID, OWNER_ID, STRANGER_ID, around, ctx, installmentWorld } from "./support/installment-world.js";
-
-void test("N92 R16: pagar una compra propia activa responde el conflicto de ciclo y no escribe nada", async () => {
-    const world = await installmentWorld();
-    const card = await world.account(OWNER_ID);
-    const purchase = await world.seedPurchase(card.id, {
-        due: true,
-        totalInstallments: 3,
-        monthlyPaymentInCents: 2_000,
-    });
-    const before = await world.state(card.id);
-    await assert.rejects(world.pay(ctx(OWNER_ID), purchase.id), (error) => {
-        assert.ok(error instanceof InstallmentCycleChargedError);
-        assert.equal(error.reason, "CYCLE_CHARGED");
-        assert.equal(error.message, "the installment of the current cycle is already charged");
-        return true;
-    });
-    assert.deepEqual(await world.state(card.id), before);
-});
 
 void test("R6: el dueno adelanta mensualidades y el movimiento cuesta count por la mensualidad", async () => {
     const world = await installmentWorld();
@@ -71,11 +53,9 @@ void test("R9: ajeno, administrador global, inexistente y mal formado reciben No
     const before = await world.state(card.id);
     const actors = [ctx(STRANGER_ID), ctx(GLOBAL_ADMIN_ID, UserRole.HOUSEHOLD_ADMIN)];
     for (const actor of actors) {
-        await assert.rejects(world.pay(actor, purchase.id), NotFoundError);
         await assert.rejects(world.advance(actor, purchase.id, 1), NotFoundError);
     }
     for (const id of [world.newId(), "no-es-uuid"]) {
-        await assert.rejects(world.pay(ctx(OWNER_ID), id), NotFoundError);
         await assert.rejects(world.advance(ctx(OWNER_ID), id, 1), NotFoundError);
     }
     assert.deepEqual(locks, []);
@@ -118,7 +98,7 @@ void test("R6, R7: count mayor que los pendientes, cero o decimal responden 409 
     assert.deepEqual(await world.state(card.id), before);
 });
 
-void test("R7: compra cancelada o liquidada rechaza pagar y adelantar con repositorios intactos", async () => {
+void test("R7: compra cancelada o liquidada rechaza adelantar con repositorios intactos", async () => {
     const world = await installmentWorld();
     const card = await world.account(OWNER_ID);
     const cancelled = await world.seedPurchase(card.id, { due: true });
@@ -127,7 +107,6 @@ void test("R7: compra cancelada o liquidada rechaza pagar y adelantar con reposi
     await world.chargeDue(settled.id);
     const before = await world.state(card.id);
     for (const id of [cancelled.id, settled.id]) {
-        await assert.rejects(world.pay(ctx(OWNER_ID), id), InvalidInstallmentPurchaseError);
         await assert.rejects(world.advance(ctx(OWNER_ID), id, 1), InvalidInstallmentPurchaseError);
     }
     assert.deepEqual(await world.state(card.id), before);

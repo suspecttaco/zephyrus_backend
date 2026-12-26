@@ -25,8 +25,6 @@ void test("R18: el flujo completo de compras a plazos sobre el servidor real en 
         assert.equal((await world.account(world.ana, card.id)).body.installmentReservedInCents, 6_000);
         assert.equal(created.body.status, "ACTIVE");
 
-        assert.equal((await world.pay(world.ana, id, {})).status, 409, "la mensualidad ya esta cargada");
-
         assert.equal((await world.advance(world.ana, id, { count: 5 })).status, 409);
         const advanced = await world.advance(world.ana, id, { count: 1 });
         assert.equal(advanced.status, 200);
@@ -50,7 +48,6 @@ void test("R18: el flujo completo de compras a plazos sobre el servidor real en 
         assert.equal(settled.status, 200);
         assert.equal((settled.body.purchase as Body).active, false);
         assert.equal((settled.body.purchase as Body).status, "SETTLED");
-        assert.equal((await world.pay(world.ana, id, {})).status, 409);
 
         const other = String(
             (
@@ -63,7 +60,6 @@ void test("R18: el flujo completo de compras a plazos sobre el servidor real en 
         );
         assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 10_000);
         assert.equal((await world.cancel(world.beto, other, {})).status, 404);
-        assert.equal((await world.pay(world.beto, other, {})).status, 404);
         const cancelled = await world.cancel(world.ana, other, {});
         assert.equal(cancelled.status, 200);
         assert.equal(cancelled.body.active, false);

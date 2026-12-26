@@ -8,7 +8,7 @@ import { InMemoryJobQueue, InMemoryJobWorker } from "../src/infrastructure/queue
 import type { Body } from "./support/entities-support.js";
 import { withInstallmentWorld } from "./support/installment-http.js";
 
-const ACCOUNTS = "/api/v1/accounts";
+const ACCOUNTS = "/api/v1/cuentas";
 const PURCHASES = "/api/v1/compras-plazos";
 
 void test("R22: compra a meses con cargo al registrar y automatico, sin pago manual, y cancelar con reembolso, de punta a punta", async () => {
@@ -42,7 +42,7 @@ void test("R22: compra a meses con cargo al registrar y automatico, sin pago man
             const summary = async (id: string) =>
                 (await app.call("GET", `/api/v1/cuentas/${id}/resumen`, world.ana)).body;
             const movements = async (id: string) =>
-                (await app.call("GET", `${ACCOUNTS}/${id}/movements`, world.ana)).body.data as Body[];
+                (await app.call("GET", `${ACCOUNTS}/${id}/movimientos`, world.ana)).body.data as Body[];
             try {
                 const created = await app.call("POST", ACCOUNTS, world.ana, {
                     name: "Visa",
@@ -86,16 +86,6 @@ void test("R22: compra a meses con cargo al registrar y automatico, sin pago man
                 assert.equal((await sweep()).found, 0);
                 assert.equal((await movements(id)).length, 2);
 
-                assert.equal(
-                    (await app.call("POST", `${PURCHASES}/${purchase}/pagar`, world.ana, {})).status,
-                    409,
-                    "la mensualidad no se paga a mano",
-                );
-                assert.deepEqual(
-                    [(await card(id)).balanceInCents, (await card(id)).installmentReservedInCents],
-                    [2_000, 4_000],
-                );
-
                 current = new Date("2027-01-16T18:00:00Z");
                 assert.equal((await sweep()).enqueued, 1);
                 current = new Date("2027-02-16T18:00:00Z");
@@ -107,7 +97,6 @@ void test("R22: compra a meses con cargo al registrar y automatico, sin pago man
                 const advanced = await app.call("POST", `${PURCHASES}/${purchase}/adelantar`, world.ana, { count: 1 });
                 assert.equal(advanced.status, 200);
                 assert.equal((await card(id)).installmentReservedInCents, 1_000);
-                assert.equal((await app.call("POST", `${PURCHASES}/${purchase}/pagar`, world.beto, {})).status, 404);
 
                 const cancelled = await app.call("POST", `${PURCHASES}/${purchase}/cancelar`, world.ana, {});
                 assert.equal(cancelled.status, 200);

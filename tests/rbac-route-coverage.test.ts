@@ -50,11 +50,6 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         .filter((path) => path.startsWith("/api/v1"))
         .sort();
     assert.deepEqual(paths, [
-        "/api/v1/accounts",
-        "/api/v1/accounts/:accountId/movements",
-        "/api/v1/accounts/:accountId/movements/:movementId",
-        "/api/v1/accounts/:id",
-        "/api/v1/audit-logs",
         "/api/v1/auth/account-deletion",
         "/api/v1/auth/change-code",
         "/api/v1/auth/email-verification",
@@ -68,24 +63,25 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/auth/refresh-token",
         "/api/v1/auth/refresh-token/revoke",
         "/api/v1/auth/register",
-        "/api/v1/budgets",
+        "/api/v1/bitacora",
         "/api/v1/categoriagastos",
         "/api/v1/categoriagastos/:id",
-        "/api/v1/categories",
-        "/api/v1/categories/:id",
         "/api/v1/compras-plazos",
         "/api/v1/compras-plazos/:id",
         "/api/v1/compras-plazos/:id/adelantar",
         "/api/v1/compras-plazos/:id/cancelar",
         "/api/v1/compras-plazos/:id/fecha-asiento",
         "/api/v1/compras-plazos/:id/fecha-asiento/simular",
-        "/api/v1/compras-plazos/:id/pagar",
         "/api/v1/compras-plazos/resumen",
         "/api/v1/compras-plazos/simular",
         "/api/v1/contactos",
         "/api/v1/contactos/:id",
         "/api/v1/contactos/:id/archivar",
         "/api/v1/contactos/:id/restaurar",
+        "/api/v1/cuentas",
+        "/api/v1/cuentas/:accountId/movimientos",
+        "/api/v1/cuentas/:accountId/movimientos/:movementId",
+        "/api/v1/cuentas/:id",
         "/api/v1/cuentas/:id/ciclos",
         "/api/v1/cuentas/:id/pagos",
         "/api/v1/cuentas/:id/resumen",
@@ -104,9 +100,6 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/deudas-personales/:id/cobros",
         "/api/v1/deudas-personales/resumen",
         "/api/v1/eventos",
-        "/api/v1/expenses",
-        "/api/v1/expenses/:id",
-        "/api/v1/expenses/split",
         "/api/v1/gastos",
         "/api/v1/gastos/:id",
         "/api/v1/gastos/repartir",
@@ -122,7 +115,6 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/grupos/:id/mi-parte/detalle",
         "/api/v1/grupos/:id/resumen",
         "/api/v1/health",
-        "/api/v1/installment-purchases/:id/cancel",
         "/api/v1/inversiones",
         "/api/v1/inversiones/:id",
         "/api/v1/inversiones/:id/aportes",
@@ -138,15 +130,6 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/liquidaciones/:id/pagada_en_revision",
         "/api/v1/liquidaciones/:id/verificada_liquidada",
         "/api/v1/liquidaciones/saldar",
-        "/api/v1/liquidacionpagos",
-        "/api/v1/liquidacionpagos/:id",
-        "/api/v1/liquidacionpagos/:id/anulada",
-        "/api/v1/liquidacionpagos/:id/calculada_pendiente",
-        "/api/v1/liquidacionpagos/:id/estado",
-        "/api/v1/liquidacionpagos/:id/historial",
-        "/api/v1/liquidacionpagos/:id/notificada",
-        "/api/v1/liquidacionpagos/:id/pagada_en_revision",
-        "/api/v1/liquidacionpagos/:id/verificada_liquidada",
         "/api/v1/listas-compras",
         "/api/v1/listas-compras/:id",
         "/api/v1/listas-compras/:id/items",
@@ -158,7 +141,7 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/notificaciones/:id",
         "/api/v1/notificaciones/:id/leida",
         "/api/v1/notificaciones/leidas",
-        "/api/v1/notificaciones/unread-count",
+        "/api/v1/notificaciones/no-leidas",
         "/api/v1/pagos-recurrentes",
         "/api/v1/pagos-recurrentes/:id",
         "/api/v1/pagos-recurrentes/:id/confirmaciones",
@@ -178,7 +161,6 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/reportes/exportar/pdf",
         "/api/v1/reportes/gasto-vs-presupuesto",
         "/api/v1/reportes/mensual",
-        "/api/v1/reports/export-csv",
         "/api/v1/tablero",
         "/api/v1/usuarios",
         "/api/v1/usuarios/:id",
@@ -257,8 +239,8 @@ void test("R21: /api/v1/eventos lleva la guardia de RESOURCE_READ como primer ma
     assert.deepEqual(rolesWith(Permission.RESOURCE_READ), Object.values(UserRole));
 });
 
-void test("R13: /api/v1/audit-logs lleva la guardia de AUDIT_READ como primer manejador de GET y del resto de métodos", () => {
-    const route = collectRoutes(app.app).find((candidate) => candidate.path === "/api/v1/audit-logs");
+void test("R13: /api/v1/bitacora lleva la guardia de AUDIT_READ como primer manejador de GET y del resto de métodos", () => {
+    const route = collectRoutes(app.app).find((candidate) => candidate.path === "/api/v1/bitacora");
     assert.ok(route);
     const firstOf = (method: string) =>
         route.handlers.find((entry) => entry.method === undefined || entry.method === method)?.handler;
@@ -268,16 +250,16 @@ void test("R13: /api/v1/audit-logs lleva la guardia de AUDIT_READ como primer ma
     assert.deepEqual(rolesWith(Permission.AUDIT_READ), [UserRole.HOUSEHOLD_ADMIN]);
 });
 
-void test("R13: /api/v1/audit-logs da 401 sin token y 403 con el rol real de un miembro o lector", async () => {
-    assert.equal((await app.send("GET", "/api/v1/audit-logs")).status, 401);
-    assert.equal((await app.send("GET", "/api/v1/audit-logs", { token: "a.b.c" })).status, 401);
+void test("R13: /api/v1/bitacora da 401 sin token y 403 con el rol real de un miembro o lector", async () => {
+    assert.equal((await app.send("GET", "/api/v1/bitacora")).status, 401);
+    assert.equal((await app.send("GET", "/api/v1/bitacora", { token: "a.b.c" })).status, 401);
     for (const role of [UserRole.MEMBER, UserRole.READER]) {
         const user = await app.addUser(role, `${role.toLowerCase()}-audit@example.test`);
-        const reply = await app.send("GET", "/api/v1/audit-logs", { token: await app.tokenOf(user) });
+        const reply = await app.send("GET", "/api/v1/bitacora", { token: await app.tokenOf(user) });
         assert.equal(reply.status, 403, role);
     }
     const admin = await app.addUser(UserRole.HOUSEHOLD_ADMIN, "admin-audit@example.test");
-    assert.equal((await app.send("GET", "/api/v1/audit-logs", { token: await app.tokenOf(admin) })).status, 200);
+    assert.equal((await app.send("GET", "/api/v1/bitacora", { token: await app.tokenOf(admin) })).status, 200);
 });
 
 void test("R12: /api/v1/grupos/:id/resumen lleva la guardia de RESOURCE_READ como primer manejador de GET y del resto de métodos", () => {
@@ -403,7 +385,6 @@ void test("R21: en cada ruta protegida un 403 real por rol deja exactamente una 
 void test("R21: las rutas con propiedad dejan not_owner_or_member ante un recurso u hogar ajeno", async () => {
     const owned = [
         "/api/v1/gastos/:id",
-        "/api/v1/expenses/:id",
         "/api/v1/liquidaciones/:id",
         "/api/v1/participaciongastos/:id",
         "/api/v1/grupohogares/:id",
@@ -432,8 +413,8 @@ void test("R21: las rutas con propiedad dejan not_owner_or_member ante un recurs
     }
 });
 
-void test("R21: /audit-logs sigue con AUDIT_READ como primer manejador y solo el administrador lo pasa", () => {
-    const route = collectRoutes(app.app).find((candidate) => candidate.path === "/api/v1/audit-logs");
+void test("R21: /bitacora sigue con AUDIT_READ como primer manejador y solo el administrador lo pasa", () => {
+    const route = collectRoutes(app.app).find((candidate) => candidate.path === "/api/v1/bitacora");
     assert.ok(route);
     for (const method of METHODS_UNDER_TEST) {
         const handler: unknown = route.handlers.find(

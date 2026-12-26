@@ -66,10 +66,10 @@ void test("E2E pagos recurrentes paso 1: cuentas y alta de un pago semanal en un
     people.ana = await register("ana");
     people.beto = await register("beto");
     const token = who("ana");
-    state.debit = String((await call(token, "POST", `${API}/accounts`, { name: "Debito", type: "DEBIT" })).body.id);
+    state.debit = String((await call(token, "POST", `${API}/cuentas`, { name: "Debito", type: "DEBIT" })).body.id);
     assert.equal(
         (
-            await call(token, "POST", `${API}/accounts/${state.debit}/movements`, {
+            await call(token, "POST", `${API}/cuentas/${state.debit}/movimientos`, {
                 type: "INCOME",
                 amountInCents: 50_000,
                 description: "Saldo",
@@ -79,7 +79,7 @@ void test("E2E pagos recurrentes paso 1: cuentas y alta de un pago semanal en un
     );
     state.card = String(
         (
-            await call(token, "POST", `${API}/accounts`, {
+            await call(token, "POST", `${API}/cuentas`, {
                 name: "Visa",
                 type: "CREDIT",
                 creditLimitInCents: 500_000,
@@ -101,7 +101,7 @@ void test("E2E pagos recurrentes paso 1: cuentas y alta de un pago semanal en un
     assert.equal(created.status, 201);
     state.payment = String(created.body.id);
     assert.equal(created.body.nextDueDate, todayIso);
-    assert.equal((await call(token, "GET", `${API}/accounts/${known(state.card, "card")}`)).body.balanceInCents, 0);
+    assert.equal((await call(token, "GET", `${API}/cuentas/${known(state.card, "card")}`)).body.balanceInCents, 0);
 });
 
 void test("E2E pagos recurrentes paso 2: el calendario, la confirmacion en proceso y el doble 409", async () => {
@@ -132,17 +132,14 @@ void test("E2E pagos recurrentes paso 2: el calendario, la confirmacion en proce
         occurrenceDate: todayIso,
     });
     assert.equal(again.status, 409);
-    assert.equal(
-        (await call(token, "GET", `${API}/accounts/${known(state.card, "card")}`)).body.balanceInCents,
-        59_900,
-    );
+    assert.equal((await call(token, "GET", `${API}/cuentas/${known(state.card, "card")}`)).body.balanceInCents, 59_900);
     const detail = await call(token, "GET", `${RECURRING}/${known(state.payment, "payment")}`);
     assert.equal(detail.body.nextDueDate, civilToIso(addDays(today, 7)));
 });
 
 void test("E2E pagos recurrentes paso 3: corregir la fecha de asiento por PUT del movimiento lo deja asentado", async () => {
     const token = who("ana");
-    const url = `${API}/accounts/${known(state.card, "card")}/movements/${known(state.movement, "movement")}`;
+    const url = `${API}/cuentas/${known(state.card, "card")}/movimientos/${known(state.movement, "movement")}`;
     const current = await call(token, "GET", url);
     assert.equal(current.body.postedDate, settlesOn);
     const fixed = await call(token, "PUT", url, {
@@ -164,7 +161,7 @@ void test("E2E pagos recurrentes paso 3: corregir la fecha de asiento por PUT de
 
 void test("E2E pagos recurrentes paso 4: borrar el movimiento reabre la ocurrencia y la baja conserva el historial", async () => {
     const token = who("ana");
-    const url = `${API}/accounts/${known(state.card, "card")}/movements/${known(state.movement, "movement")}`;
+    const url = `${API}/cuentas/${known(state.card, "card")}/movimientos/${known(state.movement, "movement")}`;
     assert.equal((await call(token, "DELETE", url)).status, 204);
     assert.equal(
         (await call(token, "GET", `${RECURRING}/${known(state.payment, "payment")}`)).body.nextDueDate,
@@ -178,7 +175,7 @@ void test("E2E pagos recurrentes paso 4: borrar el movimiento reabre la ocurrenc
     assert.equal((reconfirmed.body.posting as Record<string, unknown>).status, "POSTED");
     assert.equal((await call(token, "DELETE", `${RECURRING}/${known(state.payment, "payment")}`)).status, 204);
     assert.equal((await call(token, "GET", `${RECURRING}/${known(state.payment, "payment")}`)).status, 404);
-    const kept = await call(token, "GET", `${API}/accounts/${known(state.card, "card")}/movements`);
+    const kept = await call(token, "GET", `${API}/cuentas/${known(state.card, "card")}/movimientos`);
     const movements = kept.body.data as Record<string, unknown>[];
     assert.equal(movements.length, 1);
     assert.deepEqual([movements[0].recurringPaymentId, movements[0].occurrenceDate], [null, null]);

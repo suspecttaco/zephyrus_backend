@@ -13,8 +13,8 @@ function parameters(path: string): Record<string, Json> {
     return Object.fromEntries(list.map((parameter) => [String(parameter.name), parameter]));
 }
 
-void test("R10: /presupuestos y /budgets documentan GET y POST con sus códigos y sin detalle", () => {
-    for (const path of ["/presupuestos", "/budgets"]) {
+void test("R10: /presupuestos documenta GET y POST con sus códigos y sin detalle", () => {
+    for (const path of ["/presupuestos"]) {
         assert.deepEqual(Object.keys(doc.paths[path]).sort(), ["get", "post"], path);
         assert.deepEqual(
             Object.keys(doc.paths[path].get.responses as Json).sort(),
@@ -40,7 +40,7 @@ void test("R10: los parámetros del listado de presupuestos coinciden con el con
     assert.deepEqual((params.sortBy.schema as Json).default, "periodStart");
 });
 
-void test("R10: Budget, BudgetPage y CreateBudgetRequest están en components y el alias tiene operationId propio", () => {
+void test("R10: Budget, BudgetPage y CreateBudgetRequest están en components y las operaciones tienen su operationId", () => {
     const { schemas } = doc.components;
     assert.deepEqual(Object.keys(schemas.Budget.properties as Json).sort(), [
         "categoryId",
@@ -62,24 +62,15 @@ void test("R10: Budget, BudgetPage y CreateBudgetRequest están en components y 
         "periodEnd",
         "periodStart",
     ]);
-    const ids = OPENAPI_OPERATIONS.filter((operation) => operation.path.endsWith("budgets")).map(
+    const ids = OPENAPI_OPERATIONS.filter((operation) => operation.path.endsWith("presupuestos")).map(
         (operation) => operation.operationId,
     );
-    assert.deepEqual(ids, ["listBudgetsAlias", "createBudgetAlias"]);
+    assert.deepEqual(ids, ["listBudgets", "createBudget"]);
 });
 
-void test("R10: /categories documenta las cinco operaciones como alias de /categoriagastos y el parámetro q", () => {
-    const original = OPENAPI_OPERATIONS.filter((operation) => operation.path.startsWith("/categoriagastos"));
-    const alias = OPENAPI_OPERATIONS.filter((operation) => operation.path.startsWith("/categories"));
-    assert.equal(alias.length, 5);
-    assert.deepEqual(
-        alias.map((operation) => operation.operationId),
-        original.map((operation) => `${operation.operationId}Alias`),
-    );
-    for (const operation of alias) assert.match(operation.summary, /alias de \/categoriagastos/);
-    for (const path of ["/categoriagastos", "/categories"]) {
-        const q = parameters(path).q;
-        assert.equal(q.required, false, path);
-        assert.deepEqual([(q.schema as Json).minLength, (q.schema as Json).maxLength], [1, 100], path);
-    }
+void test("R10: /categoriagastos documenta las cinco operaciones y el parámetro q", () => {
+    assert.equal(OPENAPI_OPERATIONS.filter((operation) => operation.path.startsWith("/categoriagastos")).length, 5);
+    const q = parameters("/categoriagastos").q;
+    assert.equal(q.required, false);
+    assert.deepEqual([(q.schema as Json).minLength, (q.schema as Json).maxLength], [1, 100]);
 });

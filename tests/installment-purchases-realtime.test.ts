@@ -56,7 +56,7 @@ void test("R12: el dueno recibe installment.created|charged|advanced|cancelled y
     });
 });
 
-void test("R12: un pago rechazado por 409 o 404 no emite ningun mensaje", async () => {
+void test("R12: un adelanto rechazado por 409 o 404 no emite ningun mensaje", async () => {
     await withRealtimeWorld(async (world) => {
         const card = Account.create({
             id: crypto.randomUUID(),
@@ -78,8 +78,8 @@ void test("R12: un pago rechazado por 409 o 404 no emite ningun mensaje", async 
         await world.quiet();
         const owner = await world.listen(world.beto);
         const stranger = await world.listen(world.carla);
-        assert.equal((await world.call(world.beto, "POST", `${BASE}/${id}/pagar`, {})).status, 409);
-        assert.equal((await world.call(world.carla, "POST", `${BASE}/${id}/pagar`, {})).status, 404);
+        assert.equal((await world.call(world.beto, "POST", `${BASE}/${id}/adelantar`, { count: 99 })).status, 409);
+        assert.equal((await world.call(world.carla, "POST", `${BASE}/${id}/adelantar`, { count: 1 })).status, 404);
         await world.quiet();
         assert.deepEqual(world.received(owner), []);
         assert.deepEqual(world.received(stranger), []);

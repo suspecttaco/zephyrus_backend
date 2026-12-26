@@ -167,16 +167,14 @@ export async function installmentHttpWorld(app: EntitiesApp) {
     const get = (who: Actor | undefined, id: string) => app.call("GET", `${INSTALLMENT_PURCHASES}/${id}`, who);
     const list = (who: Actor | undefined, accountId: string, query = "") =>
         app.call("GET", `${INSTALLMENT_PURCHASES}?cuenta=${accountId}${query === "" ? "" : `&${query}`}`, who);
-    const pay = (who: Actor | undefined, id: string, body?: unknown) =>
-        app.call("POST", `${INSTALLMENT_PURCHASES}/${id}/pagar`, who, body);
     const advance = (who: Actor | undefined, id: string, body: unknown) =>
         app.call("POST", `${INSTALLMENT_PURCHASES}/${id}/adelantar`, who, body);
     const cancel = (who: Actor | undefined, id: string, body?: unknown) =>
         app.call("POST", `${INSTALLMENT_PURCHASES}/${id}/cancelar`, who, body);
-    const account = (who: Actor, id: string) => app.call("GET", `/api/v1/accounts/${id}`, who);
+    const account = (who: Actor, id: string) => app.call("GET", `/api/v1/cuentas/${id}`, who);
     // Devuelve solo la primera página (hasta 100 filas).
     const movements = async (who: Actor, id: string): Promise<Body[]> => {
-        const reply = await app.call("GET", `/api/v1/accounts/${id}/movements?limit=100`, who);
+        const reply = await app.call("GET", `/api/v1/cuentas/${id}/movimientos?limit=100`, who);
         assert.equal(reply.status, 200);
         return (reply.body as unknown as { data: Body[] }).data;
     };
@@ -200,7 +198,6 @@ export async function installmentHttpWorld(app: EntitiesApp) {
         purchase,
         get,
         list,
-        pay,
         advance,
         cancel,
         account,

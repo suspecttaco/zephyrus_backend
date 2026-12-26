@@ -147,24 +147,6 @@ export function installmentPurchaseOperations(): DocumentedOperation[] {
         {
             ...common,
             method: "post",
-            path: `${BASE}/{id}/pagar`,
-            operationId: "payInstallment",
-            summary: "Obsoleta: la mensualidad se carga sola al abrir el ciclo",
-            retired: true,
-            description: `Ya no escribe nada: la mensualidad del ciclo se carga sola al abrirlo. Cuerpo vacío. Una compra propia activa responde 409 \`conflict\` con \`details[0] = { field: "installmentPurchase", message: "the installment of the current cycle is already charged" }\`; una cancelada o liquidada, 409 sin \`details\`. Se eliminará en una versión posterior. ${NOT_FOUND_NOTE}`,
-            success: {
-                status: 200,
-                schema: "InstallmentPaymentResult",
-                description: "Ruta retirada",
-                headers: NO_STORE,
-            },
-            errors: [...ACTION_ERRORS],
-            pathParams: ["id"],
-            body: { $ref: "#/components/schemas/EmptyObject" },
-        },
-        {
-            ...common,
-            method: "post",
             path: `${BASE}/{id}/adelantar`,
             operationId: "advanceInstallments",
             summary: "Adelantar mensualidades (por cantidad o por monto libre) quitando las últimas del plan",
@@ -184,7 +166,7 @@ export function installmentPurchaseOperations(): DocumentedOperation[] {
             method: "post",
             path: `${BASE}/{id}/cancelar`,
             operationId: "cancelInstallmentPurchaseEs",
-            summary: "Cancelar una compra a plazos propia (equivale a POST /installment-purchases/{id}/cancel)",
+            summary: "Cancelar una compra a plazos propia",
             description: `Libera la reserva y abona con un movimiento INCOME "Reembolso: <descripción>" lo ya cargado o adelantado (mensualidades completas más el abono parcial de un adelanto por monto), sin borrar ni editar los cargos hechos (un reembolso mayor que la deuda deja saldo a favor). No es un ingreso real del usuario: es el abono que anula lo cargado. Una compra ya cancelada o liquidada responde 409. ${NOT_FOUND_NOTE}`,
             success: {
                 status: 200,

@@ -272,7 +272,6 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 ["PATCH", `/api/v1/categoriagastos/${categoryId}`, actors.admin, { name: rivalName.toUpperCase() }],
                 ["PATCH", `/api/v1/gastos/${stranger}`, actors.admin, { description: "x" }],
                 ["PATCH", `/api/v1/participaciongastos/${stranger}`, actors.admin, { amountInCents: 5 }],
-                ["PATCH", `/api/v1/liquidacionpagos/${stranger}`, actors.admin, { notes: "x" }],
                 ["PATCH", `/api/v1/liquidaciones/${stranger}`, actors.admin, { notes: "x" }],
                 ["GET", `/api/v1/gastos/${sample.id}`, ana],
                 ["GET", `/api/v1/grupos/${home.id}/balance`, ana],
@@ -282,21 +281,21 @@ void test("cada código que declara una operación nueva se observa en las prueb
             ];
             for (const [method, path, who, body] of extras) await record(method, path, who, body);
 
-            const aliasCategory = await app.call("POST", "/api/v1/categories", actors.admin, {
-                name: "Alias temporal",
+            const temporary = await app.call("POST", "/api/v1/categoriagastos", actors.admin, {
+                name: "Categoria temporal",
             });
-            observed.record("POST", "/api/v1/categories", aliasCategory.status);
-            const aliasId = String(aliasCategory.body.id);
-            const aliasExtras: [string, string, Actor, unknown?][] = [
-                ["POST", "/api/v1/categories", actors.admin, { name: "ALIAS TEMPORAL" }],
-                ["GET", `/api/v1/categories/${categoryId}`, actors.member],
-                ["PATCH", `/api/v1/categories/${aliasId}`, actors.admin, { name: "Alias renombrada" }],
-                ["PATCH", `/api/v1/categories/${stranger}`, actors.admin, { name: "Zeta" }],
-                ["PATCH", `/api/v1/categories/${categoryId}`, actors.admin, { name: rivalName.toUpperCase() }],
-                ["DELETE", `/api/v1/categories/${categoryId}`, actors.admin],
-                ["DELETE", `/api/v1/categories/${aliasId}`, actors.admin],
+            observed.record("POST", "/api/v1/categoriagastos", temporary.status);
+            const temporaryId = String(temporary.body.id);
+            const categoryExtras: [string, string, Actor, unknown?][] = [
+                ["POST", "/api/v1/categoriagastos", actors.admin, { name: "CATEGORIA TEMPORAL" }],
+                ["GET", `/api/v1/categoriagastos/${categoryId}`, actors.member],
+                ["PATCH", `/api/v1/categoriagastos/${temporaryId}`, actors.admin, { name: "Categoria renombrada" }],
+                ["PATCH", `/api/v1/categoriagastos/${stranger}`, actors.admin, { name: "Zeta" }],
+                ["PATCH", `/api/v1/categoriagastos/${categoryId}`, actors.admin, { name: rivalName.toUpperCase() }],
+                ["DELETE", `/api/v1/categoriagastos/${categoryId}`, actors.admin],
+                ["DELETE", `/api/v1/categoriagastos/${temporaryId}`, actors.admin],
             ];
-            for (const [method, path, who, body] of aliasExtras) await record(method, path, who, body);
+            for (const [method, path, who, body] of categoryExtras) await record(method, path, who, body);
 
             const budget = {
                 groupId: home.id,
@@ -306,11 +305,11 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 periodEnd: "2026-12-01T06:00:00.000Z",
             };
             const budgetExtras: [string, string, Actor, unknown?][] = [
-                ["POST", "/api/v1/budgets", ana, budget],
-                ["POST", "/api/v1/budgets", ana, budget],
-                ["POST", "/api/v1/budgets", ana, { ...budget, categoryId: stranger }],
-                ["POST", "/api/v1/budgets", actors.admin, { ...budget, groupId: stranger }],
-                ["GET", `/api/v1/budgets?grupo=${home.id}`, ana],
+                ["POST", "/api/v1/presupuestos", ana, budget],
+                ["POST", "/api/v1/presupuestos", ana, budget],
+                ["POST", "/api/v1/presupuestos", ana, { ...budget, categoryId: stranger }],
+                ["POST", "/api/v1/presupuestos", actors.admin, { ...budget, groupId: stranger }],
+                ["GET", `/api/v1/presupuestos?grupo=${home.id}`, ana],
             ];
             for (const [method, path, who, body] of budgetExtras) await record(method, path, who, body);
 
@@ -319,8 +318,8 @@ void test("cada código que declara una operación nueva se observa en las prueb
             const group = await app.seedGroup(owner.user, [[debtor.user, GroupRole.MEMBER]]);
             const settlement = await app.seedSettlement({ group, from: debtor.user, to: owner.user });
             await app.repos.settlementRepository.save(settlement.with({ status: SettlementStatus.NOTIFIED }));
-            await record("PATCH", `/api/v1/liquidacionpagos/${settlement.id}`, owner, { notes: "x" });
-            await record("DELETE", `/api/v1/liquidacionpagos/${settlement.id}`, owner);
+            await record("PATCH", `/api/v1/liquidaciones/${settlement.id}`, owner, { notes: "x" });
+            await record("DELETE", `/api/v1/liquidaciones/${settlement.id}`, owner);
             await record("PATCH", `/api/v1/liquidaciones/${settlement.id}`, owner, { notes: "x" });
             await record("DELETE", `/api/v1/liquidaciones/${settlement.id}`, owner);
             const saldar = (amountInCents: number, extra: Record<string, unknown> = {}) => ({
@@ -447,8 +446,6 @@ void test("cada código que declara una operación nueva se observa en las prueb
             await record("POST", `${installments}/adelantar`, owner, { count: 1 });
             await record("POST", `${installments}/adelantar`, owner, { count: 5 });
             await record("POST", `/api/v1/compras-plazos/${stranger}/adelantar`, owner, { count: 1 });
-            await record("POST", `${installments}/pagar`, owner, {});
-            await record("POST", `${installments}/pagar`, owner, {});
             const preview = "/api/v1/compras-plazos/simular";
             await record("POST", preview, owner, plan());
             await record("POST", preview, owner, plan({ accountId: stranger }));
@@ -529,7 +526,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
             });
             await record("GET", payments, owner);
             await record("GET", `/api/v1/cuentas/${source.id}/pagos`, owner);
-            for (const prefix of ["/api/v1/liquidacionpagos", "/api/v1/liquidaciones"]) {
+            for (const prefix of ["/api/v1/liquidaciones"]) {
                 const flow = await app.seedSettlement({ group, from: debtor.user, to: owner.user, amountInCents: 10 });
                 const at = (suffix: string) => `${prefix}/${flow.id}/${suffix}`;
                 await record("PATCH", at("notificada"), owner);
@@ -585,8 +582,8 @@ void test("cada código que declara una operación nueva se observa en las prueb
             await app.repos.notificationRepository.createMany([note]);
             const inbox = "/api/v1/notificaciones";
             await record("GET", inbox, debtor);
-            await record("GET", `${inbox}/unread-count`, debtor);
-            await record("GET", `${inbox}/unread-count?page=1`, debtor);
+            await record("GET", `${inbox}/no-leidas`, debtor);
+            await record("GET", `${inbox}/no-leidas?page=1`, debtor);
             await record("GET", `${inbox}/${note.id}`, debtor);
             await record("GET", `${inbox}/${note.id}`, owner);
             await record("PATCH", `${inbox}/${note.id}/leida`, debtor);
@@ -650,14 +647,14 @@ void test("cada código que declara una operación nueva se observa en las prueb
             await record("PATCH", `/api/v1/gastos/${sample.id}`, ana, { description: "Editado" });
             await record("DELETE", `/api/v1/gastos/${sample.id}`, ana);
             await record("DELETE", `/api/v1/participaciongastos/${randomUUID()}`, ana);
-            await record("POST", "/api/v1/liquidacionpagos", ana, settlementBody);
             await record("POST", "/api/v1/liquidaciones", ana, settlementBody);
-            await record("POST", "/api/v1/accounts", ana, { name: "Cartera", type: "CASH" });
+            await record("POST", "/api/v1/liquidaciones", ana, settlementBody);
+            await record("POST", "/api/v1/cuentas", ana, { name: "Cartera", type: "CASH" });
             exhaustTransactions = false;
 
-            const EXPENSES = "/api/v1/expenses";
-            const aliased = await app.seedExpense({ group: home, paidBy: ana.user, split: [[ana.user, 1000]] });
-            const aliasBody = (extra: Record<string, unknown> = {}) => ({
+            const EXPENSES = "/api/v1/gastos";
+            const seeded = await app.seedExpense({ group: home, paidBy: ana.user, split: [[ana.user, 1000]] });
+            const expenseInput = (extra: Record<string, unknown> = {}) => ({
                 groupId: home.id,
                 categoryId,
                 description: "Compra",
@@ -666,37 +663,37 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 ...extra,
             });
             await record("GET", `${EXPENSES}?grupo=${home.id}`, ana);
-            await record("POST", EXPENSES, ana, aliasBody());
-            await record("POST", EXPENSES, ana, aliasBody({ categoryId: stranger }));
-            await record("GET", `${EXPENSES}/${aliased.id}`, ana);
-            await record("PATCH", `${EXPENSES}/${aliased.id}`, ana, { description: "Editado" });
+            await record("POST", EXPENSES, ana, expenseInput());
+            await record("POST", EXPENSES, ana, expenseInput({ categoryId: stranger }));
+            await record("GET", `${EXPENSES}/${seeded.id}`, ana);
+            await record("PATCH", `${EXPENSES}/${seeded.id}`, ana, { description: "Editado" });
             await record("PATCH", `${EXPENSES}/${stranger}`, actors.admin, { description: "x" });
-            await record("PATCH", `${EXPENSES}/${aliased.id}`, ana, { categoryId: stranger });
-            await record("POST", `${EXPENSES}/split`, ana, split());
+            await record("PATCH", `${EXPENSES}/${seeded.id}`, ana, { categoryId: stranger });
+            await record("POST", `${EXPENSES}/repartir`, ana, split());
             await record(
                 "POST",
-                `${EXPENSES}/split`,
+                `${EXPENSES}/repartir`,
                 ana,
                 split({ splitType: "percentage", participants: [{ userId: ana.user.id, basisPoints: 9000 }] }),
             );
             exhaustRetries = true;
-            await record("POST", `${EXPENSES}/split`, ana, split());
+            await record("POST", `${EXPENSES}/repartir`, ana, split());
             exhaustRetries = false;
             exhaustTransactions = true;
-            await record("POST", EXPENSES, ana, aliasBody());
-            await record("PATCH", `${EXPENSES}/${aliased.id}`, ana, { description: "Editado" });
-            await record("DELETE", `${EXPENSES}/${aliased.id}`, ana);
+            await record("POST", EXPENSES, ana, expenseInput());
+            await record("PATCH", `${EXPENSES}/${seeded.id}`, ana, { description: "Editado" });
+            await record("DELETE", `${EXPENSES}/${seeded.id}`, ana);
             exhaustTransactions = false;
-            await record("DELETE", `${EXPENSES}/${aliased.id}`, ana);
+            await record("DELETE", `${EXPENSES}/${seeded.id}`, ana);
 
             const person = actors.member;
-            const mine = (path: string): string => `/api/v1/accounts${path}`;
+            const mine = (path: string): string => `/api/v1/cuentas${path}`;
             const accountReply = await app.call("POST", mine(""), person, { name: "Cartera", type: "CASH" });
             observed.record("POST", mine(""), accountReply.status);
             const accountId = String(accountReply.body.id);
             const emptyReply = await app.call("POST", mine(""), person, { name: "Vacia", type: "CASH" });
             const emptyId = String(emptyReply.body.id);
-            const movementsPath = mine(`/${accountId}/movements`);
+            const movementsPath = mine(`/${accountId}/movimientos`);
             const income = await app.call("POST", movementsPath, person, {
                 type: "INCOME",
                 amountInCents: 1000,
@@ -732,7 +729,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 monthlyPaymentInCents: 1_000,
             });
             await app.repos.installmentPurchaseRepository.save(purchase);
-            const cancelPath = (id: string) => `/api/v1/installment-purchases/${id}/cancel`;
+            const cancelPath = (id: string) => `/api/v1/compras-plazos/${id}/cancelar`;
             const personal: [string, string, Actor, unknown?][] = [
                 ["GET", mine(""), person],
                 ["GET", mine(`/${accountId}`), person],
@@ -745,7 +742,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 ["GET", movementsPath, person],
                 [
                     "POST",
-                    mine(`/${stranger}/movements`),
+                    mine(`/${stranger}/movimientos`),
                     person,
                     { type: "INCOME", amountInCents: 5, description: "x" },
                 ],
@@ -798,7 +795,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
             const quiet = await app.seedGroup(ana.user);
             const ask = async (groupId: string): Promise<void> => {
                 for (const report of REPORTS) await record("GET", `/api/v1/reportes/${report}?grupo=${groupId}`, ana);
-                await record("GET", `/api/v1/reports/export-csv?grupo=${groupId}`, ana);
+                await record("GET", `/api/v1/reportes/exportar/csv?grupo=${groupId}`, ana);
             };
             await ask(quiet.id);
             poolMode = "saturated";
@@ -1040,7 +1037,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
     const missing: string[] = [];
     for (const operation of NEW_OPERATIONS) {
         const codes = observed.codes(operation);
-        for (const status of [...(operation.retired ? [] : [operation.success.status]), ...operation.errors]) {
+        for (const status of [operation.success.status, ...operation.errors]) {
             if (!codes.has(status)) missing.push(`${key(operation)} declara ${String(status)} y no se observó`);
         }
     }

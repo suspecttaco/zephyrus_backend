@@ -87,7 +87,7 @@ void test("R18: las instantaneas llevan solo la lista blanca; concepto, notas y 
             JSON.stringify([stored, audits.items.map((item) => item.entry.toProps())]),
             /confidencial-xyz|notas-privadas|motivo-privado/,
         );
-        const audit = await app.call("GET", "/api/v1/audit-logs?entidad=household_debt", w.admin);
+        const audit = await app.call("GET", "/api/v1/bitacora?entidad=household_debt", w.admin);
         assert.equal(audit.body.total, 0);
     });
 });

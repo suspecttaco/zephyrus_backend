@@ -7,7 +7,7 @@ void test("R5: un pago total no toca la compra a plazos, su reserva ni su calend
     await withCardPaymentWorld(async (world, app) => {
         const card = await world.card(world.ana, 0);
         const debit = await world.debit(world.ana, 100_000);
-        const spend = await app.call("POST", `/api/v1/accounts/${card.id}/movements`, world.ana, {
+        const spend = await app.call("POST", `/api/v1/cuentas/${card.id}/movimientos`, world.ana, {
             type: "EXPENSE",
             amountInCents: 3_000,
             category: "GROCERIES",

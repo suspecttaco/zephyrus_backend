@@ -18,7 +18,6 @@ import type { IInstallmentPurchaseRepository } from "../domain/repositories/inst
 import type { IMovementRepository } from "../domain/repositories/movement-repository.js";
 import { CancelInstallmentPurchase } from "../application/use-cases/cancel-installment-purchase.js";
 import { AdvanceInstallments } from "../application/use-cases/advance-installments.js";
-import { PayInstallment } from "../application/use-cases/pay-installment.js";
 import { AdvanceInstallmentsForOwner } from "../application/use-cases/installment-purchases/advance-installments-for-owner.js";
 import { ChangeInstallmentPostingDate } from "../application/use-cases/installment-purchases/change-installment-posting-date.js";
 import { PreviewInstallmentPurchase } from "../application/use-cases/installment-purchases/preview-installment-purchase.js";
@@ -26,7 +25,6 @@ import { CreateInstallmentPurchaseForOwner } from "../application/use-cases/inst
 import { GetInstallmentPurchasesSummary } from "../application/use-cases/installment-purchases/get-installment-purchases-summary.js";
 import { GetInstallmentPurchase } from "../application/use-cases/installment-purchases/get-installment-purchase.js";
 import { ListInstallmentPurchases } from "../application/use-cases/installment-purchases/list-installment-purchases.js";
-import { PayInstallmentForOwner } from "../application/use-cases/installment-purchases/pay-installment-for-owner.js";
 import { CreateAccount } from "../application/use-cases/create-account.js";
 import { DeleteAccount } from "../application/use-cases/delete-account.js";
 import { DeleteMovement } from "../application/use-cases/delete-movement.js";
@@ -60,7 +58,6 @@ import type { IRefreshSessionRepository } from "../domain/repositories/refresh-s
 import { createAuthenticate } from "./authenticate.js";
 import { createErrorHandler, notFoundHandler } from "./error-handlers.js";
 import { REQUEST_ID_HEADER, rebindRequestScope, requestContext } from "./request-logging.js";
-import { createLegacyRouter } from "./routes/legacy-routes.js";
 import { addAccountRoutes } from "./routes/account-routes.js";
 import { addAuthRoutes } from "./routes/auth-routes.js";
 import { addRealtimeRoutes } from "./routes/realtime-routes.js";
@@ -394,8 +391,7 @@ export interface AppDependencies {
     now?: () => Date;
 }
 
-const isReportDownload = (path: string): boolean =>
-    path.startsWith("/api/v1/reportes/exportar/") || path === "/api/v1/reports/export-csv";
+const isReportDownload = (path: string): boolean => path.startsWith("/api/v1/reportes/exportar/");
 
 export function createApp(deps: AppDependencies): Express {
     const unitOfWork: UnitOfWork = deps.unitOfWork ?? directUnitOfWork;
@@ -456,8 +452,6 @@ export function createApp(deps: AppDependencies): Express {
     app.use(jsonBodyParser(deps.bodyLimitBytes ?? DEFAULT_BODY_LIMIT_BYTES));
     app.use(rebindRequestScope());
     if (deps.cacheOutcomes) app.use(cacheDiagnostics(deps.cacheOutcomes));
-
-    app.use(createLegacyRouter());
 
     const zones = new PreferencesTimeZoneResolver(deps.userPreferencesRepository);
     const accountUseCases = {
@@ -558,11 +552,6 @@ export function createApp(deps: AppDependencies): Express {
             deps.now,
             zones,
             debtSync,
-        ),
-        payInstallment: new PayInstallmentForOwner(
-            deps.installmentPurchaseRepository,
-            deps.accountRepository,
-            new PayInstallment(deps.installmentPurchaseRepository),
         ),
         advanceInstallments: new AdvanceInstallmentsForOwner(
             deps.installmentPurchaseRepository,

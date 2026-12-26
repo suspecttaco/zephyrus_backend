@@ -36,7 +36,7 @@ async function withStatus(app: EntitiesApp, base: SettlementPayment, status: Set
 void test("crear una liquidación responde 201 en estado pendiente con el DTO completo", async () => {
     await withEntities(async (app) => {
         const { beto, carla, group } = await household(app);
-        const reply = await app.call("POST", "/api/v1/liquidacionpagos", beto, {
+        const reply = await app.call("POST", "/api/v1/liquidaciones", beto, {
             groupId: group.id,
             fromUserId: beto.user.id,
             toUserId: carla.user.id,
@@ -67,7 +67,7 @@ void test("un miembro solo crea liquidaciones donde es el deudor; el administrad
     await withEntities(async (app) => {
         const { ana, beto, carla, lector, ajeno, group } = await household(app);
         const create = (who: typeof beto, from: typeof beto, to: typeof beto) =>
-            app.call("POST", "/api/v1/liquidacionpagos", who, {
+            app.call("POST", "/api/v1/liquidaciones", who, {
                 groupId: group.id,
                 fromUserId: from.user.id,
                 toUserId: to.user.id,
@@ -78,7 +78,7 @@ void test("un miembro solo crea liquidaciones donde es el deudor; el administrad
         assert.equal((await create(ana, carla, beto)).status, 201);
         assert.equal((await create(lector, lector, beto)).status, 403);
         assert.equal((await create(ajeno, ajeno, beto)).status, 403);
-        const nobody = await app.call("POST", "/api/v1/liquidacionpagos", undefined, {});
+        const nobody = await app.call("POST", "/api/v1/liquidaciones", undefined, {});
         assert.equal(nobody.status, 401);
     });
 });
@@ -103,22 +103,22 @@ void test("crear una liquidación valida: 400 de forma y de campos de estado, 42
             { groupId: "1" },
             { notes: "x".repeat(1001) },
         ]) {
-            const reply = await app.call("POST", "/api/v1/liquidacionpagos", beto, body(overrides));
+            const reply = await app.call("POST", "/api/v1/liquidaciones", beto, body(overrides));
             assert.equal(reply.status, 400, JSON.stringify(overrides));
         }
-        const same = await app.call("POST", "/api/v1/liquidacionpagos", beto, body({ toUserId: beto.user.id }));
+        const same = await app.call("POST", "/api/v1/liquidaciones", beto, body({ toUserId: beto.user.id }));
         assert.equal(same.status, 422);
         assert.equal(errorCode(same), "unprocessable_entity");
         assert.equal(
-            (await app.call("POST", "/api/v1/liquidacionpagos", beto, body({ toUserId: ajeno.user.id }))).status,
+            (await app.call("POST", "/api/v1/liquidaciones", beto, body({ toUserId: ajeno.user.id }))).status,
             422,
         );
         assert.equal(
-            (await app.call("POST", "/api/v1/liquidacionpagos", admin, body({ groupId: randomUUID() }))).status,
+            (await app.call("POST", "/api/v1/liquidaciones", admin, body({ groupId: randomUUID() }))).status,
             422,
         );
         await app.repos.groupRepository.softDelete(group.id, new Date());
-        assert.equal((await app.call("POST", "/api/v1/liquidacionpagos", beto, body())).status, 422);
+        assert.equal((await app.call("POST", "/api/v1/liquidaciones", beto, body())).status, 422);
     });
 });
 
@@ -129,7 +129,7 @@ void test("el listado exige grupo, filtra por deudor, acreedor y estado y rechaz
         await app.seedSettlement({ group, from: carla.user, to: ana.user });
         await app.seedSettlement({ group, from: ana.user, to: beto.user });
         await withStatus(app, first, SettlementStatus.NOTIFIED);
-        const base = `/api/v1/liquidacionpagos?grupo=${group.id}`;
+        const base = `/api/v1/liquidaciones?grupo=${group.id}`;
 
         const all = await app.call("GET", base, lector);
         assert.equal(all.status, 200);
@@ -145,7 +145,7 @@ void test("el listado exige grupo, filtra por deudor, acreedor y estado y rechaz
         assert.equal((await app.call("GET", `${base}&limit=2&page=2`, ana)).body.totalPages, 2);
 
         assert.equal((await app.call("GET", `${base}&status=PAGADA`, ana)).status, 400);
-        assert.equal((await app.call("GET", "/api/v1/liquidacionpagos", ana)).status, 400);
+        assert.equal((await app.call("GET", "/api/v1/liquidaciones", ana)).status, 400);
         assert.equal((await app.call("GET", `${base}&x=1`, ana)).status, 400);
         assert.equal((await app.call("GET", base, ajeno)).status, 403);
     });
@@ -155,13 +155,13 @@ void test("el detalle devuelve la liquidación; ajeno, inexistente y no UUID dan
     await withEntities(async (app) => {
         const { beto, carla, lector, ajeno, group } = await household(app);
         const settlement = await app.seedSettlement({ group, from: beto.user, to: carla.user });
-        const path = `/api/v1/liquidacionpagos/${settlement.id}`;
+        const path = `/api/v1/liquidaciones/${settlement.id}`;
         assert.equal((await app.call("GET", path, lector)).status, 200);
         assert.equal((await app.call("GET", path, ajeno)).status, 403);
-        assert.equal((await app.call("GET", `/api/v1/liquidacionpagos/${randomUUID()}`, ajeno)).status, 403);
-        assert.equal((await app.call("GET", "/api/v1/liquidacionpagos/1", ajeno)).status, 403);
+        assert.equal((await app.call("GET", `/api/v1/liquidaciones/${randomUUID()}`, ajeno)).status, 403);
+        assert.equal((await app.call("GET", "/api/v1/liquidaciones/1", ajeno)).status, 403);
         const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        assert.equal((await app.call("GET", "/api/v1/liquidacionpagos/1", admin)).status, 404);
+        assert.equal((await app.call("GET", "/api/v1/liquidaciones/1", admin)).status, 404);
         assert.equal((await app.call("GET", path)).status, 401);
     });
 });
@@ -170,7 +170,7 @@ void test("editar notas y monto solo mientras está pendiente, por el deudor o e
     await withEntities(async (app) => {
         const { ana, beto, carla, lector, group } = await household(app);
         const settlement = await app.seedSettlement({ group, from: beto.user, to: carla.user });
-        const path = `/api/v1/liquidacionpagos/${settlement.id}`;
+        const path = `/api/v1/liquidaciones/${settlement.id}`;
 
         const edited = await app.call("PATCH", path, beto, { notes: "Hecho", amountInCents: 900 });
         assert.equal(edited.status, 200);
@@ -204,7 +204,7 @@ void test("ningún camino cambia el estado de una liquidación", async () => {
     await withEntities(async (app) => {
         const { beto, carla, group } = await household(app);
         const settlement = await app.seedSettlement({ group, from: beto.user, to: carla.user });
-        const path = `/api/v1/liquidacionpagos/${settlement.id}`;
+        const path = `/api/v1/liquidaciones/${settlement.id}`;
         await app.call("PATCH", path, beto, { notes: "a", amountInCents: 10 });
         await app.call("PATCH", path, beto, { status: "NOTIFIED" });
         const stored = await app.repos.settlementRepository.findById(settlement.id);
@@ -227,7 +227,7 @@ void test("borrar solo es posible en estado pendiente o cancelada; es lógico: 2
             const settlement = await app.seedSettlement({ group, from: beto.user, to: carla.user });
             await withStatus(app, settlement, status);
             assert.equal(
-                (await app.call("DELETE", `/api/v1/liquidacionpagos/${settlement.id}`, beto)).status,
+                (await app.call("DELETE", `/api/v1/liquidaciones/${settlement.id}`, beto)).status,
                 409,
                 status,
             );
@@ -236,17 +236,17 @@ void test("borrar solo es posible en estado pendiente o cancelada; es lógico: 2
         const cancelled = await app.seedSettlement({ group, from: beto.user, to: carla.user });
         await withStatus(app, cancelled, SettlementStatus.CANCELLED);
 
-        assert.equal((await app.call("DELETE", `/api/v1/liquidacionpagos/${pending.id}`, lector)).status, 403);
-        assert.equal((await app.call("DELETE", `/api/v1/liquidacionpagos/${pending.id}`, carla)).status, 403);
+        assert.equal((await app.call("DELETE", `/api/v1/liquidaciones/${pending.id}`, lector)).status, 403);
+        assert.equal((await app.call("DELETE", `/api/v1/liquidaciones/${pending.id}`, carla)).status, 403);
         for (const settlement of [pending, cancelled]) {
-            const path = `/api/v1/liquidacionpagos/${settlement.id}`;
+            const path = `/api/v1/liquidaciones/${settlement.id}`;
             assert.equal((await app.call("DELETE", path, beto)).status, 204);
             for (const method of ["GET", "PATCH", "DELETE"]) {
                 const reply = await app.call(method, path, beto, method === "PATCH" ? { notes: "x" } : undefined);
                 assert.equal(reply.status, 404, method);
             }
         }
-        const list = await app.call("GET", `/api/v1/liquidacionpagos?grupo=${group.id}`, beto);
+        const list = await app.call("GET", `/api/v1/liquidaciones?grupo=${group.id}`, beto);
         assert.equal(list.body.total, blocked.length);
     });
 });
@@ -254,10 +254,10 @@ void test("borrar solo es posible en estado pendiente o cancelada; es lógico: 2
 void test("los métodos no admitidos de liquidaciones responden 405 con Allow tras autorizar", async () => {
     await withEntities(async (app) => {
         const { beto } = await household(app);
-        const reply = await app.call("PUT", "/api/v1/liquidacionpagos", beto, {});
+        const reply = await app.call("PUT", "/api/v1/liquidaciones", beto, {});
         assert.equal(reply.status, 405);
         assert.equal(reply.headers.get("allow"), "GET, HEAD, POST");
-        assert.equal((await app.call("POST", `/api/v1/liquidacionpagos/${randomUUID()}`, beto, {})).status, 405);
-        assert.equal((await app.call("PUT", "/api/v1/liquidacionpagos")).status, 401);
+        assert.equal((await app.call("POST", `/api/v1/liquidaciones/${randomUUID()}`, beto, {})).status, 405);
+        assert.equal((await app.call("PUT", "/api/v1/liquidaciones")).status, 401);
     });
 });

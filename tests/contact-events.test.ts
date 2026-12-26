@@ -93,7 +93,7 @@ void test("R12: otro usuario autenticado y el administrador global no ven evento
             assert.equal(byId.body.total, 0);
         }
         for (const query of ["entidad=contact", "accion=contact.created", `entidadId=${id}`]) {
-            const viaHttp = await app.call("GET", `/api/v1/audit-logs?${query}`, world.admin);
+            const viaHttp = await app.call("GET", `/api/v1/bitacora?${query}`, world.admin);
             assert.equal(viaHttp.status, 200);
             assert.equal(viaHttp.body.total, 0, query);
         }

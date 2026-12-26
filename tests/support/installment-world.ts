@@ -7,12 +7,10 @@ import { AdvanceInstallments } from "../../src/application/use-cases/advance-ins
 import { ChargeInstallment } from "../../src/application/use-cases/installment-purchases/charge-installment.js";
 import { CancelInstallmentPurchase } from "../../src/application/use-cases/cancel-installment-purchase.js";
 import { DeleteAccount } from "../../src/application/use-cases/delete-account.js";
-import { PayInstallment } from "../../src/application/use-cases/pay-installment.js";
 import { AdvanceInstallmentsForOwner } from "../../src/application/use-cases/installment-purchases/advance-installments-for-owner.js";
 import { CreateInstallmentPurchaseForOwner } from "../../src/application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
 import { GetInstallmentPurchase } from "../../src/application/use-cases/installment-purchases/get-installment-purchase.js";
 import { ListInstallmentPurchases } from "../../src/application/use-cases/installment-purchases/list-installment-purchases.js";
-import { PayInstallmentForOwner } from "../../src/application/use-cases/installment-purchases/pay-installment-for-owner.js";
 import { Account } from "../../src/domain/entities/account.js";
 import { InstallmentPurchase } from "../../src/domain/entities/installment-purchase.js";
 import { User } from "../../src/domain/entities/user.js";
@@ -77,7 +75,6 @@ export async function installmentWorldOn(repos: ContractRepositories, wraps: Ins
     });
     let fixedNow = new Date("2026-12-11T18:00:00Z");
     const now = (): Date => fixedNow;
-    const payBase = new PayInstallment(purchases);
     const advanceBase = new AdvanceInstallments(purchases, movements, accounts, repos.unitOfWork, domainEvents, now);
     const createUseCase = new CreateInstallmentPurchaseForOwner(
         purchases,
@@ -88,7 +85,6 @@ export async function installmentWorldOn(repos: ContractRepositories, wraps: Ins
         now,
     );
     const chargeUseCase = new ChargeInstallment(purchases, movements, accounts, repos.unitOfWork, domainEvents);
-    const payUseCase = new PayInstallmentForOwner(purchases, accounts, payBase);
     const advanceUseCase = new AdvanceInstallmentsForOwner(purchases, accounts, advanceBase, repos.unitOfWork);
     const getUseCase = new GetInstallmentPurchase(purchases, accounts);
     const listUseCase = new ListInstallmentPurchases(purchases, accounts);
@@ -206,7 +202,6 @@ export async function installmentWorldOn(repos: ContractRepositories, wraps: Ins
             new ChargeNextInstallment(purchases, movements, accounts, repos.unitOfWork, domainEvents).execute({
                 purchaseId,
             }),
-        pay: (context: AuthenticatedContext, purchaseId: string) => payUseCase.execute({ context, purchaseId }),
         advance: (context: AuthenticatedContext, purchaseId: string, input: number | { amountInCents: number }) =>
             advanceUseCase.execute(
                 typeof input === "number" ? { context, purchaseId, count: input } : { context, purchaseId, ...input },

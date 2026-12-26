@@ -64,11 +64,11 @@ void test("E2E deudas paso 1: cuentas, contacto, gasto compartido y cobros parci
     people.ana = await register("ana");
     people.beto = await register("beto");
     const token = who("ana");
-    const cash = await call(token, "POST", `${API}/accounts`, { name: "Efectivo", type: "CASH" });
+    const cash = await call(token, "POST", `${API}/cuentas`, { name: "Efectivo", type: "CASH" });
     state.cash = String(cash.body.id);
     state.card = String(
         (
-            await call(token, "POST", `${API}/accounts`, {
+            await call(token, "POST", `${API}/cuentas`, {
                 name: "Visa",
                 type: "CREDIT",
                 creditLimitInCents: 500_000,
@@ -79,7 +79,7 @@ void test("E2E deudas paso 1: cuentas, contacto, gasto compartido y cobros parci
             })
         ).body.id,
     );
-    const income = await call(token, "POST", `${API}/accounts/${state.cash}/movements`, {
+    const income = await call(token, "POST", `${API}/cuentas/${state.cash}/movimientos`, {
         type: "INCOME",
         amountInCents: 5_000,
         description: "Saldo",
@@ -121,7 +121,7 @@ void test("E2E deudas paso 2: prestamo de efectivo con devoluciones, no anulable
     assert.equal(report.reimbursementsInCents, 300);
     assert.equal(report.cashLoansInCents, 400);
     assert.equal(report.loanRepaymentsInCents, 400);
-    const account = await call(token, "GET", `${API}/accounts/${known(state.cash, "cash")}`);
+    const account = await call(token, "GET", `${API}/cuentas/${known(state.cash, "cash")}`);
     assert.equal(account.body.balanceInCents, 5_000 - 500 + 300);
 });
 
@@ -154,10 +154,6 @@ void test("E2E deudas paso 3: idempotencia, compra a plazos y resumen", async ()
     });
     assert.equal(msi.status, 201);
     state.msi = String(msi.body.id);
-    assert.equal(
-        (await call(token, "POST", `${API}/compras-plazos/${String(bought.body.id)}/pagar`, undefined)).status,
-        409,
-    );
     assert.equal((await call(token, "GET", `${DEBTS}/${state.msi}`)).body.dueNowInCents, 100);
     const summary = await call(token, "GET", `${DEBTS}/resumen`);
     assert.equal(summary.status, 200);

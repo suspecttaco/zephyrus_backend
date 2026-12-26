@@ -34,27 +34,6 @@ void test("R6: ocho ejecuciones simultaneas del mismo job cargan la mensualidad 
     assert.equal(events.length, 1);
 });
 
-void test("R6, R11: cargo automatico y pagar manual del mismo ciclo cargan una sola mensualidad", async () => {
-    for (let round = 0; round < 5; round += 1) {
-        const world = await installmentWorld();
-        const card = await world.account(OWNER_ID);
-        const purchase = await world.seedPurchase(card.id);
-        world.setNow(at("2026-12-15T20:00:00Z"));
-        const settled = await Promise.allSettled([
-            world.charge(purchase.id, 1, world.now()),
-            world.pay(ctx(OWNER_ID), purchase.id),
-        ]);
-        const charged = (await chargesOf(world, card.id)).map((movement) => movement.installmentNumber);
-        assert.equal(new Set(charged).size, charged.length, `ronda ${String(round)}: ${charged.join(",")}`);
-        assert.ok(settled.every((result) => result.status === "fulfilled" || result.reason instanceof Error));
-        const stored = await world.repos.installmentPurchaseRepository.findById(purchase.id);
-        const account = await world.repos.accountRepository.findById(card.id);
-        assert.ok(account);
-        assert.equal(account.installmentReserved.amountInCents, stored?.remainingDebt.amountInCents);
-        assert.equal(account.currentBalance.amountInCents, charged.length * 1_000);
-    }
-});
-
 void test("R6, R9: cargo y cancelacion a la vez dejan reserva cero y un reembolso igual a lo cargado", async () => {
     for (let round = 0; round < 5; round += 1) {
         const world = await installmentWorld();
@@ -74,7 +53,7 @@ void test("R6, R9: cargo y cancelacion a la vez dejan reserva cero y un reembols
     }
 });
 
-void test("R6, R3: cargo, adelanto, pagar y gasto manual a la vez conservan reserva = deuda restante y numeros unicos", async () => {
+void test("R6, R3: cargo, adelanto y gasto manual a la vez conservan reserva = deuda restante y numeros unicos", async () => {
     for (let round = 0; round < 5; round += 1) {
         const world = await installmentWorld();
         const card = await world.account(OWNER_ID);
@@ -86,7 +65,6 @@ void test("R6, R3: cargo, adelanto, pagar y gasto manual a la vez conservan rese
         world.setNow(at("2026-12-15T20:00:00Z"));
         await Promise.allSettled([
             world.charge(purchase.id, 1, world.now()),
-            world.pay(ctx(OWNER_ID), purchase.id),
             world.advance(ctx(OWNER_ID), purchase.id, 1),
             world.advance(ctx(OWNER_ID), purchase.id, 2),
         ]);

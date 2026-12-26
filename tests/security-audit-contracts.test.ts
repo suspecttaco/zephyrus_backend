@@ -81,7 +81,7 @@ async function forbiddenScenario(recorderMode: "real" | "noop"): Promise<Snapsho
             const send = async (method: string, path: string, token: string, body?: unknown) =>
                 snapshot(await app.send(method, path, { token, body }));
             out.push(await send("POST", "/api/v1/gastos", reader.token, {}));
-            out.push(await send("GET", "/api/v1/audit-logs", stranger.token));
+            out.push(await send("GET", "/api/v1/bitacora", stranger.token));
             out.push(await send("GET", `/api/v1/grupohogares/${group.id}`, stranger.token));
         },
         recorderMode === "noop" ? { securityAuditRecorder: noopSecurityAuditRecorder } : {},

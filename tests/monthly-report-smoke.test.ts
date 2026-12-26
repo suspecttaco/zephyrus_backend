@@ -8,13 +8,13 @@ const CLOCK = { now: () => new Date("2026-11-24T18:00:00Z") };
 const MONTHLY = "/api/v1/reportes/mensual";
 
 async function createAccount(app: EntitiesApp, who: Actor, body: Body): Promise<string> {
-    const reply = await app.call("POST", "/api/v1/accounts", who, body);
+    const reply = await app.call("POST", "/api/v1/cuentas", who, body);
     assert.equal(reply.status, 201, JSON.stringify(reply.body));
     return String(reply.body.id);
 }
 
 async function movement(app: EntitiesApp, who: Actor, accountId: string, body: Body): Promise<void> {
-    const reply = await app.call("POST", `/api/v1/accounts/${accountId}/movements`, who, {
+    const reply = await app.call("POST", `/api/v1/cuentas/${accountId}/movimientos`, who, {
         description: "mov",
         ...body,
     });

@@ -55,9 +55,9 @@ void test("R1: el 201 de alta trae la forma exacta, no-store, sin movimientos ni
         assert.equal(detail.status, 200);
         assert.equal(detail.headers.get("cache-control"), "no-store");
         assert.deepEqual(detail.body, reply.body);
-        const movements = await app.call("GET", `/api/v1/accounts/${accountId}/movements`, world.ana);
+        const movements = await app.call("GET", `/api/v1/cuentas/${accountId}/movimientos`, world.ana);
         assert.equal(movements.body.total, 0);
-        const account = await app.call("GET", `/api/v1/accounts/${accountId}`, world.ana);
+        const account = await app.call("GET", `/api/v1/cuentas/${accountId}`, world.ana);
         assert.equal(account.body.balanceInCents, 0);
     });
 });

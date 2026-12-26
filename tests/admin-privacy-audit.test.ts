@@ -5,7 +5,7 @@ import type { EntitiesApp } from "./support/entities-support.js";
 import { SECRETS, SECRET_AMOUNTS, seedPrivacyWorld } from "./support/admin-privacy-world.js";
 import type { PrivacyWorld } from "./support/admin-privacy-world.js";
 
-const BASE = "/api/v1/audit-logs";
+const BASE = "/api/v1/bitacora";
 
 async function withWorld(run: (world: PrivacyWorld, app: EntitiesApp) => Promise<void>): Promise<void> {
     const app = await startEntitiesApp();
@@ -53,7 +53,7 @@ void test("R2: el administrador ve lo compartido, user.role_changed, sus propias
     await withWorld(async ({ admin, beto }, app) => {
         assert.equal((await app.call("GET", `${BASE}?accion=user.role_changed`, admin)).body.total, 1);
         assert.equal((await app.call("GET", `${BASE}?entidad=expense`, admin)).body.total, 1);
-        const own = await app.call("POST", "/api/v1/accounts", admin, { name: "Cuenta del admin", type: "DEBIT" });
+        const own = await app.call("POST", "/api/v1/cuentas", admin, { name: "Cuenta del admin", type: "DEBIT" });
         assert.equal(own.status, 201);
         assert.equal((await app.call("GET", `${BASE}?entidad=account`, admin)).body.total, 1);
         const denied = await app.call("GET", BASE, beto);

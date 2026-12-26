@@ -9,7 +9,7 @@ import { rejectUnknownQuery } from "../query-guard.js";
 
 const { RESOURCE_READ, RESOURCE_WRITE_OWN } = Permission;
 
-export const BUDGET_PATHS = ["/api/v1/presupuestos", "/api/v1/budgets"] as const;
+export const BUDGET_PATHS = ["/api/v1/presupuestos"] as const;
 
 // El permiso global de alta es el mismo que usa authorizeInGroup para gestionar un hogar; el rol de administrador del
 // hogar lo exige CreateBudget.

@@ -145,7 +145,7 @@ void test("R5, R6: el aporte devuelve 201 con la forma exacta, descuenta la cuen
         assert.match(String(reply.body.createdAt), ISO);
 
         assert.equal(await world.balance(world.beto, account.id), 7500);
-        const movements = await world.app.call("GET", `/api/v1/accounts/${account.id}/movements`, world.beto);
+        const movements = await world.app.call("GET", `/api/v1/cuentas/${account.id}/movimientos`, world.beto);
         const aporte = (movements.body as unknown as { data: Body[] }).data.find(
             (row) => row.description === "Aporte a inversión: Fondo",
         );

@@ -55,12 +55,12 @@ void test("R7: lista paginada con forma exacta, orden por fecha desc y total", a
     });
 });
 
-void test("R7: incluye transferencias anteriores por /movements, excluye gastos y pagos de otra tarjeta", async () => {
+void test("R7: incluye transferencias anteriores por /movimientos, excluye gastos y pagos de otra tarjeta", async () => {
     await withCardPaymentWorld(async (world) => {
         const card = await world.card(world.ana, 100_000);
         const other = await world.card(world.ana, 100_000);
         const debit = await world.debit();
-        const legacy = await world.app.call("POST", `/api/v1/accounts/${debit.id}/movements`, world.ana, {
+        const legacy = await world.app.call("POST", `/api/v1/cuentas/${debit.id}/movimientos`, world.ana, {
             type: "TRANSFER",
             amountInCents: 700,
             description: "viejo",
@@ -68,7 +68,7 @@ void test("R7: incluye transferencias anteriores por /movements, excluye gastos 
         });
         assert.equal(legacy.status, 201);
         await world.pay(world.ana, other.id, { sourceAccountId: debit.id, amountInCents: 900 });
-        await world.app.call("POST", `/api/v1/accounts/${card.id}/movements`, world.ana, {
+        await world.app.call("POST", `/api/v1/cuentas/${card.id}/movimientos`, world.ana, {
             type: "EXPENSE",
             amountInCents: 50,
             category: "GROCERIES",

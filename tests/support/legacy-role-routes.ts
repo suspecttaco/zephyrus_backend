@@ -16,11 +16,11 @@ const E12_RESOURCES = [
     "categoriagastos",
     "gastos",
     "participaciongastos",
-    "liquidacionpagos",
+    "liquidaciones",
 ] as const;
 
 // Las listas de gastos, participaciones y liquidaciones exigen groupId o expenseId: sin él, con token, responden 400.
-const REQUIRED_FILTER_LISTS = new Set<string>(["gastos", "participaciongastos", "liquidacionpagos"]);
+const REQUIRED_FILTER_LISTS = new Set<string>(["gastos", "participaciongastos", "liquidaciones"]);
 
 function resourceLines(resource: string): AllowedRouteLine[] {
     const base = `/api/v1/${resource}`;

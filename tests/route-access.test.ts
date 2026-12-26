@@ -117,7 +117,7 @@ void test("fuera de /api/v1 nada pasa por authenticate", async () => {
 });
 
 void test("ningún archivo de presentation crea un Router de express fuera de la lista permitida", () => {
-    const allowed = new Set(["legacy-routes.ts", "route-access.ts"]);
+    const allowed = new Set(["route-access.ts"]);
     const files = (dir: string): string[] =>
         readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
             entry.isDirectory() ? files(join(dir, entry.name)) : [join(dir, entry.name)],
@@ -131,12 +131,12 @@ void test("ningún archivo de presentation crea un Router de express fuera de la
     assert.deepEqual(offenders, []);
 });
 
-void test("las rutas heredadas siguen respondiendo igual sin cabecera Authorization", async () => {
+void test("las rutas heredadas retiradas dan 404 sin token y una ruta /api/v1 inexistente 401", async () => {
     const app = await startTestApp();
     try {
         for (const path of ["/api/health", "/api/movements/export"]) {
             const response = await rawRequest(app.baseURL, { path });
-            assert.equal(response.status, 200, path);
+            assert.equal(response.status, 404, path);
             assert.equal(response.headers["www-authenticate"], undefined);
         }
         const unknown = await rawRequest(app.baseURL, { path: "/api/v1/inexistente" });

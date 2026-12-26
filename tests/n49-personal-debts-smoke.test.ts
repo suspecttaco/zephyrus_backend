@@ -37,7 +37,7 @@ void test("R24/R25: flujo completo de deudas personales sobre el servidor real e
         assert.equal((await w.cancel(w.ana, String(loan.id))).status, 409);
 
         await w.ok(
-            w.call("POST", "/api/v1/accounts/" + card + "/movements", w.ana, {
+            w.call("POST", "/api/v1/cuentas/" + card + "/movimientos", w.ana, {
                 type: "EXPENSE",
                 amountInCents: 100,
                 category: "OTHER",

@@ -74,7 +74,7 @@ void test("R17: GET /cuentas/{id}/ciclos declara cutOffDate, page, limit y los e
 
 void test("R7: las dos operaciones documentan que una transferencia aparece en ambas cuentas y una vez en el listado global", () => {
     const global = String(doc.paths["/movimientos"].get.description);
-    const perAccount = String(doc.paths["/accounts/{accountId}/movements"].get.description);
+    const perAccount = String(doc.paths["/cuentas/{accountId}/movimientos"].get.description);
     for (const description of [global, perAccount]) {
         assert.match(description, /transferencia aparece en la lista de ambas cuentas/);
         assert.match(description, /origen y destino/);

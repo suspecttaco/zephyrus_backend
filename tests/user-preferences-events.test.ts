@@ -43,7 +43,7 @@ void test("R12: el evento llega a la bitacora de auditoría propia y no a la de 
             assert.equal((await app.call("GET", `/api/v1/eventos?agregadoId=${world.ana.user.id}`, who)).body.total, 0);
         }
         for (const query of ["entidad=user_preferences", `entidadId=${world.ana.user.id}`]) {
-            const viaAdmin = await app.call("GET", `/api/v1/audit-logs?${query}`, world.admin);
+            const viaAdmin = await app.call("GET", `/api/v1/bitacora?${query}`, world.admin);
             assert.equal(viaAdmin.status, 200);
             assert.equal(viaAdmin.body.total, 0, query);
         }

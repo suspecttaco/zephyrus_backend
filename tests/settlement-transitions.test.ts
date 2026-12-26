@@ -18,7 +18,7 @@ void test("R2: las cinco rutas de transición existen con sus sufijos", () => {
     );
 });
 
-void test("R2: las siete transiciones validas dan 200 con la liquidacion, por ambas rutas y con no-store", async () => {
+void test("R2: las siete transiciones validas dan 200 con la liquidacion, con no-store", async () => {
     await withEntities(async (app) => {
         const world = await settlementWorld(app, 200);
         for (const prefix of PREFIXES) {
@@ -38,8 +38,7 @@ void test("R2: las siete transiciones validas dan 200 con la liquidacion, por am
                 assert.equal(reply.body.status, target);
                 assert.equal(reply.body.id, id);
             }
-            const other = PREFIXES.find((candidate) => candidate !== prefix) ?? prefix;
-            assert.equal((await world.get(id, other)).body.status, VERIFIED_SETTLED);
+            assert.equal((await world.get(id, prefix)).body.status, VERIFIED_SETTLED);
             for (const from of [CALCULATED_PENDING, NOTIFIED, PAID_UNDER_REVIEW]) {
                 const doomed = await world.create(10, prefix);
                 await world.advance(doomed, from);

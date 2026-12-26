@@ -9,24 +9,24 @@ import { spawnTs } from "./support/process-helpers.js";
 void test("R3: el dueno con el id en mayusculas recibe lo mismo que con minusculas; el ajeno y el mal formado, el 404 uniforme", async () => {
     await withInstallmentWorld(async (world, app) => {
         const account = await world.card(world.ana, 50_000, AccountType.CREDIT);
-        const lower = await app.call("GET", `/api/v1/accounts/${account.id}`, world.ana);
-        const upper = await app.call("GET", `/api/v1/accounts/${account.id.toUpperCase()}`, world.ana);
+        const lower = await app.call("GET", `/api/v1/cuentas/${account.id}`, world.ana);
+        const upper = await app.call("GET", `/api/v1/cuentas/${account.id.toUpperCase()}`, world.ana);
         assert.equal(lower.status, 200);
         assert.deepEqual([upper.status, upper.body], [lower.status, lower.body]);
 
         const summary = await app.call("GET", `/api/v1/cuentas/${account.id.toUpperCase()}/resumen`, world.ana);
         assert.equal(summary.status, 200);
 
-        const stranger = await app.call("GET", `/api/v1/accounts/${account.id.toUpperCase()}`, world.beto);
-        const malformed = await app.call("GET", "/api/v1/accounts/no-es-un-uuid", world.ana);
-        const ghost = await app.call("GET", "/api/v1/accounts/00000000-0000-4000-8000-00000000dead", world.beto);
+        const stranger = await app.call("GET", `/api/v1/cuentas/${account.id.toUpperCase()}`, world.beto);
+        const malformed = await app.call("GET", "/api/v1/cuentas/no-es-un-uuid", world.ana);
+        const ghost = await app.call("GET", "/api/v1/cuentas/00000000-0000-4000-8000-00000000dead", world.beto);
         assert.deepEqual([stranger.status, malformed.status, ghost.status], [404, 404, 404]);
         assert.deepEqual(stranger.body, ghost.body);
         assert.deepEqual(malformed.body, ghost.body);
     });
 });
 
-void test("R10: la salud pasa a degraded con la base caida, vuelve a ok al recuperarse y la ruta heredada no cambia", async () => {
+void test("R10: la salud pasa a degraded con la base caida, vuelve a ok al recuperarse", async () => {
     let databaseUp = true;
     const app = await startEntitiesApp({
         health: { database: () => (databaseUp ? Promise.resolve() : Promise.reject(new Error("caida"))) },
@@ -40,8 +40,6 @@ void test("R10: la salud pasa a degraded con la base caida, vuelve a ok al recup
             const body = (await response.json()) as { status: string; services: { database: string } };
             observed.push([response.status, body.status, body.services.database]);
         }
-        const legacy = await fetch(`${app.baseURL}/api/health`);
-        assert.deepEqual([legacy.status, await legacy.json()], [200, { status: "ok" }]);
     } finally {
         capture.restore();
         await app.close();

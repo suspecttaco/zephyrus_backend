@@ -36,16 +36,16 @@ async function post(app: EntitiesApp, path: string, who: Actor, body: unknown): 
 export async function seedPrivacyWorld(app: EntitiesApp): Promise<PrivacyWorld> {
     const world = await installmentHttpWorld(app);
     const { ana, beto, admin } = world;
-    const anaAccount = await post(app, "/api/v1/accounts", ana, { name: SECRETS.anaAccount, type: "DEBIT" });
-    const betoAccount = await post(app, "/api/v1/accounts", beto, { name: SECRETS.betoAccount, type: "DEBIT" });
+    const anaAccount = await post(app, "/api/v1/cuentas", ana, { name: SECRETS.anaAccount, type: "DEBIT" });
+    const betoAccount = await post(app, "/api/v1/cuentas", beto, { name: SECRETS.betoAccount, type: "DEBIT" });
     const anaAccountId = String(anaAccount.id);
     const betoAccountId = String(betoAccount.id);
-    await post(app, `/api/v1/accounts/${anaAccountId}/movements`, ana, {
+    await post(app, `/api/v1/cuentas/${anaAccountId}/movimientos`, ana, {
         type: "INCOME",
         amountInCents: SECRET_AMOUNTS.anaMovement,
         description: SECRETS.anaMovement,
     });
-    await post(app, `/api/v1/accounts/${betoAccountId}/movements`, beto, {
+    await post(app, `/api/v1/cuentas/${betoAccountId}/movimientos`, beto, {
         type: "INCOME",
         amountInCents: SECRET_AMOUNTS.betoMovement,
         description: SECRETS.betoMovement,

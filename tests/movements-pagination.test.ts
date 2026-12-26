@@ -33,7 +33,7 @@ interface Seed {
 }
 
 async function account(app: AuthedApp, session?: Session): Promise<string> {
-    const reply = await app.api("/accounts", {
+    const reply = await app.api("/cuentas", {
         method: "POST",
         token: session?.token,
         body: { name: "Cuenta", type: "CASH" },
@@ -62,7 +62,7 @@ async function seed(app: AuthedApp, accountId: string, seeds: Seed[]): Promise<s
 }
 
 async function page(app: AuthedApp, accountId: string, query = "", token?: string): Promise<PageDto> {
-    const reply = await app.api(`/accounts/${accountId}/movements${query}`, { token });
+    const reply = await app.api(`/cuentas/${accountId}/movimientos${query}`, { token });
     assert.equal(reply.status, 200, query);
     return (await reply.json()) as PageDto;
 }
@@ -122,7 +122,7 @@ void test("limit acepta 1 y 100 y rechaza 0 y 101", async () => {
         assert.equal((await page(app, accountId, "?limit=1")).data.length, 1);
         assert.equal((await page(app, accountId, "?limit=100")).data.length, 3);
         for (const query of ["?limit=0", "?limit=101"]) {
-            assert.equal((await app.api(`/accounts/${accountId}/movements${query}`)).status, 400, query);
+            assert.equal((await app.api(`/cuentas/${accountId}/movimientos${query}`)).status, 400, query);
         }
     });
 });
@@ -157,7 +157,7 @@ void test("los parámetros inválidos responden 400 invalid_request sin eco del 
             "?Page=1",
         ];
         for (const query of invalid) {
-            const reply = await app.api(`/accounts/${accountId}/movements${query}`);
+            const reply = await app.api(`/cuentas/${accountId}/movimientos${query}`);
             const text = await reply.text();
             assert.equal(reply.status, 400, query);
             const body = JSON.parse(text) as { error: { code: string; details?: unknown[] } };
@@ -276,16 +276,16 @@ void test("el listado refleja de inmediato el alta, la edición y el borrado con
     await withAuthedApp(async (app) => {
         const accountId = await account(app);
         const other = await account(app);
-        const created = await app.api(`/accounts/${accountId}/movements`, {
+        const created = await app.api(`/cuentas/${accountId}/movimientos`, {
             method: "POST",
             body: { type: "INCOME", amountInCents: 1000, description: "alta" },
         });
         const id = ((await created.json()) as { id: string }).id;
-        const reply = await app.api(`/accounts/${accountId}/movements`);
+        const reply = await app.api(`/cuentas/${accountId}/movimientos`);
         assert.equal(reply.headers.get("cache-control"), "no-store");
         assert.deepEqual(idsOf((await reply.json()) as PageDto), [id]);
 
-        const moved = await app.api(`/accounts/${accountId}/movements/${id}`, {
+        const moved = await app.api(`/cuentas/${accountId}/movimientos/${id}`, {
             method: "PUT",
             body: {
                 type: "INCOME",
@@ -300,7 +300,7 @@ void test("el listado refleja de inmediato el alta, la edición y el borrado con
         const inOther = await page(app, other);
         assert.deepEqual([inOther.total, inOther.data[0]?.date], [1, "2026-01-01T00:00:00.000Z"]);
 
-        assert.equal((await app.api(`/accounts/${other}/movements/${id}`, { method: "DELETE" })).status, 204);
+        assert.equal((await app.api(`/cuentas/${other}/movimientos/${id}`, { method: "DELETE" })).status, 204);
         assert.equal((await page(app, other)).total, 0);
     });
 });
@@ -308,17 +308,17 @@ void test("el listado refleja de inmediato el alta, la edición y el borrado con
 void test("POST con consulta sigue rechazado con 400 y PATCH, PUT y DELETE dan 405 con Allow", async () => {
     await withAuthedApp(async (app) => {
         const accountId = await account(app);
-        const post = await app.api(`/accounts/${accountId}/movements?page=1`, {
+        const post = await app.api(`/cuentas/${accountId}/movimientos?page=1`, {
             method: "POST",
             body: { type: "INCOME", amountInCents: 100, description: "x" },
         });
         assert.equal(post.status, 400);
         for (const method of ["PATCH", "PUT", "DELETE"]) {
-            const reply = await app.api(`/accounts/${accountId}/movements`, { method });
+            const reply = await app.api(`/cuentas/${accountId}/movimientos`, { method });
             assert.equal(reply.status, 405, method);
             assert.equal(reply.headers.get("allow"), "GET, HEAD, POST");
         }
-        const head = await app.api(`/accounts/${accountId}/movements?limit=5`, { method: "HEAD" });
+        const head = await app.api(`/cuentas/${accountId}/movimientos?limit=5`, { method: "HEAD" });
         assert.equal(head.status, 200);
     });
 });
@@ -339,12 +339,12 @@ void test("cada usuario solo ve y cuenta los movimientos de su propia cuenta al 
         const theirPage = await page(app, theirs, query, stranger.token);
         assert.deepEqual([idsOf(theirPage), theirPage.total], [[foreign[0]], 1]);
 
-        const crossed = await app.api(`/accounts/${theirs}/movements${query}`);
+        const crossed = await app.api(`/cuentas/${theirs}/movimientos${query}`);
         assert.equal(crossed.status, 404);
         const admin = await app.session(UserRole.HOUSEHOLD_ADMIN);
-        assert.equal((await app.api(`/accounts/${theirs}/movements`, { token: admin.token })).status, 404);
-        assert.equal((await app.api(`/accounts/${randomUUID()}/movements`)).status, 404);
-        assert.equal((await app.api(`/accounts/no-es-uuid/movements`)).status, 404);
+        assert.equal((await app.api(`/cuentas/${theirs}/movimientos`, { token: admin.token })).status, 404);
+        assert.equal((await app.api(`/cuentas/${randomUUID()}/movimientos`)).status, 404);
+        assert.equal((await app.api(`/cuentas/no-es-uuid/movimientos`)).status, 404);
     });
 });
 
@@ -352,8 +352,8 @@ void test("una consulta inválida responde 400 antes que 404 y sin sesión respo
     await withAuthedApp(async (app) => {
         const stranger = await app.session();
         const theirs = await account(app, stranger);
-        assert.equal((await app.api(`/accounts/${theirs}/movements?limit=0`)).status, 400);
-        assert.equal((await app.api(`/accounts/${theirs}/movements?limit=5`, { token: null })).status, 401);
+        assert.equal((await app.api(`/cuentas/${theirs}/movimientos?limit=0`)).status, 400);
+        assert.equal((await app.api(`/cuentas/${theirs}/movimientos?limit=5`, { token: null })).status, 401);
     });
 });
 

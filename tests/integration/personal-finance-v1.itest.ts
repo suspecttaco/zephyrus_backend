@@ -114,13 +114,13 @@ interface Fixture {
 async function fixture(): Promise<Fixture> {
     const owner = await person();
     const make = async (body: unknown): Promise<string> => {
-        const created = await api(owner, "POST", "/accounts", body);
+        const created = await api(owner, "POST", "/cuentas", body);
         assert.equal(created.status, 201);
         return String((await json(created)).id);
     };
     const account = await make({ name: "Cartera", type: "CASH" });
     const other = await make({ name: "Ahorro", type: "DEBIT" });
-    const income = await api(owner, "POST", `/accounts/${account}/movements`, {
+    const income = await api(owner, "POST", `/cuentas/${account}/movimientos`, {
         type: "INCOME",
         amountInCents: 10_000,
         description: "Nomina",
@@ -172,10 +172,10 @@ void test("R3: las 11 rutas personales cumplen su flujo de éxito sobre PostgreS
         assert.equal(response.status, expected, `${method} ${path} ${await response.clone().text()}`);
         return response.status === 204 ? {} : json(response);
     };
-    const movements = `/accounts/${f.account}/movements`;
-    assert.equal(((await call("GET", "/accounts", undefined, 200)) as unknown as unknown[]).length, 3);
-    assert.equal((await call("GET", `/accounts/${f.account}`, undefined, 200)).balanceInCents, 10_000);
-    assert.equal((await call("PUT", `/accounts/${f.account}`, { name: "Renombrada" }, 200)).name, "Renombrada");
+    const movements = `/cuentas/${f.account}/movimientos`;
+    assert.equal(((await call("GET", "/cuentas", undefined, 200)) as unknown as unknown[]).length, 3);
+    assert.equal((await call("GET", `/cuentas/${f.account}`, undefined, 200)).balanceInCents, 10_000);
+    assert.equal((await call("PUT", `/cuentas/${f.account}`, { name: "Renombrada" }, 200)).name, "Renombrada");
     const edited = await call(
         "PUT",
         `${movements}/${f.movement}`,
@@ -189,7 +189,7 @@ void test("R3: las 11 rutas personales cumplen su flujo de éxito sobre PostgreS
         200,
     );
     assert.equal(edited.amountInCents, 12_000);
-    assert.equal((await call("GET", `/accounts/${f.account}`, undefined, 200)).balanceInCents, 12_000);
+    assert.equal((await call("GET", `/cuentas/${f.account}`, undefined, 200)).balanceInCents, 12_000);
     const transfer = await call(
         "POST",
         movements,
@@ -198,15 +198,15 @@ void test("R3: las 11 rutas personales cumplen su flujo de éxito sobre PostgreS
     );
     assert.equal(((await call("GET", movements, undefined, 200)) as unknown as { total: number }).total, 2);
     assert.equal((await call("GET", `${movements}/${String(transfer.id)}`, undefined, 200)).id, transfer.id);
-    assert.equal((await call("GET", `/accounts/${f.account}`, undefined, 200)).balanceInCents, 9_500);
-    assert.equal((await call("GET", `/accounts/${f.other}`, undefined, 200)).balanceInCents, 2_500);
+    assert.equal((await call("GET", `/cuentas/${f.account}`, undefined, 200)).balanceInCents, 9_500);
+    assert.equal((await call("GET", `/cuentas/${f.other}`, undefined, 200)).balanceInCents, 2_500);
     const extra = await call("POST", movements, { type: "INCOME", amountInCents: 300, description: "Extra" }, 201);
     await call("DELETE", `${movements}/${String(extra.id)}`, undefined, 204);
-    assert.equal((await call("GET", `/accounts/${f.account}`, undefined, 200)).balanceInCents, 9_500);
-    const cancelled = await call("POST", `/installment-purchases/${f.purchase}/cancel`, {}, 200);
+    assert.equal((await call("GET", `/cuentas/${f.account}`, undefined, 200)).balanceInCents, 9_500);
+    const cancelled = await call("POST", `/compras-plazos/${f.purchase}/cancelar`, {}, 200);
     assert.equal(cancelled.active, false);
-    const spare = await call("POST", "/accounts", { name: "Sobrante", type: "CASH" }, 201);
-    await call("DELETE", `/accounts/${String(spare.id)}`, undefined, 204);
+    const spare = await call("POST", "/cuentas", { name: "Sobrante", type: "CASH" }, 201);
+    await call("DELETE", `/cuentas/${String(spare.id)}`, undefined, 204);
     assert.ok(seen.every((status) => status < 500));
 });
 
@@ -215,15 +215,15 @@ void test("R3, R9: otro usuario recibe el mismo 404 que ante un id inexistente e
     const stranger = await person();
     const absent = { account: randomUUID(), movement: randomUUID(), purchase: randomUUID() };
     const routes = (ids: { account: string; movement: string; purchase: string }): [string, string, unknown][] => [
-        ["GET", `/accounts/${ids.account}`, undefined],
-        ["PUT", `/accounts/${ids.account}`, { name: "Robada" }],
-        ["DELETE", `/accounts/${ids.account}`, undefined],
-        ["GET", `/accounts/${ids.account}/movements`, undefined],
-        ["POST", `/accounts/${ids.account}/movements`, { type: "EXPENSE", amountInCents: 5, description: "x" }],
-        ["GET", `/accounts/${ids.account}/movements/${ids.movement}`, undefined],
+        ["GET", `/cuentas/${ids.account}`, undefined],
+        ["PUT", `/cuentas/${ids.account}`, { name: "Robada" }],
+        ["DELETE", `/cuentas/${ids.account}`, undefined],
+        ["GET", `/cuentas/${ids.account}/movimientos`, undefined],
+        ["POST", `/cuentas/${ids.account}/movimientos`, { type: "EXPENSE", amountInCents: 5, description: "x" }],
+        ["GET", `/cuentas/${ids.account}/movimientos/${ids.movement}`, undefined],
         [
             "PUT",
-            `/accounts/${ids.account}/movements/${ids.movement}`,
+            `/cuentas/${ids.account}/movimientos/${ids.movement}`,
             {
                 type: "INCOME",
                 amountInCents: 1,
@@ -232,8 +232,8 @@ void test("R3, R9: otro usuario recibe el mismo 404 que ante un id inexistente e
                 date: "2026-11-05T10:00:00.000Z",
             },
         ],
-        ["DELETE", `/accounts/${ids.account}/movements/${ids.movement}`, undefined],
-        ["POST", `/installment-purchases/${ids.purchase}/cancel`, {}],
+        ["DELETE", `/cuentas/${ids.account}/movimientos/${ids.movement}`, undefined],
+        ["POST", `/compras-plazos/${ids.purchase}/cancelar`, {}],
     ];
     const own = { account: f.account, movement: f.movement, purchase: f.purchase };
     const foreign = routes(own);
@@ -244,13 +244,13 @@ void test("R3, R9: otro usuario recibe el mismo 404 que ante un id inexistente e
         assert.equal(mine.status, 404, `${method} ${path}`);
         assert.equal(await mine.text(), await none.text(), `${method} ${path}`);
     }
-    assert.deepEqual(await (await api(stranger, "GET", "/accounts")).json(), []);
-    const intact = await api(f.owner, "GET", `/accounts/${f.account}`);
+    assert.deepEqual(await (await api(stranger, "GET", "/cuentas")).json(), []);
+    const intact = await api(f.owner, "GET", `/cuentas/${f.account}`);
     assert.equal((await json(intact)).balanceInCents, 10_000);
     assert.equal((await repos.installmentPurchaseRepository.findById(f.purchase))?.isActive, true);
 });
 
-void test("R3, R7: las seis operaciones de /expenses sobre PostgreSQL comparten la serie de folios con /gastos", async () => {
+void test("R3, R7: las seis operaciones de /gastos sobre PostgreSQL comparten la serie de folios con /gastos", async () => {
     const owner = await person();
     const home = await json(await api(owner, "POST", "/grupohogares", { name: "Casa" }));
     const group = String(home.id);
@@ -262,7 +262,7 @@ void test("R3, R7: las seis operaciones de /expenses sobre PostgreSQL comparten 
         amountInCents: 100,
         ...extra,
     });
-    const first = await api(owner, "POST", "/expenses", body({ split: [{ userId: owner.id, amountInCents: 100 }] }));
+    const first = await api(owner, "POST", "/gastos", body({ split: [{ userId: owner.id, amountInCents: 100 }] }));
     assert.equal(first.status, 201);
     const firstBody = await json(first);
     assert.equal(firstBody.folio, "GAS-000001");
@@ -271,20 +271,20 @@ void test("R3, R7: las seis operaciones de /expenses sobre PostgreSQL comparten 
     const third = await api(
         owner,
         "POST",
-        "/expenses/split",
+        "/gastos/repartir",
         body({ splitType: "equal", participants: [{ userId: owner.id }] }),
     );
     assert.equal((await json(third)).folio, "GAS-000003");
 
-    const list = await json(await api(owner, "GET", `/expenses?grupo=${group}`));
+    const list = await json(await api(owner, "GET", `/gastos?grupo=${group}`));
     assert.equal(list.total, 3);
-    const one = await json(await api(owner, "GET", `/expenses/${String(firstBody.id)}`));
+    const one = await json(await api(owner, "GET", `/gastos/${String(firstBody.id)}`));
     assert.equal(one.folio, "GAS-000001");
-    const patched = await api(owner, "PATCH", `/expenses/${String(firstBody.id)}`, { description: "Editada" });
+    const patched = await api(owner, "PATCH", `/gastos/${String(firstBody.id)}`, { description: "Editada" });
     assert.equal(patched.status, 200);
     assert.equal((await json(patched)).folio, "GAS-000001");
-    assert.equal((await api(owner, "DELETE", `/expenses/${String(firstBody.id)}`)).status, 204);
-    const next = await api(owner, "POST", "/expenses", body({ split: [{ userId: owner.id, amountInCents: 100 }] }));
+    assert.equal((await api(owner, "DELETE", `/gastos/${String(firstBody.id)}`)).status, 204);
+    const next = await api(owner, "POST", "/gastos", body({ split: [{ userId: owner.id, amountInCents: 100 }] }));
     assert.equal((await json(next)).folio, "GAS-000004");
 });
 
@@ -292,22 +292,22 @@ void test("R3: un token revocado por logout en Redis real da 401 en las cuentas 
     const owner = await person();
     const second = (await tokenService.sign(owner.id)).accessToken;
     revoked.push(tokenIdOf(owner.token), tokenIdOf(second));
-    assert.equal((await api(owner, "GET", "/accounts")).status, 200);
+    assert.equal((await api(owner, "GET", "/cuentas")).status, 200);
     assert.equal((await api(owner, "POST", "/auth/logout", {})).status, 204);
     for (const [method, path] of [
-        ["GET", "/accounts"],
-        ["POST", "/accounts"],
+        ["GET", "/cuentas"],
+        ["POST", "/cuentas"],
     ] as const) {
         const response = await api(owner, method, path, method === "POST" ? { name: "x", type: "CASH" } : undefined);
         assert.equal(response.status, 401, `${method} ${path}`);
         assert.equal(response.headers.get("www-authenticate"), "Bearer");
     }
-    assert.equal((await api({ id: owner.id, token: second }, "GET", "/accounts")).status, 200);
+    assert.equal((await api({ id: owner.id, token: second }, "GET", "/cuentas")).status, 200);
 });
 
 void test("R2 R4: paymentDueDays se guarda, se edita, se borra y sus conflictos responden 400 y 409 sobre PostgreSQL", async () => {
     const owner = await person();
-    const created = await api(owner, "POST", "/accounts", {
+    const created = await api(owner, "POST", "/cuentas", {
         name: "Visa",
         type: "CREDIT",
         creditLimitInCents: 100_000,
@@ -316,18 +316,18 @@ void test("R2 R4: paymentDueDays se guarda, se edita, se borra y sus conflictos 
     });
     assert.equal(created.status, 201);
     const id = String((await json(created)).id);
-    assert.equal((await json(await api(owner, "GET", `/accounts/${id}`))).paymentDueDays, 20);
+    assert.equal((await json(await api(owner, "GET", `/cuentas/${id}`))).paymentDueDays, 20);
     const base = { name: "Visa", creditLimitInCents: 100_000, cutOffDay: 15 };
     assert.equal(
-        (await json(await api(owner, "PUT", `/accounts/${id}`, { ...base, paymentDueDays: 7 }))).paymentDueDays,
+        (await json(await api(owner, "PUT", `/cuentas/${id}`, { ...base, paymentDueDays: 7 }))).paymentDueDays,
         7,
     );
-    assert.equal((await api(owner, "PUT", `/accounts/${id}`, { name: "Visa", cutOffDay: null })).status, 409);
-    assert.equal((await api(owner, "PUT", `/accounts/${id}`, { ...base, paymentDueDays: 29 })).status, 400);
+    assert.equal((await api(owner, "PUT", `/cuentas/${id}`, { name: "Visa", cutOffDay: null })).status, 409);
+    assert.equal((await api(owner, "PUT", `/cuentas/${id}`, { ...base, paymentDueDays: 29 })).status, 400);
     assert.equal(
-        (await json(await api(owner, "PUT", `/accounts/${id}`, { ...base, paymentDueDays: null }))).paymentDueDays,
+        (await json(await api(owner, "PUT", `/cuentas/${id}`, { ...base, paymentDueDays: null }))).paymentDueDays,
         null,
     );
-    const debit = await api(owner, "POST", "/accounts", { name: "D", type: "DEBIT", cutOffDay: 5, paymentDueDays: 5 });
+    const debit = await api(owner, "POST", "/cuentas", { name: "D", type: "DEBIT", cutOffDay: 5, paymentDueDays: 5 });
     assert.equal(debit.status, 400);
 });

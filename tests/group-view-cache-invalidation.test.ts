@@ -133,7 +133,7 @@ void test("R7: tras una liquidacion y tras saldar una deuda las vistas son fresc
             "crear liquidacion",
             w,
             async () => {
-                ok(201, await app.call("POST", "/api/v1/liquidacionpagos", w.beto, body(50)));
+                ok(201, await app.call("POST", "/api/v1/liquidaciones", w.beto, body(50)));
             },
             { changes: false },
         );

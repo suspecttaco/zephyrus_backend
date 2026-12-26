@@ -591,7 +591,6 @@ void test("la matriz de codigos de compras a plazos se observa por ruta", async 
         };
         const card = await world.card();
         const id = String((await world.purchase(card.id)).id);
-        const ghost = randomUUID();
         const checks: [string, number, () => Promise<{ status: number }>][] = [
             ["POST /compras-plazos", 201, () => world.create(world.ana, card.id)],
             ["POST /compras-plazos", 400, () => world.create(world.ana, card.id, { totalInstallments: 0 })],
@@ -616,10 +615,6 @@ void test("la matriz de codigos de compras a plazos se observa por ruta", async 
             ["GET /compras-plazos", 404, () => world.list(world.beto, card.id)],
             ["GET /compras-plazos/:id", 200, () => world.get(world.ana, id)],
             ["GET /compras-plazos/:id", 404, () => world.get(world.beto, id)],
-            ["POST /compras-plazos/:id/pagar", 409, () => world.pay(world.ana, id, {})],
-            ["POST /compras-plazos/:id/pagar", 400, () => world.pay(world.ana, id, { count: 1 })],
-            ["POST /compras-plazos/:id/pagar", 403, () => world.pay(world.lector, id, {})],
-            ["POST /compras-plazos/:id/pagar", 404, () => world.pay(world.ana, ghost, {})],
             ["POST /compras-plazos/:id/adelantar", 200, () => world.advance(world.ana, id, { count: 1 })],
             ["POST /compras-plazos/:id/adelantar", 400, () => world.advance(world.ana, id, { count: 0 })],
             ["POST /compras-plazos/:id/adelantar", 409, () => world.advance(world.ana, id, { count: 99 })],

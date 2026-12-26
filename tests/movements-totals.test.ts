@@ -5,7 +5,7 @@ import type { Body } from "./support/entities-support.js";
 import { seedDebit, seedMovement, withCycleWorld } from "./support/statement-cycle-world.js";
 
 const ALL = "/api/v1/movimientos";
-const own = (accountId: string): string => `/api/v1/accounts/${accountId}/movements`;
+const own = (accountId: string): string => `/api/v1/cuentas/${accountId}/movimientos`;
 
 const ZERO = {
     incomeInCents: 0,

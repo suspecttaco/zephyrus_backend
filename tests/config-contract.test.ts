@@ -231,25 +231,20 @@ void describe("OpenAPI", () => {
         }
         assert.deepEqual(withHeader.sort(), [
             "get /categoriagastos",
-            "get /categories",
-            "get /expenses",
             "get /gastos",
             "get /grupos/{id}/balance",
             "get /grupos/{id}/balances",
             "get /grupos/{id}/deudas",
             "get /grupos/{id}/libreta",
             "get /liquidaciones",
-            "get /liquidacionpagos",
         ]);
     });
 
     void test("R14: la caché no añade códigos de estado a los listados", () => {
         const lists = OPENAPI_OPERATIONS.filter(
-            (op) =>
-                ["/categoriagastos", "/gastos", "/liquidacionpagos", "/liquidaciones"].includes(op.path) &&
-                op.method === "get",
+            (op) => ["/categoriagastos", "/gastos", "/liquidaciones"].includes(op.path) && op.method === "get",
         );
-        assert.equal(lists.length, 4);
+        assert.equal(lists.length, 3);
         for (const op of lists)
             assert.ok(
                 op.errors.every((status) => status < 500),

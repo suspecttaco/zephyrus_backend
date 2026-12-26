@@ -51,7 +51,6 @@ import {
 } from "../src/domain/errors.js";
 import { CreateInstallmentPurchase } from "../src/application/use-cases/create-installment-purchase.js";
 import { ChargeInstallment } from "../src/application/use-cases/installment-purchases/charge-installment.js";
-import { PayInstallment } from "../src/application/use-cases/pay-installment.js";
 import { AdvanceInstallments } from "../src/application/use-cases/advance-installments.js";
 
 async function expectThrows(
@@ -539,11 +538,10 @@ async function main() {
     assertEqual("reporte: gasto en la tarjeta", byAccount.get(account.id), 1_200_00);
     assertEqual("reporte: gasto en el debito", byAccount.get(debit.id), 2_000_00);
 
-    // --- Compras a plazos (MSI): pagar la mensualidad, adelantar y atomicidad ---
+    // --- Compras a plazos (MSI): cargar la mensualidad, adelantar y atomicidad ---
     // La tarjeta no tiene corte, así que la primera mensualidad vence un mes después: el reloj avanza para cargarla.
     const later = new Date(Date.now() + 35 * 86_400_000);
     const chargeInstallment = new ChargeInstallment(purchasesPort, movementsPort, accountsPort);
-    const payInstallment = new PayInstallment(purchasesPort);
     const advanceInstallments = new AdvanceInstallments(purchasesPort, movementsPort, accountsPort);
     const createPurchase = new CreateInstallmentPurchase(purchasesPort, undefined, undefined, accountsPort);
 
@@ -604,11 +602,6 @@ async function main() {
     await advanceInstallments.execute({ purchaseId: tablet.id, count: 8 });
     assertEqual("msi: adelantar todo deja 0 pendientes", tablet.remainingInstallments, 0);
     assertEqual("msi: la compra liquidada se desactiva", tablet.isActive, false);
-    await expectThrows(
-        "msi: no se paga una compra liquidada",
-        () => payInstallment.execute({ purchaseId: tablet.id }),
-        InvalidInstallmentPurchaseError,
-    );
 
     // --- Fecha de asiento: corregirla mueve y deshace mensualidades sin cambiar saldo mas reserva ---
     const posting = createMemoryRepositories({ seedCatalog: false });

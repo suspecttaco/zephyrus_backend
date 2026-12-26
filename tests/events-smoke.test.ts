@@ -5,7 +5,7 @@ import { rows, withEntities } from "./support/entities-support.js";
 import { settlementWorld } from "./support/settlement-http.js";
 
 const EVENTS = "/api/v1/eventos";
-const AUDIT = "/api/v1/audit-logs";
+const AUDIT = "/api/v1/bitacora";
 
 void test("R26: anonima da 401 y con un usuario real cada rol recibe 200", async () => {
     await withEntities(async (app) => {
@@ -27,7 +27,7 @@ void test("R26: anonima da 401 y con un usuario real cada rol recibe 200", async
     });
 });
 
-void test("R26: /audit-logs da 401 al anonimo", async () => {
+void test("R26: /bitacora da 401 al anonimo", async () => {
     await withEntities(async (app) => {
         const reply = await app.call("GET", AUDIT);
         assert.equal(reply.status, 401);

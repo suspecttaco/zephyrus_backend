@@ -51,7 +51,7 @@ const call = (method: string, path: string, body?: unknown) =>
     contracted(server.base, method, `${API}${path}`, ana().token, body);
 
 async function createCard(name: string): Promise<string> {
-    const card = await call("POST", "/accounts", {
+    const card = await call("POST", "/cuentas", {
         name,
         type: "CREDIT",
         creditLimitInCents: 1_000_000,
@@ -64,7 +64,7 @@ async function createCard(name: string): Promise<string> {
 }
 
 async function spend(accountId: string, amountInCents: number, date: string): Promise<void> {
-    const reply = await call("POST", `/accounts/${accountId}/movements`, {
+    const reply = await call("POST", `/cuentas/${accountId}/movimientos`, {
         type: "EXPENSE",
         amountInCents,
         category: "ENTERTAINMENT",
@@ -107,10 +107,10 @@ void test("E2E estado paso 1: ana en Mazatlan con la tarjeta del caso del humano
 
     state.azul = await createCard("BBVA Azul");
     state.visa = await createCard("Visa");
-    const debit = await call("POST", "/accounts", { name: "Nomina", type: "DEBIT" });
+    const debit = await call("POST", "/cuentas", { name: "Nomina", type: "DEBIT" });
     assert.equal(debit.status, 201);
     state.debit = String(debit.body.id);
-    const funds = await call("POST", `/accounts/${state.debit}/movements`, {
+    const funds = await call("POST", `/cuentas/${state.debit}/movimientos`, {
         type: "INCOME",
         amountInCents: 500_000,
         description: "fondos",

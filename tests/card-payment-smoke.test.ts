@@ -13,7 +13,7 @@ void test("R16: el flujo completo de abonos a tarjeta sobre el servidor real en 
         const otherCard = await world.card(world.ana, 0);
         const debit = await world.debit(world.ana, 200_000);
         const foreignDebit = await world.debit(world.beto, 200_000);
-        const spend = await app.call("POST", `/api/v1/accounts/${card.id}/movements`, world.ana, {
+        const spend = await app.call("POST", `/api/v1/cuentas/${card.id}/movimientos`, world.ana, {
             type: "EXPENSE",
             amountInCents: 40_000,
             category: "GROCERIES",

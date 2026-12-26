@@ -9,9 +9,8 @@ import { rejectUnknownQuery } from "../query-guard.js";
 
 const { RESOURCE_READ, RESOURCE_MANAGE } = Permission;
 
-export const CATEGORY_PATHS = ["/api/v1/categoriagastos", "/api/v1/categories"] as const;
+export const CATEGORY_PATHS = ["/api/v1/categoriagastos"] as const;
 
-// Cada ruta se registra por separado (no con un arreglo de Express) para que el recorrido de rutas vea ambas.
 export function addCategoryRoutes(router: Router, deps: CategoriesControllerDependencies): void {
     const controller = new CategoriesController(deps);
     for (const path of CATEGORY_PATHS) {

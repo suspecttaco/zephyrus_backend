@@ -81,7 +81,7 @@ void test("R5: una liquidacion cuya auditoria falla no deja liquidacion, histori
         async (app) => {
             const h = await settlementWorld(app, 0);
             const reply = await quiet(() =>
-                app.call("POST", "/api/v1/liquidacionpagos", h.ana, {
+                app.call("POST", "/api/v1/liquidaciones", h.ana, {
                     groupId: h.group.id,
                     fromUserId: h.beto.user.id,
                     toUserId: h.carla.user.id,
@@ -105,7 +105,7 @@ void test("R5: un movimiento y una cuenta cuya auditoria falla dejan saldo, movi
     try {
         const account = await seedAccount(repos, { name: "Debito", type: AccountType.DEBIT });
         const movement = await quiet(() =>
-            app.api(`/accounts/${account.id}/movements`, {
+            app.api(`/cuentas/${account.id}/movimientos`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ type: "INCOME", amountInCents: 500, description: "x" }),
@@ -116,7 +116,7 @@ void test("R5: un movimiento y una cuenta cuya auditoria falla dejan saldo, movi
         assert.deepEqual(await repos.movementRepository.findByAccount(account.id), []);
 
         const created = await quiet(() =>
-            app.api(`/accounts`, {
+            app.api(`/cuentas`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ name: "Nueva", type: "DEBIT" }),
@@ -149,7 +149,7 @@ void test("R5: un fallo posterior al record en un movimiento no deja evento ni e
     try {
         const account = await seedAccount(repos, { name: "Debito", type: AccountType.DEBIT });
         const response = await quiet(() =>
-            app.api(`/accounts/${account.id}/movements`, {
+            app.api(`/cuentas/${account.id}/movimientos`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ type: "INCOME", amountInCents: 500, description: "x" }),
@@ -173,7 +173,7 @@ void test("R5: un fallo de auditoria con mensaje interno responde 500 generico s
     });
     try {
         const response = await quiet(() =>
-            app.api(`/accounts`, {
+            app.api(`/cuentas`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ name: "Cuenta", type: "DEBIT" }),
@@ -202,7 +202,7 @@ void test("R5/R7/E4: tras un rollback la secuencia de auditoria no se reutiliza 
     const app = await startTestAppWith(repos, { auditLogRepository: flaky });
     try {
         const send = () =>
-            app.api(`/accounts`, {
+            app.api(`/cuentas`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ name: "Cuenta", type: "DEBIT" }),
@@ -231,14 +231,14 @@ void test("R5: los 4xx y las lecturas no dejan entrada aunque el repositorio de 
     };
     const app = await startTestAppWith(repos, { auditLogRepository: tripwire });
     try {
-        const invalid = await app.api(`/accounts`, {
+        const invalid = await app.api(`/cuentas`, {
             method: "POST",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ name: "" }),
         });
         assert.equal(invalid.status, 400);
-        assert.equal((await app.api(`/accounts`)).status, 200);
-        assert.equal((await app.api(`/accounts/${crypto.randomUUID()}`)).status, 404);
+        assert.equal((await app.api(`/cuentas`)).status, 200);
+        assert.equal((await app.api(`/cuentas/${crypto.randomUUID()}`)).status, 404);
         await assertEmpty(repos);
     } finally {
         await app.close();

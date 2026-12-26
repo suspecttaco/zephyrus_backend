@@ -7,7 +7,6 @@ import { rows, withEntities } from "./support/entities-support.js";
 import type { Actor, Body, EntitiesApp, Reply } from "./support/entities-support.js";
 
 const REPARTIR = "/api/v1/gastos/repartir";
-const ALIAS = "/api/v1/expenses/split";
 const KEY = "clave-gasto-0001";
 
 async function household(app: EntitiesApp) {
@@ -50,7 +49,7 @@ void test("R10 y R11: la repetición responde 200 con el mismo gasto, sin folio,
             const balances = await app.repos.crossBalanceRepository.findByGroup(group.id);
 
             const shuffled = Object.fromEntries(Object.entries(body()).reverse());
-            for (const reply of [await send(ana), await send(ana, shuffled, KEY, ALIAS)]) {
+            for (const reply of [await send(ana), await send(ana, shuffled, KEY)]) {
                 assert.equal(reply.status, 200);
                 assert.equal(replayed(reply), "true");
                 assert.deepEqual(reply.body, first.body);

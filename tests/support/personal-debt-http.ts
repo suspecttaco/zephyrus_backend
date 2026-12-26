@@ -6,7 +6,7 @@ import type { AppOverrides } from "./rbac-support.js";
 
 export const DEBTS = "/api/v1/deudas-personales";
 export const CONTACTS_PATH = "/api/v1/contactos";
-export const ACCOUNTS_PATH = "/api/v1/accounts";
+export const ACCOUNTS_PATH = "/api/v1/cuentas";
 
 export async function debtHttpWorld(app: EntitiesApp) {
     const ana = await app.actor();
@@ -41,7 +41,7 @@ export async function debtHttpWorld(app: EntitiesApp) {
         const id = String((await ok(call("POST", ACCOUNTS_PATH, who, body))).id);
         if (balanceInCents > 0) {
             await ok(
-                call("POST", `${ACCOUNTS_PATH}/${id}/movements`, who, {
+                call("POST", `${ACCOUNTS_PATH}/${id}/movimientos`, who, {
                     type: "INCOME",
                     amountInCents: balanceInCents,
                     description: "Saldo inicial",
@@ -51,9 +51,9 @@ export async function debtHttpWorld(app: EntitiesApp) {
         return id;
     };
     const movement = async (who: Actor, accountId: string, body: Body): Promise<Body> =>
-        ok(call("POST", `${ACCOUNTS_PATH}/${accountId}/movements`, who, body));
+        ok(call("POST", `${ACCOUNTS_PATH}/${accountId}/movimientos`, who, body));
     const movements = async (who: Actor, accountId: string): Promise<Body[]> =>
-        (await ok(call("GET", `${ACCOUNTS_PATH}/${accountId}/movements?limit=100`, who), 200)).data as Body[];
+        (await ok(call("GET", `${ACCOUNTS_PATH}/${accountId}/movimientos?limit=100`, who), 200)).data as Body[];
     const balance = async (who: Actor, accountId: string): Promise<number> =>
         Number((await ok(call("GET", `${ACCOUNTS_PATH}/${accountId}`, who), 200)).balanceInCents);
     const create = (who: Actor | undefined, body: unknown, headers?: Record<string, string>) =>

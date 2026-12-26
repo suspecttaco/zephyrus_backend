@@ -13,10 +13,7 @@ interface Step {
     body: string;
 }
 
-const PREFIXES = [
-    { path: "/api/v1/gastos", split: "repartir" },
-    { path: "/api/v1/expenses", split: "split" },
-] as const;
+const PREFIX = { path: "/api/v1/gastos", split: "repartir" } as const;
 
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const ISO = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g;
@@ -30,7 +27,7 @@ function normalizer(): (text: string) => string {
         });
 }
 
-async function scenario(prefix: (typeof PREFIXES)[number], crash: { on: boolean }): Promise<Step[]> {
+async function scenario(prefix: typeof PREFIX, crash: { on: boolean }): Promise<Step[]> {
     const steps: Step[] = [];
     const normalize = normalizer();
     await withEntities(
@@ -127,9 +124,8 @@ async function scenario(prefix: (typeof PREFIXES)[number], crash: { on: boolean 
     return steps;
 }
 
-void test("/expenses responde igual que /gastos en alta, lectura, listado, edición, borrado, reparto y errores", async () => {
-    const [gastos, expenses] = await Promise.all(PREFIXES.map((prefix) => scenario(prefix, { on: false })));
-    assert.deepEqual(expenses, gastos);
+void test("/gastos: alta, lectura, listado, edición, borrado, reparto y errores", async () => {
+    const gastos = await scenario(PREFIX, { on: false });
     const byLabel = new Map(gastos.map((step) => [step.label, step]));
     const statusOf = (label: string): number | undefined => byLabel.get(label)?.status;
     assert.deepEqual(
@@ -160,41 +156,4 @@ void test("/expenses responde igual que /gastos en alta, lectura, listado, edici
     assert.equal(byLabel.get("metodo no soportado item")?.allow, "GET, HEAD, PATCH, DELETE");
     assert.equal(byLabel.get("metodo no soportado reparto")?.allow, "POST");
     assert.equal(byLabel.get("metodo no soportado anonimo")?.status, 401);
-});
-
-void test("un gasto creado por un prefijo se lee, edita y borra por el otro", async () => {
-    await withEntities(async (app) => {
-        const ana = await app.actor();
-        const group = await app.seedGroup(ana.user);
-        const categoryId = await app.firstCategoryId();
-        const body = {
-            groupId: group.id,
-            categoryId,
-            description: "Cruzado",
-            amountInCents: 700,
-            split: [{ userId: ana.user.id, amountInCents: 700 }],
-        };
-        const viaGastos = await app.call("POST", "/api/v1/gastos", ana, body);
-        const viaExpenses = await app.call("POST", "/api/v1/expenses", ana, body);
-        assert.deepEqual([viaGastos.status, viaExpenses.status], [201, 201]);
-        const readCross = await app.call("GET", `/api/v1/expenses/${String(viaGastos.body.id)}`, ana);
-        assert.deepEqual(readCross.body, viaGastos.body);
-        const readBack = await app.call("GET", `/api/v1/gastos/${String(viaExpenses.body.id)}`, ana);
-        assert.deepEqual(readBack.body, viaExpenses.body);
-        const edited = await app.call("PATCH", `/api/v1/gastos/${String(viaExpenses.body.id)}`, ana, {
-            description: "Editado",
-        });
-        assert.equal(edited.status, 200);
-        assert.equal(
-            (await app.call("GET", `/api/v1/expenses/${String(viaExpenses.body.id)}`, ana)).body.description,
-            "Editado",
-        );
-        assert.equal((await app.call("DELETE", `/api/v1/expenses/${String(viaGastos.body.id)}`, ana)).status, 204);
-        assert.equal((await app.call("GET", `/api/v1/gastos/${String(viaGastos.body.id)}`, ana)).status, 404);
-        const listed = await app.call("GET", `/api/v1/expenses?grupo=${group.id}`, ana);
-        assert.deepEqual(
-            (listed.body.data as Body[]).map((row) => row.folio),
-            ["GAS-000002"],
-        );
-    });
 });

@@ -99,7 +99,7 @@ void test("el nivel sigue al estado: info por debajo de 400, warn en 4xx y error
         async (app) => {
             await (await app.api("/health")).arrayBuffer();
             await (await app.api("/nada")).arrayBuffer();
-            await (await app.api("/accounts/whatever")).arrayBuffer();
+            await (await app.api("/cuentas/whatever")).arrayBuffer();
         },
         { accountRepository: new ExplodingAccountRepository() },
     );
@@ -126,7 +126,7 @@ void test("cada línea escribe por el método de console de su nivel", async () 
     try {
         await (await app.api("/health")).arrayBuffer();
         await (await app.api("/nada")).arrayBuffer();
-        await (await app.api("/accounts/whatever")).arrayBuffer();
+        await (await app.api("/cuentas/whatever")).arrayBuffer();
         await settle();
     } finally {
         for (const method of methods) console[method] = original[method] as typeof console.log;
@@ -150,11 +150,11 @@ void test("errorCode refleja el código del envelope en 400, 401, 403, 404 y 409
         const authed = { authorization: `Bearer ${token}` };
         await (await fetch(`${app.baseURL}/api/v1/auth/me`)).arrayBuffer();
         await (await fetch(`${app.baseURL}/api/v1/usuarios`, { headers: authed })).arrayBuffer();
-        await (await fetch(`${app.baseURL}/api/v1/accounts/${randomUUID()}`, { headers: authed })).arrayBuffer();
+        await (await fetch(`${app.baseURL}/api/v1/cuentas/${randomUUID()}`, { headers: authed })).arrayBuffer();
         const body = JSON.stringify({ email: "dup@example.test", password: "Clave1234", name: "Dup" });
         await (await fetch(`${app.baseURL}/api/v1/auth/register`, { method: "POST", headers: json, body })).text();
         await (await fetch(`${app.baseURL}/api/v1/auth/register`, { method: "POST", headers: json, body })).text();
-        await (await fetch(`${app.baseURL}/api/v1/accounts?desconocido=1`, { headers: authed })).arrayBuffer();
+        await (await fetch(`${app.baseURL}/api/v1/cuentas?desconocido=1`, { headers: authed })).arrayBuffer();
         await settle();
     } finally {
         capture.restore();
@@ -166,10 +166,10 @@ void test("errorCode refleja el código del envelope en 400, 401, 403, 404 y 409
         [
             [401, "unauthorized", undefined, "warn"],
             [403, "forbidden", "/api/v1/usuarios", "warn"],
-            [404, "not_found", "/api/v1/accounts/:id", "warn"],
+            [404, "not_found", "/api/v1/cuentas/:id", "warn"],
             [201, undefined, "/api/v1/auth/register", "info"],
             [409, "conflict", "/api/v1/auth/register", "warn"],
-            [400, "invalid_request", "/api/v1/accounts", "warn"],
+            [400, "invalid_request", "/api/v1/cuentas", "warn"],
         ],
     );
 });
@@ -177,7 +177,7 @@ void test("errorCode refleja el código del envelope en 400, 401, 403, 404 y 409
 void test("un error de dominio 422 deja errorCode unprocessable_entity y nivel warn", async () => {
     const [entry] = await observed(
         async (app) => {
-            await (await app.api("/accounts/cualquiera")).arrayBuffer();
+            await (await app.api("/cuentas/cualquiera")).arrayBuffer();
         },
         { accountRepository: new UnprocessableAccountRepository() },
     );

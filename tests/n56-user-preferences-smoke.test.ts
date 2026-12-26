@@ -67,7 +67,7 @@ void test("R19: el recorrido completo de las preferencias sobre el servidor real
                 0,
             );
             assert.equal(
-                (await app.call("GET", "/api/v1/audit-logs?entidad=user_preferences", world.admin)).body.total,
+                (await app.call("GET", "/api/v1/bitacora?entidad=user_preferences", world.admin)).body.total,
                 0,
             );
 

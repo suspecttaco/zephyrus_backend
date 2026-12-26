@@ -27,12 +27,12 @@ async function household(app: EntitiesApp) {
     return { ana, beto, admin, group, categoryId, body };
 }
 
-void test("R7: categoryName en alta, reparto, detalle, edición, lista y alias", async () => {
+void test("R7: categoryName en alta, reparto, detalle, edición, lista", async () => {
     await withEntities(async (app) => {
         const { ana, group, categoryId, body } = await household(app);
         const created = await app.call("POST", GASTOS, ana, body());
         assert.equal(created.body.categoryName, "Mascotas");
-        const split = await app.call("POST", "/api/v1/expenses/split", ana, {
+        const split = await app.call("POST", "/api/v1/gastos/repartir", ana, {
             groupId: group.id,
             categoryId,
             description: "Arena",
@@ -43,10 +43,10 @@ void test("R7: categoryName en alta, reparto, detalle, edición, lista y alias",
         assert.equal(split.body.categoryName, "Mascotas");
         const id = String(created.body.id);
         assert.equal((await app.call("GET", `${GASTOS}/${id}`, ana)).body.categoryName, "Mascotas");
-        assert.equal((await app.call("GET", `/api/v1/expenses/${id}`, ana)).body.categoryName, "Mascotas");
+        assert.equal((await app.call("GET", `/api/v1/gastos/${id}`, ana)).body.categoryName, "Mascotas");
         const edited = await app.call("PATCH", `${GASTOS}/${id}`, ana, { description: "Premios" });
         assert.equal(edited.body.categoryName, "Mascotas");
-        for (const path of [GASTOS, "/api/v1/expenses"]) {
+        for (const path of [GASTOS]) {
             const list = await app.call("GET", `${path}?grupo=${group.id}`, ana);
             assert.deepEqual(
                 rows(list.body).map((row) => row.categoryName),

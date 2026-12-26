@@ -31,7 +31,16 @@ void test("R10: el documento declara GET /cuentas/{id}/resumen con tag, operatio
     assert.match(doc.info.description, /\/cuentas\/\{id\}\/resumen/);
     assert.deepEqual(
         Object.keys(doc.paths).filter((path) => path.startsWith("/cuentas")),
-        ["/cuentas/cortes", SUMMARY, "/cuentas/{id}/pagos", "/cuentas/{id}/ciclos"],
+        [
+            "/cuentas",
+            "/cuentas/{id}",
+            "/cuentas/cortes",
+            SUMMARY,
+            "/cuentas/{id}/pagos",
+            "/cuentas/{accountId}/movimientos",
+            "/cuentas/{accountId}/movimientos/{movementId}",
+            "/cuentas/{id}/ciclos",
+        ],
     );
 });
 
@@ -99,7 +108,7 @@ void test("R10: las respuestas reales del resumen (tarjeta con compras, sin comp
         await withInstallmentWorld(async (world, app) => {
             const card = await world.card();
             const id = String((await world.purchase(card.id)).id);
-            await world.pay(world.ana, id, {});
+            await world.advance(world.ana, id, { count: 1 });
             await app.call("GET", `/api/v1/cuentas/${card.id}/resumen`, world.ana);
             const empty = await world.card(world.ana, 1_000_000, AccountType.CREDIT, 20);
             await app.call("GET", `/api/v1/cuentas/${empty.id}/resumen`, world.ana);

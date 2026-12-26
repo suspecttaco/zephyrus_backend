@@ -164,7 +164,7 @@ void test("quitar a un miembro con gastos pagados, participaciones o liquidacion
         assert.equal((await app.call("DELETE", `/api/v1/gastos/${expense.id}`, ana)).status, 204);
         assert.equal((await app.call("DELETE", `${base}/${beto.user.id}`, ana)).status, 204);
         assert.equal((await app.call("DELETE", `${base}/${carla.user.id}`, ana)).status, 409);
-        assert.equal((await app.call("DELETE", `/api/v1/liquidacionpagos/${settlement.id}`, ana)).status, 204);
+        assert.equal((await app.call("DELETE", `/api/v1/liquidaciones/${settlement.id}`, ana)).status, 204);
         assert.equal((await app.call("DELETE", `${base}/${carla.user.id}`, ana)).status, 204);
         assert.equal((await app.call("DELETE", `${base}/${dani.user.id}`, ana)).status, 204);
     });

@@ -59,7 +59,7 @@ const summaryOf = (token: string | undefined) =>
 void test("E2E resumen paso 1: tarjeta recien creada, con compra y sin deuda cargada", async () => {
     people.ana = await register("ana");
     people.beto = await register("beto");
-    const card = await contracted(server.base, "POST", `${API}/accounts`, who("ana").token, {
+    const card = await contracted(server.base, "POST", `${API}/cuentas`, who("ana").token, {
         name: "Tarjeta e2e",
         type: "CREDIT",
         creditLimitInCents: 100_000,
@@ -95,9 +95,8 @@ void test("E2E resumen paso 1: tarjeta recien creada, con compra y sin deuda car
     assert.equal(withPurchase.body.nextInstallmentsTotalInCents, 1_000);
 });
 
-void test("E2E resumen paso 2: pagar es 409, adelantar no cambia la deuda total y un abono la baja", async () => {
+void test("E2E resumen paso 2: adelantar no cambia la deuda total y un abono la baja", async () => {
     const base = `${API}/compras-plazos/${known(state.purchaseId, "purchase")}`;
-    assert.equal((await contracted(server.base, "POST", `${base}/pagar`, who("ana").token, {})).status, 409);
     assert.equal(
         (await contracted(server.base, "POST", `${base}/adelantar`, who("ana").token, { count: 2 })).status,
         200,
@@ -112,7 +111,7 @@ void test("E2E resumen paso 2: pagar es 409, adelantar no cambia la deuda total 
     const payback = await contracted(
         server.base,
         "POST",
-        `${API}/accounts/${known(state.cardId, "card")}/movements`,
+        `${API}/cuentas/${known(state.cardId, "card")}/movimientos`,
         who("ana").token,
         { type: "INCOME", amountInCents: 1_000, description: "abono" },
     );
@@ -158,8 +157,8 @@ void test("E2E resumen paso 4: el dueño con el id de la cuenta en mayúsculas r
     const upperSummary = await contracted(server.base, "GET", `${API}/cuentas/${upper}/resumen`, who("ana").token);
     assert.equal(upperSummary.status, 200);
     assert.deepEqual(upperSummary.body, lowerSummary.body);
-    const upperAccount = await contracted(server.base, "GET", `${API}/accounts/${upper}`, who("ana").token);
+    const upperAccount = await contracted(server.base, "GET", `${API}/cuentas/${upper}`, who("ana").token);
     assert.equal(upperAccount.status, 200);
     assert.equal(upperAccount.body.id, state.cardId);
-    assert.equal((await contracted(server.base, "GET", `${API}/accounts/${upper}`, who("beto").token)).status, 404);
+    assert.equal((await contracted(server.base, "GET", `${API}/cuentas/${upper}`, who("beto").token)).status, 404);
 });

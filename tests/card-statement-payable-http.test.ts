@@ -24,7 +24,7 @@ const statement = (row: Body) => [
 const rowsOf = (body: unknown): Body[] => body as Body[];
 
 async function spend(w: CycleHttpWorld, who: Actor, accountId: string, cents: number, date: string): Promise<void> {
-    const reply = await w.app.call("POST", `/api/v1/accounts/${accountId}/movements`, who, {
+    const reply = await w.app.call("POST", `/api/v1/cuentas/${accountId}/movimientos`, who, {
         type: "EXPENSE",
         amountInCents: cents,
         category: "ENTERTAINMENT",
@@ -66,7 +66,7 @@ void test("R4 R5 R7: charges, a card payment and both endpoints end to end with 
         assert.equal(boardBefore.dueThisMonthInCents, 130_000);
 
         // El pago de tarjeta es siempre una TRANSFER hacia ella; con fecha explicita el caso no depende del reloj real.
-        const paid = await w.app.call("POST", `/api/v1/accounts/${debit.id}/movements`, w.ana, {
+        const paid = await w.app.call("POST", `/api/v1/cuentas/${debit.id}/movimientos`, w.ana, {
             type: "TRANSFER",
             destinationAccountId: card.id,
             amountInCents: 40_000,
@@ -175,7 +175,7 @@ void test("R1 R3 R4 R6: cut on the 18th, paid on 7 January, with later spending 
         }
         assert.deepEqual((await board()).split, [310_000, 60_000, 370_000]);
 
-        const paid = await w.app.call("POST", `/api/v1/accounts/${debit.id}/movements`, w.ana, {
+        const paid = await w.app.call("POST", `/api/v1/cuentas/${debit.id}/movimientos`, w.ana, {
             type: "TRANSFER",
             destinationAccountId: card.id,
             amountInCents: 100_000,

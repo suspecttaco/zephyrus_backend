@@ -152,7 +152,7 @@ void test("crear hijos bajo un hogar o un gasto eliminados da 422 y nada se muev
                 },
             ],
             [
-                "/api/v1/liquidacionpagos",
+                "/api/v1/liquidaciones",
                 { groupId: group.id, fromUserId: ana.user.id, toUserId: beto.user.id, amountInCents: 10 },
             ],
             [`/api/v1/grupohogares/${group.id}/miembros`, { userId: carla.user.id }],
@@ -170,7 +170,7 @@ void test("borrar un gasto no toca liquidaciones ni miembros: solo sus participa
         const expense = await app.seedExpense({ group, paidBy: ana.user, split: [[beto.user, 100]] });
         const settlement = await app.seedSettlement({ group, from: beto.user, to: ana.user });
         assert.equal((await app.call("DELETE", `/api/v1/gastos/${expense.id}`, ana)).status, 204);
-        assert.equal((await app.call("GET", `/api/v1/liquidacionpagos/${settlement.id}`, ana)).status, 200);
+        assert.equal((await app.call("GET", `/api/v1/liquidaciones/${settlement.id}`, ana)).status, 200);
         assert.equal((await app.repos.groupMembershipRepository.findByGroup(group.id)).length, 2);
         assert.equal((await app.call("GET", `/api/v1/grupohogares/${group.id}`, ana)).status, 200);
     });

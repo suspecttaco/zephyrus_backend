@@ -10,7 +10,6 @@ import type { CreateInstallmentPurchaseForOwner } from "../../application/use-ca
 import type { GetInstallmentPurchasesSummary } from "../../application/use-cases/installment-purchases/get-installment-purchases-summary.js";
 import type { GetInstallmentPurchase } from "../../application/use-cases/installment-purchases/get-installment-purchase.js";
 import type { ListInstallmentPurchases } from "../../application/use-cases/installment-purchases/list-installment-purchases.js";
-import type { PayInstallmentForOwner } from "../../application/use-cases/installment-purchases/pay-installment-for-owner.js";
 import { getAuthenticatedContext } from "../authenticate.js";
 import { asyncHandler } from "../http.js";
 import { parseBody, parseSearchQuery } from "../request-validation.js";
@@ -36,7 +35,6 @@ export interface InstallmentPurchasesControllerDependencies {
     createInstallmentPurchase: CreateInstallmentPurchaseForOwner;
     previewInstallmentPurchase: PreviewInstallmentPurchase;
     changePostingDate: ChangeInstallmentPostingDate;
-    payInstallment: PayInstallmentForOwner;
     advanceInstallments: AdvanceInstallmentsForOwner;
     getInstallmentPurchase: GetInstallmentPurchase;
     listInstallmentPurchases: ListInstallmentPurchases;
@@ -108,12 +106,6 @@ export class InstallmentPurchasesController {
             purchaseId: routeParams(idParams, req).id,
         });
         res.status(200).json(serializeInstallmentPurchase(purchase));
-    });
-
-    pay = asyncHandler(async (req: Request) => {
-        const context = getAuthenticatedContext(req);
-        parseBody(cancelPurchaseSchema, req.body ?? {});
-        await this.deps.payInstallment.execute({ context, purchaseId: routeParams(idParams, req).id });
     });
 
     advance = asyncHandler(async (req: Request, res: Response) => {

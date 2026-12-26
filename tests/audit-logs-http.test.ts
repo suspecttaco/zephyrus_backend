@@ -8,7 +8,7 @@ import type { EntitiesApp, Reply } from "./support/entities-support.js";
 import { allEntries, makeAuditEntry } from "./support/audit-log.js";
 import { makeSecurityEntry } from "./support/security-audit.js";
 
-const BASE = "/api/v1/audit-logs";
+const BASE = "/api/v1/bitacora";
 const DTO_KEYS = [
     "action",
     "actorId",
@@ -297,7 +297,7 @@ void test("R11/R13: otros metodos dan 405 con Allow: GET, HEAD solo al admin; HE
     });
 });
 
-void test("R11: no existe ruta de detalle: GET /audit-logs/:id es 404 incluso para el admin", async () => {
+void test("R11: no existe ruta de detalle: GET /bitacora/:id es 404 incluso para el admin", async () => {
     await withEntities(async (app) => {
         const who = await admin(app);
         const [entry] = await seed(app, 1);

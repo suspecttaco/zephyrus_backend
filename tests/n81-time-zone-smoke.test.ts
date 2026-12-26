@@ -26,8 +26,8 @@ void test("N81 smoke: elegir zona, comprar a las 23:30 del dia anterior al corte
             description: "Cena",
             date: "2026-12-15T06:30:00.000Z",
         };
-        const mine = await app.call("POST", `/api/v1/accounts/${card.id}/movements`, ana, body);
-        const other = await app.call("POST", `/api/v1/accounts/${theirs.id}/movements`, beto, body);
+        const mine = await app.call("POST", `/api/v1/cuentas/${card.id}/movimientos`, ana, body);
+        const other = await app.call("POST", `/api/v1/cuentas/${theirs.id}/movimientos`, beto, body);
         assert.equal(mine.status, 201);
         assert.equal(other.status, 201);
 

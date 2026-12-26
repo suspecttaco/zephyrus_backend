@@ -40,19 +40,11 @@ export function addInstallmentPurchaseRoutes(router: Router, deps: InstallmentPu
         .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.previewPostingDate)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("POST"));
     router
-        .route(`${INSTALLMENT_PURCHASE_PATH}/:id/pagar`)
-        .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.pay)
-        .all(requirePermission(RESOURCE_READ), methodNotAllowed("POST"));
-    router
         .route(`${INSTALLMENT_PURCHASE_PATH}/:id/adelantar`)
         .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.advance)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("POST"));
     router
         .route(`${INSTALLMENT_PURCHASE_PATH}/:id/cancelar`)
-        .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.cancel)
-        .all(requirePermission(RESOURCE_READ), methodNotAllowed("POST"));
-    router
-        .route("/api/v1/installment-purchases/:id/cancel")
         .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.cancel)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("POST"));
 }

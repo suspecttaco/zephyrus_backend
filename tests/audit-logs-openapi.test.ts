@@ -17,7 +17,7 @@ function at(root: unknown, ...path: string[]): unknown {
     return current;
 }
 
-const operation = at(doc, "paths", "/audit-logs", "get");
+const operation = at(doc, "paths", "/bitacora", "get");
 
 interface Parameter {
     name: string;
@@ -25,13 +25,13 @@ interface Parameter {
     schema: Record<string, unknown>;
 }
 
-void test("R18: GET /audit-logs esta documentada, protegida, con la etiqueta de auditoria y solo con GET", () => {
-    assert.deepEqual(Object.keys(at(doc, "paths", "/audit-logs") as object), ["get"]);
+void test("R18: GET /bitacora esta documentada, protegida, con la etiqueta de auditoria y solo con GET", () => {
+    assert.deepEqual(Object.keys(at(doc, "paths", "/bitacora") as object), ["get"]);
     assert.equal(at(operation, "operationId"), "listAuditLogs");
     assert.deepEqual(at(operation, "tags"), ["Auditoría"]);
     assert.deepEqual(at(operation, "security"), [{ bearerAuth: [] }]);
     assert.ok((at(doc, "tags") as { name: string }[]).some((tag) => tag.name === "Auditoría"));
-    assert.equal(OPENAPI_OPERATIONS.filter((candidate) => candidate.path === "/audit-logs").length, 1);
+    assert.equal(OPENAPI_OPERATIONS.filter((candidate) => candidate.path === "/bitacora").length, 1);
 });
 
 void test("R18: documenta 200, 400, 401, 403 y 405 mas default, con no-store en el 200", () => {

@@ -101,11 +101,8 @@ async function runScenario(path: string): Promise<Observation[]> {
     return normalize(observations);
 }
 
-void test("las rutas liquidaciones y liquidacionpagos responden igual en estado, cuerpo y cabeceras", async () => {
-    const original = await runScenario("liquidacionpagos");
-    const alias = await runScenario("liquidaciones");
-    assert.equal(original.length, alias.length);
-    for (const [index, step] of original.entries()) assert.deepEqual(alias[index], step, step.label);
+void test("/liquidaciones: alta, listado, detalle, edición, borrado y errores con sus códigos", async () => {
+    const original = await runScenario("liquidaciones");
     assert.deepEqual(
         original.map((step) => step.status),
         [
@@ -115,37 +112,7 @@ void test("las rutas liquidaciones y liquidacionpagos responden igual en estado,
     );
 });
 
-void test("un recurso creado por una ruta se lee, edita y borra por la otra", async () => {
-    await withEntities(async (app) => {
-        const ana = await app.actor();
-        const beto = await app.actor();
-        const group = await app.seedGroup(ana.user, [[beto.user, GroupRole.MEMBER]]);
-        const created = await app.call("POST", "/api/v1/liquidaciones", beto, {
-            groupId: group.id,
-            fromUserId: beto.user.id,
-            toUserId: ana.user.id,
-            amountInCents: 250,
-        });
-        assert.equal(created.status, 201);
-        const id = String(created.body.id);
-        const viaOriginal = await app.call("GET", `/api/v1/liquidacionpagos/${id}`, ana);
-        assert.deepEqual(viaOriginal.body, created.body);
-        const listed = await app.call("GET", `/api/v1/liquidacionpagos?grupo=${group.id}`, ana);
-        assert.deepEqual(
-            (listed.body.data as Body[]).map((row) => row.id),
-            [id],
-        );
-        assert.equal(
-            (await app.call("PATCH", `/api/v1/liquidacionpagos/${id}`, beto, { notes: "por la otra" })).status,
-            200,
-        );
-        assert.equal((await app.call("GET", `/api/v1/liquidaciones/${id}`, ana)).body.notes, "por la otra");
-        assert.equal((await app.call("DELETE", `/api/v1/liquidaciones/${id}`, beto)).status, 204);
-        assert.equal((await app.call("GET", `/api/v1/liquidacionpagos/${id}`, beto)).status, 404);
-    });
-});
-
-void test("el método no permitido en el alias anuncia los métodos autorizados en Allow", async () => {
+void test("el método no permitido anuncia los métodos autorizados en Allow", async () => {
     await withEntities(async (app) => {
         const ana = await app.actor();
         const response = await app.send("PUT", "/api/v1/liquidaciones", { token: ana.token, body: {} });

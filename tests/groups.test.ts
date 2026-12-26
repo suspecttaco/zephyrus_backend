@@ -185,7 +185,7 @@ void test("un hogar con gastos o liquidaciones activos responde 409 y tras borra
         assert.equal((await app.call("DELETE", path, ana)).status, 409);
         assert.equal((await app.call("DELETE", `/api/v1/gastos/${expense.id}`, ana)).status, 204);
         assert.equal((await app.call("DELETE", path, ana)).status, 409);
-        assert.equal((await app.call("DELETE", `/api/v1/liquidacionpagos/${settlement.id}`, ana)).status, 204);
+        assert.equal((await app.call("DELETE", `/api/v1/liquidaciones/${settlement.id}`, ana)).status, 204);
         assert.equal((await app.call("DELETE", path, ana)).status, 204);
     });
 });

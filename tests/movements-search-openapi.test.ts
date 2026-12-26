@@ -9,7 +9,7 @@ const doc = buildOpenApiDocument() as unknown as {
 };
 
 const OPERATIONS = [
-    ["/accounts/{accountId}/movements", "MovementPage"],
+    ["/cuentas/{accountId}/movimientos", "MovementPage"],
     ["/movimientos", "GlobalMovementPage"],
 ] as const;
 

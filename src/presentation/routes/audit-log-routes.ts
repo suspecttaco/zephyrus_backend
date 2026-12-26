@@ -8,7 +8,7 @@ import { methodNotAllowed } from "../method-not-allowed.js";
 
 const { AUDIT_READ } = Permission;
 
-export const AUDIT_LOG_BASE = "/api/v1/audit-logs";
+export const AUDIT_LOG_BASE = "/api/v1/bitacora";
 
 export function addAuditLogRoutes(router: Router, deps: AuditLogsControllerDependencies): void {
     const controller = new AuditLogsController(deps);

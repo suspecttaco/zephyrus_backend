@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Account } from "../src/domain/entities/account.js";
-import { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
 import { AccountType } from "../src/domain/enums.js";
 import { Money } from "../src/domain/value-objects/money.js";
 import { errorCode, rows } from "./support/entities-support.js";
@@ -228,13 +227,11 @@ void test("R3, R9: sin token 401 y rol global lector 403 en POST antes de valida
         assert.equal((await world.create(undefined, card.id)).status, 401);
         assert.equal((await world.get(undefined, id)).status, 401);
         assert.equal((await world.list(undefined, card.id)).status, 401);
-        assert.equal((await world.pay(undefined, id, {})).status, 401);
         assert.equal((await world.advance(undefined, id, { count: 1 })).status, 401);
         assert.equal((await world.cancel(undefined, id, {})).status, 401);
 
         assert.equal((await world.create(world.lector, card.id)).status, 403);
         assert.equal((await app.call("POST", INSTALLMENT_PURCHASES, world.lector, {})).status, 403);
-        assert.equal((await world.pay(world.lector, id, {})).status, 403);
         assert.equal((await world.advance(world.lector, id, { count: 1 })).status, 403);
         assert.equal((await world.cancel(world.lector, id, {})).status, 403);
     });
@@ -268,40 +265,7 @@ void test("R3: cuentas DEBIT y CASH propias responden 422", async () => {
     });
 });
 
-void test("N92 R16: pagar responde 409 sin mover saldo, reserva ni movimientos", async () => {
-    await withInstallmentWorld(async (world) => {
-        const card = await world.card();
-        const created = await world.purchase(card.id, {
-            totalAmountInCents: 9_000,
-            totalInstallments: 3,
-            monthlyPaymentInCents: 3_000,
-        });
-        const id = String(created.id);
-        const reply = await world.pay(world.ana, id, {});
-        assert.equal(reply.status, 409);
-        assert.equal(errorCode(reply), "conflict");
-        const account = (await world.account(world.ana, card.id)).body;
-        assert.deepEqual(
-            [account.balanceInCents, account.installmentReservedInCents, account.availableCreditInCents],
-            [3_000, 6_000, 991_000],
-        );
-        assert.equal((await world.movements(world.ana, card.id)).length, 1);
-        assert.deepEqual((await world.get(world.ana, id)).body, created);
-    });
-});
-
-void test("R5: pagar con campos en el cuerpo es 400", async () => {
-    await withInstallmentWorld(async (world) => {
-        const card = await world.card();
-        const id = String((await world.purchase(card.id)).id);
-        const reply = await world.pay(world.ana, id, { count: 1 });
-        assert.equal(reply.status, 400);
-        assert.deepEqual(detailFields(reply), ["count"]);
-        assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 1_000);
-    });
-});
-
-void test("R4: la compra de una mensualidad nace liquidada y no se puede pagar", async () => {
+void test("R4: la compra de una mensualidad nace liquidada", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
         const created = await world.purchase(card.id, {
@@ -313,9 +277,6 @@ void test("R4: la compra de una mensualidad nace liquidada y no se puede pagar",
             [created.active, created.status, created.nextChargeDate, created.remainingInstallments],
             [false, "SETTLED", null, 0],
         );
-        const extra = await world.pay(world.ana, String(created.id), {});
-        assert.equal(extra.status, 409);
-        assert.equal((extra.body.error as Body).details, undefined);
         const account = (await world.account(world.ana, card.id)).body;
         assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [1_000, 0]);
     });
@@ -371,14 +332,13 @@ void test("R6, R7: count mayor que los pendientes responde 409 y deja compra y c
     });
 });
 
-void test("R9: ajeno, administrador global, inexistente y mal formado reciben el mismo 404 en consulta, pagar, adelantar y cancelar", async () => {
+void test("R9: ajeno, administrador global, inexistente y mal formado reciben el mismo 404 en consulta, adelantar y cancelar", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
         const created = await world.pending(card.id);
         const id = String(created.id);
         const calls = (who: typeof world.beto, target: string): Promise<Reply>[] => [
             world.get(who, target),
-            world.pay(who, target, {}),
             world.advance(who, target, { count: 1 }),
             world.cancel(who, target, {}),
         ];
@@ -476,49 +436,38 @@ void test("R5, R8, R13: tras cargar y adelantar, cuenta, compra y reporte de bal
     });
 });
 
-void test("R11: cancelar por la ruta en espanol y por la inglesa da respuestas identicas y 409 si ya esta cancelada", async () => {
-    await withInstallmentWorld(async (world, app) => {
+void test("R11: cancelar tras cargar y adelantar reembolsa lo cargado y responde 409 si ya esta cancelada", async () => {
+    await withInstallmentWorld(async (world) => {
         const card = await world.card();
-        const viaSpanish = String((await world.pending(card.id)).id);
-        const viaEnglish = String((await world.pending(card.id)).id);
-        for (const id of [viaSpanish, viaEnglish]) {
-            await world.chargeNext(id);
-            await world.advance(world.ana, id, { count: 2 });
-        }
-        const spanish = await world.cancel(world.ana, viaSpanish, {});
-        const english = await app.call("POST", `/api/v1/installment-purchases/${viaEnglish}/cancel`, world.ana, {});
-        assert.equal(spanish.status, 200);
-        assert.equal(english.status, 200);
-        assert.equal(spanish.body.active, false);
-        const withoutIdentity = (body: Body): Body => ({ ...body, id: "", createdAt: "", startDate: "" });
-        assert.deepEqual(withoutIdentity(spanish.body), withoutIdentity(english.body));
+        const id = String((await world.pending(card.id)).id);
+        await world.chargeNext(id);
+        await world.advance(world.ana, id, { count: 2 });
+        const cancelled = await world.cancel(world.ana, id, {});
+        assert.equal(cancelled.status, 200);
+        assert.deepEqual(
+            [cancelled.body.active, cancelled.body.status, cancelled.body.nextChargeDate],
+            [false, "CANCELLED", null],
+        );
         const account = (await world.account(world.ana, card.id)).body;
         assert.deepEqual(
             [account.balanceInCents, account.installmentReservedInCents, account.availableCreditInCents],
             [0, 0, 1_000_000],
         );
         const kinds = (await world.movements(world.ana, card.id)).map((row) => row.type);
-        assert.deepEqual(kinds.filter((kind) => kind === "INCOME").length, 2);
-        assert.equal(kinds.length, 6);
-        assert.equal(spanish.body.status, "CANCELLED");
-        assert.equal(spanish.body.nextChargeDate, null);
-        assert.equal((await world.cancel(world.ana, viaSpanish, {})).status, 409);
-        assert.equal(
-            (await app.call("POST", `/api/v1/installment-purchases/${viaEnglish}/cancel`, world.ana, {})).status,
-            409,
-        );
-        assert.equal((await world.cancel(world.beto, viaSpanish, {})).status, 404);
+        assert.equal(kinds.filter((kind) => kind === "INCOME").length, 1);
+        assert.equal(kinds.length, 3);
+        assert.equal((await world.cancel(world.ana, id, {})).status, 409);
+        assert.equal((await world.cancel(world.beto, id, {})).status, 404);
     });
 });
 
-void test("R13: 405 con Allow correcto en las cinco rutas, incluidos PUT, PATCH y DELETE", async () => {
+void test("R13: 405 con Allow correcto en las cuatro rutas, incluidos PUT, PATCH y DELETE", async () => {
     await withInstallmentWorld(async (world, app) => {
         const card = await world.card();
         const id = String((await world.purchase(card.id)).id);
         const table: [string, string, string[]][] = [
             [INSTALLMENT_PURCHASES, "GET, HEAD, POST", ["PUT", "PATCH", "DELETE"]],
             [`${INSTALLMENT_PURCHASES}/${id}`, "GET, HEAD", ["POST", "PUT", "PATCH", "DELETE"]],
-            [`${INSTALLMENT_PURCHASES}/${id}/pagar`, "POST", ["GET", "PUT", "PATCH", "DELETE"]],
             [`${INSTALLMENT_PURCHASES}/${id}/adelantar`, "POST", ["GET", "PUT", "PATCH", "DELETE"]],
             [`${INSTALLMENT_PURCHASES}/${id}/cancelar`, "POST", ["GET", "PUT", "PATCH", "DELETE"]],
         ];
@@ -540,7 +489,6 @@ void test("R13: todas las rutas responden Cache-Control no-store, tambien en err
         const replies = [
             await world.get(world.ana, id),
             await world.list(world.ana, card.id),
-            await world.pay(world.ana, id, {}),
             await world.advance(world.ana, id, { count: 1 }),
             await world.cancel(world.ana, id, {}),
             await world.get(world.beto, id),
@@ -608,7 +556,6 @@ void test("R10, R12: adelantar con count igual a los restantes liquida la compra
             [account.balanceInCents, account.installmentReservedInCents, account.availableCreditInCents],
             [6_000, 0, 994_000],
         );
-        assert.equal((await world.pay(world.ana, id, {})).status, 409);
         assert.equal((await world.advance(world.ana, id, { count: 1 })).status, 409);
     });
 });
@@ -629,7 +576,7 @@ void test("R4, R24: compra el dia del corte: la siguiente es un mes despues con 
         async (world, app) => {
             const next = await world.card();
             const closing = await world.card(world.ana, 1_000_000, AccountType.CREDIT);
-            const patched = await app.call("PUT", `/api/v1/accounts/${closing.id}`, world.ana, {
+            const patched = await app.call("PUT", `/api/v1/cuentas/${closing.id}`, world.ana, {
                 name: "Cierre",
                 cutOffDayPurchaseCycle: "CLOSING",
             });
@@ -642,33 +589,7 @@ void test("R4, R24: compra el dia del corte: la siguiente es un mes despues con 
     );
 });
 
-void test("R5, R11: una compra previa sin calendario no se inicializa al pagar", async () => {
-    const clock = clockAt();
-    await withInstallmentWorld(
-        async (world, app) => {
-            const card = await world.card();
-            const legacy = InstallmentPurchase.create({
-                id: randomUUID(),
-                accountId: card.id,
-                description: "Previa",
-                totalAmountInCents: 6_000,
-                totalInstallments: 6,
-                monthlyPaymentInCents: 1_000,
-            });
-            const account = await app.repos.accountRepository.findById(card.id);
-            account?.reserveCredit(legacy.remainingDebt);
-            if (account) await app.repos.accountRepository.save(account);
-            await app.repos.installmentPurchaseRepository.save(legacy);
-            const before = await world.get(world.ana, legacy.id);
-            assert.equal(before.body.nextChargeDate, null);
-            assert.equal((await world.pay(world.ana, legacy.id, {})).status, 409);
-            assert.deepEqual((await world.get(world.ana, legacy.id)).body, before.body);
-        },
-        { now: clock.now },
-    );
-});
-
-void test("R19: un usuario ajeno no puede crear, pagar ni cambiar el ciclo sobre una tarjeta con reserva, y la reserva no cambia", async () => {
+void test("R19: un usuario ajeno no puede crear ni cambiar el ciclo sobre una tarjeta con reserva, y la reserva no cambia", async () => {
     await withInstallmentWorld(async (world, app) => {
         const card = await world.card();
         const purchase = await world.seedPurchase(card.id, 6);
@@ -677,10 +598,9 @@ void test("R19: un usuario ajeno no puede crear, pagar ni cambiar el ciclo sobre
         assert.equal(before?.amountInCents, 6_000);
 
         assert.equal((await world.create(world.beto, card.id)).status, 422);
-        assert.equal((await world.pay(world.beto, purchase.id, {})).status, 404);
         assert.equal((await world.advance(world.beto, purchase.id, { count: 1 })).status, 404);
         assert.equal((await world.cancel(world.beto, purchase.id, {})).status, 404);
-        const put = await app.call("PUT", `/api/v1/accounts/${card.id}`, world.beto, {
+        const put = await app.call("PUT", `/api/v1/cuentas/${card.id}`, world.beto, {
             name: "Robada",
             cutOffDayPurchaseCycle: "CLOSING",
         });

@@ -93,7 +93,7 @@ void test("R25/R11/R17: la salida no se anula, borra ni edita (salvo descripcion
             }),
         );
         const movementId = String((loan.source as Body).movementId);
-        const path = `/api/v1/accounts/${debit}/movements/${movementId}`;
+        const path = `/api/v1/cuentas/${debit}/movimientos/${movementId}`;
         const edit = (patch: Body) =>
             w.call("PUT", path, w.ana, {
                 type: "EXPENSE",

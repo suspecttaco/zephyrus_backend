@@ -24,10 +24,10 @@ void test("R17: el administrador solo ve lo propio y lo compartido, y las vistas
         assert.equal(JSON.stringify(events.body).includes(SECRETS.betoAccount), false);
         assert.equal((await app.call("GET", "/api/v1/eventos?agregado=account", admin)).body.total, 0);
 
-        const audit = await app.call("GET", "/api/v1/audit-logs?limit=100", admin);
+        const audit = await app.call("GET", "/api/v1/bitacora?limit=100", admin);
         assert.equal(audit.status, 200);
         assert.ok(rowsOf(audit.body).every((entry) => !PERSONAL.includes(String(entry.entity))));
-        assert.equal((await app.call("GET", "/api/v1/audit-logs?entidad=movement", admin)).body.total, 0);
+        assert.equal((await app.call("GET", "/api/v1/bitacora?entidad=movement", admin)).body.total, 0);
 
         const ownEvents = await app.call("GET", "/api/v1/eventos?agregado=account", ana);
         assert.ok(Number(ownEvents.body.total) > 0);

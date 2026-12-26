@@ -130,7 +130,7 @@ void test("R14: una liquidacion cuyo sink falla no deja liquidacion, historial, 
         async (app) => {
             const h = await settlementWorld(app, 0);
             const reply = await quiet(() =>
-                app.call("POST", "/api/v1/liquidacionpagos", h.ana, {
+                app.call("POST", "/api/v1/liquidaciones", h.ana, {
                     groupId: h.group.id,
                     fromUserId: h.beto.user.id,
                     toUserId: h.carla.user.id,
@@ -161,7 +161,7 @@ void test("R14: un movimiento cuyo sink falla deja saldo, movimiento y eventos i
     try {
         const account = await seedAccount(repos, { name: "Debito", type: AccountType.DEBIT });
         const response = await quiet(() =>
-            app.api(`/accounts/${account.id}/movements`, {
+            app.api(`/cuentas/${account.id}/movimientos`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ type: "INCOME", amountInCents: 500, description: "x" }),
@@ -189,7 +189,7 @@ void test("R14: tras un rollback la secuencia no deja huecos en memory y el sigu
     });
     try {
         const send = () =>
-            app.api(`/accounts`, {
+            app.api(`/cuentas`, {
                 method: "POST",
                 headers: { "content-type": "application/json" },
                 body: JSON.stringify({ name: "Cuenta", type: "DEBIT" }),

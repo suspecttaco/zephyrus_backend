@@ -133,7 +133,7 @@ void test("R20: otro usuario y el administrador global no ven eventos de deudas 
         for (const who of [w.beto, w.lectorGlobal, w.admin]) {
             assert.equal((await app.call("GET", EVENTS, who)).body.total, 0);
         }
-        const audit = await app.call("GET", "/api/v1/audit-logs?entidad=personal_debt", w.admin);
+        const audit = await app.call("GET", "/api/v1/bitacora?entidad=personal_debt", w.admin);
         assert.equal(audit.body.total, 0);
         assert.ok(debt.id);
     });

@@ -21,14 +21,14 @@ void test("R13: flujo de cuentas y gastos con folios consecutivos, aislamiento e
                 body: body === undefined ? undefined : JSON.stringify(body),
             });
 
-        const account = await readJson(await as("POST", "/accounts", { name: "Cartera", type: "CASH" }));
-        const income = await as("POST", `/accounts/${String(account.id)}/movements`, {
+        const account = await readJson(await as("POST", "/cuentas", { name: "Cartera", type: "CASH" }));
+        const income = await as("POST", `/cuentas/${String(account.id)}/movimientos`, {
             type: "INCOME",
             amountInCents: 5_000,
             description: "Nomina",
         });
         assert.equal(income.status, 201);
-        assert.equal((await readJson(await as("GET", `/accounts/${String(account.id)}`))).balanceInCents, 5_000);
+        assert.equal((await readJson(await as("GET", `/cuentas/${String(account.id)}`))).balanceInCents, 5_000);
 
         const home = await readJson(await as("POST", "/grupohogares", { name: "Casa" }));
         const categories = await readJson(await as("GET", "/categoriagastos?limit=1"));
@@ -37,13 +37,13 @@ void test("R13: flujo de cuentas y gastos con folios consecutivos, aislamiento e
         const me = (await readJson(await as("GET", "/auth/me"))).id;
         const split = [{ userId: me, amountInCents: 100 }];
 
-        const first = await as("POST", "/expenses", { ...base, split });
+        const first = await as("POST", "/gastos", { ...base, split });
         assert.equal(first.status, 201);
         const firstBody = await readJson(first);
         assert.equal(firstBody.folio, "GAS-000001");
-        const list = await readJson(await as("GET", `/expenses?grupo=${String(home.id)}`));
+        const list = await readJson(await as("GET", `/gastos?grupo=${String(home.id)}`));
         assert.equal(list.total, 1);
-        const one = await readJson(await as("GET", `/expenses/${String(firstBody.id)}`));
+        const one = await readJson(await as("GET", `/gastos/${String(firstBody.id)}`));
         assert.equal(one.folio, "GAS-000001");
         const second = await readJson(await as("POST", "/gastos", { ...base, split }));
         assert.equal(second.folio, "GAS-000002");
@@ -54,8 +54,8 @@ void test("R13: flujo de cuentas y gastos con folios consecutivos, aislamiento e
             await app.register({ email: "otro-n4@example.com", password: "Clave1234", name: "Beto" }),
         );
         const strangerToken = stranger.accessToken as string;
-        assert.equal((await as("GET", `/accounts/${String(account.id)}`, undefined, strangerToken)).status, 404);
-        assert.equal((await as("GET", "/accounts", undefined, null)).status, 401);
+        assert.equal((await as("GET", `/cuentas/${String(account.id)}`, undefined, strangerToken)).status, 404);
+        assert.equal((await as("GET", "/cuentas", undefined, null)).status, 401);
         assert.equal((await fetch(`${app.baseURL}/api/accounts`)).status, 404);
     } finally {
         await app.close();

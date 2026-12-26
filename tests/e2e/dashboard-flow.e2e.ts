@@ -67,16 +67,16 @@ void test("E2E tablero paso 1: cuentas, tarjeta con compra a plazos, pago recurr
     people.beto = await register("beto");
     const ana = who("ana");
     const beto = who("beto");
-    const debit = await create("/accounts", { name: "Nomina e2e", type: "DEBIT" });
-    await create(`/accounts/${debit}/movements`, { type: "INCOME", amountInCents: 100_000, description: "Nomina" });
-    state.card = await create("/accounts", {
+    const debit = await create("/cuentas", { name: "Nomina e2e", type: "DEBIT" });
+    await create(`/cuentas/${debit}/movimientos`, { type: "INCOME", amountInCents: 100_000, description: "Nomina" });
+    state.card = await create("/cuentas", {
         name: "Visa e2e",
         type: "CREDIT",
         creditLimitInCents: 500_000,
         cutOffDay: 15,
         paymentDueDays: 20,
     });
-    await create(`/accounts/${state.card}/movements`, {
+    await create(`/cuentas/${state.card}/movimientos`, {
         type: "EXPENSE",
         amountInCents: 12_500,
         category: "ENTERTAINMENT",
@@ -120,8 +120,8 @@ void test("E2E tablero paso 1: cuentas, tarjeta con compra a plazos, pago recurr
         description: "Prestamo",
     });
 
-    const cash = await create("/accounts", { name: "Efectivo e2e", type: "CASH" });
-    await create(`/accounts/${cash}/movements`, { type: "INCOME", amountInCents: 50_000, description: "Saldo" });
+    const cash = await create("/cuentas", { name: "Efectivo e2e", type: "CASH" });
+    await create(`/cuentas/${cash}/movimientos`, { type: "INCOME", amountInCents: 50_000, description: "Saldo" });
     const contact = await create("/contactos", { name: "Carlos" });
     const debt = await create("/deudas-personales", {
         contactId: contact,

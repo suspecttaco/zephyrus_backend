@@ -156,9 +156,9 @@ void test("R17: the dashboard over PostgreSQL returns the memory example values 
     });
     await repos.accountRepository.save(sinCorte);
 
-    const cash = await ok(world.app.call("POST", "/api/v1/accounts", ana, { name: "Efectivo", type: "CASH" }));
+    const cash = await ok(world.app.call("POST", "/api/v1/cuentas", ana, { name: "Efectivo", type: "CASH" }));
     await ok(
-        world.app.call("POST", `/api/v1/accounts/${String(cash.id)}/movements`, ana, {
+        world.app.call("POST", `/api/v1/cuentas/${String(cash.id)}/movimientos`, ana, {
             type: "INCOME",
             amountInCents: 1_000_000,
             description: "Saldo",

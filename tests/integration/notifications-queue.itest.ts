@@ -118,7 +118,7 @@ redisTest(
                 items.map((item) => item.type),
                 ["SETTLEMENT_NOTIFIED", "SETTLEMENT_CREATED"],
             );
-            const count = await liveCall(base, "GET", "/api/v1/notificaciones/unread-count", house.beto.token);
+            const count = await liveCall(base, "GET", "/api/v1/notificaciones/no-leidas", house.beto.token);
             assert.equal(count.body.unreadCount, 2);
             const read = await liveCall(
                 base,
@@ -128,7 +128,7 @@ redisTest(
             );
             assert.equal(read.status, 200);
             assert.equal(
-                (await liveCall(base, "GET", "/api/v1/notificaciones/unread-count", house.beto.token)).body.unreadCount,
+                (await liveCall(base, "GET", "/api/v1/notificaciones/no-leidas", house.beto.token)).body.unreadCount,
                 1,
             );
             assert.equal(

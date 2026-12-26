@@ -14,7 +14,7 @@ export async function movementErrorWorld(app: EntitiesApp) {
     const beto = await app.actor();
     const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
     const movementsPath = (accountId: string, movementId = ""): string =>
-        `/api/v1/accounts/${accountId}/movements${movementId === "" ? "" : `/${movementId}`}`;
+        `/api/v1/cuentas/${accountId}/movimientos${movementId === "" ? "" : `/${movementId}`}`;
     const post = (who: Actor, accountId: string, body: Body): Promise<Reply> =>
         app.call("POST", movementsPath(accountId), who, { date: MOVEMENT_DATE, ...body });
     const put = (who: Actor, accountId: string, movementId: string, body: Body): Promise<Reply> =>
@@ -35,7 +35,7 @@ export async function movementErrorWorld(app: EntitiesApp) {
         const accounts: Record<string, unknown> = {};
         const movements: Record<string, unknown> = {};
         for (const id of accountIds) {
-            accounts[id] = (await app.call("GET", `/api/v1/accounts/${id}`, who)).body.balanceInCents;
+            accounts[id] = (await app.call("GET", `/api/v1/cuentas/${id}`, who)).body.balanceInCents;
             movements[id] = (await app.call("GET", `${movementsPath(id)}?limit=100`, who)).body.data;
         }
         const events = (await app.call("GET", "/api/v1/eventos?agregado=movement", who)).body.data;

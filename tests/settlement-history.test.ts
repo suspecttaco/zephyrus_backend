@@ -57,18 +57,6 @@ void test("R11: la cadena completa se lee en orden con autor, estados, nota e in
     });
 });
 
-void test("R11: el alias devuelve exactamente el mismo historial", async () => {
-    await withEntities(async (app) => {
-        const world = await settlementWorld(app);
-        const id = await world.create(40);
-        await world.patch(world.carla, id, NOTIFIED, undefined, PREFIXES[1]);
-        const first = await app.call("GET", `${PREFIXES[0]}/${id}/historial`, world.ana);
-        const alias = await app.call("GET", `${PREFIXES[1]}/${id}/historial`, world.ana);
-        assert.equal(alias.status, 200);
-        assert.deepEqual(alias.body, first.body);
-    });
-});
-
 void test("R11: cualquier miembro, incluido el lector del hogar, y el administrador global leen; el resto no", async () => {
     await withEntities(async (app) => {
         const world = await settlementWorld(app);
@@ -129,7 +117,7 @@ void test("R11: otros metodos sobre /historial responden 405 con Allow: GET, HEA
 void test("R13: POST /liquidaciones deja la entrada de creacion con el usuario autenticado como autor", async () => {
     await withEntities(async (app) => {
         const world = await settlementWorld(app);
-        const created = await app.call("POST", PREFIXES[1], world.beto, {
+        const created = await app.call("POST", PREFIXES[0], world.beto, {
             groupId: world.group.id,
             fromUserId: world.beto.user.id,
             toUserId: world.carla.user.id,

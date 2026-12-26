@@ -92,9 +92,9 @@ void test("R13: la victima queda intacta tras los intentos ajenos: pago, saldo y
         await world.remove(world.beto, id);
         await world.remove(world.admin, id);
         assert.deepEqual((await world.get(world.ana, id)).body, created);
-        const account = await app.call("GET", `/api/v1/accounts/${accountId}`, world.ana);
+        const account = await app.call("GET", `/api/v1/cuentas/${accountId}`, world.ana);
         assert.equal(account.body.balanceInCents, 100_000);
-        const movements = await app.call("GET", `/api/v1/accounts/${accountId}/movements`, world.ana);
+        const movements = await app.call("GET", `/api/v1/cuentas/${accountId}/movimientos`, world.ana);
         assert.equal(movements.body.total, 1);
     });
 });

@@ -9,12 +9,8 @@ import { rejectUnknownQuery } from "../query-guard.js";
 
 const { RESOURCE_READ, RESOURCE_WRITE_OWN } = Permission;
 
-export const EXPENSE_PATHS = [
-    { path: "/api/v1/gastos", split: "repartir" },
-    { path: "/api/v1/expenses", split: "split" },
-] as const;
+export const EXPENSE_PATHS = [{ path: "/api/v1/gastos", split: "repartir" }] as const;
 
-// Cada ruta se registra por separado (no con un arreglo de Express) para que el recorrido de rutas vea ambos prefijos.
 export function addExpenseRoutes(router: Router, deps: ExpensesControllerDependencies): void {
     const controller = new ExpensesController(deps);
     for (const { path, split } of EXPENSE_PATHS) {

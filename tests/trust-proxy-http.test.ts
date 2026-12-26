@@ -105,7 +105,7 @@ void test("R10: la ipAddress de los eventos coincide con la IP del cliente tras 
     try {
         const who = await app.actor();
         const create = (forwarded: string) =>
-            fetch(`${app.baseURL}/api/v1/accounts`, {
+            fetch(`${app.baseURL}/api/v1/cuentas`, {
                 method: "POST",
                 headers: {
                     authorization: `Bearer ${who.token}`,

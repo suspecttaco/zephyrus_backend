@@ -519,7 +519,7 @@ void test("an unwrapped ZodError thrown by a handler is a generic 500", async ()
 void test("account routes answer 400 invalid_request with the field", async () => {
     const app = await startTestApp();
     try {
-        const response = await app.api(`/accounts`, {
+        const response = await app.api(`/cuentas`, {
             method: "POST",
             headers: JSON_HEADERS,
             body: JSON.stringify({ name: 5 }),

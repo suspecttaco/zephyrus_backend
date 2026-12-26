@@ -293,7 +293,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("GET", `/api/v1/grupos/${MISSING}/balance`, "admin"), 404);
 
     const settlement = await expectStatus(
-        call("POST", "/api/v1/liquidacionpagos", "beto", {
+        call("POST", "/api/v1/liquidaciones", "beto", {
             groupId: field(group, "id"),
             fromUserId: IDS.beto,
             toUserId: IDS.ana,
@@ -302,9 +302,9 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
         }),
         201,
     );
-    const settlementPath = `/api/v1/liquidacionpagos/${field(settlement, "id")}`;
+    const settlementPath = `/api/v1/liquidaciones/${field(settlement, "id")}`;
     await expectStatus(
-        call("POST", "/api/v1/liquidacionpagos", "beto", {
+        call("POST", "/api/v1/liquidaciones", "beto", {
             groupId: field(group, "id"),
             fromUserId: IDS.ana,
             toUserId: IDS.beto,
@@ -313,7 +313,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
         403,
     );
     await expectStatus(
-        call("POST", "/api/v1/liquidacionpagos", "beto", {
+        call("POST", "/api/v1/liquidaciones", "beto", {
             groupId: field(group, "id"),
             fromUserId: IDS.beto,
             toUserId: IDS.beto,
@@ -322,10 +322,10 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
         422,
     );
     await expectStatus(
-        call("GET", `/api/v1/liquidacionpagos?grupo=${field(group, "id")}&status=CALCULATED_PENDING`, "lector"),
+        call("GET", `/api/v1/liquidaciones?grupo=${field(group, "id")}&status=CALCULATED_PENDING`, "lector"),
         200,
     );
-    await expectStatus(call("GET", `/api/v1/liquidacionpagos?grupo=${field(group, "id")}&status=NOPE`, "lector"), 400);
+    await expectStatus(call("GET", `/api/v1/liquidaciones?grupo=${field(group, "id")}&status=NOPE`, "lector"), 400);
     await expectStatus(call("GET", settlementPath, "lector"), 200);
     await expectStatus(call("PATCH", settlementPath, "beto", { notes: null, amountInCents: 450 }), 200);
     await expectStatus(call("PATCH", settlementPath, "beto", { status: "NOTIFIED" }), 400);
@@ -341,8 +341,8 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("PATCH", settlementPath, "ana", { estado: "CALCULATED_PENDING" }), 200);
     await expectStatus(call("PATCH", settlementPath, "ana", { estado: "CONFIRMADO" }), 400);
     await step(settlementPath, "verificada_liquidada", "beto", 409);
-    await step(`/api/v1/liquidacionpagos/${MISSING}`, "anulada", "beto", 403);
-    await step(`/api/v1/liquidacionpagos/${MISSING}`, "anulada", "admin", 404);
+    await step(`/api/v1/liquidaciones/${MISSING}`, "anulada", "beto", 403);
+    await step(`/api/v1/liquidaciones/${MISSING}`, "anulada", "admin", 404);
     await expectStatus(call("GET", `${settlementPath}/historial`, "lector"), 200);
     await expectStatus(call("GET", `${settlementPath}/historial`, "carla"), 403);
     await step(settlementPath, "estado", undefined, 401, { estado: "CONFIRMADO" });
@@ -351,8 +351,8 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await step(settlementPath, "estado", "ana", 400, { estado: "CONFIRMADO" });
     await step(settlementPath, "estado", "ana", 400);
     await step(settlementPath, "estado", "ana", 400, { estado: "NOTIFIED", amountInCents: 1 });
-    await step(`/api/v1/liquidacionpagos/${MISSING}`, "estado", "beto", 403, { estado: "NOTIFIED" });
-    await step(`/api/v1/liquidacionpagos/${MISSING}`, "estado", "admin", 404, { estado: "NOTIFIED" });
+    await step(`/api/v1/liquidaciones/${MISSING}`, "estado", "beto", 403, { estado: "NOTIFIED" });
+    await step(`/api/v1/liquidaciones/${MISSING}`, "estado", "admin", 404, { estado: "NOTIFIED" });
     await expectStatus(call("GET", `${settlementPath}/estado`, "ana"), 405);
     await step(settlementPath, "estado", "ana", 409, { estado: "PAID_UNDER_REVIEW" });
     await step(settlementPath, "estado", "ana", 200, { estado: "NOTIFIED", notes: "reaviso" });
@@ -392,7 +392,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
         201,
     );
     const aliasPath = `/api/v1/liquidaciones/${field(alias, "id")}`;
-    await expectStatus(listing("liquidacionpagos", `grupo=${gid}&pendiente=true&sortBy=amountInCents&order=DESC`), 200);
+    await expectStatus(listing("liquidaciones", `grupo=${gid}&pendiente=true&sortBy=amountInCents&order=DESC`), 200);
     await expectStatus(listing("liquidaciones", `grupo=${gid}&pendiente=true&sortBy=amountInCents&order=DESC`), 200);
     await expectStatus(listing("liquidaciones", `grupo=${gid}&pendiente=false`), 200);
     await expectStatus(listing("liquidaciones", `grupo=${gid}&sortBy=status&order=asc&limit=1`), 200);
@@ -414,7 +414,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
         422,
     );
     await expectStatus(call("DELETE", aliasPath, "beto"), 204);
-    await expectStatus(call("GET", `/api/v1/liquidacionpagos/${field(alias, "id")}`, "beto"), 404);
+    await expectStatus(call("GET", `/api/v1/liquidaciones/${field(alias, "id")}`, "beto"), 404);
 
     for (const name of ["árbol", "Zorro", "avión", "zeta"]) {
         await expectStatus(call("POST", "/api/v1/categoriagastos", "admin", { name }), 201);
@@ -439,7 +439,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
         periodEnd: "2026-12-01T06:00:00Z",
         ...overrides,
     });
-    const budget = await expectStatus(call("POST", "/api/v1/budgets", "ana", budgetBody()), 201);
+    const budget = await expectStatus(call("POST", "/api/v1/presupuestos", "ana", budgetBody()), 201);
     await expectStatus(call("POST", "/api/v1/presupuestos", "ana", budgetBody()), 409);
     await expectStatus(
         call("POST", "/api/v1/presupuestos", "ana", budgetBody({ periodStart: "2026-11-15T06:00:00Z" })),
@@ -458,7 +458,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
         ),
         201,
     );
-    await expectStatus(call("POST", "/api/v1/budgets", "ana", budgetBody({ categoryId: category[1].id })), 201);
+    await expectStatus(call("POST", "/api/v1/presupuestos", "ana", budgetBody({ categoryId: category[1].id })), 201);
     await expectStatus(call("POST", "/api/v1/presupuestos", "ana", budgetBody({ categoryId: MISSING })), 422);
     await expectStatus(
         call("POST", "/api/v1/presupuestos", "ana", budgetBody({ periodEnd: "2026-11-01T06:00:00Z" })),
@@ -477,8 +477,8 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("POST", "/api/v1/presupuestos", "admin", budgetBody({ groupId: MISSING })), 404);
     await expectStatus(call("POST", "/api/v1/presupuestos", undefined, budgetBody()), 401);
     await expectStatus(listing("presupuestos", `grupo=${gid}`), 200);
-    await expectStatus(listing("budgets", `grupo=${gid}&mes=2026-11`), 200);
-    await expectStatus(listing("budgets", `grupo=${gid}&mes=2026-12&categoria=${category[0].id}`), 200);
+    await expectStatus(listing("presupuestos", `grupo=${gid}&mes=2026-11`), 200);
+    await expectStatus(listing("presupuestos", `grupo=${gid}&mes=2026-12&categoria=${category[0].id}`), 200);
     await expectStatus(listing("presupuestos", `grupo=${gid}&mes=2025-01`), 200);
     await expectStatus(listing("presupuestos", `grupo=${gid}&sortBy=limitAmountInCents&order=ASC`), 200);
     await expectStatus(listing("presupuestos", `grupo=${gid}&sortBy=createdAt&order=desc&limit=1&page=2`), 200);
@@ -497,13 +497,13 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
         201,
     );
     await expectStatus(
-        call("POST", "/api/v1/budgets", "ana", budgetBody({ categoryId: field(budgetOnly, "id") })),
+        call("POST", "/api/v1/presupuestos", "ana", budgetBody({ categoryId: field(budgetOnly, "id") })),
         201,
     );
     await expectStatus(call("DELETE", `/api/v1/categoriagastos/${field(budgetOnly, "id")}`, "admin"), 409);
-    await expectStatus(listing("categories", "q=PRESUPUESTO"), 200);
-    await expectStatus(listing("categories", "q=%25"), 200);
-    await expectStatus(listing("categories", "q="), 400);
+    await expectStatus(listing("categoriagastos", "q=PRESUPUESTO"), 200);
+    await expectStatus(listing("categoriagastos", "q=%25"), 200);
+    await expectStatus(listing("categoriagastos", "q="), 400);
     assert.ok(field(budget, "id"));
 
     await expectStatus(call("DELETE", `/api/v1/categoriagastos/${field(pets, "id")}`, "admin"), 204);
@@ -565,7 +565,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await step(crudPath, "verificada_liquidada", "beto", 409);
     await step(crudPath, "anulada", "ana", 409);
     await expectStatus(call("GET", `${crudPath}/historial`, "lector"), 200);
-    await expectStatus(call("GET", `/api/v1/liquidacionpagos/${field(partial, "id")}/historial`, "lector"), 200);
+    await expectStatus(call("GET", `/api/v1/liquidaciones/${field(partial, "id")}/historial`, "lector"), 200);
     await step(`/api/v1/liquidaciones/${field(partial, "id")}`, "anulada", "admin", 409);
     const total = await expectStatus(saldar("admin", 250), 201);
     assert.equal(total.remainingInCents, 0);

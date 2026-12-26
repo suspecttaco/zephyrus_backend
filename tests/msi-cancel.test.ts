@@ -1,4 +1,4 @@
-// CancelInstallmentPurchase y su ruta POST /installment-purchases/:id/cancel (modelo de reembolso): la cancelacion
+// CancelInstallmentPurchase y su ruta POST /compras-plazos/:id/cancelar (modelo de reembolso): la cancelacion
 // libera la reserva, no borra ni edita los cargos ya hechos y abona lo cargado con un movimiento de reembolso.
 import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import { test, before, after } from "node:test";
@@ -46,7 +46,7 @@ function payerWithClock(repos: typeof ctx.repos): ChargeNextInstallment {
 }
 
 async function createCard(limitInCents = 500_000): Promise<{ id: string }> {
-    const response = await ctx.api(`/accounts`, {
+    const response = await ctx.api(`/cuentas`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ name: "MSI tarjeta", type: "CREDIT", creditLimitInCents: limitInCents, cutOffDay: 15 }),
@@ -56,17 +56,17 @@ async function createCard(limitInCents = 500_000): Promise<{ id: string }> {
 }
 
 async function account(id: string): Promise<Record<string, unknown>> {
-    return readJson(await ctx.api(`/accounts/${id}`));
+    return readJson(await ctx.api(`/cuentas/${id}`));
 }
 
 async function movementsOf(id: string): Promise<Record<string, unknown>[]> {
-    const page = (await (await ctx.api(`/accounts/${id}/movements?limit=100`)).json()) as {
+    const page = (await (await ctx.api(`/cuentas/${id}/movimientos?limit=100`)).json()) as {
         data: Record<string, unknown>[];
     };
     return page.data;
 }
 
-const cancelRoute = (id: string): string => `/installment-purchases/${id}/cancel`;
+const cancelRoute = (id: string): string => `/compras-plazos/${id}/cancelar`;
 
 void test("R9: cancelar sin cargos no crea movimiento, libera la reserva y devuelve el disponible original", async () => {
     const card = await createCard();
@@ -218,7 +218,7 @@ void test("R9, R25: un reembolso mayor que la deuda deja saldo a favor y el disp
     const payer = payerWithClock(ctx.repos);
     await payer.execute({ purchaseId: purchase.id });
     await payer.execute({ purchaseId: purchase.id });
-    const payment = await ctx.api(`/accounts/${card.id}/movements`, {
+    const payment = await ctx.api(`/cuentas/${card.id}/movimientos`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ type: "INCOME", amountInCents: 20_000, description: "pago de la tarjeta" }),
@@ -232,7 +232,7 @@ void test("R9, R25: un reembolso mayor que la deuda deja saldo a favor y el disp
         [after.balanceInCents, after.installmentReservedInCents, after.availableCreditInCents],
         [-20_000, 0, 500_000],
     );
-    const spend = await ctx.api(`/accounts/${card.id}/movements`, {
+    const spend = await ctx.api(`/cuentas/${card.id}/movimientos`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ type: "EXPENSE", amountInCents: 30_000, description: "gasto con saldo a favor" }),

@@ -96,14 +96,14 @@ const NOT_FOUND_NOTE =
 export function personalFinanceOperations(): DocumentedOperation[] {
     const account = { tag: "Cuentas", public: false } as const;
     const movement = { tag: "Movimientos", public: false } as const;
-    const ACCOUNT = "/accounts/{id}";
-    const MOVEMENTS = "/accounts/{accountId}/movements";
+    const ACCOUNT = "/cuentas/{id}";
+    const MOVEMENTS = "/cuentas/{accountId}/movimientos";
     const MOVEMENT = `${MOVEMENTS}/{movementId}`;
     return [
         {
             ...account,
             method: "get",
-            path: "/accounts",
+            path: "/cuentas",
             operationId: "listAccounts",
             summary: "Listar las cuentas del usuario autenticado",
             description: "Arreglo sin paginar con solo las cuentas propias.",
@@ -113,7 +113,7 @@ export function personalFinanceOperations(): DocumentedOperation[] {
         {
             ...account,
             method: "post",
-            path: "/accounts",
+            path: "/cuentas",
             operationId: "createAccount",
             summary: "Crear una cuenta propia",
             description:
@@ -165,7 +165,7 @@ export function personalFinanceOperations(): DocumentedOperation[] {
             operationId: "registerCardPayment",
             summary:
                 "Abonar parcial o totalmente a una tarjeta de crédito propia desde una cuenta de débito o efectivo",
-            description: `Crea en una sola transacción un movimiento TRANSFER (sin categoría) de la cuenta de origen sourceAccountId a la tarjeta {id}, resta amountInCents del origen y de la deuda cargada de la tarjeta y emite movement.created. Sin description, el movimiento se describe «Pago de tarjeta: <nombre de la tarjeta>». El origen debe ser una cuenta propia DEBIT o CASH. El pago nunca es ingreso ni gasto: GET /reportes/mensual lo suma solo en cardPayments. Es de monto libre y se aplica al saldo de la tarjeta, no a compras individuales ni a la mensualidad de una compra a meses: la reserva de compras a meses no es deuda pagable y su mensualidad se sigue cobrando completa en su ciclo. Tope: amountInCents no puede superar la deuda cargada max(balanceInCents, 0) de la tarjeta; el máximo pagable es esa deuda (consúltala en GET /accounts/{id} o /cuentas/{id}/resumen) y un pago exacto deja el saldo en 0. Responde 409 sin cambios en cada rechazo: tarjeta que no es CREDIT, origen CREDIT o igual a la tarjeta, tarjeta sin deuda, o monto mayor que la deuda (409 \`conflict\` de mensaje fijo, sin el máximo), y saldo del origen insuficiente (409 \`insufficient_funds\` con \`details[0].availableInCents\` del origen). Sin Idempotency-Key: dos envíos iguales son dos pagos mientras quepan en la deuda, y repetir un pago total responde 409. Un aviso de corte ya emitido no se retira. La transferencia ordinaria por POST /accounts/{accountId}/movements sigue existiendo sin tope. Orden de validación: 400 (cuerpo o id) antes que 404 (tarjeta u origen que no son propios, también al administrador global) y 409. ${NOT_FOUND_NOTE}`,
+            description: `Crea en una sola transacción un movimiento TRANSFER (sin categoría) de la cuenta de origen sourceAccountId a la tarjeta {id}, resta amountInCents del origen y de la deuda cargada de la tarjeta y emite movement.created. Sin description, el movimiento se describe «Pago de tarjeta: <nombre de la tarjeta>». El origen debe ser una cuenta propia DEBIT o CASH. El pago nunca es ingreso ni gasto: GET /reportes/mensual lo suma solo en cardPayments. Es de monto libre y se aplica al saldo de la tarjeta, no a compras individuales ni a la mensualidad de una compra a meses: la reserva de compras a meses no es deuda pagable y su mensualidad se sigue cobrando completa en su ciclo. Tope: amountInCents no puede superar la deuda cargada max(balanceInCents, 0) de la tarjeta; el máximo pagable es esa deuda (consúltala en GET /cuentas/{id} o /cuentas/{id}/resumen) y un pago exacto deja el saldo en 0. Responde 409 sin cambios en cada rechazo: tarjeta que no es CREDIT, origen CREDIT o igual a la tarjeta, tarjeta sin deuda, o monto mayor que la deuda (409 \`conflict\` de mensaje fijo, sin el máximo), y saldo del origen insuficiente (409 \`insufficient_funds\` con \`details[0].availableInCents\` del origen). Sin Idempotency-Key: dos envíos iguales son dos pagos mientras quepan en la deuda, y repetir un pago total responde 409. Un aviso de corte ya emitido no se retira. La transferencia ordinaria por POST /cuentas/{accountId}/movimientos sigue existiendo sin tope. Orden de validación: 400 (cuerpo o id) antes que 404 (tarjeta u origen que no son propios, también al administrador global) y 409. ${NOT_FOUND_NOTE}`,
             success: {
                 status: 201,
                 schema: "CardPaymentResult",
@@ -181,7 +181,7 @@ export function personalFinanceOperations(): DocumentedOperation[] {
             path: "/cuentas/{id}/pagos",
             operationId: "listCardPayments",
             summary: "Listar los pagos recibidos por una tarjeta de crédito propia",
-            description: `Página { data, page, limit, total, totalPages } con las transferencias entrantes a la tarjeta, también las creadas por POST /accounts/{accountId}/movements antes de existir esta ruta. Orden por defecto: date descendente con id como desempate estable; sortBy admite id, date, amountInCents y createdAt; from se incluye y to se excluye (ISO con zona). Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida o desconocida responde 400 antes de comprobar la propiedad de la cuenta; una cuenta propia que no es CREDIT responde 409. Es una lectura sin caché. ${NOT_FOUND_NOTE}`,
+            description: `Página { data, page, limit, total, totalPages } con las transferencias entrantes a la tarjeta, también las creadas por POST /cuentas/{accountId}/movimientos antes de existir esta ruta. Orden por defecto: date descendente con id como desempate estable; sortBy admite id, date, amountInCents y createdAt; from se incluye y to se excluye (ISO con zona). Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida o desconocida responde 400 antes de comprobar la propiedad de la cuenta; una cuenta propia que no es CREDIT responde 409. Es una lectura sin caché. ${NOT_FOUND_NOTE}`,
             success: { status: 200, schema: "CardPaymentPage", description: "Página de pagos de la tarjeta" },
             errors: [400, 401, 404, 405, 409],
             pathParams: ["id"],
@@ -267,19 +267,6 @@ export function personalFinanceOperations(): DocumentedOperation[] {
             success: { status: 204, description: "Movimiento eliminado" },
             errors: [401, 403, 404, 405, 409],
             pathParams: ["accountId", "movementId"],
-        },
-        {
-            tag: "Compras a meses",
-            public: false,
-            method: "post",
-            path: "/installment-purchases/{id}/cancel",
-            operationId: "cancelInstallmentPurchase",
-            summary: "Cancelar una compra a meses propia",
-            description: `Una compra ya cancelada o liquidada responde 409. Libera la reserva y, si ya hubo mensualidades cargadas o adelantadas, abona su importe con un movimiento INCOME "Reembolso: <descripción>" sin borrar ni editar los cargos hechos (un reembolso mayor que la deuda deja saldo a favor). No es un ingreso real del usuario: es el abono que anula lo cargado. ${NOT_FOUND_NOTE}`,
-            success: { status: 200, schema: "InstallmentPurchase", description: "Compra cancelada" },
-            errors: WRITE_ERRORS,
-            pathParams: ["id"],
-            body: { $ref: "#/components/schemas/EmptyObject" },
         },
     ];
 }

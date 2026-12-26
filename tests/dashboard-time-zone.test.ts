@@ -27,14 +27,14 @@ void test("N81 R10: los movimientos del mes del tablero usan las fronteras del m
     await withTimeZoneWorld(async (world) => {
         await world.setZone(world.ana, MAZATLAN);
         const debit = await seedDebit(world.repos, world.ana.user.id);
-        const fundAccount = await world.app.call("POST", `/api/v1/accounts/${debit.id}/movements`, world.ana, {
+        const fundAccount = await world.app.call("POST", `/api/v1/cuentas/${debit.id}/movimientos`, world.ana, {
             type: "INCOME",
             amountInCents: 100_000,
             description: "Saldo",
             date: "2026-11-15T18:00:00.000Z",
         });
         assert.equal(fundAccount.status, 201);
-        const spend = await world.app.call("POST", `/api/v1/accounts/${debit.id}/movements`, world.ana, {
+        const spend = await world.app.call("POST", `/api/v1/cuentas/${debit.id}/movimientos`, world.ana, {
             type: "EXPENSE",
             amountInCents: 2_500,
             description: "Cena",

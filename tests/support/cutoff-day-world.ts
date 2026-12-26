@@ -7,7 +7,6 @@ import { AdvanceInstallments } from "../../src/application/use-cases/advance-ins
 import { ChargeInstallment } from "../../src/application/use-cases/installment-purchases/charge-installment.js";
 import { CreateInstallmentPurchaseForOwner } from "../../src/application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
 import { ScheduleInstallmentCharges } from "../../src/application/use-cases/installment-purchases/schedule-installment-charges.js";
-import { PayInstallment } from "../../src/application/use-cases/pay-installment.js";
 import { SyncDebtsForPurchase } from "../../src/application/use-cases/personal-debts/sync-debts-for-purchase.js";
 import { Account } from "../../src/domain/entities/account.js";
 import { UserPreferences } from "../../src/domain/entities/user-preferences.js";
@@ -43,7 +42,6 @@ export function cutoffDayWorld(
             await realSync.sync(purchase);
         },
     };
-    const payUseCase = new PayInstallment(repos.installmentPurchaseRepository);
     const chargeUseCase = new ChargeInstallment(
         repos.installmentPurchaseRepository,
         repos.movementRepository,
@@ -165,7 +163,6 @@ export function cutoffDayWorld(
         at: (iso: string): void => {
             current = new Date(iso);
         },
-        pay: (purchaseId: string) => payUseCase.execute({ purchaseId }),
         charge: (purchaseId: string, installmentNumber: number, iso: string) =>
             chargeUseCase.execute({ purchaseId, installmentNumber, now: new Date(iso) }),
         advance: (owner: AuthenticatedContext, purchaseId: string, count: number) =>

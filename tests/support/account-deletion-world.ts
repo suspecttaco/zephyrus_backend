@@ -81,11 +81,11 @@ export async function deletionWorld(api: DeletionApi) {
     const b = beto.token;
     const today = new Date().toISOString().slice(0, 10);
 
-    const debit = await idOf(ok(api, "POST", "/accounts", a, { name: "Débito", type: "DEBIT" }));
+    const debit = await idOf(ok(api, "POST", "/cuentas", a, { name: "Débito", type: "DEBIT" }));
     const credit = await idOf(
-        ok(api, "POST", "/accounts", a, { name: "Tarjeta", type: "CREDIT", creditLimitInCents: 500_000 }),
+        ok(api, "POST", "/cuentas", a, { name: "Tarjeta", type: "CREDIT", creditLimitInCents: 500_000 }),
     );
-    await ok(api, "POST", `/accounts/${debit}/movements`, a, {
+    await ok(api, "POST", `/cuentas/${debit}/movimientos`, a, {
         type: "INCOME",
         amountInCents: 100_000,
         description: "nómina",
@@ -116,8 +116,8 @@ export async function deletionWorld(api: DeletionApi) {
     });
     await ok(api, "PATCH", `/usuarios/${ana.id}/preferencias`, a, { theme: "DARK" });
     await ok(api, "PATCH", `/usuarios/${beto.id}/preferencias`, b, { theme: "DARK" });
-    const betoAccount = await idOf(ok(api, "POST", "/accounts", b, { name: "De Beto", type: "DEBIT" }));
-    await ok(api, "POST", `/accounts/${betoAccount}/movements`, b, {
+    const betoAccount = await idOf(ok(api, "POST", "/cuentas", b, { name: "De Beto", type: "DEBIT" }));
+    await ok(api, "POST", `/cuentas/${betoAccount}/movimientos`, b, {
         type: "INCOME",
         amountInCents: 50_000,
         description: "nómina",
@@ -206,7 +206,7 @@ export async function sharedFigures(api: DeletionApi, world: DeletionWorld): Pro
         `/listas-compras?grupo=${house}`,
         `/deudas-hogar?grupo=${house}`,
         `/reportes/distribucion-gastos?grupo=${house}&from=${world.today.slice(0, 8)}01T00:00:00.000Z&to=${world.today.slice(0, 8)}28T00:00:00.000Z`,
-        `/accounts/${world.betoAccount}/movements`,
+        `/cuentas/${world.betoAccount}/movimientos`,
     ]) {
         figures[path] = await ok(api, "GET", path, beto.token);
     }

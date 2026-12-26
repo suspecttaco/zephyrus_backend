@@ -2,7 +2,6 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { DataSource } from "typeorm";
 import { DomainEventType } from "../../src/domain/domain-event-types.js";
-import { InstallmentCycleChargedError } from "../../src/domain/errors.js";
 import { DEMO_USER_ID, OTHER_USER_ID } from "../contracts/fixtures.js";
 import { MAZATLAN, cutoffDayWorld } from "../support/cutoff-day-world.js";
 import { createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
@@ -27,7 +26,7 @@ const count = async (table: string): Promise<number> =>
 
 const CUT_OFF_DAY = "2026-12-18T18:00:00Z";
 
-void test("R3 R16: en PostgreSQL el alta carga la primera mensualidad y pagar es 409 sin escribir", async () => {
+void test("R3 R16: en PostgreSQL el alta carga la primera mensualidad", async () => {
     const w = await world();
     const owner = await w.user(null, DEMO_USER_ID);
     const card = await w.card(owner);
@@ -42,11 +41,6 @@ void test("R3 R16: en PostgreSQL el alta carga la primera mensualidad y pagar es
         [movement.date.toISOString(), movement.billedAtCutOff],
         [CUT_OFF_DAY.replace("Z", ".000Z"), false],
     );
-
-    const events = await count("eventos_dominio");
-    await assert.rejects(w.pay(purchase.id), InstallmentCycleChargedError);
-    assert.equal(await count("eventos_dominio"), events);
-    assert.deepEqual(await w.state(card.id, purchase.id), state);
 });
 
 void test("R7: ocho cargos simultaneos en PostgreSQL cargan una sola mensualidad", async () => {

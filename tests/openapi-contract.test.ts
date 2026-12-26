@@ -50,7 +50,7 @@ let recorder: ResponseRecorder;
 const NO_JSON_SUCCESS = new Map<string, string>([
     ["GET /reportes/exportar/excel", "descarga binaria xlsx; se valida Content-Type"],
     ["GET /reportes/exportar/pdf", "descarga binaria pdf; se valida Content-Type"],
-    ["GET /reports/export-csv", "descarga csv; se valida el tipo base ignorando charset"],
+    ["GET /reportes/exportar/csv", "descarga csv; se valida el tipo base ignorando charset"],
     ["GET /reportes/exportar/csv", "descarga csv; se valida el tipo base ignorando charset"],
 ]);
 
@@ -151,7 +151,7 @@ async function settlementFlow(): Promise<void> {
         await app.settle();
         const listed = await app.call("GET", "/api/v1/notificaciones", house.beto);
         await app.call("GET", "/api/v1/notificaciones?page=0", house.beto);
-        await app.call("GET", "/api/v1/notificaciones/unread-count", house.beto);
+        await app.call("GET", "/api/v1/notificaciones/no-leidas", house.beto);
         await app.call("GET", "/api/v1/notificaciones");
         const first = (listed.body.data as { id: string }[])[0];
         await app.call("GET", `/api/v1/notificaciones/${first.id}`, house.beto);
@@ -169,7 +169,7 @@ async function eventsAndAuditFlow(): Promise<void> {
         await app.repos.eventRepository.append(makeEvent({ type: DomainEventType.EXPENSE_CREATED }));
         await app.repos.auditLogRepository.append(makeAuditEntry());
         assert.ok((await allEntries(app.repos.auditLogRepository)).length > 0);
-        for (const path of ["/api/v1/eventos", "/api/v1/audit-logs"]) {
+        for (const path of ["/api/v1/eventos", "/api/v1/bitacora"]) {
             await app.call("GET", path, who);
             await app.call("GET", `${path}?page=0`, who);
             await app.call("GET", path, reader);
@@ -202,7 +202,7 @@ async function exportsFlow(): Promise<void> {
         const world = await reportsHttpWorld(app);
         await world.spend({ amountInCents: 3000, shares: [[world.beto, 1000]] });
         await world.budget({ limitAmountInCents: 2000 });
-        for (const format of ["excel", "pdf", "csv", "export-csv"] as const) {
+        for (const format of ["excel", "pdf", "csv"] as const) {
             await world.download(format, world.ana);
             await world.download(format, world.lector);
             await world.download(format, world.ajeno);
@@ -233,7 +233,7 @@ async function aliasesFlow(): Promise<void> {
         const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
         const member = await app.actor();
         const group = await app.seedGroup(admin.user, [[member.user, GroupRole.MEMBER]]);
-        for (const base of ["/api/v1/categoriagastos", "/api/v1/categories"]) {
+        for (const base of ["/api/v1/categoriagastos"]) {
             const created = await app.call("POST", base, admin, { name: `Cat ${base}` });
             const id = String(created.body.id);
             await app.call("GET", `${base}/${id}`, member);
@@ -244,21 +244,21 @@ async function aliasesFlow(): Promise<void> {
         const household = await app.seedGroup(admin.user, [[member.user, GroupRole.MEMBER]]);
         const categoryId = await app.firstCategoryId();
         const split = [{ userId: admin.user.id, amountInCents: 900 }];
-        const expenseBody = { groupId: household.id, categoryId, description: "Alias", amountInCents: 900, split };
-        const aliased = await app.call("POST", "/api/v1/expenses", admin, expenseBody);
-        const expenseId = String(aliased.body.id);
-        await app.call("GET", `/api/v1/expenses?grupo=${household.id}`, member);
-        await app.call("GET", `/api/v1/expenses/${expenseId}`, member);
-        await app.call("PATCH", `/api/v1/expenses/${expenseId}`, admin, { description: "Alias editado" });
-        await app.call("POST", "/api/v1/expenses/split", admin, {
+        const expenseBody = { groupId: household.id, categoryId, description: "Compra", amountInCents: 900, split };
+        const spent = await app.call("POST", "/api/v1/gastos", admin, expenseBody);
+        const expenseId = String(spent.body.id);
+        await app.call("GET", `/api/v1/gastos?grupo=${household.id}`, member);
+        await app.call("GET", `/api/v1/gastos/${expenseId}`, member);
+        await app.call("PATCH", `/api/v1/gastos/${expenseId}`, admin, { description: "Compra editada" });
+        await app.call("POST", "/api/v1/gastos/repartir", admin, {
             groupId: household.id,
             categoryId,
-            description: "Reparto alias",
+            description: "Reparto",
             amountInCents: 900,
             splitType: "equal",
             participants: [{ userId: admin.user.id }, { userId: member.user.id }],
         });
-        await app.call("DELETE", `/api/v1/expenses/${expenseId}`, admin);
+        await app.call("DELETE", `/api/v1/gastos/${expenseId}`, admin);
         await app.call("PATCH", `/api/v1/grupohogares/${group.id}/miembros/${member.user.id}`, admin, {
             role: GroupRole.GROUP_ADMIN,
         });
@@ -268,36 +268,36 @@ async function aliasesFlow(): Promise<void> {
 
 async function personalFinanceFlow(): Promise<void> {
     await withAuthedApp(async (app) => {
-        const created = await app.api("/accounts", { method: "POST", body: { name: "Cartera", type: "CASH" } });
+        const created = await app.api("/cuentas", { method: "POST", body: { name: "Cartera", type: "CASH" } });
         const account = (await created.json()) as { id: string };
         const target = (await (
-            await app.api("/accounts", { method: "POST", body: { name: "Ahorro", type: "DEBIT" } })
+            await app.api("/cuentas", { method: "POST", body: { name: "Ahorro", type: "DEBIT" } })
         ).json()) as { id: string };
-        await app.api("/accounts");
-        await app.api(`/accounts/${account.id}`);
-        await app.api(`/accounts/${account.id}`, { method: "PUT", body: { name: "Cartera chica" } });
+        await app.api("/cuentas");
+        await app.api(`/cuentas/${account.id}`);
+        await app.api(`/cuentas/${account.id}`, { method: "PUT", body: { name: "Cartera chica" } });
         const movement = (await (
-            await app.api(`/accounts/${account.id}/movements`, {
+            await app.api(`/cuentas/${account.id}/movimientos`, {
                 method: "POST",
                 body: { type: "INCOME", amountInCents: 5000, description: "Nomina", category: "OTHER" },
             })
         ).json()) as { id: string };
-        await app.api(`/accounts/${account.id}/movements`, {
+        await app.api(`/cuentas/${account.id}/movimientos`, {
             method: "POST",
             body: { type: "TRANSFER", amountInCents: 1000, description: "Ahorro", destinationAccountId: target.id },
         });
-        await app.api(`/accounts/${account.id}/movements`);
-        await app.api(`/accounts/${account.id}/movements/${movement.id}`);
+        await app.api(`/cuentas/${account.id}/movimientos`);
+        await app.api(`/cuentas/${account.id}/movimientos/${movement.id}`);
         const spare = (await (
-            await app.api("/accounts", { method: "POST", body: { name: "Aparte", type: "CASH" } })
+            await app.api("/cuentas", { method: "POST", body: { name: "Aparte", type: "CASH" } })
         ).json()) as { id: string };
         const extra = (await (
-            await app.api(`/accounts/${spare.id}/movements`, {
+            await app.api(`/cuentas/${spare.id}/movimientos`, {
                 method: "POST",
                 body: { type: "INCOME", amountInCents: 700, description: "Regalo" },
             })
         ).json()) as { id: string };
-        await app.api(`/accounts/${spare.id}/movements/${extra.id}`, {
+        await app.api(`/cuentas/${spare.id}/movimientos/${extra.id}`, {
             method: "PUT",
             body: {
                 type: "INCOME",
@@ -307,7 +307,7 @@ async function personalFinanceFlow(): Promise<void> {
                 date: "2026-11-05T10:00:00.000Z",
             },
         });
-        await app.api(`/accounts/${spare.id}/movements/${extra.id}`, { method: "DELETE" });
+        await app.api(`/cuentas/${spare.id}/movimientos/${extra.id}`, { method: "DELETE" });
         const card = await seedAccount(app.repos, {
             userId: app.user.id,
             name: "Tarjeta",
@@ -322,11 +322,11 @@ async function personalFinanceFlow(): Promise<void> {
             totalInstallments: 12,
             monthlyPaymentInCents: 1_000,
         });
-        await app.api(`/installment-purchases/${purchase.id}/cancel`, { method: "POST", body: {} });
+        await app.api(`/compras-plazos/${purchase.id}/cancelar`, { method: "POST", body: {} });
         const empty = (await (
-            await app.api("/accounts", { method: "POST", body: { name: "Vacia", type: "CASH" } })
+            await app.api("/cuentas", { method: "POST", body: { name: "Vacia", type: "CASH" } })
         ).json()) as { id: string };
-        await app.api(`/accounts/${empty.id}`, { method: "DELETE" });
+        await app.api(`/cuentas/${empty.id}`, { method: "DELETE" });
     });
 }
 
@@ -373,10 +373,6 @@ async function installmentPurchasesFlow(): Promise<void> {
         await app.call("POST", `${INSTALLMENT_PURCHASES}/simular`, world.ana, world.purchaseBody(card.id));
         await app.call("PUT", `${INSTALLMENT_PURCHASES}/${id}/fecha-asiento`, world.ana, { postedDate: null });
         await app.call("POST", `${INSTALLMENT_PURCHASES}/${id}/fecha-asiento/simular`, world.ana, { postedDate: null });
-        await world.pay(world.ana, id, {});
-        await world.pay(world.ana, id, { count: 1 });
-        await world.pay(world.beto, id, {});
-        await world.pay(world.lector, id, {});
         await world.advance(world.ana, id, { count: 2 });
         await world.advance(world.ana, id, { count: 99 });
         await world.advance(world.ana, id, { count: 0 });
@@ -715,9 +711,9 @@ void test("R5: every recorded response matches the documented status, headers an
 
 void test("R6: every documented operation has a validated 2xx response", () => {
     const { successes } = validateAll();
-    const missing = OPENAPI_OPERATIONS.filter((op) => !op.retired)
-        .map((op) => `${op.method.toUpperCase()} ${op.path}`)
-        .filter((key) => !successes.has(key));
+    const missing = OPENAPI_OPERATIONS.map((op) => `${op.method.toUpperCase()} ${op.path}`).filter(
+        (key) => !successes.has(key),
+    );
     assert.deepEqual(missing, [], `operaciones sin respuesta 2xx validada:\n${missing.join("\n")}`);
 });
 

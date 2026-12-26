@@ -74,7 +74,7 @@ void test("R2/R9: con la caché caliente, 401, 403, 404 y 400 salen igual que en
         assert.equal((await text(app, `${path}&x=1`, ana)).status, 400);
         assert.equal(app.expenses.calls.search, 1);
 
-        const settlementPath = `/api/v1/liquidacionpagos?grupo=${group.id}`;
+        const settlementPath = `/api/v1/liquidaciones?grupo=${group.id}`;
         await text(app, settlementPath, ana);
         assert.equal((await text(app, settlementPath, ajeno)).status, 403);
         assert.equal((await text(app, settlementPath)).status, 401);
@@ -133,7 +133,7 @@ void test("R6: liquidaciones (ambas rutas) y categorías reflejan crear, editar 
     await withCachedApp({}, async (app) => {
         const { ana, beto, group } = await household(app);
         const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        for (const base of ["/api/v1/liquidacionpagos", "/api/v1/liquidaciones"]) {
+        for (const base of ["/api/v1/liquidaciones"]) {
             const list = () => app.call("GET", `${base}?grupo=${group.id}`, ana);
             const before = Number((await list()).body.total);
             const created = await app.call("POST", base, beto, {

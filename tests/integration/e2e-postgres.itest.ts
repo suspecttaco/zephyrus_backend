@@ -100,7 +100,7 @@ void test("migrado pero sin seed no hay usuario demo: se registra uno y sus cuen
     await resetEmpty();
     ok(await runCli(["migrate"], env()));
     const server = await startServer();
-    const anonymous = await fetch(`${server.base}/api/v1/accounts`, {
+    const anonymous = await fetch(`${server.base}/api/v1/cuentas`, {
         method: "POST",
         headers: JSON_HEADERS,
         body: JSON.stringify({ name: "Efectivo", type: "CASH" }),
@@ -115,7 +115,7 @@ void test("migrado pero sin seed no hay usuario demo: se registra uno y sus cuen
     assert.equal(registered.status, 201);
     const owner = ((await registered.json()) as { user: { id: string } }).user;
     const token = await bearer(server.base, { email: credentials.email, password: credentials.password });
-    const created = await fetch(`${server.base}/api/v1/accounts`, {
+    const created = await fetch(`${server.base}/api/v1/cuentas`, {
         method: "POST",
         headers: { ...JSON_HEADERS, authorization: `Bearer ${token}` },
         body: JSON.stringify({ name: "Efectivo", type: "CASH" }),
@@ -133,7 +133,7 @@ void test("migrar, sembrar, crear una cuenta, reiniciar y verla persistida", asy
 
     const first = await startServer();
     const authorization = { authorization: `Bearer ${await bearer(first.base, demo)}` };
-    const created = await fetch(`${first.base}/api/v1/accounts`, {
+    const created = await fetch(`${first.base}/api/v1/cuentas`, {
         method: "POST",
         headers: { ...JSON_HEADERS, ...authorization },
         body: JSON.stringify({ name: "Efectivo", type: "CASH" }),
@@ -141,7 +141,7 @@ void test("migrar, sembrar, crear una cuenta, reiniciar y verla persistida", asy
     assert.equal(created.status, 201);
     const account = (await created.json()) as { id: string; userId: string; name: string };
     assert.equal(account.userId, DEMO_FIXTURE_USER_ID);
-    const listed = (await (await fetch(`${first.base}/api/v1/accounts`, { headers: authorization })).json()) as {
+    const listed = (await (await fetch(`${first.base}/api/v1/cuentas`, { headers: authorization })).json()) as {
         id: string;
     }[];
     assert.deepEqual(
@@ -152,7 +152,7 @@ void test("migrar, sembrar, crear una cuenta, reiniciar y verla persistida", asy
 
     const second = await startServer();
     const again = (await (
-        await fetch(`${second.base}/api/v1/accounts`, {
+        await fetch(`${second.base}/api/v1/cuentas`, {
             headers: { authorization: `Bearer ${await bearer(second.base, demo)}` },
         })
     ).json()) as { id: string; name: string }[];

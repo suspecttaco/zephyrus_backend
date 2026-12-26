@@ -65,7 +65,6 @@ export async function cutoffHttpWorld(app: EntitiesApp, setClock: (iso: string) 
         if (reply.status !== 201) throw new Error(JSON.stringify(reply.body));
         return reply.body;
     };
-    const pay = (who: Actor | undefined, id: string) => app.call("POST", `${INSTALLMENT_PURCHASES}/${id}/pagar`, who);
     const get = (who: Actor | undefined, id: string) => app.call("GET", `${INSTALLMENT_PURCHASES}/${id}`, who);
 
     const chargeUseCase = createChargeInstallment({
@@ -89,7 +88,7 @@ export async function cutoffHttpWorld(app: EntitiesApp, setClock: (iso: string) 
             cycles[date] = await read(app, who, `${accountPath(accountId, "ciclos")}?cutOffDate=${date}`);
         }
         return {
-            account: await read(app, who, `/api/v1/accounts/${accountId}`),
+            account: await read(app, who, `/api/v1/cuentas/${accountId}`),
             summary: await read(app, who, accountPath(accountId, "resumen")),
             cycles,
             board: await read(app, who, BOARD),
@@ -106,7 +105,6 @@ export async function cutoffHttpWorld(app: EntitiesApp, setClock: (iso: string) 
         card,
         buy,
         purchase,
-        pay,
         get,
         charge,
         advance,

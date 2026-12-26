@@ -74,7 +74,7 @@ void test("R17: un cargo que entra en un corte cubierto queda pendiente y avisa 
     await withPostingDateWorld(async (w) => {
         const card = await w.cycleCard();
         const purchase = await w.purchase(card.id);
-        const other = await w.app.call("POST", `/api/v1/accounts/${card.id}/movements`, w.ana, {
+        const other = await w.app.call("POST", `/api/v1/cuentas/${card.id}/movimientos`, w.ana, {
             type: "EXPENSE",
             amountInCents: 700,
             category: "ENTERTAINMENT",
@@ -154,7 +154,7 @@ void test("R18: la simulacion del alta avisa y coincide con el alta", async () =
 void test("R18: la simulacion del alta avisa tambien del estado pagado", async () => {
     await withPostingDateWorld(async (w) => {
         const card = await w.cycleCard(w.ana, PurchaseCycle.NEXT);
-        const spent = await w.app.call("POST", `/api/v1/accounts/${card.id}/movements`, w.ana, {
+        const spent = await w.app.call("POST", `/api/v1/cuentas/${card.id}/movimientos`, w.ana, {
             type: "EXPENSE",
             amountInCents: 700,
             category: "ENTERTAINMENT",

@@ -19,9 +19,11 @@ const RETIRED: [string, string][] = [
     ["PUT", `/api/accounts/${ID}/movements/${ID}`],
     ["DELETE", `/api/accounts/${ID}/movements/${ID}`],
     ["POST", `/api/installment-purchases/${ID}/cancel`],
+    ["GET", "/api/health"],
+    ["GET", "/api/movements/export"],
 ];
 
-void test("R8: las once rutas heredadas y sus métodos no soportados responden 404 not_found con y sin token", async () => {
+void test("R8: las trece rutas heredadas y sus métodos no soportados responden 404 not_found con y sin token", async () => {
     const app = await startAuthedApp();
     try {
         const methods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
@@ -48,26 +50,6 @@ void test("R8: las once rutas heredadas y sus métodos no soportados responden 4
     }
 });
 
-void test("R8: GET /api/health y GET /api/movements/export siguen públicas y sin cambios", async () => {
-    const app = await startAuthedApp();
-    try {
-        const health = await app.send("GET", "/api/health");
-        assert.equal(health.status, 200);
-        assert.deepEqual(await health.json(), { status: "ok" });
-        const garbage = await app.send("GET", "/api/health", { token: "basura" });
-        assert.equal(garbage.status, 200);
-        await garbage.arrayBuffer();
-        const csv = await app.send("GET", "/api/movements/export");
-        assert.equal(csv.status, 200);
-        assert.match(csv.headers.get("content-type") ?? "", /text\/csv/);
-        assert.match(csv.headers.get("content-disposition") ?? "", /movements\.csv/);
-        assert.ok((await csv.text()).split("\n").length > 100);
-        assert.equal((await app.send("POST", "/api/health")).status, 404);
-    } finally {
-        await app.close();
-    }
-});
-
 void test("R8: ningún archivo de src usa demoContext y presentation no mantiene controladores o rutas legacy-*", () => {
     const root = join(import.meta.dirname, "..", "src");
     const files = (dir: string): string[] =>
@@ -84,6 +66,6 @@ void test("R8: ningún archivo de src usa demoContext y presentation no mantiene
             .filter((file) => file.includes("/presentation/"))
             .map((file) => file.split("/").pop() ?? "")
             .filter((name) => name.startsWith("legacy-")),
-        ["legacy-routes.ts"],
+        [],
     );
 });

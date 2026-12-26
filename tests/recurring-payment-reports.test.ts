@@ -53,7 +53,7 @@ void test("R18: un cargo en proceso ya esta en el saldo vivo, en el resumen y en
                 [row.accountId, row.balanceInCents, row.availableCreditInCents],
                 [card, 59_900, 1_000_000 - 59_900],
             );
-            const account = await app.call("GET", `/api/v1/accounts/${card}`, world.ana);
+            const account = await app.call("GET", `/api/v1/cuentas/${card}`, world.ana);
             assert.equal(account.body.balanceInCents, 59_900);
         },
         {},
@@ -70,7 +70,7 @@ void test("R18: crear, editar y consultar el calendario de un pago sin confirmar
                 (await app.call("GET", `${MONTHLY}?mes=2026-12`, world.ana)).body,
                 (await app.call("GET", `/api/v1/cuentas/${card}/resumen`, world.ana)).body,
                 (await app.call("GET", "/api/v1/cuentas/cortes", world.ana)).body,
-                (await app.call("GET", `/api/v1/accounts/${card}`, world.ana)).body,
+                (await app.call("GET", `/api/v1/cuentas/${card}`, world.ana)).body,
                 (await app.call("GET", `/api/v1/reportes/balance?grupo=${group.id}`, world.ana)).body,
             ];
             const before = await read();
@@ -83,7 +83,7 @@ void test("R18: crear, editar y consultar el calendario de un pago sin confirmar
             await world.occurrences(world.ana, "from=2026-12-01&to=2027-06-01");
             await world.list(world.ana);
             assert.deepEqual(await read(), before);
-            assert.equal((await app.call("GET", `/api/v1/accounts/${card}/movements`, world.ana)).body.total, 0);
+            assert.equal((await app.call("GET", `/api/v1/cuentas/${card}/movimientos`, world.ana)).body.total, 0);
         },
         {},
         END_OF_YEAR,

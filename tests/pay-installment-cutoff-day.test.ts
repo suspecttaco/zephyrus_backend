@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { civilToIso } from "../src/domain/civil-date.js";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
 import { PurchaseCycle } from "../src/domain/enums.js";
-import { InstallmentCycleChargedError, InvalidInstallmentPurchaseError } from "../src/domain/errors.js";
+import { InvalidInstallmentPurchaseError } from "../src/domain/errors.js";
 import { CUTOFF_NOON, cutoffDayWorld, type CutoffDayWorld } from "./support/cutoff-day-world.js";
 
 async function bought(cycle = PurchaseCycle.NEXT, totalInstallments = 6, start = CUTOFF_NOON) {
@@ -64,25 +64,6 @@ void test("R6 R7: tras varios ciclos apagado el barrido carga todo en orden con 
     assert.equal((await world.sweep(later)).found, 0);
     const state = await world.state(card.id, purchase.id);
     assert.deepEqual([state.paid, state.balance, state.reserved], [4, 4_000, 2_000]);
-});
-
-void test("R16: pagar una compra activa es conflicto de ciclo y no escribe nada en ningun momento del ciclo", async () => {
-    const { world, card, purchase } = await bought();
-    for (const iso of [CUTOFF_NOON, "2027-01-17T18:00:00Z", "2027-01-18T18:00:00Z"]) {
-        world.at(iso);
-        const before = await world.state(card.id, purchase.id);
-        await assert.rejects(world.pay(purchase.id), (error) => {
-            assert.ok(error instanceof InstallmentCycleChargedError);
-            assert.equal(error.reason, "CYCLE_CHARGED");
-            return true;
-        });
-        assert.deepEqual(await world.state(card.id, purchase.id), before, iso);
-    }
-});
-
-void test("R16: pagar una compra liquidada es conflicto de compra no activa", async () => {
-    const { world, purchase } = await bought(PurchaseCycle.NEXT, 1);
-    await assert.rejects(world.pay(purchase.id), InvalidInstallmentPurchaseError);
 });
 
 void test("R11: el adelanto tras el alta no toca la mensualidad cargada ni el calendario", async () => {

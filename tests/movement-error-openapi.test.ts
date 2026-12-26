@@ -27,7 +27,7 @@ void test("R1, R8: el esquema Error declara los dos codigos y availableInCents e
 });
 
 void test("R8: POST, PUT y DELETE de movimientos documentan los codigos nuevos y el 400 por campo", () => {
-    const path = "/accounts/{accountId}/movements";
+    const path = "/cuentas/{accountId}/movimientos";
     for (const [target, method] of [
         [path, "post"],
         [`${path}/{movementId}`, "put"],

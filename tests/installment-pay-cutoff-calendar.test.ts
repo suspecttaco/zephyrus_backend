@@ -26,7 +26,7 @@ for (const [cutOffDay, cycle, boughtOn, openings] of CASES) {
                 world.setClock(iso);
                 assert.deepEqual(await world.charge(String(purchase.id), index + 2, iso), { charged: 1 }, opening);
             }
-            const rows = (await read(world.app, world.ana, `/api/v1/accounts/${card.id}/movements?limit=100`))
+            const rows = (await read(world.app, world.ana, `/api/v1/cuentas/${card.id}/movimientos?limit=100`))
                 .data as Row[];
             assert.deepEqual(rows.map((row) => String(row.date).slice(0, 10)).sort(), [boughtOn, ...openings]);
         });

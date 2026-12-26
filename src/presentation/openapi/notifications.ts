@@ -52,7 +52,7 @@ export function notificationOperations(): DocumentedOperation[] {
         {
             ...common,
             method: "get",
-            path: `${BASE}/unread-count`,
+            path: `${BASE}/no-leidas`,
             operationId: "getUnreadNotificationCount",
             summary: "Contar las notificaciones no leídas del usuario autenticado",
             success: {

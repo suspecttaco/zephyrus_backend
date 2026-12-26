@@ -8,7 +8,7 @@ import { InMemoryJobQueue, InMemoryJobWorker } from "../src/infrastructure/queue
 import type { Body } from "./support/entities-support.js";
 import { withInstallmentWorld } from "./support/installment-http.js";
 
-const ACCOUNTS = "/api/v1/accounts";
+const ACCOUNTS = "/api/v1/cuentas";
 const PURCHASES = "/api/v1/compras-plazos";
 const PLAN = { totalAmountInCents: 3_000, totalInstallments: 10, monthlyPaymentInCents: 300 };
 
@@ -44,7 +44,7 @@ void test("R15: adelanto por monto de punta a punta con cargo automatico, count 
                 (await app.call("GET", `/api/v1/cuentas/${id}/resumen`, world.ana)).body;
             const detail = async (id: string) => (await app.call("GET", `${PURCHASES}/${id}`, world.ana)).body;
             const movements = async (id: string) =>
-                (await app.call("GET", `${ACCOUNTS}/${id}/movements?limit=100`, world.ana)).body.data as Body[];
+                (await app.call("GET", `${ACCOUNTS}/${id}/movimientos?limit=100`, world.ana)).body.data as Body[];
             const prepay = (purchase: string, who = world.ana, amountInCents = 2_300) =>
                 app.call("POST", `${PURCHASES}/${purchase}/adelantar`, who, { amountInCents });
             try {

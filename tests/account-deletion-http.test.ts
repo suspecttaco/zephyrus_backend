@@ -357,7 +357,7 @@ void test("R22, R25: el administrador borra a otra cuenta sin contraseña y cons
         const beto = await signUp(api, "Beto");
         const house = String((await api("POST", "/grupohogares", ana.token, { name: "Casa" })).body.id);
         await api("POST", `/grupohogares/${house}/miembros`, ana.token, { userId: beto.id });
-        await api("POST", "/accounts", ana.token, { name: "Débito", type: "DEBIT" });
+        await api("POST", "/cuentas", ana.token, { name: "Débito", type: "DEBIT" });
         assert.equal((await preview(api, ana)).codeRequired, false);
         assert.equal((await api("DELETE", `/usuarios/${ana.id}`, beto.token)).status, 403);
         assert.equal((await api("DELETE", `/usuarios/${root.id}`, root.token)).status, 409);

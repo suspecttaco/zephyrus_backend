@@ -566,7 +566,7 @@ void test("CSV R3/R4: sobre Postgres 401 sin token, 403 al ajeno exista o no el 
         assert.equal((await api.download("csv", api.outsiderId)).status, 403);
         const missing = async (who: string) =>
             (
-                await fetch(`${api.baseURL}/api/v1/reports/export-csv?grupo=${randomUUID()}&${MONTH}`, {
+                await fetch(`${api.baseURL}/api/v1/reportes/exportar/csv?grupo=${randomUUID()}&${MONTH}`, {
                     headers: { authorization: `Bearer ${api.tokens.get(who) ?? ""}` },
                 })
             ).status;

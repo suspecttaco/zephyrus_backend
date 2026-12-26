@@ -85,6 +85,6 @@ void test("R7: el analizador de ids da la misma salida con mayusculas, minuscula
 void test("R3/R5: un id en mayusculas da lo mismo que en minusculas para dueno, ajeno, administrador y fantasma en cada recurso", async () => {
     assert.ok(rowsWithPathIds().length >= 60);
     const rows = rowsOnePerResource();
-    assert.ok(rows.length >= 20, `solo ${String(rows.length)} recursos con ids en la ruta`);
+    assert.ok(rows.length >= 17, `solo ${String(rows.length)} recursos con ids en la ruta`);
     assert.ok((await assertUuidCaseParams(app, rows)) > rows.length * 3);
 });

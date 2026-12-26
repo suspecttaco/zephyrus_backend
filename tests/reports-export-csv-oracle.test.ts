@@ -78,7 +78,7 @@ void test("R5/R10: CSV, xlsx y JSON de la misma ventana coinciden cifra a cifra"
 
 void test("R5: un hogar saldado y sin gastos produce solo la nota y cifras en cero", () =>
     withWorld(async (w) => {
-        const csv = readCsv((await w.download("export-csv", w.ana)).bytes);
+        const csv = readCsv((await w.download("csv", w.ana)).bytes);
         assert.ok(csv.some((row) => row[0] === "Sin datos en el periodo"));
         assert.equal(csvFacts(csv).get("Gasto total"), "0.00");
     }));

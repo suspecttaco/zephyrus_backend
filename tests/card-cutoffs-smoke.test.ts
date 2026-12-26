@@ -56,7 +56,7 @@ void test("R17: el flujo completo de cortes y avisos sobre el servidor real en m
                 return account;
             };
             const spend = async (owner: Actor, accountId: string, amountInCents: number) => {
-                const reply = await app.call("POST", `/api/v1/accounts/${accountId}/movements`, owner, {
+                const reply = await app.call("POST", `/api/v1/cuentas/${accountId}/movimientos`, owner, {
                     type: "EXPENSE",
                     amountInCents,
                     category: "GROCERIES",
@@ -111,7 +111,7 @@ void test("R17: el flujo completo de cortes y avisos sobre el servidor real en m
 
                 assert.deepEqual(await sweep(), { found: 3, enqueued: 3, duplicates: 0, failed: 0 });
                 assert.equal((await inbox(world.ana)).length, 1);
-                const count = await app.call("GET", "/api/v1/notificaciones/unread-count", world.ana);
+                const count = await app.call("GET", "/api/v1/notificaciones/no-leidas", world.ana);
                 assert.equal(count.body.unreadCount, 1);
                 const read = await app.call(
                     "PATCH",
@@ -121,7 +121,7 @@ void test("R17: el flujo completo de cortes y avisos sobre el servidor real en m
                 );
                 assert.equal(read.status, 200);
                 assert.equal(
-                    (await app.call("GET", "/api/v1/notificaciones/unread-count", world.ana)).body.unreadCount,
+                    (await app.call("GET", "/api/v1/notificaciones/no-leidas", world.ana)).body.unreadCount,
                     0,
                 );
 

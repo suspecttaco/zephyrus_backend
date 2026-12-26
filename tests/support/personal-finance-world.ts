@@ -25,13 +25,11 @@ export async function personalWorld(overrides: AppOverrides = {}): Promise<Perso
     const admin = await app.session(UserRole.HOUSEHOLD_ADMIN);
     const reader = await app.session(UserRole.READER);
     const account = await created(
-        await app.api("/accounts", { method: "POST", body: { name: "Cartera", type: "CASH" } }),
+        await app.api("/cuentas", { method: "POST", body: { name: "Cartera", type: "CASH" } }),
     );
-    const other = await created(
-        await app.api("/accounts", { method: "POST", body: { name: "Ahorro", type: "DEBIT" } }),
-    );
+    const other = await created(await app.api("/cuentas", { method: "POST", body: { name: "Ahorro", type: "DEBIT" } }));
     const movement = await created(
-        await app.api(`/accounts/${account.id}/movements`, {
+        await app.api(`/cuentas/${account.id}/movimientos`, {
             method: "POST",
             body: { type: "INCOME", amountInCents: 10_000, description: "Nomina" },
         }),
@@ -52,7 +50,7 @@ export async function personalWorld(overrides: AppOverrides = {}): Promise<Perso
         monthlyPaymentInCents: 1_000,
     });
     const strangerAccount = await created(
-        await app.api("/accounts", {
+        await app.api("/cuentas", {
             method: "POST",
             token: stranger.token,
             body: { name: "Ajena", type: "CASH" },
@@ -90,25 +88,25 @@ export interface Operation {
 
 // Las once operaciones migradas, apuntando a los ids indicados (propios, ajenos, inexistentes o mal formados).
 export function operations(ids: { account: string; movement: string; purchase: string }): Operation[] {
-    const movements = `/accounts/${ids.account}/movements`;
+    const movements = `/cuentas/${ids.account}/movimientos`;
     return [
-        { name: "GET /accounts", method: "GET", path: "/accounts", write: false },
+        { name: "GET /cuentas", method: "GET", path: "/cuentas", write: false },
         {
-            name: "POST /accounts",
+            name: "POST /cuentas",
             method: "POST",
-            path: "/accounts",
+            path: "/cuentas",
             body: { name: "Nueva", type: "CASH" },
             write: true,
         },
-        { name: "GET /accounts/{id}", method: "GET", path: `/accounts/${ids.account}`, write: false },
+        { name: "GET /cuentas/{id}", method: "GET", path: `/cuentas/${ids.account}`, write: false },
         {
-            name: "PUT /accounts/{id}",
+            name: "PUT /cuentas/{id}",
             method: "PUT",
-            path: `/accounts/${ids.account}`,
+            path: `/cuentas/${ids.account}`,
             body: { name: "Renombrada" },
             write: true,
         },
-        { name: "DELETE /accounts/{id}", method: "DELETE", path: `/accounts/${ids.account}`, write: true },
+        { name: "DELETE /cuentas/{id}", method: "DELETE", path: `/cuentas/${ids.account}`, write: true },
         { name: "GET movements", method: "GET", path: movements, write: false },
         {
             name: "POST movements",
@@ -135,7 +133,7 @@ export function operations(ids: { account: string; movement: string; purchase: s
         {
             name: "POST cancel",
             method: "POST",
-            path: `/installment-purchases/${ids.purchase}/cancel`,
+            path: `/compras-plazos/${ids.purchase}/cancelar`,
             body: {},
             write: true,
         },

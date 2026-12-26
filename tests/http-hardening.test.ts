@@ -173,7 +173,7 @@ void test("logout 204 y el 429 de login llevan las mismas cabeceras", async () =
 void test("un error 500 simulado conserva las cabeceras y no pierde la protección", async () => {
     const failing = await startAuthTestApp({ overrides: { accountRepository: new ExplodingAccountRepository() } });
     try {
-        const response = await failing.api(`/accounts/whatever`);
+        const response = await failing.api(`/cuentas/whatever`);
         assert.equal(response.status, 500);
         assertHardenedHeaders(response.headers, "500");
     } finally {

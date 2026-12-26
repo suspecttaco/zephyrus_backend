@@ -91,19 +91,12 @@ const EMPTY_BODY_OK = [
     "POST /auth/email-verification",
     "POST /auth/logout",
     "POST /auth/refresh-token/revoke",
-    "POST /installment-purchases/{id}/cancel",
-    "POST /compras-plazos/{id}/pagar",
     "POST /compras-plazos/{id}/cancelar",
     "POST /contactos/{id}/archivar",
     "POST /contactos/{id}/restaurar",
     "POST /deudas-personales/{id}/anular",
     "POST /deudas-hogar/{id}/anular",
     "POST /deudas-hogar/{id}/retirar-disputa",
-    "PATCH /liquidacionpagos/{id}/calculada_pendiente",
-    "PATCH /liquidacionpagos/{id}/notificada",
-    "PATCH /liquidacionpagos/{id}/pagada_en_revision",
-    "PATCH /liquidacionpagos/{id}/verificada_liquidada",
-    "PATCH /liquidacionpagos/{id}/anulada",
     "PATCH /liquidaciones/{id}/calculada_pendiente",
     "PATCH /liquidaciones/{id}/notificada",
     "PATCH /liquidaciones/{id}/pagada_en_revision",
@@ -119,9 +112,7 @@ const AT_LEAST_ONE = [
     "PATCH /usuarios/{id}/preferencias",
     "PATCH /grupohogares/{id}",
     "PATCH /gastos/{id}",
-    "PATCH /expenses/{id}",
     "PATCH /liquidaciones/{id}",
-    "PATCH /liquidacionpagos/{id}",
     "PATCH /contactos/{id}",
     "POST /auth/refresh-token",
 ];
@@ -132,14 +123,10 @@ const WITH_QUERY_SCHEMA = [
     "GET /grupohogares",
     "GET /grupos/{id}/libreta",
     "GET /categoriagastos",
-    "GET /categories",
     "GET /gastos",
-    "GET /expenses",
     "GET /participaciongastos",
-    "GET /liquidacionpagos",
     "GET /liquidaciones",
     "GET /presupuestos",
-    "GET /budgets",
     "GET /prestamos",
     "GET /prestamos/{id}/abonos",
     "GET /inversiones",
@@ -158,14 +145,14 @@ const WITH_QUERY_SCHEMA = [
     "GET /grupos/{id}/mi-parte/detalle",
     "GET /cuentas/cortes",
     "GET /cuentas/{id}/pagos",
-    "GET /accounts/{accountId}/movements",
+    "GET /cuentas/{accountId}/movimientos",
     "GET /movimientos",
     "GET /cuentas/{id}/ciclos",
     "GET /tablero",
     "GET /compras-plazos",
     "GET /notificaciones",
     "GET /eventos",
-    "GET /audit-logs",
+    "GET /bitacora",
     "GET /grupos/{id}/resumen",
     "GET /reportes/balance",
     "GET /reportes/distribucion-gastos",
@@ -174,7 +161,6 @@ const WITH_QUERY_SCHEMA = [
     "GET /reportes/mensual",
     "GET /reportes/exportar/excel",
     "GET /reportes/exportar/pdf",
-    "GET /reports/export-csv",
     "GET /reportes/exportar/csv",
 ];
 
@@ -238,7 +224,7 @@ function expectRejected(outcome: Outcome, field: string, context: string): void 
 }
 
 void test("el documento declara cada cuerpo y variante sin propiedades adicionales y 400 en toda operación salvo la sonda", () => {
-    assert.equal(WITH_BODY.length, 91);
+    assert.equal(WITH_BODY.length, 75);
     for (const operation of WITH_BODY) {
         for (const variant of variantsOf(operation)) {
             assert.equal(variant.additionalProperties, false, label(operation));
@@ -268,7 +254,7 @@ void test("una clave desconocida en el cuerpo da 400 con su nombre en cada opera
 });
 
 void test("una clave desconocida anidada se rechaza con su ruta", async () => {
-    for (const path of ["/gastos/repartir", "/expenses/split"]) {
+    for (const path of ["/gastos/repartir"]) {
         const split = OPENAPI_OPERATIONS.find((operation) => operation.path === path);
         assert.ok(split);
         const body = sample(variantsOf(split)[0]) as { participants: Json[] };

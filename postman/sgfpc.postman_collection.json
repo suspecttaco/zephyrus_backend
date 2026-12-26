@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "9401f27d-2dfd-4c24-875b-3a68828ac720",
     "name": "Finanzas personales compartidas API",
-    "description": "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones); el administrador global opera sobre todos los hogares y recibe 404 si el recurso no existe. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). /expenses es un alias completo de /gastos (mismos manejadores, esquemas y códigos; /expenses/split equivale a /gastos/repartir). Cuentas, movimientos y compras a meses (/accounts, /cuentas/cortes, /cuentas/{id}/resumen, /accounts/{accountId}/movements, /compras-plazos, /installment-purchases/{id}/cancel) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador global. Las rutas heredadas bajo /api/* (sin /v1) no están documentadas: solo se conservan GET /api/health y GET /api/movements/export, y /api/accounts e /api/installment-purchases ya no existen (404).  Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
+    "description": "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones); el administrador global opera sobre todos los hogares y recibe 404 si el recurso no existe. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). Cuentas, movimientos y compras a meses (/cuentas, /cuentas/cortes, /cuentas/{id}/resumen, /cuentas/{accountId}/movimientos, /compras-plazos) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador global. Fuera de /api/v1 solo existe esta documentación (/api/docs y /api/docs-json). Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -2262,226 +2262,6 @@
           "protocolProfileBehavior": {
             "disableBodyPruning": true
           }
-        },
-        {
-          "id": "d9b29d6f-6a51-4bff-8add-558d70a241f4",
-          "name": "Listar categoría de gasto con paginación (alias de /categoriagastos)",
-          "request": {
-            "description": "`q` es una subcadena del nombre que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n).",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "categories"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1",
-                  "disabled": true
-                },
-                {
-                  "key": "limit",
-                  "value": "20",
-                  "disabled": true
-                },
-                {
-                  "key": "q",
-                  "value": "string",
-                  "disabled": true
-                },
-                {
-                  "key": "sortBy",
-                  "value": "createdAt",
-                  "disabled": true
-                },
-                {
-                  "key": "order",
-                  "value": "ASC",
-                  "disabled": true
-                }
-              ],
-              "variable": []
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "GET"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "e9cc66bd-71ab-492e-8253-2f4a44c84e8c",
-          "name": "Crear categoría de gasto (alias de /categoriagastos)",
-          "request": {
-            "description": "Crear categoría de gasto (alias de /categoriagastos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/categories",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "categories"
-              ],
-              "query": [],
-              "variable": []
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"string\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "e3d84ba3-afc2-44ba-80de-319c0b34e679",
-          "name": "Obtener categoría de gasto por id (alias de /categoriagastos)",
-          "request": {
-            "description": "Obtener categoría de gasto por id (alias de /categoriagastos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/categories/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "categories",
-                ":id"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "GET"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "b0f310d2-52c1-4e27-8c20-5db50eb12c2e",
-          "name": "Editar categoría de gasto (alias de /categoriagastos)",
-          "request": {
-            "description": "Editar categoría de gasto (alias de /categoriagastos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/categories/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "categories",
-                ":id"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "PATCH",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"string\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "0e083985-d6c9-4f08-848f-76437255d126",
-          "name": "Eliminar categoría de gasto (alias de /categoriagastos)",
-          "request": {
-            "description": "Eliminar categoría de gasto (alias de /categoriagastos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/categories/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "categories",
-                ":id"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "DELETE"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
         }
       ],
       "event": []
@@ -2495,19 +2275,19 @@
       },
       "item": [
         {
-          "id": "c3c44322-e335-4935-8fee-116f375dafeb",
+          "id": "ddce6cc1-8692-412f-8424-141237265df7",
           "name": "Listar las cuentas del usuario autenticado",
           "request": {
             "description": "Arreglo sin paginar con solo las cuentas propias.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/accounts",
+              "raw": "{{baseUrl}}/api/v1/cuentas",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "accounts"
+                "cuentas"
               ],
               "query": [],
               "variable": []
@@ -2525,19 +2305,19 @@
           }
         },
         {
-          "id": "d9d88401-de67-449c-8fab-4c9d1e671a61",
+          "id": "b9c28ead-d4c0-40bc-85eb-47a4f7992775",
           "name": "Crear una cuenta propia",
           "request": {
             "description": "El dueño es el usuario del token; userId no se acepta en el cuerpo. paymentDueDays (entero 1 a 28, opcional) fija los días naturales para pagar después del corte y solo se acepta en una tarjeta CREDIT con cutOffDay; en cualquier otro caso, o fuera de rango, responde 400.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/accounts",
+              "raw": "{{baseUrl}}/api/v1/cuentas",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "accounts"
+                "cuentas"
               ],
               "query": [],
               "variable": []
@@ -2568,19 +2348,19 @@
           }
         },
         {
-          "id": "60c34aa6-f061-43c9-86e9-40a38295851f",
+          "id": "4bd0c57b-ed4b-4229-8a31-8ca9e131150c",
           "name": "Obtener una cuenta propia",
           "request": {
             "description": "Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/accounts/:id",
+              "raw": "{{baseUrl}}/api/v1/cuentas/:id",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "accounts",
+                "cuentas",
                 ":id"
               ],
               "query": [],
@@ -2604,19 +2384,19 @@
           }
         },
         {
-          "id": "9daca22f-7c99-4b61-8e06-8fd2f4a69ff1",
+          "id": "ffd53923-3b0e-42d3-8b20-7ad1d7dedd2c",
           "name": "Actualizar nombre, límite de crédito, día de corte y días para pagar de una cuenta propia",
           "request": {
             "description": "El tipo es inmutable: si llega y difiere del actual responde 409. paymentDueDays (1 a 28) se conserva si se omite y se borra con null; en una cuenta que no es CREDIT, sin cutOffDay resultante, o al quitar cutOffDay conservando paymentDueDays, responde 409; un valor fuera de rango o no entero responde 400. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/accounts/:id",
+              "raw": "{{baseUrl}}/api/v1/cuentas/:id",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "accounts",
+                "cuentas",
                 ":id"
               ],
               "query": [],
@@ -2653,19 +2433,19 @@
           }
         },
         {
-          "id": "dd74abc8-6d6b-4fd7-8bc8-aa8b14223cbc",
+          "id": "ba44e091-dbb0-4ecf-88f0-830f39805c7f",
           "name": "Eliminar una cuenta propia sin movimientos, compras a meses ni saldo",
           "request": {
             "description": "Con dependencias o saldo responde 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/accounts/:id",
+              "raw": "{{baseUrl}}/api/v1/cuentas/:id",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "accounts",
+                "cuentas",
                 ":id"
               ],
               "query": [],
@@ -2766,7 +2546,7 @@
           "id": "0366c3e2-0ece-4f20-8f93-1487a64cd28c",
           "name": "Abonar parcial o totalmente a una tarjeta de crédito propia desde una cuenta de débito o efectivo",
           "request": {
-            "description": "Crea en una sola transacción un movimiento TRANSFER (sin categoría) de la cuenta de origen sourceAccountId a la tarjeta {id}, resta amountInCents del origen y de la deuda cargada de la tarjeta y emite movement.created. Sin description, el movimiento se describe «Pago de tarjeta: <nombre de la tarjeta>». El origen debe ser una cuenta propia DEBIT o CASH. El pago nunca es ingreso ni gasto: GET /reportes/mensual lo suma solo en cardPayments. Es de monto libre y se aplica al saldo de la tarjeta, no a compras individuales ni a la mensualidad de una compra a meses: la reserva de compras a meses no es deuda pagable y su mensualidad se sigue cobrando completa en su ciclo. Tope: amountInCents no puede superar la deuda cargada max(balanceInCents, 0) de la tarjeta; el máximo pagable es esa deuda (consúltala en GET /accounts/{id} o /cuentas/{id}/resumen) y un pago exacto deja el saldo en 0. Responde 409 sin cambios en cada rechazo: tarjeta que no es CREDIT, origen CREDIT o igual a la tarjeta, tarjeta sin deuda, o monto mayor que la deuda (409 `conflict` de mensaje fijo, sin el máximo), y saldo del origen insuficiente (409 `insufficient_funds` con `details[0].availableInCents` del origen). Sin Idempotency-Key: dos envíos iguales son dos pagos mientras quepan en la deuda, y repetir un pago total responde 409. Un aviso de corte ya emitido no se retira. La transferencia ordinaria por POST /accounts/{accountId}/movements sigue existiendo sin tope. Orden de validación: 400 (cuerpo o id) antes que 404 (tarjeta u origen que no son propios, también al administrador global) y 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
+            "description": "Crea en una sola transacción un movimiento TRANSFER (sin categoría) de la cuenta de origen sourceAccountId a la tarjeta {id}, resta amountInCents del origen y de la deuda cargada de la tarjeta y emite movement.created. Sin description, el movimiento se describe «Pago de tarjeta: <nombre de la tarjeta>». El origen debe ser una cuenta propia DEBIT o CASH. El pago nunca es ingreso ni gasto: GET /reportes/mensual lo suma solo en cardPayments. Es de monto libre y se aplica al saldo de la tarjeta, no a compras individuales ni a la mensualidad de una compra a meses: la reserva de compras a meses no es deuda pagable y su mensualidad se sigue cobrando completa en su ciclo. Tope: amountInCents no puede superar la deuda cargada max(balanceInCents, 0) de la tarjeta; el máximo pagable es esa deuda (consúltala en GET /cuentas/{id} o /cuentas/{id}/resumen) y un pago exacto deja el saldo en 0. Responde 409 sin cambios en cada rechazo: tarjeta que no es CREDIT, origen CREDIT o igual a la tarjeta, tarjeta sin deuda, o monto mayor que la deuda (409 `conflict` de mensaje fijo, sin el máximo), y saldo del origen insuficiente (409 `insufficient_funds` con `details[0].availableInCents` del origen). Sin Idempotency-Key: dos envíos iguales son dos pagos mientras quepan en la deuda, y repetir un pago total responde 409. Un aviso de corte ya emitido no se retira. La transferencia ordinaria por POST /cuentas/{accountId}/movimientos sigue existiendo sin tope. Orden de validación: 400 (cuerpo o id) antes que 404 (tarjeta u origen que no son propios, también al administrador global) y 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/cuentas/:id/pagos",
               "host": [
@@ -2816,7 +2596,7 @@
           "id": "697b74e1-39d0-4329-8c45-0f5d1311c0fd",
           "name": "Listar los pagos recibidos por una tarjeta de crédito propia",
           "request": {
-            "description": "Página { data, page, limit, total, totalPages } con las transferencias entrantes a la tarjeta, también las creadas por POST /accounts/{accountId}/movements antes de existir esta ruta. Orden por defecto: date descendente con id como desempate estable; sortBy admite id, date, amountInCents y createdAt; from se incluye y to se excluye (ISO con zona). Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida o desconocida responde 400 antes de comprobar la propiedad de la cuenta; una cuenta propia que no es CREDIT responde 409. Es una lectura sin caché. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
+            "description": "Página { data, page, limit, total, totalPages } con las transferencias entrantes a la tarjeta, también las creadas por POST /cuentas/{accountId}/movimientos antes de existir esta ruta. Orden por defecto: date descendente con id como desempate estable; sortBy admite id, date, amountInCents y createdAt; from se incluye y to se excluye (ISO con zona). Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida o desconocida responde 400 antes de comprobar la propiedad de la cuenta; una cuenta propia que no es CREDIT responde 409. Es una lectura sin caché. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/cuentas/:id/pagos",
               "host": [
@@ -2945,21 +2725,21 @@
       },
       "item": [
         {
-          "id": "e1ab5897-9290-416a-86de-0db9019f8c5e",
+          "id": "d43a0c41-fd27-4712-85a6-5b536ecbfced",
           "name": "Listar los movimientos de una cuenta propia",
           "request": {
             "description": "Página de movimientos de la cuenta con la forma { data, page, limit, total, totalPages }. Orden por defecto: date descendente, con desempate por orden de inserción; sortBy admite id, date, amountInCents y createdAt. Los filtros type, category, from y to se combinan con AND; from se incluye y to se excluye. `q` (1 a 100 caracteres tras recortar, sin caracteres de control, una sola vez) busca esa subcadena de forma literal en `description`: no distingue mayúsculas ni acentos (la ñ sigue siendo distinta de la n), y `%`, `_` y `\\` valen como texto; se combina con AND con los demás filtros. Con `includeTotals=true` (por omisión `false`; otro valor responde 400) la respuesta agrega `totals` con las sumas en centavos y los conteos de INCOME, EXPENSE y TRANSFER de todos los movimientos que cumplen el filtro completo (type, category, from, to, q y las cuentas), sin importar `page`, `limit`, `sortBy` ni `order`; `netInCents` = ingresos - egresos; una transferencia cuenta una vez y sin dirección; `total` pasa a ser la suma de los tres conteos. La página y `totals` son dos lecturas sin transacción común: una escritura concurrente puede hacerlos diferir por un movimiento, igual que `data` y `total`. Sin `includeTotals` el cuerpo no cambia. Una transferencia aparece en la lista de ambas cuentas (origen y destino); `GET /movimientos` la devuelve una sola vez con los nombres de las dos cuentas. Una página mayor que totalPages responde 200 con data vacío. Una consulta inválida responde 400 antes de comprobar la propiedad de la cuenta. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/accounts/:accountId/movements",
+              "raw": "{{baseUrl}}/api/v1/cuentas/:accountId/movimientos",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "accounts",
+                "cuentas",
                 ":accountId",
-                "movements"
+                "movimientos"
               ],
               "query": [
                 {
@@ -3033,21 +2813,21 @@
           }
         },
         {
-          "id": "4cfccee7-6957-4f13-8096-7589bb3e940f",
+          "id": "34d7abeb-8ef1-4bf1-8aff-7fd9d305262e",
           "name": "Registrar un ingreso, gasto o transferencia en una cuenta propia",
           "request": {
             "description": "La cuenta destino de una transferencia también debe ser propia; una ajena responde 404. Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: \"amountInCents\", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/accounts/:accountId/movements",
+              "raw": "{{baseUrl}}/api/v1/cuentas/:accountId/movimientos",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "accounts",
+                "cuentas",
                 ":accountId",
-                "movements"
+                "movimientos"
               ],
               "query": [],
               "variable": [
@@ -3083,21 +2863,21 @@
           }
         },
         {
-          "id": "3085f751-21d6-495c-8f24-3babbb55646f",
+          "id": "a9776f02-af47-46c8-88cc-26a69d7ee776",
           "name": "Obtener un movimiento de una cuenta propia",
           "request": {
             "description": "Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/accounts/:accountId/movements/:movementId",
+              "raw": "{{baseUrl}}/api/v1/cuentas/:accountId/movimientos/:movementId",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "accounts",
+                "cuentas",
                 ":accountId",
-                "movements",
+                "movimientos",
                 ":movementId"
               ],
               "query": [],
@@ -3125,21 +2905,21 @@
           }
         },
         {
-          "id": "01a097cc-9792-4aaf-866a-0b619f09cb7d",
+          "id": "904d5a29-46d0-4bd5-8ab8-663b4d894169",
           "name": "Reemplazar un movimiento de una cuenta propia",
           "request": {
             "description": "Reaplica los saldos de las cuentas afectadas (los abonos antes que los cargos; el disponible reportado es el del paso que falla). Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: \"amountInCents\", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/accounts/:accountId/movements/:movementId",
+              "raw": "{{baseUrl}}/api/v1/cuentas/:accountId/movimientos/:movementId",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "accounts",
+                "cuentas",
                 ":accountId",
-                "movements",
+                "movimientos",
                 ":movementId"
               ],
               "query": [],
@@ -3180,21 +2960,21 @@
           }
         },
         {
-          "id": "3bc7028f-7d08-449a-80a2-666ad3701da5",
+          "id": "8b961ae7-d218-40e5-8f21-a3c1fc93e065",
           "name": "Eliminar un movimiento de una cuenta propia y revertir su efecto en el saldo",
           "request": {
             "description": "Si revertir un ingreso deja la cuenta sin saldo responde 409 `insufficient_funds` con `details[0].availableInCents` y no cambia nada. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/accounts/:accountId/movements/:movementId",
+              "raw": "{{baseUrl}}/api/v1/cuentas/:accountId/movimientos/:movementId",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "accounts",
+                "cuentas",
                 ":accountId",
-                "movements",
+                "movimientos",
                 ":movementId"
               ],
               "query": [],
@@ -3225,7 +3005,7 @@
           "id": "eb2c6ad9-dd2c-4550-83f7-2b27fa4a9ac6",
           "name": "Listar los movimientos de todas las cuentas propias (o de las indicadas)",
           "request": {
-            "description": "Página { data, page, limit, total, totalPages } con los movimientos cuyo origen o destino está en las cuentas del usuario; `accountIds` (1 a 20 ids distintos separados por comas, sin distinguir mayúsculas) acota el alcance. Una transferencia aparece en la lista de ambas cuentas (origen y destino) de `GET /accounts/{accountId}/movements` y una sola vez en este listado global. Cada item trae todos los campos de Movement más `accountName` y `destinationAccountName` (null si no es transferencia) con el nombre vigente. Orden por omisión: `date` descendente; `sortBy` admite id, date, amountInCents y createdAt, y el empate se resuelve siempre por orden de inserción en la misma dirección, de modo que dos páginas consecutivas no repiten ni omiten movimientos si no hay escrituras entre medias. `limit` por omisión 50 y máximo 200 (el listado por cuenta conserva 20 y 100); `page` hasta 10000, pero la ventana de offset está acotada: si `(page - 1) * limit` supera 20000 responde 400 con `details[0].field = \"page\"` y se recorre más historia acotando con `from` y `to`. No hay cursor: la paginación es por offset con total. Los filtros type, category, from (incluido) y to (excluido) se combinan con AND. `q` (1 a 100 caracteres tras recortar, sin caracteres de control, una sola vez) busca esa subcadena de forma literal en `description`: no distingue mayúsculas ni acentos (la ñ sigue siendo distinta de la n), y `%`, `_` y `\\` valen como texto; se combina con AND con los demás filtros. Con `includeTotals=true` (por omisión `false`; otro valor responde 400) la respuesta agrega `totals` con las sumas en centavos y los conteos de INCOME, EXPENSE y TRANSFER de todos los movimientos que cumplen el filtro completo (type, category, from, to, q y las cuentas), sin importar `page`, `limit`, `sortBy` ni `order`; `netInCents` = ingresos - egresos; una transferencia cuenta una vez y sin dirección; `total` pasa a ser la suma de los tres conteos. La página y `totals` son dos lecturas sin transacción común: una escritura concurrente puede hacerlos diferir por un movimiento, igual que `data` y `total`. Sin `includeTotals` el cuerpo no cambia. Orden de comprobación: 400 de consulta antes que 404 de propiedad. Una cuenta de otro usuario, inexistente o con id mal formado responde igual (404 `account not found`), también al administrador global y aunque el resto de los ids sean propios. Solo lectura: no escribe, no emite eventos ni auditoría.",
+            "description": "Página { data, page, limit, total, totalPages } con los movimientos cuyo origen o destino está en las cuentas del usuario; `accountIds` (1 a 20 ids distintos separados por comas, sin distinguir mayúsculas) acota el alcance. Una transferencia aparece en la lista de ambas cuentas (origen y destino) de `GET /cuentas/{accountId}/movimientos` y una sola vez en este listado global. Cada item trae todos los campos de Movement más `accountName` y `destinationAccountName` (null si no es transferencia) con el nombre vigente. Orden por omisión: `date` descendente; `sortBy` admite id, date, amountInCents y createdAt, y el empate se resuelve siempre por orden de inserción en la misma dirección, de modo que dos páginas consecutivas no repiten ni omiten movimientos si no hay escrituras entre medias. `limit` por omisión 50 y máximo 200 (el listado por cuenta conserva 20 y 100); `page` hasta 10000, pero la ventana de offset está acotada: si `(page - 1) * limit` supera 20000 responde 400 con `details[0].field = \"page\"` y se recorre más historia acotando con `from` y `to`. No hay cursor: la paginación es por offset con total. Los filtros type, category, from (incluido) y to (excluido) se combinan con AND. `q` (1 a 100 caracteres tras recortar, sin caracteres de control, una sola vez) busca esa subcadena de forma literal en `description`: no distingue mayúsculas ni acentos (la ñ sigue siendo distinta de la n), y `%`, `_` y `\\` valen como texto; se combina con AND con los demás filtros. Con `includeTotals=true` (por omisión `false`; otro valor responde 400) la respuesta agrega `totals` con las sumas en centavos y los conteos de INCOME, EXPENSE y TRANSFER de todos los movimientos que cumplen el filtro completo (type, category, from, to, q y las cuentas), sin importar `page`, `limit`, `sortBy` ni `order`; `netInCents` = ingresos - egresos; una transferencia cuenta una vez y sin dirección; `total` pasa a ser la suma de los tres conteos. La página y `totals` son dos lecturas sin transacción común: una escritura concurrente puede hacerlos diferir por un movimiento, igual que `data` y `total`. Sin `includeTotals` el cuerpo no cambia. Orden de comprobación: 400 de consulta antes que 404 de propiedad. Una cuenta de otro usuario, inexistente o con id mal formado responde igual (404 `account not found`), también al administrador global y aunque el resto de los ids sean propios. Solo lectura: no escribe, no emite eventos ni auditoría.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/movimientos",
               "host": [
@@ -3370,56 +3150,6 @@
         "type": "text/plain"
       },
       "item": [
-        {
-          "id": "e10381e2-80ba-4bd0-8001-32a8a127f7d7",
-          "name": "Cancelar una compra a meses propia",
-          "request": {
-            "description": "Una compra ya cancelada o liquidada responde 409. Libera la reserva y, si ya hubo mensualidades cargadas o adelantadas, abona su importe con un movimiento INCOME \"Reembolso: <descripción>\" sin borrar ni editar los cargos hechos (un reembolso mayor que la deuda deja saldo a favor). No es un ingreso real del usuario: es el abono que anula lo cargado. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/installment-purchases/:id/cancel",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "installment-purchases",
-                ":id",
-                "cancel"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
         {
           "id": "98e24310-6741-42d9-85b6-38ecc9278e75",
           "name": "Registrar una compra a plazos sobre una tarjeta de crédito propia",
@@ -3737,56 +3467,6 @@
           }
         },
         {
-          "id": "52ee2e14-896e-41cc-865c-349c29591fa1",
-          "name": "Obsoleta: la mensualidad se carga sola al abrir el ciclo",
-          "request": {
-            "description": "Ya no escribe nada: la mensualidad del ciclo se carga sola al abrirlo. Cuerpo vacío. Una compra propia activa responde 409 `conflict` con `details[0] = { field: \"installmentPurchase\", message: \"the installment of the current cycle is already charged\" }`; una cancelada o liquidada, 409 sin `details`. Se eliminará en una versión posterior. Una compra de otro usuario, una inexistente y un id mal formado responden igual (404), también al administrador global.",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/compras-plazos/:id/pagar",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "compras-plazos",
-                ":id",
-                "pagar"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
           "id": "706d2e40-142d-4183-88b5-1e59e538395c",
           "name": "Adelantar mensualidades (por cantidad o por monto libre) quitando las últimas del plan",
           "request": {
@@ -3838,7 +3518,7 @@
         },
         {
           "id": "16cb77af-0061-4c96-85a9-feb68720a2db",
-          "name": "Cancelar una compra a plazos propia (equivale a POST /installment-purchases/{id}/cancel)",
+          "name": "Cancelar una compra a plazos propia",
           "request": {
             "description": "Libera la reserva y abona con un movimiento INCOME \"Reembolso: <descripción>\" lo ya cargado o adelantado (mensualidades completas más el abono parcial de un adelanto por monto), sin borrar ni editar los cargos hechos (un reembolso mayor que la deuda deja saldo a favor). No es un ingreso real del usuario: es el abono que anula lo cargado. Una compra ya cancelada o liquidada responde 409. Una compra de otro usuario, una inexistente y un id mal formado responden igual (404), también al administrador global.",
             "url": {
@@ -3919,7 +3599,7 @@
             "header": [
               {
                 "disabled": false,
-                "description": "Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario y la comparten /gastos/repartir y /expenses/split.",
+                "description": "Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario.",
                 "key": "Idempotency-Key",
                 "value": "gasto-hogar-0001"
               },
@@ -4182,296 +3862,6 @@
               }
             ],
             "method": "DELETE"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "4e1dcf2a-e939-4fcf-8544-48611565d77e",
-          "name": "Listar gasto con paginación (alias de /gastos)",
-          "request": {
-            "description": "Listar gasto con paginación (alias de /gastos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/expenses?grupo=00000000-0000-4000-8000-000000000001",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "expenses"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1",
-                  "disabled": true
-                },
-                {
-                  "key": "limit",
-                  "value": "20",
-                  "disabled": true
-                },
-                {
-                  "key": "grupo",
-                  "value": "00000000-0000-4000-8000-000000000001",
-                  "disabled": false
-                },
-                {
-                  "key": "categoria",
-                  "value": "00000000-0000-4000-8000-000000000001",
-                  "disabled": true
-                },
-                {
-                  "key": "mes",
-                  "value": "string",
-                  "disabled": true
-                },
-                {
-                  "key": "from",
-                  "value": "2026-01-01T00:00:00.000Z",
-                  "disabled": true
-                },
-                {
-                  "key": "to",
-                  "value": "2026-01-01T00:00:00.000Z",
-                  "disabled": true
-                },
-                {
-                  "key": "sortBy",
-                  "value": "date",
-                  "disabled": true
-                },
-                {
-                  "key": "order",
-                  "value": "ASC",
-                  "disabled": true
-                }
-              ],
-              "variable": []
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "GET"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "d966eca7-3f7e-4109-820b-7a9bbd333f9e",
-          "name": "Crear gasto (alias de /gastos)",
-          "request": {
-            "description": "Crear gasto (alias de /gastos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/expenses",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "expenses"
-              ],
-              "query": [],
-              "variable": []
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"groupId\": \"00000000-0000-4000-8000-000000000001\",\n  \"categoryId\": \"00000000-0000-4000-8000-000000000001\",\n  \"description\": \"string\",\n  \"amountInCents\": 1,\n  \"split\": [\n    {\n      \"userId\": \"00000000-0000-4000-8000-000000000001\",\n      \"amountInCents\": 1\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "d69eab7a-5096-4813-8553-8f9c6f7cf98a",
-          "name": "Obtener gasto por id (alias de /gastos)",
-          "request": {
-            "description": "Obtener gasto por id (alias de /gastos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/expenses/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "expenses",
-                ":id"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "GET"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "b73a6e6f-5010-47bd-8174-3da888486824",
-          "name": "Editar gasto (alias de /gastos)",
-          "request": {
-            "description": "Editar gasto (alias de /gastos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/expenses/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "expenses",
-                ":id"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "PATCH",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "bd0bb682-1656-494c-8b25-c22178160f49",
-          "name": "Eliminar gasto (alias de /gastos)",
-          "request": {
-            "description": "Eliminar gasto (alias de /gastos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/expenses/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "expenses",
-                ":id"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "DELETE"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "d7d3379e-9a61-44f5-8f7e-0c58922bcc16",
-          "name": "Registrar un gasto calculando el reparto exacto entre los participantes (alias de /gastos/repartir)",
-          "request": {
-            "description": "Reparte amountInCents con el método del mayor resto (equal, percentage en puntos base que suman 10000, shares o exact que suma el monto) y registra el gasto y sus participaciones de forma atómica, igual que POST /gastos. La suma de las partes es siempre el monto exacto.",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/expenses/split",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "expenses",
-                "split"
-              ],
-              "query": [],
-              "variable": []
-            },
-            "header": [
-              {
-                "disabled": false,
-                "description": "Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario y la comparten /gastos/repartir y /expenses/split.",
-                "key": "Idempotency-Key",
-                "value": "gasto-hogar-0001"
-              },
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"groupId\": \"00000000-0000-4000-8000-000000000001\",\n  \"categoryId\": \"00000000-0000-4000-8000-000000000001\",\n  \"description\": \"string\",\n  \"amountInCents\": 1,\n  \"splitType\": \"equal\",\n  \"participants\": [\n    {\n      \"userId\": \"00000000-0000-4000-8000-000000000001\"\n    }\n  ]\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
           },
           "protocolProfileBehavior": {
             "disableBodyPruning": true
@@ -4764,250 +4154,10 @@
           }
         },
         {
-          "id": "ff8a5716-3554-4f9b-8dd4-308e17687925",
+          "id": "51ae612c-0190-437e-8a68-ae3b6dd292ed",
           "name": "Listar liquidación de pago con paginación",
           "request": {
             "description": "Listar liquidación de pago con paginación",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos?grupo=00000000-0000-4000-8000-000000000001",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1",
-                  "disabled": true
-                },
-                {
-                  "key": "limit",
-                  "value": "20",
-                  "disabled": true
-                },
-                {
-                  "key": "grupo",
-                  "value": "00000000-0000-4000-8000-000000000001",
-                  "disabled": false
-                },
-                {
-                  "key": "pendiente",
-                  "value": "true",
-                  "disabled": true
-                },
-                {
-                  "key": "fromUserId",
-                  "value": "00000000-0000-4000-8000-000000000001",
-                  "disabled": true
-                },
-                {
-                  "key": "toUserId",
-                  "value": "00000000-0000-4000-8000-000000000001",
-                  "disabled": true
-                },
-                {
-                  "key": "status",
-                  "value": "CALCULATED_PENDING",
-                  "disabled": true
-                },
-                {
-                  "key": "sortBy",
-                  "value": "createdAt",
-                  "disabled": true
-                },
-                {
-                  "key": "order",
-                  "value": "ASC",
-                  "disabled": true
-                }
-              ],
-              "variable": []
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "GET"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "916c0803-a972-4436-8cfa-199f9f0d91e1",
-          "name": "Crear liquidación de pago",
-          "request": {
-            "description": "Crear liquidación de pago",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos"
-              ],
-              "query": [],
-              "variable": []
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"groupId\": \"00000000-0000-4000-8000-000000000001\",\n  \"fromUserId\": \"00000000-0000-4000-8000-000000000001\",\n  \"toUserId\": \"00000000-0000-4000-8000-000000000001\",\n  \"amountInCents\": 1\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "1b97b914-d4ba-4970-842b-180b6268e44e",
-          "name": "Obtener liquidación de pago por id",
-          "request": {
-            "description": "Obtener liquidación de pago por id",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos",
-                ":id"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "GET"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "7567db7b-3f3d-4c05-8dd2-7a9131feaaa5",
-          "name": "Editar una liquidación de pago pendiente o cambiar su estado (cuerpo con `estado`)",
-          "request": {
-            "description": "Editar una liquidación de pago pendiente o cambiar su estado (cuerpo con `estado`)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos",
-                ":id"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "PATCH",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "6c6b7f32-1d54-4a7e-8c6e-aa0ba1a044d5",
-          "name": "Eliminar liquidación de pago",
-          "request": {
-            "description": "Eliminar liquidación de pago",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos/:id",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos",
-                ":id"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "DELETE"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "51ae612c-0190-437e-8a68-ae3b6dd292ed",
-          "name": "Listar liquidación de pago con paginación (alias de /liquidacionpagos)",
-          "request": {
-            "description": "Listar liquidación de pago con paginación (alias de /liquidacionpagos)",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones?grupo=00000000-0000-4000-8000-000000000001",
               "host": [
@@ -5081,9 +4231,9 @@
         },
         {
           "id": "10980791-4bd7-4a73-836b-929ead18ed17",
-          "name": "Crear liquidación de pago (alias de /liquidacionpagos)",
+          "name": "Crear liquidación de pago",
           "request": {
-            "description": "Crear liquidación de pago (alias de /liquidacionpagos)",
+            "description": "Crear liquidación de pago",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones",
               "host": [
@@ -5124,9 +4274,9 @@
         },
         {
           "id": "876d0f26-126f-4e73-8b48-af338f4254cb",
-          "name": "Obtener liquidación de pago por id (alias de /liquidacionpagos)",
+          "name": "Obtener liquidación de pago por id",
           "request": {
-            "description": "Obtener liquidación de pago por id (alias de /liquidacionpagos)",
+            "description": "Obtener liquidación de pago por id",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones/:id",
               "host": [
@@ -5160,9 +4310,9 @@
         },
         {
           "id": "8569bcd8-8ecb-4faa-81f3-873a2bff4241",
-          "name": "Editar una liquidación de pago pendiente o cambiar su estado (cuerpo con `estado`) (alias de /liquidacionpagos)",
+          "name": "Editar una liquidación de pago pendiente o cambiar su estado (cuerpo con `estado`)",
           "request": {
-            "description": "Editar una liquidación de pago pendiente o cambiar su estado (cuerpo con `estado`) (alias de /liquidacionpagos)",
+            "description": "Editar una liquidación de pago pendiente o cambiar su estado (cuerpo con `estado`)",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones/:id",
               "host": [
@@ -5209,9 +4359,9 @@
         },
         {
           "id": "7652e0b5-2d76-401f-8ea9-eb45b1a22302",
-          "name": "Eliminar liquidación de pago (alias de /liquidacionpagos)",
+          "name": "Eliminar liquidación de pago",
           "request": {
-            "description": "Eliminar liquidación de pago (alias de /liquidacionpagos)",
+            "description": "Eliminar liquidación de pago",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones/:id",
               "host": [
@@ -5244,347 +4394,10 @@
           }
         },
         {
-          "id": "98369f4e-df92-4ab1-818c-38c184322fbd",
+          "id": "d6bf0a4d-349b-4a38-870d-f4e1d258c2dd",
           "name": "Rechazar el pago declarado y devolver la liquidación a CALCULATED_PENDING",
           "request": {
             "description": "Rechazar el pago declarado y devolver la liquidación a CALCULATED_PENDING",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos/:id/calculada_pendiente",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos",
-                ":id",
-                "calculada_pendiente"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "PATCH",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "929cc90e-329d-4921-874e-b5bcc07dab75",
-          "name": "Notificar la liquidación (CALCULATED_PENDING a NOTIFIED)",
-          "request": {
-            "description": "Notificar la liquidación (CALCULATED_PENDING a NOTIFIED)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos/:id/notificada",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos",
-                ":id",
-                "notificada"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "PATCH",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "30ef435c-3ae6-4a2a-8926-76d76e010d09",
-          "name": "Declarar el pago (NOTIFIED a PAID_UNDER_REVIEW)",
-          "request": {
-            "description": "Declarar el pago (NOTIFIED a PAID_UNDER_REVIEW)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos/:id/pagada_en_revision",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos",
-                ":id",
-                "pagada_en_revision"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "PATCH",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "20e32787-962f-44ff-872b-46df36e7d131",
-          "name": "Verificar el pago y reducir el saldo cruzado (PAID_UNDER_REVIEW a VERIFIED_SETTLED)",
-          "request": {
-            "description": "Verificar el pago y reducir el saldo cruzado (PAID_UNDER_REVIEW a VERIFIED_SETTLED)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos/:id/verificada_liquidada",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos",
-                ":id",
-                "verificada_liquidada"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "PATCH",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "4b71d724-e498-4f5d-85f4-11999f2deee5",
-          "name": "Anular la liquidación (a CANCELLED desde cualquier estado no terminal)",
-          "request": {
-            "description": "Anular la liquidación (a CANCELLED desde cualquier estado no terminal)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos/:id/anulada",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos",
-                ":id",
-                "anulada"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "PATCH",
-            "body": {
-              "mode": "raw",
-              "raw": "{}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "50d77ca6-b0fd-4d9d-8743-f12a3997396a",
-          "name": "Cambiar el estado de una liquidación indicando el destino en el cuerpo",
-          "request": {
-            "description": "Cambiar el estado de una liquidación indicando el destino en el cuerpo",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos/:id/estado",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos",
-                ":id",
-                "estado"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "PATCH",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"estado\": \"CALCULATED_PENDING\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "6ce4697a-d66a-4ed2-85e6-f5d90426385c",
-          "name": "Consultar el historial de cambios de estado de una liquidación",
-          "request": {
-            "description": "Consultar el historial de cambios de estado de una liquidación",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/liquidacionpagos/:id/historial",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "liquidacionpagos",
-                ":id",
-                "historial"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "GET"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "d6bf0a4d-349b-4a38-870d-f4e1d258c2dd",
-          "name": "Rechazar el pago declarado y devolver la liquidación a CALCULATED_PENDING (alias de /liquidacionpagos)",
-          "request": {
-            "description": "Rechazar el pago declarado y devolver la liquidación a CALCULATED_PENDING (alias de /liquidacionpagos)",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones/:id/calculada_pendiente",
               "host": [
@@ -5632,9 +4445,9 @@
         },
         {
           "id": "167031a0-1b00-4b64-8a31-2ac2c90adcdf",
-          "name": "Notificar la liquidación (CALCULATED_PENDING a NOTIFIED) (alias de /liquidacionpagos)",
+          "name": "Notificar la liquidación (CALCULATED_PENDING a NOTIFIED)",
           "request": {
-            "description": "Notificar la liquidación (CALCULATED_PENDING a NOTIFIED) (alias de /liquidacionpagos)",
+            "description": "Notificar la liquidación (CALCULATED_PENDING a NOTIFIED)",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones/:id/notificada",
               "host": [
@@ -5682,9 +4495,9 @@
         },
         {
           "id": "9f507279-1881-40ff-861d-8def47c0ac6b",
-          "name": "Declarar el pago (NOTIFIED a PAID_UNDER_REVIEW) (alias de /liquidacionpagos)",
+          "name": "Declarar el pago (NOTIFIED a PAID_UNDER_REVIEW)",
           "request": {
-            "description": "Declarar el pago (NOTIFIED a PAID_UNDER_REVIEW) (alias de /liquidacionpagos)",
+            "description": "Declarar el pago (NOTIFIED a PAID_UNDER_REVIEW)",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones/:id/pagada_en_revision",
               "host": [
@@ -5732,9 +4545,9 @@
         },
         {
           "id": "14933e7e-f265-41a7-8bfe-b748468d5e0f",
-          "name": "Verificar el pago y reducir el saldo cruzado (PAID_UNDER_REVIEW a VERIFIED_SETTLED) (alias de /liquidacionpagos)",
+          "name": "Verificar el pago y reducir el saldo cruzado (PAID_UNDER_REVIEW a VERIFIED_SETTLED)",
           "request": {
-            "description": "Verificar el pago y reducir el saldo cruzado (PAID_UNDER_REVIEW a VERIFIED_SETTLED) (alias de /liquidacionpagos)",
+            "description": "Verificar el pago y reducir el saldo cruzado (PAID_UNDER_REVIEW a VERIFIED_SETTLED)",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones/:id/verificada_liquidada",
               "host": [
@@ -5782,9 +4595,9 @@
         },
         {
           "id": "ed343b37-3fd7-4355-8afc-f60b12bdd613",
-          "name": "Anular la liquidación (a CANCELLED desde cualquier estado no terminal) (alias de /liquidacionpagos)",
+          "name": "Anular la liquidación (a CANCELLED desde cualquier estado no terminal)",
           "request": {
-            "description": "Anular la liquidación (a CANCELLED desde cualquier estado no terminal) (alias de /liquidacionpagos)",
+            "description": "Anular la liquidación (a CANCELLED desde cualquier estado no terminal)",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones/:id/anulada",
               "host": [
@@ -5832,9 +4645,9 @@
         },
         {
           "id": "23305dba-3f1d-4947-89ba-1f8c92452473",
-          "name": "Cambiar el estado de una liquidación indicando el destino en el cuerpo (alias de /liquidacionpagos)",
+          "name": "Cambiar el estado de una liquidación indicando el destino en el cuerpo",
           "request": {
-            "description": "Cambiar el estado de una liquidación indicando el destino en el cuerpo (alias de /liquidacionpagos)",
+            "description": "Cambiar el estado de una liquidación indicando el destino en el cuerpo",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones/:id/estado",
               "host": [
@@ -5882,9 +4695,9 @@
         },
         {
           "id": "4907a7a2-0bc6-4c53-8a31-07d0b0814f6a",
-          "name": "Consultar el historial de cambios de estado de una liquidación (alias de /liquidacionpagos)",
+          "name": "Consultar el historial de cambios de estado de una liquidación",
           "request": {
-            "description": "Consultar el historial de cambios de estado de una liquidación (alias de /liquidacionpagos)",
+            "description": "Consultar el historial de cambios de estado de una liquidación",
             "url": {
               "raw": "{{baseUrl}}/api/v1/liquidaciones/:id/historial",
               "host": [
@@ -8621,115 +7434,6 @@
           "protocolProfileBehavior": {
             "disableBodyPruning": true
           }
-        },
-        {
-          "id": "f7616b46-fa17-46ee-874c-d24e3d8da2c6",
-          "name": "Listar presupuestos de un hogar con filtros y paginación (alias de /presupuestos)",
-          "request": {
-            "description": "Listar presupuestos de un hogar con filtros y paginación (alias de /presupuestos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/budgets?grupo=00000000-0000-4000-8000-000000000001",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "budgets"
-              ],
-              "query": [
-                {
-                  "key": "page",
-                  "value": "1",
-                  "disabled": true
-                },
-                {
-                  "key": "limit",
-                  "value": "20",
-                  "disabled": true
-                },
-                {
-                  "key": "grupo",
-                  "value": "00000000-0000-4000-8000-000000000001",
-                  "disabled": false
-                },
-                {
-                  "key": "categoria",
-                  "value": "00000000-0000-4000-8000-000000000001",
-                  "disabled": true
-                },
-                {
-                  "key": "mes",
-                  "value": "string",
-                  "disabled": true
-                },
-                {
-                  "key": "sortBy",
-                  "value": "periodStart",
-                  "disabled": true
-                },
-                {
-                  "key": "order",
-                  "value": "ASC",
-                  "disabled": true
-                }
-              ],
-              "variable": []
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "GET"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
-          "id": "8e8ce6f7-330f-4312-8f6b-315b703b3557",
-          "name": "Crear un presupuesto de categoría para un hogar (alias de /presupuestos)",
-          "request": {
-            "description": "Crear un presupuesto de categoría para un hogar (alias de /presupuestos)",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/budgets",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "budgets"
-              ],
-              "query": [],
-              "variable": []
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"groupId\": \"00000000-0000-4000-8000-000000000001\",\n  \"categoryId\": \"00000000-0000-4000-8000-000000000001\",\n  \"limitAmountInCents\": 1,\n  \"periodStart\": \"2026-01-01T00:00:00.000Z\",\n  \"periodEnd\": \"2026-01-01T00:00:00.000Z\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
         }
       ],
       "event": []
@@ -8794,12 +7498,12 @@
           }
         },
         {
-          "id": "31491e2f-fd69-4c74-8eca-59e837634e79",
+          "id": "67c8e01a-f0e2-4b7d-8479-8f777c6186c7",
           "name": "Contar las notificaciones no leídas del usuario autenticado",
           "request": {
             "description": "Contar las notificaciones no leídas del usuario autenticado",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/notificaciones/unread-count",
+              "raw": "{{baseUrl}}/api/v1/notificaciones/no-leidas",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -8807,7 +7511,7 @@
                 "api",
                 "v1",
                 "notificaciones",
-                "unread-count"
+                "no-leidas"
               ],
               "query": [],
               "variable": []
@@ -9058,19 +7762,19 @@
       },
       "item": [
         {
-          "id": "0e0d9745-57c0-4a32-8ccb-35912f9778a8",
+          "id": "f0fbeafb-106d-445d-8313-80dc6545bda2",
           "name": "Listar la bitácora de auditoría inmutable, de la entrada más reciente a la más antigua",
           "request": {
             "description": "Exclusivo del administrador global, que ve las entradas de todos los hogares con la IP y los estados previo y posterior, salvo las entradas de dominio de cuentas, movimientos, compras a plazos y contactos de otros usuarios (entidades account, movement, installment_purchase y contact), que nunca le llegan, con ningún filtro; las propias y las de seguridad sí. Cada operación crítica deja una entrada escrita en su misma transacción; los intentos de seguridad (login, registro y accesos denegados con 403) dejan una entrada propia, escrita fuera de esa transacción, con resultado, motivo y, en login y registro, la huella pseudónima del sujeto (nunca el correo). No hay endpoint de detalle ni de escritura.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/audit-logs",
+              "raw": "{{baseUrl}}/api/v1/bitacora",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "audit-logs"
+                "bitacora"
               ],
               "query": [
                 {
@@ -9511,60 +8215,8 @@
           }
         },
         {
-          "id": "5f94aa95-4fb3-48ef-8b6d-7835a8830703",
-          "name": "Reporte ejecutivo del hogar en CSV",
-          "request": {
-            "description": "Filtros: `grupo` (UUID, obligatorio) y como máximo uno de `mes` (AAAA-MM o 1 a 12) o la pareja `from` + `to` (semiabierto [from, to), ISO 8601 con zona, máximo 366 días). Sin `mes` ni rango la ventana son los últimos 6 meses calendario terminando en el mes en curso en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto) (a diferencia de balance, distribucion-gastos y gasto-vs-presupuesto; todos los bloques del archivo usan esa misma ventana). CSV en UTF-8 con marca BOM (`EF BB BF`, para que Excel lea bien tildes y `ñ`), filas terminadas en `\\r\\n`, coma como separador y los mismos datos del libro .xlsx. Orden: título y subtítulo del documento (hogar, periodo, fecha de generación) y, por sección, una fila con su título seguida de sus bloques: `Resumen`, `Balance`, `Distribución`, `Presupuesto`, `Analítica` y `Deudas`; un dato es una fila `etiqueta,valor`, una tabla lleva encabezados, filas y totales, una lista un elemento por fila, y una fila vacía separa bloques. Los importes salen en pesos con punto decimal y dos decimales, sin símbolo ni separador de miles (`-1234.56`), calculados desde los centavos enteros; los porcentajes con dos decimales sin `%`; un valor nulo es un campo vacío. Escapado RFC 4180: un campo con comillas, comas, saltos de línea o espacios en los extremos va entre comillas y las comillas internas se duplican. Guarda contra inyección de fórmulas: un texto que empiece por `=`, `+`, `-`, `@`, tabulador o retorno de carro lleva un apóstrofo delante (los importes numéricos no). Un hogar sin datos produce igualmente un archivo válido con la nota `Sin datos en el periodo`. La respuesta se envía completa (sin streaming) y no se cachea. Esta operación y su alias `/reportes/exportar/csv` son equivalentes. Solo hogar: no incluye cuentas, saldos ni movimientos personales de nadie (ni del solicitante ni del administrador global); los miembros aparecen por nombre visible, nunca por correo, y quien ya no es miembro como `Ex miembro (<8 primeros caracteres del id>)`. Autorización: cualquier miembro del hogar (incluido el lector) y el administrador global; sin sesión 401 antes de validar. Los datos se leen con los mismos casos de uso y la misma caché del servidor que las rutas JSON; el archivo en sí no se cachea (lleva la fecha de generación) y el cliente recibe siempre `Cache-Control: no-store`. El archivo se genera en un hilo de trabajo del pool de cómputo. Con más de 100,000 filas de hechos, más de 5,000 filas en las tablas del documento o un archivo mayor de 5 MiB responde 422 (acotar el periodo) y nunca un archivo parcial; 503 si el pool está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la generación excede su tiempo límite. Solo se admite GET: HEAD y los demás métodos responden 405 con Allow: GET.",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/reports/export-csv?grupo=00000000-0000-4000-8000-000000000001",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "reports",
-                "export-csv"
-              ],
-              "query": [
-                {
-                  "key": "grupo",
-                  "value": "00000000-0000-4000-8000-000000000001",
-                  "disabled": false
-                },
-                {
-                  "key": "mes",
-                  "value": "string",
-                  "disabled": true
-                },
-                {
-                  "key": "from",
-                  "value": "2026-01-01T00:00:00.000Z",
-                  "disabled": true
-                },
-                {
-                  "key": "to",
-                  "value": "2026-01-01T00:00:00.000Z",
-                  "disabled": true
-                }
-              ],
-              "variable": []
-            },
-            "header": [
-              {
-                "key": "Accept",
-                "value": "text/csv"
-              }
-            ],
-            "method": "GET"
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
           "id": "6519d293-57f3-4b64-8004-ecc74e033fa1",
-          "name": "Reporte ejecutivo del hogar en CSV (alias de /reports/export-csv)",
+          "name": "Reporte ejecutivo del hogar en CSV",
           "request": {
             "description": "Filtros: `grupo` (UUID, obligatorio) y como máximo uno de `mes` (AAAA-MM o 1 a 12) o la pareja `from` + `to` (semiabierto [from, to), ISO 8601 con zona, máximo 366 días). Sin `mes` ni rango la ventana son los últimos 6 meses calendario terminando en el mes en curso en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto) (a diferencia de balance, distribucion-gastos y gasto-vs-presupuesto; todos los bloques del archivo usan esa misma ventana). CSV en UTF-8 con marca BOM (`EF BB BF`, para que Excel lea bien tildes y `ñ`), filas terminadas en `\\r\\n`, coma como separador y los mismos datos del libro .xlsx. Orden: título y subtítulo del documento (hogar, periodo, fecha de generación) y, por sección, una fila con su título seguida de sus bloques: `Resumen`, `Balance`, `Distribución`, `Presupuesto`, `Analítica` y `Deudas`; un dato es una fila `etiqueta,valor`, una tabla lleva encabezados, filas y totales, una lista un elemento por fila, y una fila vacía separa bloques. Los importes salen en pesos con punto decimal y dos decimales, sin símbolo ni separador de miles (`-1234.56`), calculados desde los centavos enteros; los porcentajes con dos decimales sin `%`; un valor nulo es un campo vacío. Escapado RFC 4180: un campo con comillas, comas, saltos de línea o espacios en los extremos va entre comillas y las comillas internas se duplican. Guarda contra inyección de fórmulas: un texto que empiece por `=`, `+`, `-`, `@`, tabulador o retorno de carro lleva un apóstrofo delante (los importes numéricos no). Un hogar sin datos produce igualmente un archivo válido con la nota `Sin datos en el periodo`. La respuesta se envía completa (sin streaming) y no se cachea. Esta operación y su alias `/reportes/exportar/csv` son equivalentes. Solo hogar: no incluye cuentas, saldos ni movimientos personales de nadie (ni del solicitante ni del administrador global); los miembros aparecen por nombre visible, nunca por correo, y quien ya no es miembro como `Ex miembro (<8 primeros caracteres del id>)`. Autorización: cualquier miembro del hogar (incluido el lector) y el administrador global; sin sesión 401 antes de validar. Los datos se leen con los mismos casos de uso y la misma caché del servidor que las rutas JSON; el archivo en sí no se cachea (lleva la fecha de generación) y el cliente recibe siempre `Cache-Control: no-store`. El archivo se genera en un hilo de trabajo del pool de cómputo. Con más de 100,000 filas de hechos, más de 5,000 filas en las tablas del documento o un archivo mayor de 5 MiB responde 422 (acotar el periodo) y nunca un archivo parcial; 503 si el pool está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la generación excede su tiempo límite. Solo se admite GET: HEAD y los demás métodos responden 405 con Allow: GET.",
             "url": {

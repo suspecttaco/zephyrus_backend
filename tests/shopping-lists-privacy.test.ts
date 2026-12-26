@@ -41,7 +41,7 @@ void test("R7: un usuario de otro hogar no ve listas, items, agregados, eventos 
         assert.equal(events.status, 403);
         const visible = await app.call("GET", "/api/v1/eventos?agregado=shopping_list", world.ajeno);
         assert.ok(!JSON.stringify(visible.body).includes(id));
-        const audit = await app.call("GET", "/api/v1/audit-logs?accion=shopping_list.item_purchased", world.ajeno);
+        const audit = await app.call("GET", "/api/v1/bitacora?accion=shopping_list.item_purchased", world.ajeno);
         assert.ok(!JSON.stringify(audit.body).includes(id));
     });
 });
@@ -79,15 +79,15 @@ void test("R8, R7: la compra no cambia cuentas, movimientos, balance, balances n
         const item = String((await world.item(id)).id);
         const snapshot = async (): Promise<Body[]> => {
             const paths = [
-                `/api/v1/accounts/${account.id}`,
-                `/api/v1/accounts/${account.id}/movements`,
+                `/api/v1/cuentas/${account.id}`,
+                `/api/v1/cuentas/${account.id}/movimientos`,
                 `/api/v1/grupos/${world.group.id}/balance`,
                 `/api/v1/grupos/${world.group.id}/balances`,
                 `/api/v1/grupos/${world.group.id}/deudas`,
             ];
             const out: Body[] = [];
             for (const path of paths) {
-                const reply = await app.call("GET", path, path.includes("/accounts/") ? world.beto : world.ana);
+                const reply = await app.call("GET", path, path.includes("/cuentas/") ? world.beto : world.ana);
                 assert.equal(reply.status, 200, path);
                 out.push(reply.body);
             }

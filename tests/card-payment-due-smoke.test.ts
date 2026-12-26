@@ -9,7 +9,7 @@ import { withInstallmentWorld } from "./support/installment-http.js";
 import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
 
 const CUTOFFS = "/api/v1/cuentas/cortes";
-const ACCOUNTS = "/api/v1/accounts";
+const ACCOUNTS = "/api/v1/cuentas";
 
 void test("R15: dias para pagar de punta a punta sobre el servidor real en memoria con reloj inyectado", async () => {
     let current = new Date("2026-12-13T18:00:00Z");
@@ -102,7 +102,7 @@ void test("R15: dias para pagar de punta a punta sobre el servidor real en memor
                 }
 
                 assert.deepEqual(await payment(id), [20, "2027-01-04", null, null]);
-                const spend = await app.call("POST", `${ACCOUNTS}/${id}/movements`, world.ana, {
+                const spend = await app.call("POST", `${ACCOUNTS}/${id}/movimientos`, world.ana, {
                     type: "EXPENSE",
                     amountInCents: 125_000,
                     category: "GROCERIES",

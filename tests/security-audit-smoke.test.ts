@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { UserRole } from "../src/domain/enums.js";
 import { rows, withEntities } from "./support/entities-support.js";
 
-const AUDIT = "/api/v1/audit-logs";
+const AUDIT = "/api/v1/bitacora";
 void test("R22: tras un login fallido y un 403 reales el administrador los lee por ?accion= y por ?resultado=", async () => {
     await withEntities(async (app) => {
         const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);

@@ -5,7 +5,7 @@ import type { Actor, Body, EntitiesApp, Reply } from "./entities-support.js";
 import type { AppOverrides } from "./rbac-support.js";
 
 export const RECURRING = "/api/v1/pagos-recurrentes";
-export const ACCOUNTS = "/api/v1/accounts";
+export const ACCOUNTS = "/api/v1/cuentas";
 // Mediodia en la zona de negocio: hoy es 2026-12-10 sin importar cuando corra la prueba.
 export const FIXED_NOW = new Date("2026-12-10T18:00:00.000Z");
 
@@ -30,7 +30,7 @@ export async function recurringHttpWorld(app: EntitiesApp) {
         return String(reply.body.id);
     };
     const fund = async (who: Actor, accountId: string, amountInCents = 1_000_000): Promise<void> => {
-        const reply = await app.call("POST", `${ACCOUNTS}/${accountId}/movements`, who, {
+        const reply = await app.call("POST", `${ACCOUNTS}/${accountId}/movimientos`, who, {
             type: "INCOME",
             amountInCents,
             description: "Saldo",

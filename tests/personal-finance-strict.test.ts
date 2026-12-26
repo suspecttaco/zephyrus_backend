@@ -26,9 +26,9 @@ async function withWorld(run: (world: PersonalWorld) => Promise<void>): Promise<
 }
 
 async function footprint(world: PersonalWorld): Promise<string> {
-    const accounts = await (await world.app.api("/accounts")).text();
-    const movements = await (await world.app.api(`/accounts/${world.ids.account}/movements`)).text();
-    const strangers = await (await world.app.api("/accounts", { token: world.stranger.token })).text();
+    const accounts = await (await world.app.api("/cuentas")).text();
+    const movements = await (await world.app.api(`/cuentas/${world.ids.account}/movimientos`)).text();
+    const strangers = await (await world.app.api("/cuentas", { token: world.stranger.token })).text();
     return JSON.stringify([accounts, movements, strangers]);
 }
 
@@ -55,9 +55,9 @@ interface Write {
 
 const WRITES: Write[] = [
     {
-        name: "POST /accounts",
+        name: "POST /cuentas",
         method: "POST",
-        path: () => "/accounts",
+        path: () => "/cuentas",
         valid: () => ({ name: "Nueva", type: "CASH" }),
         required: ["name", "type"],
         wrongType: [
@@ -70,9 +70,9 @@ const WRITES: Write[] = [
         ],
     },
     {
-        name: "PUT /accounts/{id}",
+        name: "PUT /cuentas/{id}",
         method: "PUT",
-        path: (world) => `/accounts/${world.ids.account}`,
+        path: (world) => `/cuentas/${world.ids.account}`,
         valid: () => ({ name: "Renombrada" }),
         required: ["name"],
         wrongType: [
@@ -87,7 +87,7 @@ const WRITES: Write[] = [
     {
         name: "POST movements",
         method: "POST",
-        path: (world) => `/accounts/${world.ids.account}/movements`,
+        path: (world) => `/cuentas/${world.ids.account}/movimientos`,
         valid: () => ({ type: "INCOME", amountInCents: 100, description: "Extra" }),
         required: ["type", "amountInCents", "description"],
         wrongType: [
@@ -102,7 +102,7 @@ const WRITES: Write[] = [
     {
         name: "PUT movement",
         method: "PUT",
-        path: (world) => `/accounts/${world.ids.account}/movements/${world.ids.movement}`,
+        path: (world) => `/cuentas/${world.ids.account}/movimientos/${world.ids.movement}`,
         valid: (world) => ({
             type: "INCOME",
             amountInCents: 10_000,
@@ -196,31 +196,31 @@ void test("un cuerpo que no es objeto o es JSON inválido da 400 sin error del s
                 await response.arrayBuffer();
             }
         }
-        const cancel = await world.app.api(`/installment-purchases/${world.ids.purchase}/cancel`, {
+        const cancel = await world.app.api(`/compras-plazos/${world.ids.purchase}/cancelar`, {
             method: "POST",
             body: { reason: "x" },
         });
         assert.equal(cancel.status, 400);
-        const allowed = await world.app.api(`/installment-purchases/${world.ids.purchase}/cancel`, { method: "POST" });
+        const allowed = await world.app.api(`/compras-plazos/${world.ids.purchase}/cancelar`, { method: "POST" });
         assert.equal(allowed.status, 200);
     });
 });
 
 void test("una consulta desconocida, repetida o anidada da 400 en las once operaciones, incluidos DELETE y cancel", async () => {
     await withWorld(async (world) => {
-        const movements = `/accounts/${world.ids.account}/movements`;
+        const movements = `/cuentas/${world.ids.account}/movimientos`;
         const targets: [string, string][] = [
-            ["GET", "/accounts"],
-            ["POST", "/accounts"],
-            ["GET", `/accounts/${world.ids.account}`],
-            ["PUT", `/accounts/${world.ids.account}`],
-            ["DELETE", `/accounts/${world.ids.account}`],
+            ["GET", "/cuentas"],
+            ["POST", "/cuentas"],
+            ["GET", `/cuentas/${world.ids.account}`],
+            ["PUT", `/cuentas/${world.ids.account}`],
+            ["DELETE", `/cuentas/${world.ids.account}`],
             ["GET", movements],
             ["POST", movements],
             ["GET", `${movements}/${world.ids.movement}`],
             ["PUT", `${movements}/${world.ids.movement}`],
             ["DELETE", `${movements}/${world.ids.movement}`],
-            ["POST", `/installment-purchases/${world.ids.purchase}/cancel`],
+            ["POST", `/compras-plazos/${world.ids.purchase}/cancelar`],
         ];
         const before = await footprint(world);
         for (const [method, path] of targets) {
@@ -239,7 +239,7 @@ void test("los detalles se recortan a 20 y no repiten los valores enviados", asy
         const many = Object.fromEntries(
             Array.from({ length: 40 }, (_, index) => [`extra${String(index)}`, "centinela-9f3a"]),
         );
-        const seen = await problem(await world.app.api("/accounts", { method: "POST", body: { ...many } }));
+        const seen = await problem(await world.app.api("/cuentas", { method: "POST", body: { ...many } }));
         assert.equal(seen.status, 400);
         assert.ok(seen.details.length <= 20);
         assert.ok(!seen.text.includes("centinela-9f3a"));
@@ -248,15 +248,15 @@ void test("los detalles se recortan a 20 y no repiten los valores enviados", asy
 
 void test("los cuerpos que la validación manual aceptaba siguen siendo válidos, con las diferencias documentadas", async () => {
     await withWorld(async (world) => {
-        const movements = `/accounts/${world.ids.account}/movements`;
+        const movements = `/cuentas/${world.ids.account}/movimientos`;
         const valid: [string, Record<string, unknown>][] = [
-            ["/accounts", { name: "Con crédito", type: "CREDIT", creditLimitInCents: 5000, cutOffDay: 15 }],
+            ["/cuentas", { name: "Con crédito", type: "CREDIT", creditLimitInCents: 5000, cutOffDay: 15 }],
             [
-                "/accounts",
+                "/cuentas",
                 { name: "Con plazo", type: "CREDIT", creditLimitInCents: 5000, cutOffDay: 15, paymentDueDays: 20 },
             ],
-            ["/accounts", { name: "Plazo nulo", type: "CREDIT", creditLimitInCents: 5000, paymentDueDays: null }],
-            ["/accounts", { name: "Corte nulo", type: "DEBIT", cutOffDay: null, creditLimitInCents: null }],
+            ["/cuentas", { name: "Plazo nulo", type: "CREDIT", creditLimitInCents: 5000, paymentDueDays: null }],
+            ["/cuentas", { name: "Corte nulo", type: "DEBIT", cutOffDay: null, creditLimitInCents: null }],
             [
                 movements,
                 {

@@ -97,12 +97,14 @@ void test("R13: un cobro y el cargo de la compra simultaneos terminan sin 5xx y 
             }),
         );
         const replies = await Promise.all([
-            w.call("POST", `/api/v1/compras-plazos/${String(bought.id)}/pagar`, w.ana),
+            w.call("POST", `/api/v1/compras-plazos/${String(bought.id)}/adelantar`, w.ana, { count: 1 }),
             w.collect(w.ana, String(debt.id), { amountInCents: 100, accountId: cash }),
         ]);
         assert.ok(replies.every((reply) => reply.status < 500));
+        assert.equal(replies[0].status, 200);
         const current = (await w.get(w.ana, String(debt.id))).body;
-        assert.equal(current.collectedInCents, replies[1].status === 201 ? 100 : 0);
-        assert.equal(current.dueNowInCents, 0);
+        const collected = replies[1].status === 201 ? 100 : 0;
+        assert.equal(current.collectedInCents, collected);
+        assert.equal(current.dueNowInCents, 200 - collected);
     });
 });

@@ -128,7 +128,7 @@ async function fund(world: Parameters<Parameters<typeof withTimeZoneWorld>[0]>[0
     const [account] = await world.repos.accountRepository.findByUser(userId);
     const reply = await world.app.call(
         "POST",
-        `/api/v1/accounts/${account.id}/movements`,
+        `/api/v1/cuentas/${account.id}/movimientos`,
         userId === world.ana.user.id ? world.ana : world.beto,
         { type: "INCOME", amountInCents: 1_000_000, description: "Saldo", date: "2026-12-01T18:00:00.000Z" },
     );

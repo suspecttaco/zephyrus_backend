@@ -27,7 +27,7 @@ void test("R9: varias transiciones iguales simultaneas aplican exactamente una",
             Array.from({ length: 6 }, (_, index) =>
                 index % 2 === 0
                     ? world.patch(world.carla, id, NOTIFIED)
-                    : app.call("PATCH", `${PREFIXES[1]}/${id}`, world.ana, { estado: "NOTIFIED" }),
+                    : app.call("PATCH", `${PREFIXES[0]}/${id}`, world.ana, { estado: "NOTIFIED" }),
             ),
         );
         assert.equal(replies.filter((reply) => reply.status === 200).length, 1);

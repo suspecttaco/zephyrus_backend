@@ -120,7 +120,7 @@ void test("R18/R5: id inexistente o mal formado da 403 al miembro y 404 al admin
         for (const id of [randomUUID(), "1"]) {
             const body = { estado: NOTIFIED };
             assert.equal((await app.call("PATCH", `${PREFIXES[0]}/${id}/estado`, world.carla, body)).status, 403);
-            assert.equal((await app.call("PATCH", `${PREFIXES[1]}/${id}/estado`, world.adminGlobal, body)).status, 404);
+            assert.equal((await app.call("PATCH", `${PREFIXES[0]}/${id}/estado`, world.adminGlobal, body)).status, 404);
         }
         const id = await world.create();
         assert.equal((await app.call("DELETE", `${PREFIXES[0]}/${id}`, world.ana)).status, 204);
@@ -139,7 +139,7 @@ void test("R18/R6: los 18 pares invalidos dan 409 por /estado y no cambian liqui
             const before = JSON.stringify([(await world.get(id)).body, await world.history(id), await world.balance()]);
             for (const to of ALL) {
                 if (actorsFor(from, to) !== null) continue;
-                const reply = await app.call("PATCH", `${PREFIXES[1]}/${id}/estado`, world.ana, { estado: to });
+                const reply = await app.call("PATCH", `${PREFIXES[0]}/${id}/estado`, world.ana, { estado: to });
                 assert.equal(reply.status, 409, `${from} -> ${to}`);
                 assert.equal(errorCode(reply), "conflict");
                 checked += 1;

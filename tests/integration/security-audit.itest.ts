@@ -224,12 +224,12 @@ void test("R22: sobre Postgres un login fallido y exitoso, un 403 por rol y por 
         const stranger = await app.call("GET", `/api/v1/grupohogares/${String(home.body.id)}`, app.reader);
         assert.equal(stranger.status, 403);
 
-        const listed = await app.call("GET", "/api/v1/audit-logs?resultado=failure", app.admin);
+        const listed = await app.call("GET", "/api/v1/bitacora?resultado=failure", app.admin);
         assert.equal(listed.status, 200);
         const items = listed.body.data as { action: string; reason: string; subject: string; actorId: string | null }[];
         assert.deepEqual(items.map((item) => item.reason).sort(), ["bad_password", "unknown_subject"]);
         assert.ok(items.every((item) => /^[0-9a-f]{16}$/.test(item.subject)));
-        const denied = (await app.call("GET", "/api/v1/audit-logs?accion=access.denied&order=asc", app.admin)).body
+        const denied = (await app.call("GET", "/api/v1/bitacora?accion=access.denied&order=asc", app.admin)).body
             .data as {
             reason: string;
             resource: string;
@@ -245,15 +245,13 @@ void test("R22: sobre Postgres un login fallido y exitoso, un 403 por rol y por 
         );
         assert.equal(denied[1].entityId, String(home.body.id));
         assert.equal(
-            (
-                (await app.call("GET", "/api/v1/audit-logs?accion=auth.login_succeeded", app.admin)).body
-                    .data as unknown[]
-            ).length,
+            ((await app.call("GET", "/api/v1/bitacora?accion=auth.login_succeeded", app.admin)).body.data as unknown[])
+                .length,
             1,
         );
 
-        assert.equal((await app.call("GET", "/api/v1/audit-logs", app.member)).status, 403);
-        assert.equal((await app.call("GET", "/api/v1/audit-logs")).status, 401);
+        assert.equal((await app.call("GET", "/api/v1/bitacora", app.member)).status, 403);
+        assert.equal((await app.call("GET", "/api/v1/bitacora")).status, 401);
         const dump = await dataSource.query<{ row: string }[]>(`SELECT to_json(a)::text AS row FROM audit_logs a`);
         assert.ok(dump.length >= 6);
         for (const { row } of dump) {
@@ -268,7 +266,7 @@ void test("R8: el anti-join eventos <-> entradas de dominio sigue vacio en ambos
     const app = await boot();
     try {
         for (let index = 0; index < 4; index += 1) {
-            const created = await app.call("POST", "/api/v1/accounts", app.member, {
+            const created = await app.call("POST", "/api/v1/cuentas", app.member, {
                 name: `Cuenta ${String(index)}`,
                 type: "DEBIT",
             });
@@ -384,7 +382,7 @@ void test("R10: una rafaga de 400 peticiones concurrentes con 403 y logins falli
         assert.ok(rows >= 5 && rows <= 30 + 1 + 3, String(rows));
         assert.ok(rows <= 300);
         assert.ok((await scalar(`SELECT count(*) FROM audit_logs WHERE accion = 'security.audit_suppressed'`)) >= 1);
-        const listed = await app.call("GET", "/api/v1/audit-logs?limit=100", app.admin);
+        const listed = await app.call("GET", "/api/v1/bitacora?limit=100", app.admin);
         assert.equal(listed.status, 200);
         assert.equal(listed.body.total, rows);
     } finally {

@@ -10,7 +10,7 @@ const METHODS = ["get", "post", "put", "patch", "delete"] as const;
 
 const DOCS_ROUTES = ["/api/docs", "/api/docs-json", "/api/docs/assets/:file"];
 
-const LEGACY_UNDOCUMENTED = ["GET /api/health", "GET /api/movements/export"].sort();
+const LEGACY_UNDOCUMENTED: readonly string[] = [];
 
 interface Classified {
     v1: string[];
@@ -140,8 +140,7 @@ void test("R2: every route outside /api/v1 is documentation or a closed legacy l
         documentedPaths.some((path) => path.startsWith("/movements")),
         false,
     );
-    assert.match(doc.info.description, /\/api\/\*/);
-    assert.match(doc.info.description, /no están documentadas/);
+    assert.match(doc.info.description, /Fuera de \/api\/v1 solo existe esta documentación/);
 });
 
 void test("R2: a new unclassified legacy route fails the audit and names itself", () => {

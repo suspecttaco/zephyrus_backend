@@ -114,7 +114,7 @@ void test("R1/R3: tarjeta sin compras, DEBIT y CASH", async () => {
             owedToMeInCents: 0,
             ownShareInCents: 0,
         });
-        const spend = await app.call("POST", `/api/v1/accounts/${card.id}/movements`, world.ana, {
+        const spend = await app.call("POST", `/api/v1/cuentas/${card.id}/movimientos`, world.ana, {
             type: "EXPENSE",
             amountInCents: 50_000,
             category: "GROCERIES",
@@ -123,7 +123,7 @@ void test("R1/R3: tarjeta sin compras, DEBIT y CASH", async () => {
         assert.equal(spend.status, 201);
         const full = (await app.call("GET", summaryPath(card.id), world.ana)).body;
         assert.deepEqual([full.availableCreditInCents, full.totalDebtInCents], [0, 50_000]);
-        const payback = await app.call("POST", `/api/v1/accounts/${card.id}/movements`, world.ana, {
+        const payback = await app.call("POST", `/api/v1/cuentas/${card.id}/movimientos`, world.ana, {
             type: "INCOME",
             amountInCents: 20_000,
             description: "abono",
@@ -220,12 +220,10 @@ void test("R7: otros metodos son 405 con Allow y HEAD no trae cuerpo", async () 
     });
 });
 
-void test("R7: no existen /cuentas/:id, /cuentas ni las variantes en ingles o mixtas", async () => {
+void test("R7: no existen las variantes en ingles o mixtas del resumen", async () => {
     await withInstallmentWorld(async (world, app) => {
         const card = await world.card();
         for (const path of [
-            `/api/v1/cuentas/${card.id}`,
-            "/api/v1/cuentas",
             `/api/v1/accounts/${card.id}/resumen`,
             `/api/v1/accounts/${card.id}/summary`,
             `/api/v1/cuentas/${card.id}/summary`,

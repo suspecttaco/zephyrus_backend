@@ -8,7 +8,7 @@ export const MES = "2026-11";
 export const NOVEMBER_FIRST = new Date("2026-11-01T06:00:00Z");
 export const DECEMBER_FIRST = new Date("2026-12-01T06:00:00Z");
 
-export type ExportRoute = "excel" | "pdf" | "csv" | "export-csv";
+export type ExportRoute = "excel" | "pdf" | "csv";
 
 export const REPORT_PATHS = ["balance", "distribucion-gastos", "gasto-vs-presupuesto"] as const;
 
@@ -31,7 +31,7 @@ export async function reportsHttpWorld(app: EntitiesApp) {
     const get = (report: string, who?: Actor, query?: string, groupId?: string) =>
         app.call("GET", path(report, query, groupId), who);
     const exportPath = (format: ExportRoute, query = "", groupId = group.id): string =>
-        `${format === "export-csv" ? "/api/v1/reports/export-csv" : `/api/v1/reportes/exportar/${format}`}?grupo=${groupId}${query === "" ? "" : `&${query}`}`;
+        `/api/v1/reportes/exportar/${format}?grupo=${groupId}${query === "" ? "" : `&${query}`}`;
     const download = async (format: ExportRoute, who?: Actor, query?: string, groupId?: string) => {
         const response = await app.send("GET", exportPath(format, query, groupId), { token: who?.token });
         const bytes = new Uint8Array(await response.arrayBuffer());

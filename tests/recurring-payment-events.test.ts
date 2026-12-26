@@ -67,7 +67,7 @@ void test("R12: otro usuario y el administrador global no ven eventos ni bitacor
             assert.equal((await app.call("GET", `/api/v1/eventos?agregadoId=${id}`, who)).body.total, 0);
         }
         for (const query of ["entidad=recurring_payment", `entidadId=${id}`]) {
-            const viaHttp = await app.call("GET", `/api/v1/audit-logs?${query}`, world.admin);
+            const viaHttp = await app.call("GET", `/api/v1/bitacora?${query}`, world.admin);
             assert.equal(viaHttp.status, 200);
             assert.equal(viaHttp.body.total, 0, query);
         }

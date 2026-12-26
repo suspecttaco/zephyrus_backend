@@ -74,16 +74,16 @@ async function create(path: string, body: unknown): Promise<string> {
 void test("E2E movimientos paso 1: cuentas, gastos, transferencias, abono, compra a plazos y pago recurrente", async () => {
     people.ana = await register("ana");
     people.beto = await register("beto");
-    state.debit = await create("/accounts", { name: "Nomina e2e", type: "DEBIT" });
-    state.savings = await create("/accounts", { name: "Ahorro e2e", type: "DEBIT" });
-    state.card = await create("/accounts", {
+    state.debit = await create("/cuentas", { name: "Nomina e2e", type: "DEBIT" });
+    state.savings = await create("/cuentas", { name: "Ahorro e2e", type: "DEBIT" });
+    state.card = await create("/cuentas", {
         name: "Visa e2e",
         type: "CREDIT",
         creditLimitInCents: 500_000,
         cutOffDay: 15,
         paymentDueDays: 20,
     });
-    const debit = `/accounts/${state.debit}/movements`;
+    const debit = `/cuentas/${state.debit}/movimientos`;
     await create(debit, { type: "INCOME", amountInCents: 100_000, description: "Nomina" });
     await create(debit, { type: "EXPENSE", amountInCents: 3_000, category: "GROCERIES", description: "Super" });
     state.transferId = await create(debit, {
@@ -92,7 +92,7 @@ void test("E2E movimientos paso 1: cuentas, gastos, transferencias, abono, compr
         description: "Ahorro",
         destinationAccountId: state.savings,
     });
-    await create(`/accounts/${state.card}/movements`, {
+    await create(`/cuentas/${state.card}/movimientos`, {
         type: "EXPENSE",
         amountInCents: 12_500,
         category: "ENTERTAINMENT",
@@ -163,7 +163,7 @@ void test("E2E movimientos paso 2: el listado global pagina sin repetir ni omiti
         rows(filtered.body).map((row) => row.description),
         ["Nomina"],
     );
-    const perAccount = await get(token, `/accounts/${known(state.card, "card")}/movements`);
+    const perAccount = await get(token, `/cuentas/${known(state.card, "card")}/movimientos`);
     assert.equal(perAccount.body.total, 3);
     assert.equal(((await get(who("beto").token, "/movimientos")).body as Json).total, 0);
 });
@@ -249,7 +249,7 @@ void test("E2E movimientos paso 5: busqueda por texto y totales contra PostgreSQ
     const token = who("ana").token;
     const savings = known(state.savings, "savings");
     const income = (description: string, amountInCents: number, date: string) =>
-        create(`/accounts/${savings}/movements`, { type: "INCOME", amountInCents, description, date });
+        create(`/cuentas/${savings}/movimientos`, { type: "INCOME", amountInCents, description, date });
     await income("Reembolso 100% real", 40_000, "2026-11-20T18:00:00.000Z");
     await income("Regalo ñandú", 7_000, "2026-11-21T18:00:00.000Z");
     await income("a_b ahorro", 1_000, "2026-11-22T18:00:00.000Z");
@@ -299,7 +299,7 @@ void test("E2E movimientos paso 5: busqueda por texto y totales contra PostgreSQ
     const combined = await search("includeTotals=true&q=%C3%91ANDU&type=INCOME&from=2026-11-01T00:00:00Z");
     assert.equal(combined.total, 1);
 
-    const perAccount = await get(token, `/accounts/${savings}/movements?includeTotals=true&limit=1`);
+    const perAccount = await get(token, `/cuentas/${savings}/movimientos?includeTotals=true&limit=1`);
     assert.equal(perAccount.status, 200);
     assert.equal(perAccount.body.total, 5);
     assert.deepEqual(perAccount.body.totals, {
@@ -311,7 +311,7 @@ void test("E2E movimientos paso 5: busqueda por texto y totales contra PostgreSQ
         expenseCount: 0,
         transferCount: 1,
     });
-    const found = await get(token, `/accounts/${savings}/movements?q=%C3%91AND%C3%9A&includeTotals=true`);
+    const found = await get(token, `/cuentas/${savings}/movimientos?q=%C3%91AND%C3%9A&includeTotals=true`);
     assert.deepEqual(names(found.body), ["Regalo ñandú"]);
 
     const outsider = who("beto").token;
@@ -319,7 +319,7 @@ void test("E2E movimientos paso 5: busqueda por texto y totales contra PostgreSQ
     const ghost = await get(outsider, `/movimientos?accountIds=${randomUUID()}`);
     assert.deepEqual([foreign.status, ghost.status], [404, 404]);
     assert.deepEqual(foreign.body, ghost.body);
-    assert.equal((await get(outsider, `/accounts/${savings}/movements?q=ahorro&includeTotals=true`)).status, 404);
+    assert.equal((await get(outsider, `/cuentas/${savings}/movimientos?q=ahorro&includeTotals=true`)).status, 404);
     const empty = await get(outsider, "/movimientos?q=nomina&includeTotals=true");
     assert.equal(empty.body.total, 0);
     assert.equal((empty.body.totals as Json).incomeCount, 0);

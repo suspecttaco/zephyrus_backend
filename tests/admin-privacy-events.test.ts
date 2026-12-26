@@ -61,7 +61,7 @@ void test("R1: el administrador ve lo compartido (gasto con grupo), user.role_ch
         assert.deepEqual(new Set(aggregates(byGroup.body)), new Set(["expense"]));
         const role = await app.call("GET", `${BASE}?tipo=user.role_changed`, admin);
         assert.equal(role.body.total, 1);
-        const own = await app.call("POST", "/api/v1/accounts", admin, { name: "Cuenta del admin", type: "DEBIT" });
+        const own = await app.call("POST", "/api/v1/cuentas", admin, { name: "Cuenta del admin", type: "DEBIT" });
         assert.equal(own.status, 201);
         const mine = await app.call("GET", `${BASE}?agregado=account`, admin);
         assert.equal(mine.body.total, 1);

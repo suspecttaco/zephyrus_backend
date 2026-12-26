@@ -91,7 +91,7 @@ void test("R14: registro, login, hogar y gasto por HTTP real dan los reportes es
         assert.ok(readPdfText(pdf.bytes).lines.includes("$9.00"));
         assert.equal((await download("pdf", ajeno.token)).response.status, 403);
         assert.equal((await download("excel", ajeno.token)).response.status, 403);
-        for (const path of ["/api/v1/reportes/exportar/csv", "/api/v1/reports/export-csv"]) {
+        for (const path of ["/api/v1/reportes/exportar/csv"]) {
             const csv = await app.send("GET", `${path}?${query}`, { token: beto.token });
             assert.equal(csv.status, 200);
             assert.equal(csv.headers.get("content-type"), "text/csv; charset=utf-8");

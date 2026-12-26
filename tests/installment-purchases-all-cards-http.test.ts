@@ -174,7 +174,6 @@ void test("N83 R5: renombrar una tarjeta se refleja en la siguiente lectura y el
     await withInstallmentWorld(async (world, app) => {
         const card = await world.card();
         const created = await world.purchase(card.id);
-        await world.pay(world.ana, String(created.id), {});
         await app.repos.accountRepository.save(card.update({ name: "Renombrada" }));
         const detail = await world.get(world.ana, String(created.id));
         const listed = rows((await world.listAll(world.ana)).body);

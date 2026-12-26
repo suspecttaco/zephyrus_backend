@@ -168,12 +168,9 @@ const EXPORTS = [
     ["/reportes/exportar/pdf", "exportPdfReport", "application/pdf"],
 ] as const;
 
-const CSV_EXPORTS = [
-    ["/reports/export-csv", "exportCsvReport"],
-    ["/reportes/exportar/csv", "exportCsvReportAlias"],
-] as const;
+const CSV_EXPORTS = [["/reportes/exportar/csv", "exportCsvReport"]] as const;
 
-void test("R9: las dos rutas CSV estan documentadas con text/csv, cabeceras y descripcion identica salvo el alias", () => {
+void test("R9: la ruta CSV esta documentada con text/csv, cabeceras y descripcion", () => {
     for (const [path, operationId] of CSV_EXPORTS) {
         const operation = at(doc, "paths", path, "get");
         assert.equal(at(operation, "operationId"), operationId);
@@ -198,16 +195,7 @@ void test("R9: las dos rutas CSV estan documentadas con text/csv, cabeceras y de
             "default",
         ]);
         const description = String(at(operation, "description"));
-        for (const fragment of [
-            "BOM",
-            "RFC 4180",
-            "apóstrofo",
-            "Resumen",
-            "Deudas",
-            "5 MiB",
-            "no se cachea",
-            "alias",
-        ]) {
+        for (const fragment of ["BOM", "RFC 4180", "apóstrofo", "Resumen", "Deudas", "5 MiB", "no se cachea"]) {
             assert.ok(description.includes(fragment), fragment);
         }
         assert.deepEqual(

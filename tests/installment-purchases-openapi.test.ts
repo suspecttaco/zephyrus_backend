@@ -20,7 +20,7 @@ const codes = (method: string, path: string): string[] =>
         .filter((code) => code !== "default")
         .sort();
 
-void test("R16, N83 R10: el documento declara las diez operaciones de /compras-plazos con seguridad Bearer y conserva la inglesa", () => {
+void test("R16, N83 R10: el documento declara las nueve operaciones de /compras-plazos con seguridad Bearer sin la inglesa", () => {
     assert.deepEqual(operations.map(key).sort(), [
         "GET /compras-plazos",
         "GET /compras-plazos/resumen",
@@ -30,7 +30,6 @@ void test("R16, N83 R10: el documento declara las diez operaciones de /compras-p
         "POST /compras-plazos/{id}/adelantar",
         "POST /compras-plazos/{id}/cancelar",
         "POST /compras-plazos/{id}/fecha-asiento/simular",
-        "POST /compras-plazos/{id}/pagar",
         "PUT /compras-plazos/{id}/fecha-asiento",
     ]);
     assert.ok(doc.tags.some((tag) => tag.name === "Compras a meses"));
@@ -39,7 +38,7 @@ void test("R16, N83 R10: el documento declara las diez operaciones de /compras-p
         assert.equal(operation.public, false, key(operation));
         assert.deepEqual(doc.paths[operation.path][operation.method].security, [{ bearerAuth: [] }]);
     }
-    assert.ok(doc.paths["/installment-purchases/{id}/cancel"].post);
+    assert.equal(doc.paths["/installment-purchases/{id}/cancel"], undefined);
     assert.ok(Object.keys(doc.paths).every((path) => path !== "/installment-purchases"));
 });
 
@@ -49,7 +48,6 @@ void test("R16: en compras a plazos, los codigos documentados de cada operacion 
     assert.deepEqual(codes("get", "/compras-plazos/resumen"), ["200", "400", "401", "405"]);
     assert.deepEqual(codes("get", "/compras-plazos/{id}"), ["200", "400", "401", "404", "405"]);
     const errors = ["400", "401", "403", "404", "405", "409", "413", "415"];
-    assert.deepEqual(codes("post", "/compras-plazos/{id}/pagar"), errors);
     for (const action of ["adelantar", "cancelar", "fecha-asiento/simular"]) {
         assert.deepEqual(codes("post", `/compras-plazos/{id}/${action}`), ["200", ...errors]);
     }
@@ -134,40 +132,6 @@ void test("R14: advanceInstallments documenta ambas ramas, la regla de aplicacio
     assert.match(String(doc.paths["/compras-plazos/{id}/cancelar"].post.description), /abono parcial/);
 });
 
-void test("R16: payInstallment se publica obsoleta, sin exito y con el 409 que cumple el contrato", async () => {
-    const operation = doc.paths["/compras-plazos/{id}/pagar"].post;
-    assert.equal(operation.deprecated, true);
-    const description = String(operation.description);
-    for (const fragment of [
-        "Ya no escribe nada",
-        'details[0] = { field: "installmentPurchase", message: "the installment of the current cycle is already charged" }',
-        "sin `details`",
-        "404",
-    ]) {
-        assert.ok(description.includes(fragment), fragment);
-    }
-    const validator = createContractValidator(buildOpenApiDocument());
-    const recorder = recordResponses();
-    try {
-        await withInstallmentWorld(async (world) => {
-            const card = await world.card();
-            const id = String((await world.purchase(card.id)).id);
-            const again = await world.pay(world.ana, id, {});
-            assert.equal(again.status, 409);
-            assert.deepEqual((again.body.error as Json).details, [
-                {
-                    field: "installmentPurchase",
-                    message: "the installment of the current cycle is already charged",
-                },
-            ]);
-        });
-    } finally {
-        recorder.stop();
-    }
-    const statuses = recorder.responses.map((response) => validator.validate(response).status);
-    assert.ok(statuses.includes("409"));
-});
-
 void test("R16: las respuestas reales de cada ruta cumplen el contrato", async () => {
     const validator = createContractValidator(buildOpenApiDocument());
     const recorder = recordResponses();
@@ -183,7 +147,6 @@ void test("R16: las respuestas reales de cada ruta cumplen el contrato", async (
             const posting = `${INSTALLMENT_PURCHASES}/${id}/fecha-asiento`;
             await app.call("PUT", posting, world.ana, { postedDate: "2026-12-14" });
             await app.call("POST", `${posting}/simular`, world.ana, { postedDate: "2026-12-11" });
-            await world.pay(world.ana, id, {});
             await world.advance(world.ana, id, { count: 2 });
             await world.advance(world.ana, id, { amountInCents: 1_500 });
             await world.cancel(world.ana, id, {});
@@ -197,11 +160,5 @@ void test("R16: las respuestas reales de cada ruta cumplen el contrato", async (
         const result = validator.validate(response);
         if (result.status.startsWith("2")) ok.add(result.key);
     }
-    assert.deepEqual(
-        [...ok].filter((entry) => entry.includes("/compras-plazos")).sort(),
-        operations
-            .filter((operation) => !operation.retired)
-            .map(key)
-            .sort(),
-    );
+    assert.deepEqual([...ok].filter((entry) => entry.includes("/compras-plazos")).sort(), operations.map(key).sort());
 });

@@ -44,7 +44,7 @@ const purchaseBody = (postedDate: string) => ({
 });
 
 async function card(): Promise<number[]> {
-    const reply = await call("GET", `/accounts/${known(state.cardId)}`);
+    const reply = await call("GET", `/cuentas/${known(state.cardId)}`);
     return [reply.body.balanceInCents as number, reply.body.installmentReservedInCents as number];
 }
 
@@ -52,7 +52,7 @@ void test("E2E asiento paso 1: avisa antes de registrar y el alta carga las mens
     const email = `ana-${run}@example.test`;
     assert.equal((await call("POST", "/auth/register", { email, password: PASSWORD, name: "ana" })).status, 201);
     token = String((await call("POST", "/auth/login", { email, password: PASSWORD })).body.accessToken);
-    const created = await call("POST", "/accounts", {
+    const created = await call("POST", "/cuentas", {
         name: "Tarjeta",
         type: "CREDIT",
         creditLimitInCents: 1_000_000,
@@ -87,7 +87,7 @@ void test("E2E asiento paso 2: simular, corregir y repetir conserva saldo mas re
 
     const repeated = await call("PUT", path, { postedDate: "2026-12-20" });
     assert.deepEqual((repeated.body.changes as Json).removed, []);
-    const movements = await call("GET", `/accounts/${known(state.cardId)}/movements?limit=100`);
+    const movements = await call("GET", `/cuentas/${known(state.cardId)}/movimientos?limit=100`);
     assert.deepEqual(
         (movements.body.data as Json[]).map((movement) => String(movement.date).slice(0, 10)),
         ["2026-12-20"],

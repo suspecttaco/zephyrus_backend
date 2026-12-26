@@ -39,12 +39,6 @@ function listings(): Listing[] {
             large: 100,
         },
         {
-            name: "liquidacionpagos",
-            path: (limit) => `/api/v1/liquidacionpagos?grupo=${averageGroupId}&limit=${String(limit)}`,
-            small: 1,
-            large: 100,
-        },
-        {
             name: "participaciongastos",
             path: (limit) => `/api/v1/participaciongastos?expenseId=${participationExpenseId}&limit=${String(limit)}`,
             small: 1,
@@ -69,7 +63,6 @@ function listings(): Listing[] {
 const EXPECTED_STATEMENTS: Record<string, number> = {
     gastos: 9,
     liquidaciones: 5,
-    liquidacionpagos: 5,
     participaciongastos: 6,
     grupohogares: 4,
     categoriagastos: 3,

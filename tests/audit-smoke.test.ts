@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { UserRole } from "../src/domain/enums.js";
 import { withEntities } from "./support/entities-support.js";
 
-const AUDIT = "/api/v1/audit-logs";
+const AUDIT = "/api/v1/bitacora";
 
 void test("R20: el anonimo da 401, un administrador 200 y un miembro y un lector 403", async () => {
     await withEntities(async (app) => {

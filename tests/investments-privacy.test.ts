@@ -30,7 +30,7 @@ void test("R7: ninguna respuesta de aporte, listado, detalle, eventos ni bitacor
             (await world.contributions(world.carla, id)).body,
             (await world.returns(world.carla, id)).body,
             (await app.call("GET", `/api/v1/eventos?grupo=${world.group.id}`, world.carla)).body,
-            (await app.call("GET", "/api/v1/audit-logs", world.admin)).body,
+            (await app.call("GET", "/api/v1/bitacora", world.admin)).body,
         ];
         for (const body of responses) {
             const text = JSON.stringify(body);
@@ -46,12 +46,12 @@ void test("R7, D9: un miembro no ve los movimientos de la cuenta del aportante",
         const id = String((await world.investment()).id);
         const account = await world.account(world.beto, 1000);
         await world.contribute(world.beto, id, { accountId: account.id, amountInCents: 100 });
-        const own = await app.call("GET", `/api/v1/accounts/${account.id}/movements`, world.beto);
+        const own = await app.call("GET", `/api/v1/cuentas/${account.id}/movimientos`, world.beto);
         assert.equal((own.body as unknown as { total: number }).total, 1);
         for (const who of [world.carla, world.ana, world.lector]) {
-            const reply = await app.call("GET", `/api/v1/accounts/${account.id}/movements`, who);
+            const reply = await app.call("GET", `/api/v1/cuentas/${account.id}/movimientos`, who);
             assert.equal(reply.status, 404);
-            assert.equal((await app.call("GET", `/api/v1/accounts/${account.id}`, who)).status, 404);
+            assert.equal((await app.call("GET", `/api/v1/cuentas/${account.id}`, who)).status, 404);
         }
     });
 });
@@ -61,11 +61,11 @@ void test("D9: el aportante borra su movimiento y el aporte del grupo permanece"
         const id = String((await world.investment()).id);
         const account = await world.account(world.beto, 1000);
         await world.contribute(world.beto, id, { accountId: account.id, amountInCents: 100 });
-        const listing = await app.call("GET", `/api/v1/accounts/${account.id}/movements`, world.beto);
+        const listing = await app.call("GET", `/api/v1/cuentas/${account.id}/movimientos`, world.beto);
         const [movement] = (listing.body as unknown as { data: Body[] }).data;
         const removed = await app.call(
             "DELETE",
-            `/api/v1/accounts/${account.id}/movements/${String(movement.id)}`,
+            `/api/v1/cuentas/${account.id}/movimientos/${String(movement.id)}`,
             world.beto,
         );
         assert.equal(removed.status, 204);

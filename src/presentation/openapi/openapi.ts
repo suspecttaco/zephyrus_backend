@@ -132,8 +132,6 @@ export interface DocumentedOperation {
     tag: OperationTag;
     summary: string;
     description?: string;
-    // Ruta que ya solo responde errores: se publica como obsoleta y sin respuesta de exito.
-    retired?: boolean;
     public: boolean;
     // Ruta publica con credencial propia (METRICS_TOKEN): no acepta el JWT de usuario.
     metricsToken?: boolean;
@@ -300,7 +298,6 @@ interface ResourceSpec {
     label: string;
     listQuery: z.ZodType;
     listDescription?: string;
-    alias?: { operationSuffix: string; summarySuffix: string };
     cached?: boolean;
     createBody: z.ZodType;
     updateBody: z.ZodType;
@@ -315,16 +312,14 @@ interface ResourceSpec {
 
 function resourceOperations(spec: ResourceSpec): DocumentedOperation[] {
     const base = { tag: spec.tag, public: false } as const;
-    const suffix = spec.alias?.operationSuffix ?? "";
-    const note = spec.alias?.summarySuffix ?? "";
     const item = `${spec.path}/{id}`;
     return [
         {
             ...base,
             method: "get",
             path: spec.path,
-            operationId: `list${spec.plural}${suffix}`,
-            summary: `Listar ${spec.label} con paginación${note}`,
+            operationId: `list${spec.plural}`,
+            summary: `Listar ${spec.label} con paginación`,
             ...(spec.listDescription !== undefined && { description: spec.listDescription }),
             success: {
                 status: 200,
@@ -339,8 +334,8 @@ function resourceOperations(spec: ResourceSpec): DocumentedOperation[] {
             ...base,
             method: "post",
             path: spec.path,
-            operationId: `create${spec.singular}${suffix}`,
-            summary: `Crear ${spec.label}${note}`,
+            operationId: `create${spec.singular}`,
+            summary: `Crear ${spec.label}`,
             success: { status: 201, schema: spec.singular, description: "Recurso creado" },
             errors: spec.createErrors,
             body: toOpenApiSchema(spec.createBody),
@@ -349,8 +344,8 @@ function resourceOperations(spec: ResourceSpec): DocumentedOperation[] {
             ...base,
             method: "get",
             path: item,
-            operationId: `get${spec.singular}${suffix}`,
-            summary: `Obtener ${spec.label} por id${note}`,
+            operationId: `get${spec.singular}`,
+            summary: `Obtener ${spec.label} por id`,
             success: { status: 200, schema: spec.singular, description: "Recurso" },
             errors: spec.getErrors,
             pathParams: ["id"],
@@ -359,8 +354,8 @@ function resourceOperations(spec: ResourceSpec): DocumentedOperation[] {
             ...base,
             method: "patch",
             path: item,
-            operationId: `update${spec.singular}${suffix}`,
-            summary: `${spec.updateSummary ?? `Editar ${spec.label}`}${note}`,
+            operationId: `update${spec.singular}`,
+            summary: spec.updateSummary ?? `Editar ${spec.label}`,
             success: { status: 200, schema: spec.singular, description: "Recurso actualizado" },
             errors: spec.updateErrors,
             pathParams: ["id"],
@@ -370,8 +365,8 @@ function resourceOperations(spec: ResourceSpec): DocumentedOperation[] {
             ...base,
             method: "delete",
             path: item,
-            operationId: `delete${spec.singular}${suffix}`,
-            summary: `Eliminar ${spec.label}${note}`,
+            operationId: `delete${spec.singular}`,
+            summary: `Eliminar ${spec.label}`,
             success: { status: 204, description: "Recurso eliminado" },
             errors: spec.deleteErrors,
             pathParams: ["id"],
@@ -381,7 +376,7 @@ function resourceOperations(spec: ResourceSpec): DocumentedOperation[] {
 
 const SETTLEMENT_RESOURCE: ResourceSpec = {
     tag: "Liquidaciones",
-    path: "/liquidacionpagos",
+    path: "/liquidaciones",
     singular: "Settlement",
     plural: "Settlements",
     label: "liquidación de pago",
@@ -447,7 +442,7 @@ const SPLIT_EXPENSE_OPERATION: DocumentedOperation = {
         {
             name: "Idempotency-Key",
             description:
-                "Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario y la comparten /gastos/repartir y /expenses/split.",
+                "Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; la misma clave con otro cuerpo, o con el gasto ya eliminado, responde 409; una clave inválida, 400. La clave es por usuario.",
             schema: { type: "string", pattern: IDEMPOTENCY_KEY_PATTERN.source, example: "gasto-hogar-0001" },
         },
     ],
@@ -475,19 +470,14 @@ const CATEGORY_RESOURCE: ResourceSpec = {
     deleteErrors: [401, 403, 404, 405, 409],
 };
 
-function budgetOperations(
-    path: string,
-    alias?: { operationSuffix: string; summarySuffix: string },
-): DocumentedOperation[] {
-    const suffix = alias?.operationSuffix ?? "";
-    const note = alias?.summarySuffix ?? "";
+function budgetOperations(path: string): DocumentedOperation[] {
     return [
         {
             method: "get",
             path,
-            operationId: `listBudgets${suffix}`,
+            operationId: `listBudgets`,
             tag: "Presupuestos",
-            summary: `Listar presupuestos de un hogar con filtros y paginación${note}`,
+            summary: `Listar presupuestos de un hogar con filtros y paginación`,
             public: false,
             success: { status: 200, schema: "BudgetPage", description: "Página de presupuestos" },
             errors: [400, 401, 403, 404, 405],
@@ -496,9 +486,9 @@ function budgetOperations(
         {
             method: "post",
             path,
-            operationId: `createBudget${suffix}`,
+            operationId: `createBudget`,
             tag: "Presupuestos",
-            summary: `Crear un presupuesto de categoría para un hogar${note}`,
+            summary: `Crear un presupuesto de categoría para un hogar`,
             public: false,
             success: { status: 201, schema: "Budget", description: "Presupuesto creado" },
             errors: [400, 401, 403, 404, 405, 409, 413, 415, 422],
@@ -530,20 +520,15 @@ const TRANSITION_DOCS: Readonly<Record<SettlementStatus, { operationId: string; 
     },
 };
 
-function settlementStateOperations(
-    path: string,
-    alias?: { operationSuffix: string; summarySuffix: string },
-): DocumentedOperation[] {
-    const suffix = alias?.operationSuffix ?? "";
-    const note = alias?.summarySuffix ?? "";
+function settlementStateOperations(path: string): DocumentedOperation[] {
     const transitions = SETTLEMENT_TRANSITION_ROUTES.map(([route, target]): DocumentedOperation => {
         const docs = TRANSITION_DOCS[target];
         return {
             method: "patch",
             path: `${path}/{id}/${route}`,
-            operationId: `${docs.operationId}${suffix}`,
+            operationId: docs.operationId,
             tag: "Liquidaciones",
-            summary: `${docs.summary}${note}`,
+            summary: docs.summary,
             public: false,
             success: { status: 200, schema: "Settlement", description: "Liquidación en el nuevo estado" },
             errors: [400, 401, 403, 404, 405, 409, 413, 415],
@@ -556,9 +541,9 @@ function settlementStateOperations(
         {
             method: "patch",
             path: `${path}/{id}/estado`,
-            operationId: `changeSettlementStatus${suffix}`,
+            operationId: `changeSettlementStatus`,
             tag: "Liquidaciones",
-            summary: `Cambiar el estado de una liquidación indicando el destino en el cuerpo${note}`,
+            summary: `Cambiar el estado de una liquidación indicando el destino en el cuerpo`,
             public: false,
             success: { status: 200, schema: "Settlement", description: "Liquidación en el nuevo estado" },
             errors: [400, 401, 403, 404, 405, 409, 413, 415],
@@ -568,9 +553,9 @@ function settlementStateOperations(
         {
             method: "get",
             path: `${path}/{id}/historial`,
-            operationId: `getSettlementHistory${suffix}`,
+            operationId: `getSettlementHistory`,
             tag: "Liquidaciones",
-            summary: `Consultar el historial de cambios de estado de una liquidación${note}`,
+            summary: `Consultar el historial de cambios de estado de una liquidación`,
             public: false,
             success: { status: 200, schema: "SettlementHistoryPage", description: "Historial en orden cronológico" },
             errors: [401, 403, 404, 405],
@@ -1084,23 +1069,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         body: { $ref: "#/components/schemas/SettleDebtRequest" },
     },
     ...resourceOperations(CATEGORY_RESOURCE),
-    ...resourceOperations({
-        ...CATEGORY_RESOURCE,
-        path: "/categories",
-        alias: { operationSuffix: "Alias", summarySuffix: " (alias de /categoriagastos)" },
-    }),
     ...resourceOperations(EXPENSE_RESOURCE),
-    ...resourceOperations({
-        ...EXPENSE_RESOURCE,
-        path: "/expenses",
-        alias: { operationSuffix: "Alias", summarySuffix: " (alias de /gastos)" },
-    }),
-    {
-        ...SPLIT_EXPENSE_OPERATION,
-        path: "/expenses/split",
-        operationId: "splitExpenseAlias",
-        summary: `${SPLIT_EXPENSE_OPERATION.summary} (alias de /gastos/repartir)`,
-    },
     ...resourceOperations({
         tag: "Participaciones",
         path: "/participaciongastos",
@@ -1117,18 +1086,8 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         deleteErrors: [401, 403, 404, 405, 409],
     }),
     ...resourceOperations(SETTLEMENT_RESOURCE),
-    ...resourceOperations({
-        ...SETTLEMENT_RESOURCE,
-        path: "/liquidaciones",
-        alias: { operationSuffix: "Alias", summarySuffix: " (alias de /liquidacionpagos)" },
-    }),
-    ...settlementStateOperations("/liquidacionpagos"),
-    ...settlementStateOperations("/liquidaciones", {
-        operationSuffix: "Alias",
-        summarySuffix: " (alias de /liquidacionpagos)",
-    }),
+    ...settlementStateOperations("/liquidaciones"),
     ...budgetOperations("/presupuestos"),
-    ...budgetOperations("/budgets", { operationSuffix: "Alias", summarySuffix: " (alias de /presupuestos)" }),
     ...loanOperations(),
     ...investmentOperations(),
     ...shoppingListOperations(),
@@ -1160,21 +1119,19 @@ export const OPENAPI_OPERATIONS: readonly DocumentedOperation[] = DECLARED_OPERA
 
 function buildOperation(op: DocumentedOperation): Json {
     const responses: Record<string, Json> = {};
-    if (!op.retired) {
-        responses[String(op.success.status)] = {
-            description: op.success.description,
-            ...(op.success.schema && {
-                content: { "application/json": { schema: { $ref: `#/components/schemas/${op.success.schema}` } } },
-            }),
-            ...(op.success.binary && {
-                content: { [op.success.binary.contentType]: { schema: { type: "string", format: "binary" } } },
-            }),
-            ...(op.success.text && {
-                content: { [op.success.text.contentType]: { schema: { type: "string" } } },
-            }),
-            headers: { ...op.success.headers, ...REQUEST_ID_HEADER_REF },
-        };
-    }
+    responses[String(op.success.status)] = {
+        description: op.success.description,
+        ...(op.success.schema && {
+            content: { "application/json": { schema: { $ref: `#/components/schemas/${op.success.schema}` } } },
+        }),
+        ...(op.success.binary && {
+            content: { [op.success.binary.contentType]: { schema: { type: "string", format: "binary" } } },
+        }),
+        ...(op.success.text && {
+            content: { [op.success.text.contentType]: { schema: { type: "string" } } },
+        }),
+        headers: { ...op.success.headers, ...REQUEST_ID_HEADER_REF },
+    };
     if (op.replay) {
         responses[String(op.replay.status)] = {
             description: op.replay.description,
@@ -1201,7 +1158,6 @@ function buildOperation(op: DocumentedOperation): Json {
         tags: [op.tag],
         summary: op.summary,
         ...(op.description && { description: op.description }),
-        ...(op.retired && { deprecated: true }),
         security: op.metricsToken ? [{ metricsToken: [] }] : op.public ? [] : [{ bearerAuth: [] }],
         ...(parameters.length > 0 && { parameters }),
         ...(op.body && { requestBody: jsonBody(op.body) }),
@@ -1790,7 +1746,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
             title: "Finanzas personales compartidas API",
             version,
             description:
-                "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones); el administrador global opera sobre todos los hogares y recibe 404 si el recurso no existe. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). /expenses es un alias completo de /gastos (mismos manejadores, esquemas y códigos; /expenses/split equivale a /gastos/repartir). Cuentas, movimientos y compras a meses (/accounts, /cuentas/cortes, /cuentas/{id}/resumen, /accounts/{accountId}/movements, /compras-plazos, /installment-purchases/{id}/cancel) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador global. Las rutas heredadas bajo /api/* (sin /v1) no están documentadas: solo se conservan GET /api/health y GET /api/movements/export, y /api/accounts e /api/installment-purchases ya no existen (404).  Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
+                "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones); el administrador global opera sobre todos los hogares y recibe 404 si el recurso no existe. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). Cuentas, movimientos y compras a meses (/cuentas, /cuentas/cortes, /cuentas/{id}/resumen, /cuentas/{accountId}/movimientos, /compras-plazos) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador global. Fuera de /api/v1 solo existe esta documentación (/api/docs y /api/docs-json). Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
         },
         servers: [{ url: "/api/v1" }],
         tags: [

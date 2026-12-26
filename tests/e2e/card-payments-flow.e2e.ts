@@ -54,13 +54,13 @@ async function register(name: string): Promise<Person> {
 }
 
 async function createAccount(person: Person, body: Record<string, unknown>): Promise<string> {
-    const created = await contracted(server.base, "POST", `${API}/accounts`, person.token, body);
+    const created = await contracted(server.base, "POST", `${API}/cuentas`, person.token, body);
     assert.equal(created.status, 201);
     return String(created.body.id);
 }
 
 const move = (person: Person, accountId: string, body: Record<string, unknown>) =>
-    contracted(server.base, "POST", `${API}/accounts/${accountId}/movements`, person.token, {
+    contracted(server.base, "POST", `${API}/cuentas/${accountId}/movimientos`, person.token, {
         description: "movimiento",
         ...body,
     });

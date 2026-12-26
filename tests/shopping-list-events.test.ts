@@ -41,7 +41,7 @@ void test("R13: cada operacion emite un unico evento shopping_list.* en el hogar
     });
 });
 
-void test("R13: GET /eventos?agregado=shopping_list y GET /audit-logs?accion=... listan lo emitido con visibilidad por hogar", async () => {
+void test("R13: GET /eventos?agregado=shopping_list y GET /bitacora?accion=... listan lo emitido con visibilidad por hogar", async () => {
     await withShoppingListWorld(async (world, app) => {
         const id = String((await world.shoppingList()).id);
         const item = await world.item(id);
@@ -53,7 +53,7 @@ void test("R13: GET /eventos?agregado=shopping_list y GET /audit-logs?accion=...
             ["shopping_list.created", "shopping_list.item_added", "shopping_list.item_purchased"],
         );
         assert.equal((await app.call("GET", path, world.ajeno)).status, 403);
-        const audit = await app.call("GET", "/api/v1/audit-logs?accion=shopping_list.item_purchased", world.admin);
+        const audit = await app.call("GET", "/api/v1/bitacora?accion=shopping_list.item_purchased", world.admin);
         assert.deepEqual(
             rows(audit.body).map((row) => row.action),
             ["shopping_list.item_purchased"],
@@ -73,7 +73,7 @@ void test("R13: los eventos y la bitacora no llevan claves sensibles", async () 
             `/api/v1/eventos?agregado=shopping_list&grupo=${world.group.id}`,
             world.carla,
         );
-        const audit = await app.call("GET", "/api/v1/audit-logs?accion=shopping_list.created", world.admin);
+        const audit = await app.call("GET", "/api/v1/bitacora?accion=shopping_list.created", world.admin);
         const text = JSON.stringify([viaEvents.body, audit.body, await eventsOf(world)]);
         assert.ok(!SECRET.test(text));
     });

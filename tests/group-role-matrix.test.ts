@@ -202,13 +202,13 @@ const SCENARIOS: Scenario[] = [
     },
     {
         name: "ver una liquidación",
-        send: (a, w, u) => a.call("GET", `/api/v1/liquidacionpagos/${w.foreignSettlement.id}`, u),
+        send: (a, w, u) => a.call("GET", `/api/v1/liquidaciones/${w.foreignSettlement.id}`, u),
         expected: { READER: 200, MEMBER: 200, GROUP_ADMIN: 200 },
     },
     {
         name: "crear una liquidación como deudor",
         send: (a, w, u) =>
-            a.call("POST", "/api/v1/liquidacionpagos", u, {
+            a.call("POST", "/api/v1/liquidaciones", u, {
                 groupId: w.group.id,
                 fromUserId: w.actor.user.id,
                 toUserId: w.peer.user.id,
@@ -219,7 +219,7 @@ const SCENARIOS: Scenario[] = [
     {
         name: "crear una liquidación de otro deudor",
         send: (a, w, u) =>
-            a.call("POST", "/api/v1/liquidacionpagos", u, {
+            a.call("POST", "/api/v1/liquidaciones", u, {
                 groupId: w.group.id,
                 fromUserId: w.peer.user.id,
                 toUserId: w.actor.user.id,
@@ -229,22 +229,22 @@ const SCENARIOS: Scenario[] = [
     },
     {
         name: "editar una liquidación ajena",
-        send: (a, w, u) => a.call("PATCH", `/api/v1/liquidacionpagos/${w.foreignSettlement.id}`, u, { notes: "n" }),
+        send: (a, w, u) => a.call("PATCH", `/api/v1/liquidaciones/${w.foreignSettlement.id}`, u, { notes: "n" }),
         expected: { READER: 403, MEMBER: 403, GROUP_ADMIN: 200 },
     },
     {
         name: "editar una liquidación propia",
-        send: (a, w, u) => a.call("PATCH", `/api/v1/liquidacionpagos/${w.ownSettlement.id}`, u, { notes: "n" }),
+        send: (a, w, u) => a.call("PATCH", `/api/v1/liquidaciones/${w.ownSettlement.id}`, u, { notes: "n" }),
         expected: { READER: 403, MEMBER: 200, GROUP_ADMIN: 200 },
     },
     {
         name: "borrar una liquidación ajena",
-        send: (a, w, u) => a.call("DELETE", `/api/v1/liquidacionpagos/${w.foreignSettlement.id}`, u),
+        send: (a, w, u) => a.call("DELETE", `/api/v1/liquidaciones/${w.foreignSettlement.id}`, u),
         expected: { READER: 403, MEMBER: 403, GROUP_ADMIN: 204 },
     },
     {
         name: "borrar una liquidación propia",
-        send: (a, w, u) => a.call("DELETE", `/api/v1/liquidacionpagos/${w.ownSettlement.id}`, u),
+        send: (a, w, u) => a.call("DELETE", `/api/v1/liquidaciones/${w.ownSettlement.id}`, u),
         expected: { READER: 403, MEMBER: 204, GROUP_ADMIN: 204 },
     },
 ];

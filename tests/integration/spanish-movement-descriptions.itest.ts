@@ -104,16 +104,16 @@ void test("R6, R7, R8, R9, R12: la migración traduce solo el texto del sistema,
             String((await send("POST", path, body)).id);
         const movementId = (body: unknown): string => (body as { id: string }).id;
 
-        const debit = await create("/accounts", { name: "Débito", type: "DEBIT" });
-        const card = await create("/accounts", {
+        const debit = await create("/cuentas", { name: "Débito", type: "DEBIT" });
+        const card = await create("/cuentas", {
             name: "Tarjeta",
             type: "CREDIT",
             creditLimitInCents: 500_000,
             cutOffDay: 15,
         });
-        const renamed = await create("/accounts", { name: "Vieja", type: "CREDIT", creditLimitInCents: 500_000 });
+        const renamed = await create("/cuentas", { name: "Vieja", type: "CREDIT", creditLimitInCents: 500_000 });
         const movement = async (accountId: string, body: Record<string, unknown>): Promise<string> =>
-            create(`/accounts/${accountId}/movements`, { amountInCents: 100, ...body });
+            create(`/cuentas/${accountId}/movimientos`, { amountInCents: 100, ...body });
         await movement(debit, { type: "INCOME", amountInCents: 100_000, description: "nómina" });
 
         await create("/compras-plazos", {
@@ -123,7 +123,7 @@ void test("R6, R7, R8, R9, R12: la migración traduce solo el texto del sistema,
             totalInstallments: 12,
             monthlyPaymentInCents: 2_000,
         });
-        const charged = await api("GET", `/accounts/${card}/movements`, token);
+        const charged = await api("GET", `/cuentas/${card}/movimientos`, token);
         const paid = movementId((charged.body as unknown as { data: unknown[] }).data[0]);
         const cardPayment = movementId(
             (await send("POST", `/cuentas/${card}/pagos`, { sourceAccountId: debit, amountInCents: 500 })).payment,
@@ -162,7 +162,7 @@ void test("R6, R7, R8, R9, R12: la migración traduce solo el texto del sistema,
         const loanRow = (
             await previous.query<Row[]>(`SELECT * FROM movements WHERE id = $1`, [editedLoan.movement])
         )[0];
-        await send("PUT", `/accounts/${debit}/movements/${editedLoan.movement}`, {
+        await send("PUT", `/cuentas/${debit}/movimientos/${editedLoan.movement}`, {
             type: "EXPENSE",
             amountInCents: 400,
             accountId: debit,
@@ -212,8 +212,8 @@ void test("R6, R7, R8, R9, R12: la migración traduce solo el texto del sistema,
             movement(debit, { type: "TRANSFER", destinationAccountId: destination, description });
         await untouched(await toCard(card, "x"), "Card payment: Tarjeta y algo más");
         await untouched(await toCard(renamed, "x"), "Card payment: Vieja");
-        await send("PUT", `/accounts/${renamed}`, { name: "Nueva", creditLimitInCents: 500_000 });
-        const other = await create("/accounts", { name: "Ahorro", type: "DEBIT" });
+        await send("PUT", `/cuentas/${renamed}`, { name: "Nueva", creditLimitInCents: 500_000 });
+        const other = await create("/cuentas", { name: "Ahorro", type: "DEBIT" });
         await untouched(await toCard(other, "x"), "Card payment: Ahorro");
 
         const plain = async (type: string, description: string): Promise<void> => {

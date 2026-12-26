@@ -5,7 +5,7 @@ import type { Body } from "./support/entities-support.js";
 import { MAZATLAN, MEXICO_CITY, withTimeZoneWorld } from "./support/time-zone-world.js";
 import type { TimeZoneWorld } from "./support/time-zone-world.js";
 
-const ACCOUNTS = "/api/v1/accounts";
+const ACCOUNTS = "/api/v1/cuentas";
 // 23:30 del 14 de diciembre en UTC-7 y 00:30 del 15 en UTC-6.
 const LATE_PURCHASE = "2026-12-15T06:30:00.000Z";
 
@@ -30,7 +30,7 @@ void test("N81 R7: postedDate se valida contra el dia civil de la zona del dueno
         const anaCard = await cardFor(world, world.ana);
         const betoCard = await cardFor(world, world.beto);
         const post = (who: typeof world.ana, card: string, postedDate: string) =>
-            world.app.call("POST", `${ACCOUNTS}/${card}/movements`, who, movement({ postedDate }));
+            world.app.call("POST", `${ACCOUNTS}/${card}/movimientos`, who, movement({ postedDate }));
 
         assert.equal((await post(world.ana, anaCard, "2026-12-14")).status, 201);
         assert.equal((await post(world.beto, betoCard, "2026-12-14")).status, 400);
@@ -46,7 +46,7 @@ void test("N81 R7: el mismo movimiento de 06:30Z en un usuario en UTC-7 sin post
         world.clock.set("2026-12-16T00:00:00Z");
         await world.setZone(world.ana, MAZATLAN);
         const card = await cardFor(world, world.ana);
-        const created = await world.app.call("POST", `${ACCOUNTS}/${card}/movements`, world.ana, movement());
+        const created = await world.app.call("POST", `${ACCOUNTS}/${card}/movimientos`, world.ana, movement());
         assert.equal(created.status, 201);
         assert.equal(created.body.postedDate, null);
         const view = await world.app.call("GET", `/api/v1/cuentas/${card}/ciclos?cutOffDate=2026-12-15`, world.ana);
@@ -64,9 +64,9 @@ void test("N81 R7: editar un movimiento valida postedDate con la zona del dueno"
         const anaCard = await cardFor(world, world.ana);
         const betoCard = await cardFor(world, world.beto);
         const edit = async (who: typeof world.ana, card: string, postedDate: string) => {
-            const created = await world.app.call("POST", `${ACCOUNTS}/${card}/movements`, who, movement());
+            const created = await world.app.call("POST", `${ACCOUNTS}/${card}/movimientos`, who, movement());
             assert.equal(created.status, 201);
-            return world.app.call("PUT", `${ACCOUNTS}/${card}/movements/${String(created.body.id)}`, who, {
+            return world.app.call("PUT", `${ACCOUNTS}/${card}/movimientos/${String(created.body.id)}`, who, {
                 ...movement({ postedDate }),
                 accountId: card,
             });
@@ -82,7 +82,7 @@ void test("N81 R7: sin preferencias el comportamiento es el de America/Mexico_Ci
         const card = await cardFor(world, world.ana);
         const reply = await world.app.call(
             "POST",
-            `${ACCOUNTS}/${card}/movements`,
+            `${ACCOUNTS}/${card}/movimientos`,
             world.ana,
             movement({ postedDate: "2026-12-14" }),
         );

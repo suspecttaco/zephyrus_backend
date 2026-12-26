@@ -240,7 +240,7 @@ void test("R11: editar paymentDueDays se ve de inmediato en cortes y resumen", a
             return [cut.paymentDueDays, cut.daysUntilPaymentDue, summary.paymentDueDays, summary.daysUntilPaymentDue];
         };
         assert.deepEqual(await days(), [null, null, null, null]);
-        const put = (body: Body) => app.call("PUT", `/api/v1/accounts/${visa.id}`, world.ana, body);
+        const put = (body: Body) => app.call("PUT", `/api/v1/cuentas/${visa.id}`, world.ana, body);
         const base = { name: "Visa", creditLimitInCents: 100_000, cutOffDay: 5 };
         assert.equal((await put({ ...base, paymentDueDays: 20 })).status, 200);
         assert.deepEqual(await days(), [20, 15, 20, 15]);

@@ -300,7 +300,7 @@ void test("las parcialidades llegan solo al dueno de la cuenta, incluida la canc
         });
         await new ChargeNextInstallment(...kit).execute({ purchaseId: purchase.id, context });
         await new AdvanceInstallments(...kit).execute({ purchaseId: purchase.id, count: 2, context });
-        const cancelled = await world.call(world.beto, "POST", `/installment-purchases/${purchase.id}/cancel`);
+        const cancelled = await world.call(world.beto, "POST", `/compras-plazos/${purchase.id}/cancelar`);
         assert.equal(cancelled.status, 200);
         await world.quiet();
 

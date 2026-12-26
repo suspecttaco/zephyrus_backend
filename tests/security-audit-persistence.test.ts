@@ -12,7 +12,7 @@ void test("R7: un 403 dentro de una operacion que revierte conserva la fila y el
             const reader = await app.actor(UserRole.READER);
             const owner = await app.actor();
             const before = (await allEvents(app.repos.eventRepository)).length;
-            const rejected = await app.call("POST", "/api/v1/accounts", owner, { name: "Cuenta", type: "DEBIT" });
+            const rejected = await app.call("POST", "/api/v1/cuentas", owner, { name: "Cuenta", type: "DEBIT" });
             assert.equal(rejected.status, 500);
             assert.equal((await allEvents(app.repos.eventRepository)).length, before);
             assert.equal((await allEntries(app.repos.auditLogRepository)).length, 0);
@@ -81,7 +81,7 @@ void test("R8: la reconciliacion evento == entrada de dominio sigue exacta tras 
         const reader = await app.actor(UserRole.READER);
         const owner = await app.actor();
         for (let i = 0; i < 3; i += 1) {
-            const created = await app.call("POST", "/api/v1/accounts", owner, {
+            const created = await app.call("POST", "/api/v1/cuentas", owner, {
                 name: `Cuenta ${String(i)}`,
                 type: "DEBIT",
             });

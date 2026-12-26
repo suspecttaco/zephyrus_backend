@@ -28,7 +28,7 @@ void test("R9: el access token de una familia revocada responde 401 en /auth/me 
         assert.equal((await app.me(body.accessToken as string)).status, 200);
         assert.equal((await app.revoke({ refreshToken: body.refreshToken })).status, 204);
         assert.equal((await app.me(body.accessToken as string)).status, 401);
-        const accounts = await fetch(`${app.baseURL}/api/v1/accounts`, {
+        const accounts = await fetch(`${app.baseURL}/api/v1/cuentas`, {
             headers: { authorization: `Bearer ${String(body.accessToken)}` },
         });
         assert.equal(accounts.status, 401);

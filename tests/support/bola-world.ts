@@ -253,14 +253,14 @@ async function seedHousehold(
     await harness.repos.notificationRepository.createMany([notification, memberNotification]);
 
     const account = text(
-        (await ok(harness, 201, "POST", "/api/v1/accounts", token, { name: "Cartera", type: "CASH" })).id,
+        (await ok(harness, 201, "POST", "/api/v1/cuentas", token, { name: "Cartera", type: "CASH" })).id,
     );
     const spareAccount = text(
-        (await ok(harness, 201, "POST", "/api/v1/accounts", token, { name: "Ahorro", type: "DEBIT" })).id,
+        (await ok(harness, 201, "POST", "/api/v1/cuentas", token, { name: "Ahorro", type: "DEBIT" })).id,
     );
     const movement = text(
         (
-            await ok(harness, 201, "POST", `/api/v1/accounts/${account}/movements`, token, {
+            await ok(harness, 201, "POST", `/api/v1/cuentas/${account}/movimientos`, token, {
                 type: "INCOME",
                 amountInCents: 10_000,
                 description: "Nomina",
@@ -306,7 +306,7 @@ async function seedHousehold(
     );
     const archivedContact = text((await ok(harness, 201, "POST", "/api/v1/contactos", token, { name: "Marta" })).id);
     await ok(harness, 200, "POST", `/api/v1/contactos/${archivedContact}/archivar`, token, {});
-    await ok(harness, 201, "POST", `/api/v1/accounts/${account}/movements`, token, {
+    await ok(harness, 201, "POST", `/api/v1/cuentas/${account}/movimientos`, token, {
         type: "INCOME",
         amountInCents: 100,
         description: "Reserva",

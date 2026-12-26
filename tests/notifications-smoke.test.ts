@@ -5,7 +5,7 @@ import { rows } from "./support/entities-support.js";
 import { withNotifications } from "./support/notifications-support.js";
 import { settlementWorld } from "./support/settlement-http.js";
 
-const PATHS = ["/api/v1/notificaciones", "/api/v1/notificaciones/unread-count"];
+const PATHS = ["/api/v1/notificaciones", "/api/v1/notificaciones/no-leidas"];
 
 void test("R19: anonimas dan 401 (dentro de lo esperado) y con un usuario real dan 200 con la forma exacta", async () => {
     await withNotifications(async (app) => {

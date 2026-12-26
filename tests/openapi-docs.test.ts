@@ -80,7 +80,7 @@ void test("is served as JSON with the package version and a relative server", as
     assert.match(doc.openapi, /^3\.0\./);
     assert.equal(doc.info.version, pkg.version);
     assert.deepEqual(doc.servers, [{ url: "/api/v1" }]);
-    assert.match(doc.info.description, /heredadas bajo \/api\/\* \(sin \/v1\) no están documentadas/);
+    assert.match(doc.info.description, /Fuera de \/api\/v1 solo existe esta documentación/);
     assert.match(doc.info.description, /Authorize/);
     assert.match(doc.info.description, /accessToken/);
 });

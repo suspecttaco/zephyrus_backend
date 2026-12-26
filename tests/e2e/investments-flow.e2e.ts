@@ -66,7 +66,7 @@ async function register(name: string): Promise<Person> {
 }
 
 const balance = async (): Promise<unknown> =>
-    (await contracted(server.base, "GET", `${API}/accounts/${account()}`, who("beto").token)).body.balanceInCents;
+    (await contracted(server.base, "GET", `${API}/cuentas/${account()}`, who("beto").token)).body.balanceInCents;
 
 void test("E2E inversiones paso 1: el hogar con un administrador, un miembro y un ajeno", async () => {
     people.ana = await register("ana");
@@ -82,13 +82,13 @@ void test("E2E inversiones paso 1: el hogar con un administrador, un miembro y u
         role: "MEMBER",
     });
     assert.equal(member.status, 201);
-    const opened = await contracted(server.base, "POST", `${API}/accounts`, who("beto").token, {
+    const opened = await contracted(server.base, "POST", `${API}/cuentas`, who("beto").token, {
         name: "Cartera",
         type: "CASH",
     });
     assert.equal(opened.status, 201);
     state.accountId = String(opened.body.id);
-    const income = await contracted(server.base, "POST", `${API}/accounts/${account()}/movements`, who("beto").token, {
+    const income = await contracted(server.base, "POST", `${API}/cuentas/${account()}/movimientos`, who("beto").token, {
         type: "INCOME",
         amountInCents: OPENING,
         description: "Saldo inicial",

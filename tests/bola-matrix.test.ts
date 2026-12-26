@@ -4,7 +4,7 @@ import { UserRole } from "../src/domain/enums.js";
 import { OPENAPI_OPERATIONS } from "../src/presentation/openapi/openapi.js";
 import type { DocumentedOperation } from "../src/presentation/openapi/openapi.js";
 import { buildOpenApiDocument } from "../src/presentation/openapi/openapi.js";
-import { BOLA_ROWS, LEGACY_PUBLIC_ROUTES, PUBLIC_DOCS_ROUTES } from "./support/bola-matrix.js";
+import { BOLA_ROWS, PUBLIC_DOCS_ROUTES } from "./support/bola-matrix.js";
 import {
     assertAdminAsymmetry,
     assertAnonymous,
@@ -109,7 +109,7 @@ void test("las filas de la matriz coinciden con las operaciones del documento y 
     assert.equal(new Set(rows).size, rows.length, "filas duplicadas");
     // La ruta de metricas se monta solo con METRICS_TOKEN y tiene su propia credencial: queda fuera de la matriz.
     const documented = OPENAPI_OPERATIONS.filter((operation) => !operation.metricsToken).map(label);
-    assert.equal(documented.length, 193);
+    assert.equal(documented.length, 165);
     assert.deepEqual(difference(documented, rows), [], "operaciones del documento sin fila");
     assert.deepEqual(difference(rows, documented), [], "filas huerfanas respecto del documento");
     const routed = routeKeys(app).filter((key) => !key.startsWith("HEAD "));
@@ -131,7 +131,7 @@ void test("los portadores de id de cada fila coinciden con los derivados del doc
         }
         assert.equal(row.family === "public", operation.public || row.operation === "GET /health", row.operation);
     }
-    assert.equal(BOLA_ROWS.filter((row) => row.carriers.length > 0).length, 154);
+    assert.equal(BOLA_ROWS.filter((row) => row.carriers.length > 0).length, 128);
 });
 
 void test("la huella del hogar detecta las escrituras que si tienen exito", async () => {
@@ -201,25 +201,10 @@ function legacyKeys(source: RbacApp): string[] {
     return [...new Set(keys)].filter((key) => !(PUBLIC_DOCS_ROUTES as readonly string[]).includes(key));
 }
 
-void test("las rutas /api que no son /api/v1 son exactamente las dos públicas conservadas", () => {
-    const found = legacyKeys(app);
+void test("ninguna ruta /api queda fuera de /api/v1 salvo la documentacion", () => {
     assert.deepEqual(
-        difference(found, LEGACY_PUBLIC_ROUTES),
+        legacyKeys(app),
         [],
         "ruta /api sin matriz: anadela a tests/support/bola-matrix.ts como fila de /api/v1",
     );
-    assert.deepEqual(
-        difference(LEGACY_PUBLIC_ROUTES, found),
-        [],
-        "ruta publica conservada que ya no existe: retirala de LEGACY_PUBLIC_ROUTES",
-    );
-    assert.equal(LEGACY_PUBLIC_ROUTES.length, 2);
-});
-
-void test("las rutas heredadas de cuentas ya no existen y las dos conservadas siguen sin autenticacion", async () => {
-    for (const path of ["/api/accounts", "/api/installment-purchases/11111111-1111-4111-8111-111111111111/cancel"]) {
-        assert.equal((await app.send("GET", path)).status, 404, path);
-    }
-    assert.equal((await app.send("GET", "/api/health")).status, 200);
-    assert.equal((await app.send("GET", "/api/movements/export")).status, 200);
 });

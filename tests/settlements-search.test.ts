@@ -68,7 +68,7 @@ async function scenario(app: EntitiesApp) {
         }),
     );
     const statuses = (body: Body): string[] => rows(body).map((row) => String(row.status));
-    const list = (query: string, who = ana, path = "liquidacionpagos") =>
+    const list = (query: string, who = ana, path = "liquidaciones") =>
         app.call("GET", `/api/v1/${path}?grupo=${group.id}${query}`, who);
     return { ana, beto, lector, ajeno, admin, group, other, statuses, list };
 }
@@ -175,15 +175,15 @@ void test("una consulta mal formada responde 400 y pendiente con status es incom
             "&page=0",
             "&x=1",
         ]) {
-            for (const path of ["liquidacionpagos", "liquidaciones"]) {
+            for (const path of ["liquidaciones"]) {
                 const reply = await list(query, ana, path);
                 assert.equal(reply.status, 400, `${path}${query}`);
                 assert.equal(errorCode(reply), "invalid_request");
             }
         }
         for (const path of [
-            "/api/v1/liquidacionpagos",
-            `/api/v1/liquidacionpagos?groupId=${group.id}`,
+            "/api/v1/liquidaciones",
+            `/api/v1/liquidaciones?groupId=${group.id}`,
             "/api/v1/liquidaciones?grupo=1",
         ]) {
             assert.equal((await app.call("GET", path, ana)).status, 400, path);
@@ -194,7 +194,7 @@ void test("una consulta mal formada responde 400 y pendiente con status es incom
 void test("el orden de validación y los roles son los mismos en ambas rutas", async () => {
     await withEntities(async (app) => {
         const { ana, lector, ajeno, admin, group, other, list } = await scenario(app);
-        for (const path of ["liquidacionpagos", "liquidaciones"]) {
+        for (const path of ["liquidaciones"]) {
             assert.equal((await app.call("GET", `/api/v1/${path}?grupo=${group.id}`)).status, 401, path);
             assert.equal((await app.call("GET", `/api/v1/${path}?grupo=1`)).status, 401, path);
             assert.equal((await list("", lector, path)).status, 200, path);

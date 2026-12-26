@@ -4,6 +4,29 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ## [Sin publicar]
 
+### Eliminado
+
+- Cambio de compatibilidad: las rutas de la API quedan solo en español y se retiran las rutas en inglés, los alias y las rutas heredadas. Una ruta retirada responde `404 not_found` con token y `401` sin él; fuera de `/api/v1` responde `404`. No hay redirecciones.
+- `POST /api/v1/compras-plazos/{id}/pagar`, obsoleta desde 1.3.0: la mensualidad se carga sola al abrir el ciclo.
+
+| Antes                                                 | Ahora                                                     |
+| ----------------------------------------------------- | --------------------------------------------------------- |
+| `/api/v1/accounts`, `/api/v1/accounts/{id}`           | `/api/v1/cuentas`, `/api/v1/cuentas/{id}`                 |
+| `/api/v1/accounts/{accountId}/movements`              | `/api/v1/cuentas/{accountId}/movimientos`                 |
+| `/api/v1/accounts/{accountId}/movements/{movementId}` | `/api/v1/cuentas/{accountId}/movimientos/{movementId}`    |
+| `/api/v1/notificaciones/unread-count`                 | `/api/v1/notificaciones/no-leidas`                        |
+| `/api/v1/audit-logs`                                  | `/api/v1/bitacora`                                        |
+| `/api/v1/categories`, `/api/v1/categories/{id}`       | `/api/v1/categoriagastos`, `/api/v1/categoriagastos/{id}` |
+| `/api/v1/expenses`, `/api/v1/expenses/{id}`           | `/api/v1/gastos`, `/api/v1/gastos/{id}`                   |
+| `/api/v1/expenses/split`                              | `/api/v1/gastos/repartir`                                 |
+| `/api/v1/budgets`                                     | `/api/v1/presupuestos`                                    |
+| `/api/v1/reports/export-csv`                          | `/api/v1/reportes/exportar/csv`                           |
+| `/api/v1/installment-purchases/{id}/cancel`           | `/api/v1/compras-plazos/{id}/cancelar`                    |
+| `/api/v1/liquidacionpagos` y sus subrutas             | `/api/v1/liquidaciones` y sus subrutas                    |
+| `GET /api/health`                                     | `GET /api/v1/health`                                      |
+| `GET /api/movements/export`                           | sin equivalente                                           |
+| `POST /api/v1/compras-plazos/{id}/pagar`              | sin equivalente                                           |
+
 ## [1.3.1] - 2026-12-25
 
 ### Corregido

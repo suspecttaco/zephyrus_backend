@@ -375,7 +375,7 @@ void test("R14: HTTP, una cuenta sin saldo responde 409 y la ocurrencia sigue si
             const created = await world.payment(world.ana, paymentBody(accountId));
             const reply = await world.confirm(world.ana, String(created.id), { occurrenceDate: "2026-12-12" });
             assert.equal(reply.status, 409);
-            const movements = await app.call("GET", `/api/v1/accounts/${accountId}/movements`, world.ana);
+            const movements = await app.call("GET", `/api/v1/cuentas/${accountId}/movimientos`, world.ana);
             assert.equal(movements.body.total, 0);
             assert.equal((await world.get(world.ana, String(created.id))).body.nextDueDate, "2026-12-12");
         },

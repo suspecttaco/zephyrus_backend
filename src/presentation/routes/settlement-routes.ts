@@ -10,7 +10,7 @@ import { rejectUnknownQuery } from "../query-guard.js";
 
 const { RESOURCE_READ, RESOURCE_WRITE_OWN } = Permission;
 
-export const SETTLEMENT_PATHS = ["/api/v1/liquidacionpagos", "/api/v1/liquidaciones"] as const;
+export const SETTLEMENT_PATHS = ["/api/v1/liquidaciones"] as const;
 
 export const SETTLEMENT_TRANSITION_ROUTES: readonly (readonly [string, SettlementStatus])[] = [
     ["calculada_pendiente", SettlementStatus.CALCULATED_PENDING],
@@ -20,7 +20,6 @@ export const SETTLEMENT_TRANSITION_ROUTES: readonly (readonly [string, Settlemen
     ["anulada", SettlementStatus.CANCELLED],
 ];
 
-// Cada ruta se registra por separado (no con un arreglo de Express) para que el recorrido de rutas vea ambas.
 export function addSettlementRoutes(router: Router, deps: SettlementsControllerDependencies): void {
     const controller = new SettlementsController(deps);
     // Antes de `/:id`: de lo contrario `saldar` se interpretaría como un id.

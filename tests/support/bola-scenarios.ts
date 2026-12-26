@@ -585,12 +585,6 @@ function installmentPurchaseCases(): BodyCase[] {
             expect: [404, 404, 404, 200, 404],
         },
         {
-            title: "POST /compras-plazos/{id}/pagar: compra de otro usuario",
-            method: "POST",
-            request: act("pagar", {}),
-            expect: [404, 404, 404, 409, 404],
-        },
-        {
             title: "POST /compras-plazos/{id}/adelantar: compra de otro usuario",
             method: "POST",
             request: act("adelantar", { count: 1 }),
@@ -626,12 +620,6 @@ function installmentPurchaseCases(): BodyCase[] {
             request: act("cancelar", {}),
             expect: [404, 404, 404, 200, 404],
         },
-        {
-            title: "POST /compras-plazos/{id}/pagar: compra inexistente",
-            method: "POST",
-            request: act("pagar", {}, "ghost"),
-            expect: [404, 404, 404, 404, 404],
-        },
     ];
 }
 
@@ -663,10 +651,8 @@ export const BODY_CASES: readonly BodyCase[] = [
         expect: [422, 403, 403, 403, 422],
     },
     ...settlementCases("POST /liquidaciones"),
-    ...settlementCases("POST /liquidacionpagos"),
     ...settlementCases("POST /liquidaciones/saldar"),
     ...budgetCases("POST /presupuestos"),
-    ...budgetCases("POST /budgets"),
     ...loanCases("POST /prestamos"),
     ...householdDebtCases(),
     ...investmentCases(),
@@ -825,10 +811,8 @@ export async function assertBodyUniformity(harness: BolaHarness): Promise<void> 
         ["POST /gastos/repartir", (r, value) => (r.body.groupId = value)],
         ["POST /participaciongastos", (r, value) => (r.body.expenseId = value)],
         ["POST /liquidaciones", (r, value) => (r.body.groupId = value)],
-        ["POST /liquidacionpagos", (r, value) => (r.body.groupId = value)],
         ["POST /liquidaciones/saldar", (r, value) => (r.body.groupId = value)],
         ["POST /presupuestos", (r, value) => (r.body.groupId = value)],
-        ["POST /budgets", (r, value) => (r.body.groupId = value)],
         ["POST /prestamos", (r, value) => (r.body.groupId = value)],
         ["POST /deudas-hogar", (r, value) => (r.body.groupId = value)],
         ["POST /inversiones", (r, value) => (r.body.groupId = value)],
@@ -886,33 +870,25 @@ const ownHouseholdOnly = (body: Json, _actor: Authenticated, ids: HouseholdIds, 
 };
 
 export const QUERY_CASES: readonly QueryCase[] = [
-    ...[
-        "gastos",
-        "liquidaciones",
-        "liquidacionpagos",
-        "presupuestos",
-        "budgets",
-        "prestamos",
-        "inversiones",
-        "listas-compras",
-        "eventos",
-    ].flatMap((resource): QueryCase[] => [
-        {
-            title: `GET /${resource}: grupo propio`,
-            path: (ids) => `/${resource}?grupo=${ids.group}`,
-            expect: [200, 200, 200, 403, 200],
-        },
-        {
-            title: `GET /${resource}: grupo ajeno`,
-            path: (_i, foreign) => `/${resource}?grupo=${foreign.group}`,
-            expect: [403, 403, 403, 200, 200],
-        },
-        {
-            title: `GET /${resource}: grupo inexistente`,
-            path: (_i, _f, ghost) => `/${resource}?grupo=${ghost}`,
-            expect: [403, 403, 403, 403, 404],
-        },
-    ]),
+    ...["gastos", "liquidaciones", "presupuestos", "prestamos", "inversiones", "listas-compras", "eventos"].flatMap(
+        (resource): QueryCase[] => [
+            {
+                title: `GET /${resource}: grupo propio`,
+                path: (ids) => `/${resource}?grupo=${ids.group}`,
+                expect: [200, 200, 200, 403, 200],
+            },
+            {
+                title: `GET /${resource}: grupo ajeno`,
+                path: (_i, foreign) => `/${resource}?grupo=${foreign.group}`,
+                expect: [403, 403, 403, 200, 200],
+            },
+            {
+                title: `GET /${resource}: grupo inexistente`,
+                path: (_i, _f, ghost) => `/${resource}?grupo=${ghost}`,
+                expect: [403, 403, 403, 403, 404],
+            },
+        ],
+    ),
     {
         title: "GET /movimientos: accountIds propia",
         path: (ids) => `/movimientos?accountIds=${ids.account}`,
@@ -1020,8 +996,8 @@ export const QUERY_CASES: readonly QueryCase[] = [
         },
     },
     {
-        title: "GET /liquidacionpagos: deudor del hogar",
-        path: (ids) => `/liquidacionpagos?grupo=${ids.group}&fromUserId=${ids.member}`,
+        title: "GET /liquidaciones: deudor del hogar",
+        path: (ids) => `/liquidaciones?grupo=${ids.group}&fromUserId=${ids.member}`,
         expect: [200, 200, 200, 403, 200],
         check: (body, _a, ids) => {
             assert.deepEqual(
@@ -1080,21 +1056,21 @@ export const QUERY_CASES: readonly QueryCase[] = [
         },
     },
     {
-        title: "GET /audit-logs: entidad=account del administrador es 200 vacio",
-        path: () => "/audit-logs?entidad=account",
+        title: "GET /bitacora: entidad=account del administrador es 200 vacio",
+        path: () => "/bitacora?entidad=account",
         expect: [403, 403, 403, 403, 200],
         check: (body, actor) => {
             if (actor === "admin") assert.equal(body.total, 0);
         },
     },
     {
-        title: "GET /audit-logs: entidadId",
-        path: (ids) => `/audit-logs?entidadId=${ids.group}`,
+        title: "GET /bitacora: entidadId",
+        path: (ids) => `/bitacora?entidadId=${ids.group}`,
         expect: [403, 403, 403, 403, 200],
     },
     {
-        title: "GET /audit-logs: actor",
-        path: (ids) => `/audit-logs?actor=${ids.owner}`,
+        title: "GET /bitacora: actor",
+        path: (ids) => `/bitacora?actor=${ids.owner}`,
         expect: [403, 403, 403, 403, 200],
     },
     {
@@ -1181,7 +1157,7 @@ export async function assertListings(harness: BolaHarness): Promise<void> {
         const seen = await send(world, "GET", `/cuentas/${ids.card}/resumen`, world.tokens[actor]);
         assert.equal(seen.status, 404, `resumen ${actor}`);
         assert.ok(!JSON.stringify(seen.json).includes("paymentDueDays"), actor);
-        const put = await send(world, "PUT", `/accounts/${ids.card}`, world.tokens[actor], {
+        const put = await send(world, "PUT", `/cuentas/${ids.card}`, world.tokens[actor], {
             name: "Tarjeta",
             paymentDueDays: 1,
         });
@@ -1225,7 +1201,7 @@ export async function assertListings(harness: BolaHarness): Promise<void> {
 
     const inbox = async (actor: Authenticated) => {
         const seen = await send(world, "GET", "/notificaciones", world.tokens[actor]);
-        const count = await send(world, "GET", "/notificaciones/unread-count", world.tokens[actor]);
+        const count = await send(world, "GET", "/notificaciones/no-leidas", world.tokens[actor]);
         return { ids: dataOf(seen.json as Json).map((item) => String(item.id)), count: JSON.stringify(count.json) };
     };
     assert.deepEqual((await inbox("owner")).ids, [ids.notification]);
@@ -1278,7 +1254,7 @@ export async function assertListings(harness: BolaHarness): Promise<void> {
     const adminGroupsSeen = await eventGroups("admin");
     assert.ok(adminGroupsSeen.has(ids.group) && adminGroupsSeen.has(foreign.group));
 
-    for (const path of ["/usuarios", "/audit-logs"]) {
+    for (const path of ["/usuarios", "/bitacora"]) {
         for (const actor of ["owner", "member", "reader", "stranger"] as const) {
             assert.equal((await send(world, "GET", path, world.tokens[actor])).status, 403, `${path} ${actor}`);
         }
@@ -1315,7 +1291,7 @@ export async function assertAdminAsymmetry(harness: BolaHarness): Promise<void> 
     for (const path of [
         `/grupohogares/${world.foreign.group}`,
         `/usuarios/${world.foreign.owner}`,
-        "/audit-logs",
+        "/bitacora",
         "/usuarios",
     ]) {
         assert.equal((await send(world, "GET", path, world.tokens.owner)).status, 403, path);

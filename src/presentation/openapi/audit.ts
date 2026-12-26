@@ -21,7 +21,7 @@ export function auditOperations(): DocumentedOperation[] {
     return [
         {
             method: "get",
-            path: "/audit-logs",
+            path: "/bitacora",
             operationId: "listAuditLogs",
             tag: "Auditoría",
             summary: "Listar la bitácora de auditoría inmutable, de la entrada más reciente a la más antigua",

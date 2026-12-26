@@ -193,7 +193,7 @@ void test("un POST con cuerpo conserva el id dentro del caso de uso y en las lí
     const app = await startTestApp({ accountRepository: accounts });
     try {
         const id = "post-con-cuerpo-0001";
-        const response = await app.api("/accounts", {
+        const response = await app.api("/cuentas", {
             method: "POST",
             headers: { ...JSON_HEADERS, "x-request-id": id },
             body: JSON.stringify({ name: "Débito", type: "DEBIT" }),

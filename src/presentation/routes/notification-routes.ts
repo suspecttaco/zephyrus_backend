@@ -11,7 +11,7 @@ const { RESOURCE_READ, RESOURCE_WRITE_OWN } = Permission;
 
 export const NOTIFICATION_BASE = "/api/v1/notificaciones";
 
-// Las rutas estáticas van antes de `/:id`; de lo contrario `unread-count` y `leidas` se interpretarían como un id.
+// Las rutas estáticas van antes de `/:id`; de lo contrario `no-leidas` y `leidas` se interpretarían como un id.
 export function addNotificationRoutes(router: Router, deps: NotificationsControllerDependencies): void {
     const controller = new NotificationsController(deps);
     router
@@ -19,7 +19,7 @@ export function addNotificationRoutes(router: Router, deps: NotificationsControl
         .get(requirePermission(RESOURCE_READ), noStore, controller.list)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
     router
-        .route(`${NOTIFICATION_BASE}/unread-count`)
+        .route(`${NOTIFICATION_BASE}/no-leidas`)
         .get(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, controller.unreadCount)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
     router

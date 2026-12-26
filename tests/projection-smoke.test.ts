@@ -57,7 +57,7 @@ void test("R19: registro, login, hogar, gasto y liquidacion por HTTP real dan el
             ],
         });
         assert.equal(expense.status, 201, JSON.stringify(expense.body));
-        const settlement = await call("POST", "/api/v1/liquidacionpagos", ana.token, {
+        const settlement = await call("POST", "/api/v1/liquidaciones", ana.token, {
             groupId,
             fromUserId: beto.id,
             toUserId: ana.id,

@@ -64,26 +64,26 @@ void test("cada escritura de cuentas, movimientos y hogares entra en unitOfWork.
         const owner = await rbac.addUser(UserRole.MEMBER);
         const token = await rbac.tokenOf(owner);
         const create = async (name: string): Promise<string> => {
-            const reply = await rbac.send("POST", "/api/v1/accounts", { body: { name, type: "DEBIT" }, token });
+            const reply = await rbac.send("POST", "/api/v1/cuentas", { body: { name, type: "DEBIT" }, token });
             return ((await reply.json()) as { id: string }).id;
         };
         const accountId = await create("A");
         const otherId = await create("B");
-        const income = await rbac.send("POST", `/api/v1/accounts/${accountId}/movements`, {
+        const income = await rbac.send("POST", `/api/v1/cuentas/${accountId}/movimientos`, {
             body: { type: "INCOME", amountInCents: 100, description: "i" },
             token,
         });
         const movementId = ((await income.json()) as { id: string }).id;
         const writes: [string, string, unknown, string][] = [
-            ["PUT", `/api/v1/accounts/${accountId}`, { name: "Nueva" }, token],
+            ["PUT", `/api/v1/cuentas/${accountId}`, { name: "Nueva" }, token],
             [
                 "POST",
-                `/api/v1/accounts/${accountId}/movements`,
+                `/api/v1/cuentas/${accountId}/movimientos`,
                 { type: "TRANSFER", amountInCents: 10, description: "t", destinationAccountId: otherId },
                 token,
             ],
-            ["DELETE", `/api/v1/accounts/${accountId}/movements/${movementId}`, undefined, token],
-            ["DELETE", `/api/v1/accounts/${otherId}`, undefined, token],
+            ["DELETE", `/api/v1/cuentas/${accountId}/movimientos/${movementId}`, undefined, token],
+            ["DELETE", `/api/v1/cuentas/${otherId}`, undefined, token],
             ["POST", "/api/v1/grupohogares", { name: "Casa" }, token],
         ];
         for (const [method, path, body, bearer] of writes) {

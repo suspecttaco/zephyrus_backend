@@ -13,7 +13,7 @@ const summaryOf = async (app: EntitiesApp, who: Actor, accountId: string): Promi
 };
 
 const income = (app: EntitiesApp, who: Actor, accountId: string, amountInCents: number) =>
-    app.call("POST", `/api/v1/accounts/${accountId}/movements`, who, {
+    app.call("POST", `/api/v1/cuentas/${accountId}/movimientos`, who, {
         type: "INCOME",
         amountInCents,
         description: "abono",

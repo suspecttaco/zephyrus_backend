@@ -119,7 +119,7 @@ void test("E2E preferencias paso 5: el evento está en la bitácora propia y no 
     assert.ok(events.every((event) => event.type === "user_preferences.updated" && event.actorId === who("ana").id));
     const viaAdmin = await call(who("admin"), "GET", `${API}/eventos?agregado=user_preferences`);
     assert.equal(viaAdmin.body.total, 0);
-    const audit = await call(who("admin"), "GET", `${API}/audit-logs?entidad=user_preferences`);
+    const audit = await call(who("admin"), "GET", `${API}/bitacora?entidad=user_preferences`);
     assert.equal(audit.body.total, 0);
 });
 

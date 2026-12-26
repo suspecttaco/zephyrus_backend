@@ -64,11 +64,7 @@ void test("R14, R7: los eventos y la bitacora no llevan cuenta, movimiento, sald
             world.carla,
         );
         assert.equal(viaEvents.status, 200);
-        const admin = await app.call(
-            "GET",
-            "/api/v1/audit-logs?accion=investment.contribution_registered",
-            world.admin,
-        );
+        const admin = await app.call("GET", "/api/v1/bitacora?accion=investment.contribution_registered", world.admin);
         assert.equal(admin.status, 200);
         const text = JSON.stringify([viaEvents.body, admin.body, await eventsOf(world)]);
         for (const forbidden of [account.id, movement.id, "accountId", "balanceInCents", "movementId"]) {
@@ -78,7 +74,7 @@ void test("R14, R7: los eventos y la bitacora no llevan cuenta, movimiento, sald
     });
 });
 
-void test("R14: GET /eventos?agregado=investment y GET /audit-logs?accion=... listan lo emitido con visibilidad por hogar", async () => {
+void test("R14: GET /eventos?agregado=investment y GET /bitacora?accion=... listan lo emitido con visibilidad por hogar", async () => {
     await withInvestmentWorld(async (world, app) => {
         const id = String((await world.investment()).id);
         await world.registerReturn(world.ana, id, { amountInCents: 10 });
@@ -89,7 +85,7 @@ void test("R14: GET /eventos?agregado=investment y GET /audit-logs?accion=... li
             ["investment.created", "investment.return_registered"],
         );
         assert.equal((await app.call("GET", path, world.ajeno)).status, 403);
-        const audit = await app.call("GET", "/api/v1/audit-logs?accion=investment.return_registered", world.admin);
+        const audit = await app.call("GET", "/api/v1/bitacora?accion=investment.return_registered", world.admin);
         assert.deepEqual(
             rows(audit.body).map((row) => row.action),
             ["investment.return_registered"],

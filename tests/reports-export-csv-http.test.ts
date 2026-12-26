@@ -10,7 +10,7 @@ import type { ExportRoute, ReportsHttpWorld } from "./support/reports-http.js";
 
 const NOW = new Date("2026-11-24T18:00:00Z");
 const overrides = { now: () => NOW };
-const ROUTES: ExportRoute[] = ["export-csv", "csv"];
+const ROUTES: ExportRoute[] = ["csv"];
 
 const withWorld = (
     run: (w: ReportsHttpWorld, app: EntitiesApp) => Promise<void>,
@@ -32,10 +32,9 @@ async function seed(w: ReportsHttpWorld): Promise<void> {
     await w.owes(w.beto, w.ana, 2500);
 }
 
-void test("R2: 200 con el CSV, cabeceras exactas, BOM y mismo cuerpo en ambas rutas", () =>
+void test("R2: 200 con el CSV, cabeceras exactas y BOM", () =>
     withWorld(async (w) => {
         await seed(w);
-        const bodies: string[] = [];
         for (const route of ROUTES) {
             const reply = await w.download(route, w.ana);
             assert.equal(reply.status, 200, route);
@@ -52,9 +51,7 @@ void test("R2: 200 con el CSV, cabeceras exactas, BOM y mismo cuerpo en ambas ru
             assert.deepEqual([...reply.bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
             const text = Buffer.from(reply.bytes).toString("utf8");
             assert.ok(text.includes("\r\n"));
-            bodies.push(text.replace(/^Generado,.*$/m, ""));
         }
-        assert.equal(bodies[0], bodies[1]);
     }));
 
 void test("R2/R5: el contenido sale de los datos reales y la ventana por defecto es de 6 meses", () =>

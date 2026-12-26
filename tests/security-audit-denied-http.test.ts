@@ -31,11 +31,11 @@ void test("R6: un rol insuficiente deja access.denied/insufficient_role con acto
     });
 });
 
-void test("R6/R16: un miembro contra /audit-logs deja insufficient_role y el 403 es identico con y sin entradas", async () => {
+void test("R6/R16: un miembro contra /bitacora deja insufficient_role y el 403 es identico con y sin entradas", async () => {
     await withEntities(async (app) => {
         const member = await app.actor(UserRole.MEMBER);
-        const first = await app.call("GET", "/api/v1/audit-logs", member);
-        const second = await app.call("GET", "/api/v1/audit-logs", member);
+        const first = await app.call("GET", "/api/v1/bitacora", member);
+        const second = await app.call("GET", "/api/v1/bitacora", member);
         assert.equal(first.status, 403);
         assert.deepEqual(second.body, first.body);
         const records = await denied(app);
@@ -43,8 +43,8 @@ void test("R6/R16: un miembro contra /audit-logs deja insufficient_role y el 403
         assert.deepEqual(
             records.map((record) => [record.entry.reason, record.entry.resource]),
             [
-                ["insufficient_role", "GET /api/v1/audit-logs"],
-                ["insufficient_role", "GET /api/v1/audit-logs"],
+                ["insufficient_role", "GET /api/v1/bitacora"],
+                ["insufficient_role", "GET /api/v1/bitacora"],
             ],
         );
     });
@@ -92,7 +92,7 @@ void test("R6: un id inexistente para un miembro es 403 y deja la fila; para un 
         const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
         assert.equal((await app.call("GET", `/api/v1/gastos/${randomUUID()}`, admin)).status, 404);
         assert.equal((await app.call("GET", "/api/v1/no-existe", admin)).status, 404);
-        assert.equal((await app.call("GET", "/api/v1/audit-logs")).status, 401);
+        assert.equal((await app.call("GET", "/api/v1/bitacora")).status, 401);
         assert.equal((await denied(app)).length, 1);
     });
 });
@@ -100,8 +100,8 @@ void test("R6: un id inexistente para un miembro es 403 y deja la fila; para un 
 void test("R6: los 401, 404, 400 y 409 no dejan fila access.denied", async () => {
     await withEntities(async (app) => {
         const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        await app.call("GET", "/api/v1/audit-logs");
-        await app.call("GET", "/api/v1/audit-logs?foo=1", admin);
+        await app.call("GET", "/api/v1/bitacora");
+        await app.call("GET", "/api/v1/bitacora?foo=1", admin);
         await app.call("GET", "/api/v1/ruta-inexistente", admin);
         await app.call("POST", "/api/v1/auth/register", undefined, { email: "x" });
         assert.equal((await allSecurity(app.repos.auditLogRepository)).length, 0);

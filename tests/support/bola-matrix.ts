@@ -99,53 +99,53 @@ async function dropSeededCharge(world: World): Promise<void> {
 }
 
 function personalFinanceRows(): BolaRow[] {
-    const movements = (ids: HouseholdIds): string => `/accounts/${ids.account}/movements`;
+    const movements = (ids: HouseholdIds): string => `/cuentas/${ids.account}/movimientos`;
     return [
         {
-            operation: "GET /accounts",
+            operation: "GET /cuentas",
             family: "personal",
             carriers: [],
-            request: () => ({ path: "/accounts" }),
+            request: () => ({ path: "/cuentas" }),
             expect: AUTHENTICATED_OK,
             write: false,
         },
         {
-            operation: "POST /accounts",
+            operation: "POST /cuentas",
             family: "personal",
             carriers: [],
-            request: () => ({ path: "/accounts", body: { name: "Nueva", type: "CASH" } }),
+            request: () => ({ path: "/cuentas", body: { name: "Nueva", type: "CASH" } }),
             expect: EVERYONE_CREATES,
             write: true,
         },
         {
-            operation: "GET /accounts/{id}",
+            operation: "GET /cuentas/{id}",
             family: "personal",
             carriers: ["path"],
-            request: read((ids) => `/accounts/${ids.account}`),
+            request: read((ids) => `/cuentas/${ids.account}`),
             expect: OWN_ONLY(200),
             write: false,
             primary: "account",
         },
         {
-            operation: "PUT /accounts/{id}",
+            operation: "PUT /cuentas/{id}",
             family: "personal",
             carriers: ["path"],
-            request: (ids) => ({ path: `/accounts/${ids.account}`, body: { name: "Renombrada" } }),
+            request: (ids) => ({ path: `/cuentas/${ids.account}`, body: { name: "Renombrada" } }),
             expect: OWN_ONLY(200),
             write: true,
             primary: "account",
         },
         {
-            operation: "DELETE /accounts/{id}",
+            operation: "DELETE /cuentas/{id}",
             family: "personal",
             carriers: ["path"],
-            request: read((ids) => `/accounts/${ids.spareAccount}`),
+            request: read((ids) => `/cuentas/${ids.spareAccount}`),
             expect: OWN_ONLY(204),
             write: true,
             primary: "spareAccount",
         },
         {
-            operation: "GET /accounts/{accountId}/movements",
+            operation: "GET /cuentas/{accountId}/movimientos",
             family: "personal",
             carriers: ["path"],
             request: read(
@@ -168,7 +168,7 @@ function personalFinanceRows(): BolaRow[] {
             primary: "account",
         },
         {
-            operation: "POST /accounts/{accountId}/movements",
+            operation: "POST /cuentas/{accountId}/movimientos",
             family: "personal",
             carriers: ["path", "body"],
             request: (ids) => ({
@@ -185,7 +185,7 @@ function personalFinanceRows(): BolaRow[] {
             primary: "account",
         },
         {
-            operation: "GET /accounts/{accountId}/movements/{movementId}",
+            operation: "GET /cuentas/{accountId}/movimientos/{movementId}",
             family: "personal",
             carriers: ["path"],
             request: read((ids) => `${movements(ids)}/${ids.movement}`),
@@ -194,7 +194,7 @@ function personalFinanceRows(): BolaRow[] {
             primary: "movement",
         },
         {
-            operation: "PUT /accounts/{accountId}/movements/{movementId}",
+            operation: "PUT /cuentas/{accountId}/movimientos/{movementId}",
             family: "personal",
             carriers: ["path", "body"],
             request: (ids) => ({
@@ -212,22 +212,13 @@ function personalFinanceRows(): BolaRow[] {
             primary: "movement",
         },
         {
-            operation: "DELETE /accounts/{accountId}/movements/{movementId}",
+            operation: "DELETE /cuentas/{accountId}/movimientos/{movementId}",
             family: "personal",
             carriers: ["path"],
             request: read((ids) => `${movements(ids)}/${ids.movement}`),
             expect: OWN_ONLY(204),
             write: true,
             primary: "movement",
-        },
-        {
-            operation: "POST /installment-purchases/{id}/cancel",
-            family: "personal",
-            carriers: ["path"],
-            request: (ids) => ({ path: `/installment-purchases/${ids.purchase}/cancel`, body: {} }),
-            expect: OWN_ONLY(200),
-            write: true,
-            primary: "purchase",
         },
         {
             // La cuenta ajena o la propia vista por otro actor responde 422, no 404: el alta no revela cuentas.
@@ -356,15 +347,6 @@ function personalFinanceRows(): BolaRow[] {
             }),
             expect: OWN_ONLY(200),
             write: false,
-            primary: "purchase",
-        },
-        {
-            operation: "POST /compras-plazos/{id}/pagar",
-            family: "personal",
-            carriers: ["path"],
-            request: (ids) => ({ path: `/compras-plazos/${ids.purchase}/pagar`, body: {} }),
-            expect: OWN_ONLY(409),
-            write: true,
             primary: "purchase",
         },
         {
@@ -723,7 +705,7 @@ async function moveSettlement(world: World, steps: readonly ("notificada" | "pag
 const toNotified = (world: World) => moveSettlement(world, ["notificada"]);
 const toUnderReview = (world: World) => moveSettlement(world, ["notificada", "pagada_en_revision"]);
 
-function settlementRows(prefix: "liquidacionpagos" | "liquidaciones"): BolaRow[] {
+function settlementRows(prefix: "liquidaciones"): BolaRow[] {
     const item = (ids: HouseholdIds, suffix = ""): string => `/${prefix}/${ids.settlement}${suffix}`;
     const transition = (
         name: string,
@@ -812,7 +794,7 @@ function settlementRows(prefix: "liquidacionpagos" | "liquidaciones"): BolaRow[]
     ];
 }
 
-function categoryRows(prefix: "categoriagastos" | "categories"): BolaRow[] {
+function categoryRows(prefix: "categoriagastos"): BolaRow[] {
     return [
         {
             operation: `GET /${prefix}`,
@@ -860,7 +842,7 @@ function categoryRows(prefix: "categoriagastos" | "categories"): BolaRow[] {
     ];
 }
 
-function expenseRows(prefix: "gastos" | "expenses", splitSegment: "repartir" | "split"): BolaRow[] {
+function expenseRows(prefix: "gastos", splitSegment: "repartir"): BolaRow[] {
     return [
         {
             operation: `POST /${prefix}/${splitSegment}`,
@@ -921,7 +903,7 @@ function expenseRows(prefix: "gastos" | "expenses", splitSegment: "repartir" | "
     ];
 }
 
-function budgetRows(prefix: "presupuestos" | "budgets"): BolaRow[] {
+function budgetRows(prefix: "presupuestos"): BolaRow[] {
     return [
         {
             operation: `GET /${prefix}`,
@@ -1267,7 +1249,6 @@ const REPORTS = [
     "/reportes/analitica",
     "/reportes/exportar/excel",
     "/reportes/exportar/pdf",
-    "/reports/export-csv",
     "/reportes/exportar/csv",
 ];
 
@@ -1586,9 +1567,7 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         adminGhost: 422,
     },
     ...categoryRows("categoriagastos"),
-    ...categoryRows("categories"),
     ...expenseRows("gastos", "repartir"),
-    ...expenseRows("expenses", "split"),
     {
         operation: "GET /participaciongastos",
         family: "household",
@@ -1639,10 +1618,8 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         write: true,
         primary: "participation",
     },
-    ...settlementRows("liquidacionpagos"),
     ...settlementRows("liquidaciones"),
     ...budgetRows("presupuestos"),
-    ...budgetRows("budgets"),
     ...loanRows(),
     ...householdDebtRows(),
     ...investmentRows(),
@@ -1661,10 +1638,10 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         write: false,
     },
     {
-        operation: "GET /notificaciones/unread-count",
+        operation: "GET /notificaciones/no-leidas",
         family: "personal",
         carriers: [],
-        request: () => ({ path: "/notificaciones/unread-count" }),
+        request: () => ({ path: "/notificaciones/no-leidas" }),
         expect: AUTHENTICATED_OK,
         write: false,
     },
@@ -1704,10 +1681,10 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         primary: "group",
     },
     {
-        operation: "GET /audit-logs",
+        operation: "GET /bitacora",
         family: "user-admin",
         carriers: ["query"],
-        request: (ids) => ({ path: `/audit-logs?entidadId=${ids.group}` }),
+        request: (ids) => ({ path: `/bitacora?entidadId=${ids.group}` }),
         expect: ONLY_ADMIN_200,
         write: false,
         primary: "group",
@@ -1732,9 +1709,6 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         primary: "group",
     })),
 ];
-
-// Las dos únicas rutas /api públicas que se conservan; cualquier otra ruta fuera de /api/v1 debe entrar en la matriz.
-export const LEGACY_PUBLIC_ROUTES = ["GET /api/health", "GET /api/movements/export"] as const;
 
 // Documentacion estatica servida sin sesion por diseno; no expone recursos por id de hogar o usuario.
 export const PUBLIC_DOCS_ROUTES = ["GET /api/docs", "GET /api/docs-json", "GET /api/docs/assets/:file"] as const;

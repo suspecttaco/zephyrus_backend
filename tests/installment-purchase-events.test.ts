@@ -63,17 +63,17 @@ void test("R12: otro usuario autenticado no ve los eventos del dueno; el adminis
         const asAdmin = await app.call("GET", EVENTS, world.admin);
         assert.equal(asAdmin.body.total, 0);
         assert.equal(
-            (await app.call("GET", "/api/v1/audit-logs?accion=installment_purchase.charged", world.ana)).status,
+            (await app.call("GET", "/api/v1/bitacora?accion=installment_purchase.charged", world.ana)).status,
             403,
         );
         assert.equal(
-            (await app.call("GET", "/api/v1/audit-logs?accion=installment_purchase.charged", world.beto)).status,
+            (await app.call("GET", "/api/v1/bitacora?accion=installment_purchase.charged", world.beto)).status,
             403,
         );
     });
 });
 
-void test("R12: /audit-logs registra cargo y adelanto con instantanea before y after limitada a la lista blanca", async () => {
+void test("R12: /bitacora registra cargo y adelanto con instantanea before y after limitada a la lista blanca", async () => {
     await withInstallmentWorld(async (world, app) => {
         const card = await world.card();
         const other = await world.card();
@@ -110,7 +110,7 @@ void test("R12: /audit-logs registra cargo y adelanto con instantanea before y a
         });
         assert.equal(advanced.total, 1);
         for (const query of ["accion=installment_purchase.charged", "entidad=installment_purchase"]) {
-            const viaHttp = await app.call("GET", `/api/v1/audit-logs?${query}`, world.admin);
+            const viaHttp = await app.call("GET", `/api/v1/bitacora?${query}`, world.admin);
             assert.equal(viaHttp.status, 200);
             assert.equal(viaHttp.body.total, 0);
         }

@@ -208,11 +208,11 @@ void test("cada combinación de filtro y orden de GET /presupuestos responde por
 void test("cada combinación de GET /categoriagastos?q= responde por debajo del presupuesto", async () => {
     const before = results.length;
     await measure("categorias q parcial", "/api/v1/categoriagastos?q=sintetica");
-    await measure("categorias q con número", "/api/v1/categories?q=sintetica%201199&sortBy=name&order=asc");
+    await measure("categorias q con número", "/api/v1/categoriagastos?q=sintetica%201199&sortBy=name&order=asc");
     await measure("categorias q sin resultados", "/api/v1/categoriagastos?q=zzz-sin-coincidencias");
     await measure("categorias q y orden", "/api/v1/categoriagastos?q=hogar&sortBy=createdAt&order=desc&limit=100");
     await measure("categorias q página media", "/api/v1/categoriagastos?q=sintetica&limit=50&page=10");
-    await measure("categorias q con comodines", "/api/v1/categories?q=%25_%5C");
+    await measure("categorias q con comodines", "/api/v1/categoriagastos?q=%25_%5C");
     const peak = results.slice(before).sort((a, b) => b.p95 - a.p95)[0];
     console.log(
         `latency categorias q: ${String(results.length - before)} combinaciones, peor p95 ${peak.p95.toFixed(2)} ms (${peak.label}), límite ${String(BUDGET_MS)} ms`,

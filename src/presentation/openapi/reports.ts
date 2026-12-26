@@ -208,23 +208,9 @@ export function reportOperations(): DocumentedOperation[] {
         {
             ...common,
             method: "get",
-            path: "/reports/export-csv",
+            path: "/reportes/exportar/csv",
             operationId: "exportCsvReport",
             summary: "Reporte ejecutivo del hogar en CSV",
-            description: CSV_DESCRIPTION,
-            success: {
-                status: 200,
-                text: { contentType: "text/csv" },
-                description: "Archivo CSV (UTF-8 con BOM)",
-                headers: EXPORT_HEADERS,
-            },
-        },
-        {
-            ...common,
-            method: "get",
-            path: "/reportes/exportar/csv",
-            operationId: "exportCsvReportAlias",
-            summary: "Reporte ejecutivo del hogar en CSV (alias de /reports/export-csv)",
             description: CSV_DESCRIPTION,
             success: {
                 status: 200,

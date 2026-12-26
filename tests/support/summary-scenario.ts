@@ -80,7 +80,7 @@ const SUFFIX = {
 export type Target = keyof typeof SUFFIX;
 
 export async function createSettlement(env: ScenarioEnv, h: Household, amountInCents: number): Promise<string> {
-    const reply = await env.call("POST", "/api/v1/liquidacionpagos", h.ana, {
+    const reply = await env.call("POST", "/api/v1/liquidaciones", h.ana, {
         groupId: h.groupId,
         fromUserId: h.beto.id,
         toUserId: h.carla.id,
@@ -92,7 +92,7 @@ export async function createSettlement(env: ScenarioEnv, h: Household, amountInC
 
 export async function transition(env: ScenarioEnv, h: Household, id: string, target: Target): Promise<Reply> {
     const actor = target === "PAID_UNDER_REVIEW" ? h.beto : h.carla;
-    return env.call("PATCH", `/api/v1/liquidacionpagos/${id}/${SUFFIX[target]}`, actor, {});
+    return env.call("PATCH", `/api/v1/liquidaciones/${id}/${SUFFIX[target]}`, actor, {});
 }
 
 const PATH_TO: Record<string, Target[]> = {
@@ -246,7 +246,7 @@ export async function runRandomSequence(
         } else if (roll < 0.97 && settlements.length > 0) {
             const index = Math.floor(random() * settlements.length);
             const [target] = settlements.splice(index, 1);
-            const reply = await env.call("DELETE", `/api/v1/liquidacionpagos/${target.id}`, target.h.ana);
+            const reply = await env.call("DELETE", `/api/v1/liquidaciones/${target.id}`, target.h.ana);
             assert.ok(reply.status < 500, String(reply.status));
         } else {
             const reply = await env.call("POST", "/api/v1/liquidaciones/saldar", h.beto, {
@@ -315,7 +315,7 @@ export async function runDeterministicScenario(
 
     assert.equal((await transition(env, h1, notified, "CANCELLED")).status, 200);
     const doomed = await settlementIn(env, h1, 90, "CALCULATED_PENDING");
-    assert.equal((await env.call("DELETE", `/api/v1/liquidacionpagos/${doomed}`, h1.ana)).status, 204);
+    assert.equal((await env.call("DELETE", `/api/v1/liquidaciones/${doomed}`, h1.ana)).status, 204);
     await assertSummariesMatch(env, households, "cancelacion y borrado de liquidacion");
 
     assert.equal((await env.call("DELETE", `/api/v1/gastos/${e4}`, h2.ana)).status, 204);

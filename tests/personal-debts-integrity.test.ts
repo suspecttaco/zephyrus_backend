@@ -5,7 +5,7 @@ import type { Body } from "./support/entities-support.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
 import type { DebtWorld } from "./support/personal-debt-http.js";
 
-const movementPath = (debit: string, id: unknown) => `/api/v1/accounts/${debit}/movements/${String(id)}`;
+const movementPath = (debit: string, id: unknown) => `/api/v1/cuentas/${debit}/movimientos/${String(id)}`;
 
 async function debtOnExpense(w: DebtWorld, debtAmount = 300) {
     const debit = await w.account(w.ana, AccountType.DEBIT, 5_000);
@@ -122,6 +122,6 @@ void test("R9, R22: borrar a un usuario acreedor de una deuda se lleva sus deuda
 void test("R17: la cuenta de la deuda no se borra mientras tenga movimientos", async () => {
     await withDebtWorld(async (w) => {
         const { debit } = await debtOnExpense(w);
-        assert.equal((await w.call("DELETE", `/api/v1/accounts/${debit}`, w.ana)).status, 409);
+        assert.equal((await w.call("DELETE", `/api/v1/cuentas/${debit}`, w.ana)).status, 409);
     });
 });

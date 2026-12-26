@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { OPENAPI_OPERATIONS, buildOpenApiDocument } from "../src/presentation/openapi/openapi.js";
+import { buildOpenApiDocument } from "../src/presentation/openapi/openapi.js";
 import { AUDIT_SORTABLE } from "../src/presentation/schemas/audit-schemas.js";
 import { BUDGET_SORTABLE } from "../src/presentation/schemas/budget-schemas.js";
 import { CATEGORY_SORTABLE } from "../src/presentation/schemas/category-schemas.js";
@@ -22,17 +22,14 @@ function parameters(path: string): Record<string, Json> {
 const LISTS: [string, readonly string[]][] = [
     ["/gastos", EXPENSE_SORTABLE],
     ["/eventos", EVENT_SORTABLE],
-    ["/audit-logs", AUDIT_SORTABLE],
-    ["/liquidacionpagos", SETTLEMENT_SORTABLE],
+    ["/bitacora", AUDIT_SORTABLE],
     ["/liquidaciones", SETTLEMENT_SORTABLE],
     ["/participaciongastos", PARTICIPATION_SORTABLE],
     ["/grupohogares", GROUP_SORTABLE],
     ["/categoriagastos", CATEGORY_SORTABLE],
-    ["/categories", CATEGORY_SORTABLE],
     ["/items", CATEGORY_SORTABLE],
     ["/presupuestos", BUDGET_SORTABLE],
-    ["/budgets", BUDGET_SORTABLE],
-    ["/accounts/{accountId}/movements", MOVEMENT_SORTABLE],
+    ["/cuentas/{accountId}/movimientos", MOVEMENT_SORTABLE],
 ];
 
 void test("los enums de sortBy documentados son exactamente la lista blanca de cada esquema", () => {
@@ -51,7 +48,7 @@ void test("gastos y liquidaciones documentan grupo obligatorio y los filtros nue
     }
     assert.equal(expenses.groupId, undefined);
     assert.equal(expenses.categoryId, undefined);
-    for (const path of ["/liquidacionpagos", "/liquidaciones"]) {
+    for (const path of ["/liquidaciones"]) {
         const settlements = parameters(path);
         assert.equal(settlements.grupo.required, true, path);
         assert.deepEqual((settlements.pendiente.schema as Json).enum, ["true", "false"], path);
@@ -68,26 +65,8 @@ void test("los listados declaran 400 en lugar de 422 para una query inválida", 
     }
 });
 
-void test("las doce operaciones de alias se documentan con operationId propio y la misma etiqueta", () => {
-    const original = OPENAPI_OPERATIONS.filter((operation) => operation.path.startsWith("/liquidacionpagos"));
-    const alias = OPENAPI_OPERATIONS.filter(
-        (operation) => operation.path.startsWith("/liquidaciones") && operation.operationId !== "settleDebt",
-    );
-    assert.equal(alias.length, 12);
-    assert.deepEqual(
-        alias.map((operation) => operation.operationId),
-        original.map((operation) => `${operation.operationId}Alias`),
-    );
-    for (const operation of alias) {
-        assert.equal(operation.tag, "Liquidaciones");
-        assert.match(operation.summary, /alias de \/liquidacionpagos/);
-    }
-    const ids = OPENAPI_OPERATIONS.map((operation) => operation.operationId);
-    assert.equal(new Set(ids).size, ids.length);
-});
-
 void test("el listado de movimientos documenta filtros opcionales, enums de dominio y la página MovementPage", () => {
-    const path = "/accounts/{accountId}/movements";
+    const path = "/cuentas/{accountId}/movimientos";
     const movements = parameters(path);
     for (const name of ["page", "limit", "sortBy", "order", "type", "category", "from", "to"]) {
         assert.equal(movements[name].required, false, name);

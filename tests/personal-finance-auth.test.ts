@@ -69,7 +69,7 @@ void test("las once operaciones responden 401 con WWW-Authenticate a un token au
                 await response.arrayBuffer();
             }
         }
-        const kept = await world.app.api(`/accounts/${world.ids.account}`);
+        const kept = await world.app.api(`/cuentas/${world.ids.account}`);
         assert.equal(kept.status, 200);
         assert.equal(((await kept.json()) as { name: string }).name, "Cartera");
     });
@@ -77,7 +77,7 @@ void test("las once operaciones responden 401 con WWW-Authenticate a un token au
 
 void test("un token revocado por el cierre de sesión ya no abre las cuentas de su dueño y uno nuevo sí", async () => {
     await withWorld(async (world) => {
-        const login = await world.app.api("/accounts");
+        const login = await world.app.api("/cuentas");
         assert.equal(login.status, 200);
         await login.arrayBuffer();
         const closed = await world.app.api("/auth/logout", { method: "POST", body: {} });
@@ -88,14 +88,14 @@ void test("un token revocado por el cierre de sesión ya no abre las cuentas de 
             await response.arrayBuffer();
         }
         const fresh = await world.app.tokenOf(world.owner.user);
-        assert.equal((await world.app.api("/accounts", { token: fresh })).status, 200);
+        assert.equal((await world.app.api("/cuentas", { token: fresh })).status, 200);
     });
 });
 
 void test("un READER recibe 403 forbidden en toda escritura, exista o no el recurso, y 200 en lecturas propias", async () => {
     await withWorld(async (world) => {
         const own = (await (
-            await world.app.api("/accounts", { method: "GET", token: world.reader.token })
+            await world.app.api("/cuentas", { method: "GET", token: world.reader.token })
         ).json()) as unknown[];
         assert.deepEqual(own, []);
         for (const ids of [world.ids, missingIds(), malformedIds]) {
@@ -106,7 +106,7 @@ void test("un READER recibe 403 forbidden en toda escritura, exista o no el recu
                 assert.equal(body.error.code, "forbidden", operation.name);
             }
         }
-        const stillThere = await world.app.api(`/accounts/${world.ids.account}`);
+        const stillThere = await world.app.api(`/cuentas/${world.ids.account}`);
         assert.equal(stillThere.status, 200);
     });
 });
@@ -123,7 +123,7 @@ void test("lo ajeno, lo inexistente y lo mal formado dan el mismo 404, también 
             assert.ok(found, name);
             return found;
         };
-        const collection = ["GET /accounts", "POST /accounts"];
+        const collection = ["GET /cuentas", "POST /cuentas"];
         for (const actor of [world.stranger, world.admin]) {
             for (const expected of operations(missingIds()).filter((entry) => !collection.includes(entry.name))) {
                 const baseline = await fingerprint(await send(world, expected, actor.token));
@@ -139,9 +139,9 @@ void test("lo ajeno, lo inexistente y lo mal formado dan el mismo 404, también 
                 }
             }
         }
-        const intact = await world.app.api(`/accounts/${world.ids.account}/movements`);
+        const intact = await world.app.api(`/cuentas/${world.ids.account}/movimientos`);
         assert.equal(((await intact.json()) as { total: number }).total, 1);
-        const account = (await (await world.app.api(`/accounts/${world.ids.account}`)).json()) as { name: string };
+        const account = (await (await world.app.api(`/cuentas/${world.ids.account}`)).json()) as { name: string };
         assert.equal(account.name, "Cartera");
     });
 });
@@ -152,17 +152,17 @@ void test("una transferencia hacia una cuenta ajena es 404 y no deja ningún efe
             method: "POST",
             body: { type: "TRANSFER", amountInCents: 500, description: "Prestamo", destinationAccountId },
         });
-        const path = `/accounts/${world.ids.account}/movements`;
+        const path = `/cuentas/${world.ids.account}/movimientos`;
         const toForeign = await world.app.api(path, transfer(world.ids.strangerAccount));
         const toMissing = await world.app.api(path, transfer(randomUUID()));
         assert.equal(toForeign.status, 404);
         assert.equal(await toForeign.text(), await toMissing.text());
-        const account = (await (await world.app.api(`/accounts/${world.ids.account}`)).json()) as {
+        const account = (await (await world.app.api(`/cuentas/${world.ids.account}`)).json()) as {
             balanceInCents: number;
         };
         assert.equal(account.balanceInCents, 10_000);
         const victim = (await (
-            await world.app.api(`/accounts/${world.ids.strangerAccount}`, { token: world.stranger.token })
+            await world.app.api(`/cuentas/${world.ids.strangerAccount}`, { token: world.stranger.token })
         ).json()) as { balanceInCents: number };
         assert.equal(victim.balanceInCents, 0);
         const own = await world.app.api(path, transfer(world.ids.other));
@@ -173,7 +173,7 @@ void test("una transferencia hacia una cuenta ajena es 404 y no deja ningún efe
 void test("el listado devuelve solo las cuentas del propio usuario, también al administrador global", async () => {
     await withWorld(async (world) => {
         const idsOf = async (token: string): Promise<string[]> =>
-            ((await (await world.app.api("/accounts", { token })).json()) as { id: string }[])
+            ((await (await world.app.api("/cuentas", { token })).json()) as { id: string }[])
                 .map((item) => item.id)
                 .sort();
         assert.deepEqual(await idsOf(world.owner.token), [world.ids.account, world.ids.other, world.ids.card].sort());
@@ -185,11 +185,11 @@ void test("el listado devuelve solo las cuentas del propio usuario, también al 
 void test("un método no soportado responde 405 con Allow solo a quien tiene permiso y 401 al anónimo", async () => {
     await withWorld(async (world) => {
         const routes: [string, string, string][] = [
-            ["/accounts", "PATCH", "GET, HEAD, POST"],
-            [`/accounts/${world.ids.account}`, "POST", "GET, HEAD, PUT, DELETE"],
-            [`/accounts/${world.ids.account}/movements`, "DELETE", "GET, HEAD, POST"],
-            [`/accounts/${world.ids.account}/movements/${world.ids.movement}`, "PATCH", "GET, HEAD, PUT, DELETE"],
-            [`/installment-purchases/${world.ids.purchase}/cancel`, "GET", "POST"],
+            ["/cuentas", "PATCH", "GET, HEAD, POST"],
+            [`/cuentas/${world.ids.account}`, "POST", "GET, HEAD, PUT, DELETE"],
+            [`/cuentas/${world.ids.account}/movimientos`, "DELETE", "GET, HEAD, POST"],
+            [`/cuentas/${world.ids.account}/movimientos/${world.ids.movement}`, "PATCH", "GET, HEAD, PUT, DELETE"],
+            [`/compras-plazos/${world.ids.purchase}/cancelar`, "GET", "POST"],
         ];
         for (const [path, method, allow] of routes) {
             const allowed = await world.app.api(path, { method });
@@ -204,7 +204,7 @@ void test("un método no soportado responde 405 con Allow solo a quien tiene per
 
 void test("la cuenta creada pertenece al usuario del token y la bitácora registra a ese usuario", async () => {
     await withWorld(async (world) => {
-        const created = await world.app.api("/accounts", {
+        const created = await world.app.api("/cuentas", {
             method: "POST",
             token: world.stranger.token,
             body: { name: "De la ajena", type: "CASH" },
@@ -215,7 +215,7 @@ void test("la cuenta creada pertenece al usuario del token y la bitácora regist
         const entry = records.find((record) => record.kind === "domain" && record.entry.entityId === account.id);
         assert.ok(entry);
         assert.equal(entry.entry.actorId, world.stranger.user.id);
-        const forgedOwner = await world.app.api("/accounts", {
+        const forgedOwner = await world.app.api("/cuentas", {
             method: "POST",
             body: { name: "Suplantada", type: "CASH", userId: world.stranger.user.id },
         });

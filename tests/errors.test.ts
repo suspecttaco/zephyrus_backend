@@ -272,7 +272,7 @@ void test("ruta inexistente en la app real -> 404 con envelope exacto", async ()
 void test("JSON malformado -> 400, cuerpo excesivo -> 413, codificación no soportada -> 415", async () => {
     const ctx = await startTestApp();
     try {
-        const malformed = await ctx.api(`/accounts`, {
+        const malformed = await ctx.api(`/cuentas`, {
             method: "POST",
             headers: JSON_HEADERS,
             body: "{invalid json",
@@ -280,7 +280,7 @@ void test("JSON malformado -> 400, cuerpo excesivo -> 413, codificación no sopo
         assert.equal(malformed.status, 400);
         assert.deepEqual(await malformed.json(), envelope("invalid_request"));
 
-        const huge = await ctx.api(`/accounts`, {
+        const huge = await ctx.api(`/cuentas`, {
             method: "POST",
             headers: JSON_HEADERS,
             body: JSON.stringify({ name: "x".repeat(200 * 1024), type: "DEBIT" }),
@@ -288,7 +288,7 @@ void test("JSON malformado -> 400, cuerpo excesivo -> 413, codificación no sopo
         assert.equal(huge.status, 413);
         assert.deepEqual(await huge.json(), envelope("payload_too_large"));
 
-        const unsupported = await ctx.api(`/accounts`, {
+        const unsupported = await ctx.api(`/cuentas`, {
             method: "POST",
             headers: { ...JSON_HEADERS, "content-encoding": "x-unknown" },
             body: JSON.stringify({ name: "x", type: "DEBIT" }),
@@ -303,11 +303,11 @@ void test("JSON malformado -> 400, cuerpo excesivo -> 413, codificación no sopo
 void test("regresión de cuentas: 404, 400 y éxito de cuentas conservan estado", async () => {
     const ctx = await startTestApp();
     try {
-        const missing = await ctx.api(`/accounts/no-existe`);
+        const missing = await ctx.api(`/cuentas/no-existe`);
         assert.equal(missing.status, 404);
         assert.deepEqual(await missing.json(), envelope("not_found"));
 
-        const invalid = await ctx.api(`/accounts`, {
+        const invalid = await ctx.api(`/cuentas`, {
             method: "POST",
             headers: JSON_HEADERS,
             body: JSON.stringify({ name: "", type: "DEBIT" }),
@@ -320,7 +320,7 @@ void test("regresión de cuentas: 404, 400 y éxito de cuentas conservan estado"
             ["name"],
         );
 
-        const created = await ctx.api(`/accounts`, {
+        const created = await ctx.api(`/cuentas`, {
             method: "POST",
             headers: JSON_HEADERS,
             body: JSON.stringify({ name: "Caja", type: "DEBIT" }),
@@ -330,7 +330,7 @@ void test("regresión de cuentas: 404, 400 y éxito de cuentas conservan estado"
         assert.equal(account.name, "Caja");
         assert.ok(!("error" in account));
 
-        const list = await ctx.api(`/accounts`);
+        const list = await ctx.api(`/cuentas`);
         assert.equal(list.status, 200);
         assert.ok(Array.isArray(await list.json()));
     } finally {
@@ -341,7 +341,7 @@ void test("regresión de cuentas: 404, 400 y éxito de cuentas conservan estado"
 void test("repositorio que lanza Error('hunter2') -> 500 genérico sin filtraciones", async () => {
     const ctx = await startTestApp({ accountRepository: new ThrowingAccountRepository(new Error("hunter2")) });
     try {
-        const response = await ctx.api(`/accounts/abc`);
+        const response = await ctx.api(`/cuentas/abc`);
         assert.equal(response.status, 500);
         assert.deepEqual(await response.json(), envelope("internal_server_error"));
         const headers = JSON.stringify([...response.headers.entries()]);
@@ -355,7 +355,7 @@ void test("el cuerpo 5xx no contiene secreto, stack, clase ni ruta de fichero", 
     class LeakyError extends Error {}
     const ctx = await startTestApp({ accountRepository: new ThrowingAccountRepository(new LeakyError("hunter2")) });
     try {
-        const response = await ctx.api(`/accounts/abc`);
+        const response = await ctx.api(`/cuentas/abc`);
         const raw = await response.text();
         for (const forbidden of ["hunter2", "stack", "LeakyError", "errors.test", "node_modules", ".ts:", "/src/"]) {
             assert.ok(!raw.includes(forbidden), `la respuesta no debe contener ${forbidden}`);
@@ -371,7 +371,7 @@ void test("PersistenceUnavailableError -> 503; UniqueConstraintViolationError ->
         accountRepository: new ThrowingAccountRepository(new PersistenceUnavailableError("pg://user:pw@host down")),
     });
     try {
-        const response = await unavailable.api(`/accounts/abc`);
+        const response = await unavailable.api(`/cuentas/abc`);
         assert.equal(response.status, 503);
         const raw = await response.text();
         assert.deepEqual(JSON.parse(raw), envelope("service_unavailable"));
@@ -384,7 +384,7 @@ void test("PersistenceUnavailableError -> 503; UniqueConstraintViolationError ->
         accountRepository: new ThrowingAccountRepository(new UniqueConstraintViolationError("accounts_pkey")),
     });
     try {
-        const response = await duplicate.api(`/accounts/abc`);
+        const response = await duplicate.api(`/cuentas/abc`);
         assert.equal(response.status, 409);
         const raw = await response.text();
         assert.deepEqual(JSON.parse(raw), envelope("conflict"));
@@ -437,7 +437,7 @@ void test("query inválida -> 422; body inválido -> 400; ambos con envelope", a
 void test("las rutas de cuentas rechazan una consulta desconocida con 400, nunca 422", async () => {
     const ctx = await startTestApp();
     try {
-        const response = await ctx.api(`/accounts?limit=abc`);
+        const response = await ctx.api(`/cuentas?limit=abc`);
         assert.equal(response.status, 400);
     } finally {
         await ctx.close();
@@ -457,30 +457,4 @@ void test("método no registrado en /api/v1 -> 405 con Allow; ruta inexistente -
     const missing = await fetch(`${v1Url}/api/v1/unknown`, { method: "PUT" });
     assert.equal(missing.status, 404);
     assert.deepEqual(await missing.json(), envelope("not_found"));
-});
-
-void test("las rutas heredadas conservan el 404 ante método no registrado", async () => {
-    const ctx = await startTestApp();
-    try {
-        const response = await fetch(`${ctx.baseURL}/api/health`, { method: "POST" });
-        assert.equal(response.status, 404);
-        assert.deepEqual(await response.json(), envelope("not_found"));
-    } finally {
-        await ctx.close();
-    }
-});
-
-void test("/api/health y CSV conservan éxito intacto", async () => {
-    const ctx = await startTestApp();
-    try {
-        const health = await fetch(`${ctx.baseURL}/api/health`);
-        assert.equal(health.status, 200);
-        assert.deepEqual(await health.json(), { status: "ok" });
-        const csv = await fetch(`${ctx.baseURL}/api/movements/export`);
-        assert.equal(csv.status, 200);
-        assert.match(csv.headers.get("content-type") ?? "", /text\/csv/);
-        await csv.text();
-    } finally {
-        await ctx.close();
-    }
 });

@@ -424,7 +424,7 @@ void test("R6/R11/R13: sobre Postgres los flujos HTTP concilian eventos y entrad
             description: "Renombrada",
         });
         assert.equal(patched.status, 200);
-        const account = await call("POST", "/api/v1/accounts", ana, { name: "Ahorro", type: "DEBIT" });
+        const account = await call("POST", "/api/v1/cuentas", ana, { name: "Ahorro", type: "DEBIT" });
         assert.equal(account.status, 201);
         const role = await call("PATCH", `/api/v1/usuarios/${beto.user.id}/rol`, admin, { role: "READER" });
         assert.equal(role.status, 200);
@@ -440,7 +440,7 @@ void test("R6/R11/R13: sobre Postgres los flujos HTTP concilian eventos y entrad
         assert.equal(await count("eventos_dominio"), 4);
         await assertAntiJoinEmpty();
 
-        const list = await call("GET", "/api/v1/audit-logs", admin);
+        const list = await call("GET", "/api/v1/bitacora", admin);
         assert.equal(list.status, 200);
         assert.equal(list.headers.get("cache-control"), "no-store");
         assert.equal(list.body.total, 4);
@@ -462,29 +462,29 @@ void test("R6/R11/R13: sobre Postgres los flujos HTTP concilian eventos y entrad
 
         const filtered = await call(
             "GET",
-            `/api/v1/audit-logs?actor=${ana.user.id}&entidad=expense&limit=1&page=2`,
+            `/api/v1/bitacora?actor=${ana.user.id}&entidad=expense&limit=1&page=2`,
             admin,
         );
         assert.deepEqual([filtered.body.total, filtered.body.totalPages], [2, 2]);
         const byRange = await call(
             "GET",
-            `/api/v1/audit-logs?accion=expense.created&from=${encodeURIComponent("2000-01-01T00:00:00Z")}&to=${encodeURIComponent("2999-01-01T00:00:00Z")}`,
+            `/api/v1/bitacora?accion=expense.created&from=${encodeURIComponent("2000-01-01T00:00:00Z")}&to=${encodeURIComponent("2999-01-01T00:00:00Z")}`,
             admin,
         );
         assert.equal(byRange.body.total, 1);
-        const none = await call("GET", `/api/v1/audit-logs?from=${encodeURIComponent("2999-01-01T00:00:00Z")}`, admin);
+        const none = await call("GET", `/api/v1/bitacora?from=${encodeURIComponent("2999-01-01T00:00:00Z")}`, admin);
         assert.equal(none.body.total, 0);
-        const ordered = await call("GET", "/api/v1/audit-logs?sortBy=occurredAt&order=asc", admin);
+        const ordered = await call("GET", "/api/v1/bitacora?sortBy=occurredAt&order=asc", admin);
         assert.equal((ordered.body.data as { action: string }[])[0].action, "expense.created");
 
-        const personal = await call("GET", "/api/v1/audit-logs?entidad=account", admin);
+        const personal = await call("GET", "/api/v1/bitacora?entidad=account", admin);
         assert.equal(personal.body.total, 0);
-        assert.equal((await call("GET", "/api/v1/audit-logs", ana)).status, 403);
-        assert.equal((await call("GET", `/api/v1/audit-logs?actor=${ana.user.id}`, ana)).status, 403);
-        assert.equal((await call("GET", "/api/v1/audit-logs", beto)).status, 403);
-        assert.equal((await call("GET", "/api/v1/audit-logs")).status, 401);
-        assert.equal((await call("GET", "/api/v1/audit-logs?limit=0", admin)).status, 400);
-        assert.equal((await call("POST", "/api/v1/audit-logs", admin, {})).status, 405);
+        assert.equal((await call("GET", "/api/v1/bitacora", ana)).status, 403);
+        assert.equal((await call("GET", `/api/v1/bitacora?actor=${ana.user.id}`, ana)).status, 403);
+        assert.equal((await call("GET", "/api/v1/bitacora", beto)).status, 403);
+        assert.equal((await call("GET", "/api/v1/bitacora")).status, 401);
+        assert.equal((await call("GET", "/api/v1/bitacora?limit=0", admin)).status, 400);
+        assert.equal((await call("POST", "/api/v1/bitacora", admin, {})).status, 405);
         assert.equal(await count("audit_logs"), 8);
     } finally {
         await running?.close();

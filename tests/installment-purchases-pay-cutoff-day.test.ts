@@ -11,10 +11,8 @@ import { accountPath, read } from "./support/own-vs-owed-world.js";
 
 type Row = Record<string, unknown>;
 
-const CYCLE = "the installment of the current cycle is already charged";
-
 const movements = async (world: CutoffHttpWorld, accountId: string): Promise<Row[]> =>
-    (await read(world.app, world.ana, `/api/v1/accounts/${accountId}/movements?limit=100`)).data as Row[];
+    (await read(world.app, world.ana, `/api/v1/cuentas/${accountId}/movimientos?limit=100`)).data as Row[];
 
 const cycle = (world: CutoffHttpWorld, accountId: string, date: string): Promise<Body> =>
     read(world.app, world.ana, `${accountPath(accountId, "ciclos")}?cutOffDate=${date}`);
@@ -40,32 +38,8 @@ void test("R3: el 201 del alta trae la primera mensualidad cargada y su movimien
             [movement.type, movement.amountInCents, movement.description],
             ["EXPENSE", 1_000, "Cargo de mensualidad 1/6: Laptop"],
         );
-        const account = await read(world.app, world.ana, `/api/v1/accounts/${card.id}`);
+        const account = await read(world.app, world.ana, `/api/v1/cuentas/${card.id}`);
         assert.deepEqual([account.balanceInCents, account.installmentReservedInCents], [1_000, 5_000]);
-    });
-});
-
-void test("R16: POST pagar responde 409 sin escribir, sin details si ya no esta activa y 404 si no es propia", async () => {
-    await withCutoffHttp(CUTOFF_NOON, async (world) => {
-        const card = await world.card(world.ana);
-        const purchase = await world.purchase(world.ana, card.id);
-        const id = String(purchase.id);
-        const reply = await world.pay(world.ana, id);
-        assert.equal(reply.status, 409);
-        assert.deepEqual((reply.body.error as Body).details, [{ field: "installmentPurchase", message: CYCLE }]);
-        assert.deepEqual((await world.get(world.ana, id)).body, purchase);
-        assert.equal((await movements(world, card.id)).length, 1);
-
-        for (const who of [world.beto, world.admin]) assert.equal((await world.pay(who, id)).status, 404);
-        for (const other of [randomUUID(), "no-es-uuid"]) {
-            assert.equal((await world.pay(world.ana, other)).status, 404, other);
-        }
-        assert.equal((await world.pay(undefined, id)).status, 401);
-
-        await world.app.call("POST", `/api/v1/compras-plazos/${id}/cancelar`, world.ana);
-        const cancelled = await world.pay(world.ana, id);
-        assert.equal(cancelled.status, 409);
-        assert.equal((cancelled.body.error as Body).details, undefined);
     });
 });
 

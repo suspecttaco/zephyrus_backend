@@ -3,7 +3,7 @@ import { GroupRole, SettlementStatus, UserRole } from "../../src/domain/enums.js
 import { rows } from "./entities-support.js";
 import type { Actor, EntitiesApp, Reply } from "./entities-support.js";
 
-export const PREFIXES = ["/api/v1/liquidacionpagos", "/api/v1/liquidaciones"] as const;
+export const PREFIXES = ["/api/v1/liquidaciones"] as const;
 
 export const SUFFIX_OF: Record<SettlementStatus, string> = {
     [SettlementStatus.CALCULATED_PENDING]: "calculada_pendiente",

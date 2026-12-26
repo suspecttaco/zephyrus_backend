@@ -15,7 +15,7 @@ async function world(app: NotificationsApp) {
     const house = await settlementWorld(app);
     const list = (who: Actor | undefined, query = "") => app.call("GET", `${BASE}${query}`, who);
     const unread = async (who: Actor): Promise<number> => {
-        const reply = await app.call("GET", `${BASE}/unread-count`, who);
+        const reply = await app.call("GET", `${BASE}/no-leidas`, who);
         assert.equal(reply.status, 200);
         return reply.body.unreadCount as number;
     };
@@ -190,10 +190,10 @@ void test("R11: unread-count es por usuario, coherente con leida=false y baja al
         await app.call("PATCH", `${BASE}/leidas`, w.beto);
         assert.equal(await w.unread(w.beto), 0);
         assert.equal(await w.unread(w.carla), 1);
-        const reply = await app.call("GET", `${BASE}/unread-count`, w.beto);
+        const reply = await app.call("GET", `${BASE}/no-leidas`, w.beto);
         assert.equal(reply.headers.get("cache-control"), "no-store");
         for (const query of ["?page=1", "?userId=x", "?leida=true"]) {
-            assert.equal((await app.call("GET", `${BASE}/unread-count${query}`, w.beto)).status, 400, query);
+            assert.equal((await app.call("GET", `${BASE}/no-leidas${query}`, w.beto)).status, 400, query);
         }
     });
 });
@@ -316,7 +316,7 @@ void test("R14: sin token o con token invalido las cinco rutas dan 401 antes que
         const calls: [string, string, unknown?][] = [
             ["GET", BASE],
             ["GET", `${BASE}?userId=x`],
-            ["GET", `${BASE}/unread-count`],
+            ["GET", `${BASE}/no-leidas`],
             ["GET", `${BASE}/${id}`],
             ["PATCH", `${BASE}/${id}/leida`, { read: false }],
             ["PATCH", `${BASE}/leidas`, { read: false }],
@@ -337,7 +337,7 @@ void test("R14: el lector global lee (200) pero no puede marcar (403 antes que e
         await w.settlement();
         const [mine] = rows((await w.list(w.beto)).body);
         assert.equal((await w.list(w.lectorGlobal)).status, 200);
-        assert.equal((await app.call("GET", `${BASE}/unread-count`, w.lectorGlobal)).status, 200);
+        assert.equal((await app.call("GET", `${BASE}/no-leidas`, w.lectorGlobal)).status, 200);
         assert.equal((await app.call("GET", `${BASE}/${String(mine.id)}`, w.lectorGlobal)).status, 404);
         for (const [path, body] of [
             [`${BASE}/${String(mine.id)}/leida`, undefined],
@@ -363,7 +363,7 @@ void test("R13: otros metodos en las cinco rutas dan 405 con Allow", async () =>
         const cases: [string, string, string[]][] = [
             [BASE, "POST", ["GET", "HEAD"]],
             [BASE, "DELETE", ["GET", "HEAD"]],
-            [`${BASE}/unread-count`, "PATCH", ["GET", "HEAD"]],
+            [`${BASE}/no-leidas`, "PATCH", ["GET", "HEAD"]],
             [`${BASE}/leidas`, "GET", ["PATCH"]],
             [`${BASE}/leidas`, "POST", ["PATCH"]],
             [`${BASE}/${id}`, "PATCH", ["GET", "HEAD"]],
@@ -383,7 +383,7 @@ void test("R13: otros metodos en las cinco rutas dan 405 con Allow", async () =>
 void test("R10: leida en una ruta estatica no se interpreta como id", async () => {
     await withNotifications(async (app) => {
         const w = await world(app);
-        assert.equal((await app.call("GET", `${BASE}/unread-count`, w.beto)).status, 200);
+        assert.equal((await app.call("GET", `${BASE}/no-leidas`, w.beto)).status, 200);
         assert.equal((await app.call("GET", `${BASE}/leidas`, w.beto)).status, 405);
     });
 });

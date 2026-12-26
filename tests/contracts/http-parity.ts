@@ -138,11 +138,11 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
         }
 
         async function balanceOf(api: ContractRun, accountId: string): Promise<unknown> {
-            return (await api.get(`/api/v1/accounts/${accountId}`)).balanceInCents;
+            return (await api.get(`/api/v1/cuentas/${accountId}`)).balanceInCents;
         }
 
         async function fund(api: ContractRun, accountId: string, amountInCents: number): Promise<Json> {
-            return api.post(`/api/v1/accounts/${accountId}/movements`, {
+            return api.post(`/api/v1/cuentas/${accountId}/movimientos`, {
                 type: "INCOME",
                 amountInCents,
                 description: "fondo",
@@ -151,14 +151,14 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
 
         void test("CRUD de cuentas, incluida una de crédito", () =>
             scenario(async (api) => {
-                const debit = await api.post("/api/v1/accounts", { name: "Débito ñ", type: "DEBIT" });
+                const debit = await api.post("/api/v1/cuentas", { name: "Débito ñ", type: "DEBIT" });
                 assert.equal(debit.name, "Débito ñ");
                 assert.equal(debit.type, "DEBIT");
                 assert.equal(debit.balanceInCents, 0);
                 assert.equal(debit.creditLimitInCents, null);
                 assert.equal(debit.availableCreditInCents, null);
 
-                const credit = await api.post("/api/v1/accounts", {
+                const credit = await api.post("/api/v1/cuentas", {
                     name: "Crédito",
                     type: "CREDIT",
                     creditLimitInCents: 100_000,
@@ -168,31 +168,31 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 assert.equal(credit.availableCreditInCents, 100_000);
                 assert.equal(credit.cutOffDay, 15);
 
-                assert.deepEqual(await api.get(`/api/v1/accounts/${String(credit.id)}`), credit);
+                assert.deepEqual(await api.get(`/api/v1/cuentas/${String(credit.id)}`), credit);
                 assert.deepEqual(
-                    (await api.list("/api/v1/accounts")).map((account) => account.id),
+                    (await api.list("/api/v1/cuentas")).map((account) => account.id),
                     [debit.id, credit.id],
                 );
 
-                const renamed = await api.call("PUT", `/api/v1/accounts/${String(debit.id)}`, { name: "Renombrada" });
+                const renamed = await api.call("PUT", `/api/v1/cuentas/${String(debit.id)}`, { name: "Renombrada" });
                 assert.equal(renamed.status, 200);
                 assert.equal((renamed.body as Json).name, "Renombrada");
                 assert.equal((renamed.body as Json).createdAt, debit.createdAt);
                 assert.deepEqual(
-                    (await api.list("/api/v1/accounts")).map((account) => account.id),
+                    (await api.list("/api/v1/cuentas")).map((account) => account.id),
                     [debit.id, credit.id],
                 );
 
-                const removed = await api.call("DELETE", `/api/v1/accounts/${String(debit.id)}`);
+                const removed = await api.call("DELETE", `/api/v1/cuentas/${String(debit.id)}`);
                 assert.equal(removed.status, 204);
-                assert.equal((await api.call("GET", `/api/v1/accounts/${String(debit.id)}`)).status, 404);
+                assert.equal((await api.call("GET", `/api/v1/cuentas/${String(debit.id)}`)).status, 404);
             }));
 
         void test("ingreso y gasto actualizan el saldo y se listan de la fecha más reciente a la más antigua", () =>
             scenario(async (api) => {
-                const account = await api.post("/api/v1/accounts", { name: "Saldos", type: "DEBIT" });
+                const account = await api.post("/api/v1/cuentas", { name: "Saldos", type: "DEBIT" });
                 const id = String(account.id);
-                const income = await api.post(`/api/v1/accounts/${id}/movements`, {
+                const income = await api.post(`/api/v1/cuentas/${id}/movimientos`, {
                     type: "INCOME",
                     amountInCents: 10_000,
                     category: "OTHER",
@@ -204,24 +204,24 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 assert.equal(income.date, "2026-01-15T10:00:00.123Z");
                 assert.equal(income.description, "nómina 'x' \"y\"");
 
-                const expense = await api.post(`/api/v1/accounts/${id}/movements`, {
+                const expense = await api.post(`/api/v1/cuentas/${id}/movimientos`, {
                     type: "EXPENSE",
                     amountInCents: 4_000,
                     category: "GROCERIES",
                     description: "super",
                 });
                 assert.equal(await balanceOf(api, id), 6_000);
-                assert.deepEqual(await api.get(`/api/v1/accounts/${id}/movements/${String(income.id)}`), income);
+                assert.deepEqual(await api.get(`/api/v1/cuentas/${id}/movimientos/${String(income.id)}`), income);
                 assert.deepEqual(
-                    (await api.page(`/api/v1/accounts/${id}/movements`)).data.map((movement) => movement.id),
+                    (await api.page(`/api/v1/cuentas/${id}/movimientos`)).data.map((movement) => movement.id),
                     [expense.id, income.id],
                 );
             }));
 
         void test("el listado de movimientos pagina, ordena con empates, filtra y rechaza consultas inválidas", () =>
             scenario(async (api) => {
-                const id = String((await api.post("/api/v1/accounts", { name: "Paginada", type: "DEBIT" })).id);
-                const path = `/api/v1/accounts/${id}/movements`;
+                const id = String((await api.post("/api/v1/cuentas", { name: "Paginada", type: "DEBIT" })).id);
+                const path = `/api/v1/cuentas/${id}/movimientos`;
                 const seeds = [
                     ["INCOME", 900, "2026-03-01T00:00:00.000Z", "OTHER"],
                     ["EXPENSE", 300, "2026-03-02T00:00:00.000Z", "RENT"],
@@ -265,10 +265,10 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
 
         void test("transferencia mueve saldos de ambas cuentas y se lista una sola vez en cada una", () =>
             scenario(async (api) => {
-                const debit = String((await api.post("/api/v1/accounts", { name: "Origen", type: "DEBIT" })).id);
+                const debit = String((await api.post("/api/v1/cuentas", { name: "Origen", type: "DEBIT" })).id);
                 const credit = String(
                     (
-                        await api.post("/api/v1/accounts", {
+                        await api.post("/api/v1/cuentas", {
                             name: "Tarjeta",
                             type: "CREDIT",
                             creditLimitInCents: 100_000,
@@ -276,12 +276,12 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                     ).id,
                 );
                 await fund(api, debit, 50_000);
-                await api.post(`/api/v1/accounts/${credit}/movements`, {
+                await api.post(`/api/v1/cuentas/${credit}/movimientos`, {
                     type: "EXPENSE",
                     amountInCents: 30_000,
                     description: "compra",
                 });
-                const transfer = await api.post(`/api/v1/accounts/${debit}/movements`, {
+                const transfer = await api.post(`/api/v1/cuentas/${debit}/movimientos`, {
                     type: "TRANSFER",
                     amountInCents: 20_000,
                     description: "pago tarjeta",
@@ -291,8 +291,8 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 assert.equal(await balanceOf(api, debit), 30_000);
                 assert.equal(await balanceOf(api, credit), 10_000);
 
-                const fromDebit = (await api.page(`/api/v1/accounts/${debit}/movements`)).data;
-                const fromCredit = (await api.page(`/api/v1/accounts/${credit}/movements`)).data;
+                const fromDebit = (await api.page(`/api/v1/cuentas/${debit}/movimientos`)).data;
+                const fromCredit = (await api.page(`/api/v1/cuentas/${credit}/movimientos`)).data;
                 assert.equal(fromDebit.filter((movement) => movement.id === transfer.id).length, 1);
                 assert.equal(fromCredit.filter((movement) => movement.id === transfer.id).length, 1);
                 assert.equal(fromDebit.length, 2);
@@ -303,10 +303,10 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
 
         void test("editar y borrar un movimiento ajusta saldos; transferencia no se borra", () =>
             scenario(async (api) => {
-                const id = String((await api.post("/api/v1/accounts", { name: "Editable", type: "DEBIT" })).id);
-                const other = String((await api.post("/api/v1/accounts", { name: "Otra", type: "DEBIT" })).id);
+                const id = String((await api.post("/api/v1/cuentas", { name: "Editable", type: "DEBIT" })).id);
+                const other = String((await api.post("/api/v1/cuentas", { name: "Otra", type: "DEBIT" })).id);
                 await fund(api, id, 10_000);
-                const expense = await api.post(`/api/v1/accounts/${id}/movements`, {
+                const expense = await api.post(`/api/v1/cuentas/${id}/movimientos`, {
                     type: "EXPENSE",
                     amountInCents: 5_000,
                     category: "GROCERIES",
@@ -315,7 +315,7 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 });
                 assert.equal(await balanceOf(api, id), 5_000);
 
-                const edited = await api.call("PUT", `/api/v1/accounts/${id}/movements/${String(expense.id)}`, {
+                const edited = await api.call("PUT", `/api/v1/cuentas/${id}/movimientos/${String(expense.id)}`, {
                     type: "EXPENSE",
                     amountInCents: 3_000,
                     accountId: id,
@@ -329,21 +329,21 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 assert.equal((edited.body as Json).createdAt, expense.createdAt);
                 assert.equal(await balanceOf(api, id), 7_000);
 
-                const removed = await api.call("DELETE", `/api/v1/accounts/${id}/movements/${String(expense.id)}`);
+                const removed = await api.call("DELETE", `/api/v1/cuentas/${id}/movimientos/${String(expense.id)}`);
                 assert.equal(removed.status, 204);
                 assert.equal(await balanceOf(api, id), 10_000);
                 assert.equal(
-                    (await api.call("GET", `/api/v1/accounts/${id}/movements/${String(expense.id)}`)).status,
+                    (await api.call("GET", `/api/v1/cuentas/${id}/movimientos/${String(expense.id)}`)).status,
                     404,
                 );
 
-                const transfer = await api.post(`/api/v1/accounts/${id}/movements`, {
+                const transfer = await api.post(`/api/v1/cuentas/${id}/movimientos`, {
                     type: "TRANSFER",
                     amountInCents: 1_000,
                     description: "t",
                     destinationAccountId: other,
                 });
-                const rejected = await api.call("DELETE", `/api/v1/accounts/${id}/movements/${String(transfer.id)}`);
+                const rejected = await api.call("DELETE", `/api/v1/cuentas/${id}/movimientos/${String(transfer.id)}`);
                 assert.equal(rejected.status, 409);
                 assert.equal(await balanceOf(api, id), 9_000);
                 assert.equal(await balanceOf(api, other), 1_000);
@@ -351,16 +351,14 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
 
         void test("borrar una cuenta con movimientos, compras o saldo distinto de cero responde 409", () =>
             scenario(async (api) => {
-                const withMovement = String(
-                    (await api.post("/api/v1/accounts", { name: "Con mov", type: "DEBIT" })).id,
-                );
+                const withMovement = String((await api.post("/api/v1/cuentas", { name: "Con mov", type: "DEBIT" })).id);
                 await fund(api, withMovement, 1_000);
-                assert.equal((await api.call("DELETE", `/api/v1/accounts/${withMovement}`)).status, 409);
-                assert.equal((await api.page(`/api/v1/accounts/${withMovement}/movements`)).data.length, 1);
+                assert.equal((await api.call("DELETE", `/api/v1/cuentas/${withMovement}`)).status, 409);
+                assert.equal((await api.page(`/api/v1/cuentas/${withMovement}/movimientos`)).data.length, 1);
 
                 const withPurchase = String(
                     (
-                        await api.post("/api/v1/accounts", {
+                        await api.post("/api/v1/cuentas", {
                             name: "Con MSI",
                             type: "CREDIT",
                             creditLimitInCents: 500_000,
@@ -377,8 +375,8 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                         monthlyPaymentInCents: 10_000,
                     }),
                 );
-                assert.equal((await api.call("DELETE", `/api/v1/accounts/${withPurchase}`)).status, 409);
-                assert.equal((await api.call("GET", `/api/v1/accounts/${withPurchase}`)).status, 200);
+                assert.equal((await api.call("DELETE", `/api/v1/cuentas/${withPurchase}`)).status, 409);
+                assert.equal((await api.call("GET", `/api/v1/cuentas/${withPurchase}`)).status, 200);
 
                 const indebted = Account.create({
                     id: randomUUID(),
@@ -388,17 +386,17 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 });
                 indebted.applyMovement(MovementType.INCOME, Money.fromCents(500));
                 await api.repos.accountRepository.save(indebted);
-                assert.equal((await api.call("DELETE", `/api/v1/accounts/${indebted.id}`)).status, 409);
+                assert.equal((await api.call("DELETE", `/api/v1/cuentas/${indebted.id}`)).status, 409);
 
-                const empty = String((await api.post("/api/v1/accounts", { name: "Vacía", type: "CASH" })).id);
-                assert.equal((await api.call("DELETE", `/api/v1/accounts/${empty}`)).status, 204);
+                const empty = String((await api.post("/api/v1/cuentas", { name: "Vacía", type: "CASH" })).id);
+                assert.equal((await api.call("DELETE", `/api/v1/cuentas/${empty}`)).status, 204);
             }));
 
         void test("cancelar una compra MSI libera la reserva, abona lo cargado y conserva cargos y registro", () =>
             scenario(async (api) => {
                 const account = String(
                     (
-                        await api.post("/api/v1/accounts", {
+                        await api.post("/api/v1/cuentas", {
                             name: "MSI",
                             type: "CREDIT",
                             creditLimitInCents: 200_000,
@@ -421,15 +419,15 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 const advanced = await api.call("POST", `/api/v1/compras-plazos/${purchaseId}/adelantar`, { count: 3 });
                 assert.equal(advanced.status, 200);
                 assert.equal(await balanceOf(api, account), 40_000);
-                assert.equal((await api.page(`/api/v1/accounts/${account}/movements`)).data.length, 2);
+                assert.equal((await api.page(`/api/v1/cuentas/${account}/movimientos`)).data.length, 2);
 
-                const cancelled = await api.call("POST", `/api/v1/installment-purchases/${purchaseId}/cancel`);
+                const cancelled = await api.call("POST", `/api/v1/compras-plazos/${purchaseId}/cancelar`);
                 assert.equal(cancelled.status, 200);
                 const body = cancelled.body as Json;
                 assert.equal(body.active, false);
                 assert.equal(body.advancedInstallments, 3);
                 assert.equal(await balanceOf(api, account), 0);
-                const movements = (await api.page(`/api/v1/accounts/${account}/movements`)).data;
+                const movements = (await api.page(`/api/v1/cuentas/${account}/movimientos`)).data;
                 assert.equal(movements.length, 3, "los cargos se conservan y el reembolso se agrega");
                 assert.deepEqual(
                     movements.map((movement) => `${String(movement.type)} ${String(movement.amountInCents)}`).sort(),
@@ -437,10 +435,7 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 );
                 assert.equal((await api.repos.installmentPurchaseRepository.findById(purchaseId))?.isActive, false);
 
-                assert.equal(
-                    (await api.call("POST", `/api/v1/installment-purchases/${purchaseId}/cancel`)).status,
-                    409,
-                );
+                assert.equal((await api.call("POST", `/api/v1/compras-plazos/${purchaseId}/cancelar`)).status, 409);
             }));
 
         void test("recursos ajenos o inexistentes y ids que no son UUID responden 404", () =>
@@ -452,36 +447,36 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                     type: AccountType.DEBIT,
                 });
                 await api.repos.accountRepository.save(foreign);
-                const mine = String((await api.post("/api/v1/accounts", { name: "Mía", type: "DEBIT" })).id);
+                const mine = String((await api.post("/api/v1/cuentas", { name: "Mía", type: "DEBIT" })).id);
                 const movement = await fund(api, mine, 100);
 
                 const notFound = [
-                    ["GET", `/api/v1/accounts/${foreign.id}`],
-                    ["GET", `/api/v1/accounts/${MISSING_ID}`],
-                    ["PUT", `/api/v1/accounts/${foreign.id}`],
-                    ["DELETE", `/api/v1/accounts/${foreign.id}`],
-                    ["GET", `/api/v1/accounts/${foreign.id}/movements`],
-                    ["GET", `/api/v1/accounts/${mine}/movements/${MISSING_ID}`],
-                    ["GET", `/api/v1/accounts/${foreign.id}/movements/${String(movement.id)}`],
-                    ["POST", `/api/v1/installment-purchases/${MISSING_ID}/cancel`],
-                    ["GET", "/api/v1/accounts/not-a-uuid"],
-                    ["GET", "/api/v1/accounts/not-a-uuid/movements"],
-                    ["GET", `/api/v1/accounts/${mine}/movements/not-a-uuid`],
-                    ["DELETE", "/api/v1/accounts/not-a-uuid"],
-                    ["POST", "/api/v1/installment-purchases/not-a-uuid/cancel"],
+                    ["GET", `/api/v1/cuentas/${foreign.id}`],
+                    ["GET", `/api/v1/cuentas/${MISSING_ID}`],
+                    ["PUT", `/api/v1/cuentas/${foreign.id}`],
+                    ["DELETE", `/api/v1/cuentas/${foreign.id}`],
+                    ["GET", `/api/v1/cuentas/${foreign.id}/movimientos`],
+                    ["GET", `/api/v1/cuentas/${mine}/movimientos/${MISSING_ID}`],
+                    ["GET", `/api/v1/cuentas/${foreign.id}/movimientos/${String(movement.id)}`],
+                    ["POST", `/api/v1/compras-plazos/${MISSING_ID}/cancelar`],
+                    ["GET", "/api/v1/cuentas/not-a-uuid"],
+                    ["GET", "/api/v1/cuentas/not-a-uuid/movimientos"],
+                    ["GET", `/api/v1/cuentas/${mine}/movimientos/not-a-uuid`],
+                    ["DELETE", "/api/v1/cuentas/not-a-uuid"],
+                    ["POST", "/api/v1/compras-plazos/not-a-uuid/cancelar"],
                 ] as const;
                 for (const [method, path] of notFound) {
                     const response = await api.call(method, path, method === "PUT" ? { name: "x" } : undefined);
                     assert.equal(response.status, 404, `${method} ${path}`);
                     assert.equal((response.body as { error: { code: string } }).error.code, "not_found");
                 }
-                assert.deepEqual(await api.list("/api/v1/accounts"), [await api.get(`/api/v1/accounts/${mine}`)]);
+                assert.deepEqual(await api.list("/api/v1/cuentas"), [await api.get(`/api/v1/cuentas/${mine}`)]);
             }));
 
         void test("si el segundo save de una transferencia falla, saldos y movimientos quedan intactos", () =>
             scenario(async (api) => {
-                const source = String((await api.post("/api/v1/accounts", { name: "Origen", type: "DEBIT" })).id);
-                const target = String((await api.post("/api/v1/accounts", { name: "Destino", type: "DEBIT" })).id);
+                const source = String((await api.post("/api/v1/cuentas", { name: "Origen", type: "DEBIT" })).id);
+                const target = String((await api.post("/api/v1/cuentas", { name: "Destino", type: "DEBIT" })).id);
                 await fund(api, source, 10_000);
 
                 const failingURL = await api.withOverrides({
@@ -489,7 +484,7 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
                 });
                 const failed = await api.call(
                     "POST",
-                    `/api/v1/accounts/${source}/movements`,
+                    `/api/v1/cuentas/${source}/movimientos`,
                     { type: "TRANSFER", amountInCents: 4_000, description: "falla", destinationAccountId: target },
                     failingURL,
                 );
@@ -498,8 +493,8 @@ export function defineHttpParityScenarios(label: string, createBackend: () => Pr
 
                 assert.equal(await balanceOf(api, source), 10_000);
                 assert.equal(await balanceOf(api, target), 0);
-                assert.equal((await api.page(`/api/v1/accounts/${source}/movements`)).data.length, 1);
-                assert.deepEqual((await api.page(`/api/v1/accounts/${target}/movements`)).data, []);
+                assert.equal((await api.page(`/api/v1/cuentas/${source}/movimientos`)).data.length, 1);
+                assert.deepEqual((await api.page(`/api/v1/cuentas/${target}/movimientos`)).data, []);
             }));
     });
 }

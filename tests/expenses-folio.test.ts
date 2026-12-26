@@ -57,7 +57,7 @@ void test("borrar el último gasto no devuelve su folio: el siguiente alta recib
             ids.push(String((await app.call("POST", "/api/v1/gastos", ana, body())).body.id));
         }
         assert.equal((await app.call("DELETE", `/api/v1/gastos/${ids[2]}`, ana)).status, 204);
-        const next = await app.call("POST", "/api/v1/expenses", ana, body());
+        const next = await app.call("POST", "/api/v1/gastos", ana, body());
         assert.equal(next.body.folio, "GAS-000004");
     });
 });
@@ -67,9 +67,9 @@ void test("los cuatro caminos de alta comparten una sola numeración", async () 
         const { ana, body, split } = await household(app);
         const replies = [
             await app.call("POST", "/api/v1/gastos", ana, body()),
-            await app.call("POST", "/api/v1/expenses", ana, body()),
+            await app.call("POST", "/api/v1/gastos", ana, body()),
             await app.call("POST", "/api/v1/gastos/repartir", ana, split()),
-            await app.call("POST", "/api/v1/expenses/split", ana, split()),
+            await app.call("POST", "/api/v1/gastos/repartir", ana, split()),
         ];
         assert.deepEqual(
             replies.map((reply) => [reply.status, reply.body.folio]),

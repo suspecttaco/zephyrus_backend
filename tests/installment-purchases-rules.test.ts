@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { TransactionalEventSink } from "../src/application/domain-event-recorder.js";
-import { errorCode, rows } from "./support/entities-support.js";
+import { rows } from "./support/entities-support.js";
 import type { Body } from "./support/entities-support.js";
 import { withInstallmentWorld } from "./support/installment-http.js";
 import type { InstallmentHttpWorld } from "./support/installment-http.js";
@@ -26,17 +26,13 @@ async function observe(world: InstallmentHttpWorld, accountId: string, purchaseI
     };
 }
 
-void test("R7, R11: con el ciclo ya cargado pagar responde 409 y deja todo identico, y adelantar no se rechaza por limite", async () => {
+void test("R7, R11: con el ciclo ya cargado adelantar no se rechaza por limite", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card(world.ana, 18_000);
         const seeded = await world.seedPurchase(card.id, 6, 3_000);
         const id = seeded.id;
         await world.chargeNext(id);
         const before = await observe(world, card.id, id);
-        const again = await world.pay(world.ana, id, {});
-        assert.equal(again.status, 409);
-        assert.equal(errorCode(again), "conflict");
-        assert.deepEqual(await observe(world, card.id, id), before);
         assert.equal(before.account.balanceInCents, 3_000);
         assert.equal(before.account.availableCreditInCents, 0);
 
@@ -65,7 +61,7 @@ void test("R6, R7: adelantar remaining + 1 responde 409 y adelantar remaining li
     });
 });
 
-void test("R7: compra liquidada o cancelada rechaza pagar y adelantar con 409 sin escribir", async () => {
+void test("R7: compra liquidada o cancelada rechaza adelantar con 409 sin escribir", async () => {
     await withInstallmentWorld(async (world) => {
         const card = await world.card();
         const settled = String((await world.purchase(card.id, { totalAmountInCents: 1_000, totalInstallments: 1 })).id);
@@ -73,7 +69,6 @@ void test("R7: compra liquidada o cancelada rechaza pagar y adelantar con 409 si
         await world.cancel(world.ana, cancelled, {});
         for (const id of [settled, cancelled]) {
             const before = await observe(world, card.id, id);
-            assert.equal((await world.pay(world.ana, id, {})).status, 409, id);
             assert.equal((await world.advance(world.ana, id, { count: 1 })).status, 409, id);
             assert.deepEqual(await observe(world, card.id, id), before);
         }

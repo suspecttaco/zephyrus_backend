@@ -54,12 +54,12 @@ async function register(name: string): Promise<Person> {
 }
 
 const balanceOf = async (token: string): Promise<unknown> =>
-    (await contracted(server.base, "GET", `${API}/accounts/${known(state.cardId, "card")}`, token)).body.balanceInCents;
+    (await contracted(server.base, "GET", `${API}/cuentas/${known(state.cardId, "card")}`, token)).body.balanceInCents;
 
 void test("E2E compras paso 1: dos usuarios, una tarjeta y el alta con sus rechazos", async () => {
     people.ana = await register("ana");
     people.beto = await register("beto");
-    const card = await contracted(server.base, "POST", `${API}/accounts`, who("ana").token, {
+    const card = await contracted(server.base, "POST", `${API}/cuentas`, who("ana").token, {
         name: "Tarjeta e2e",
         type: "CREDIT",
         creditLimitInCents: 100_000,
@@ -84,28 +84,23 @@ void test("E2E compras paso 1: dos usuarios, una tarjeta y el alta con sus recha
     assert.equal(await balanceOf(who("ana").token), 1_000);
     assert.equal(created.body.status, "ACTIVE");
     assert.match(String(created.body.nextChargeDate), /^\d{4}-\d{2}-\d{2}$/);
-    const reserved = (await contracted(server.base, "GET", `${API}/accounts/${state.cardId}`, who("ana").token)).body;
+    const reserved = (await contracted(server.base, "GET", `${API}/cuentas/${state.cardId}`, who("ana").token)).body;
     assert.deepEqual([reserved.installmentReservedInCents, reserved.availableCreditInCents], [11_000, 88_000]);
     state.purchaseId = String(created.body.id);
 });
 
-void test("E2E compras paso 2: pagar no escribe y adelantar mueve la tarjeta y actualiza los contadores", async () => {
+void test("E2E compras paso 2: adelantar mueve la tarjeta y actualiza los contadores", async () => {
     const base = `${API}/compras-plazos/${known(state.purchaseId, "purchase")}`;
     const movements = await contracted(
         server.base,
         "GET",
-        `${API}/accounts/${known(state.cardId, "card")}/movements`,
+        `${API}/cuentas/${known(state.cardId, "card")}/movimientos`,
         who("ana").token,
     );
     const charged = (movements.body as unknown as { data: { amountInCents: number; description: string }[] }).data;
     assert.deepEqual(
         charged.map((row) => [row.amountInCents, row.description]),
         [[1_000, "Cargo de mensualidad 1/12: Laptop"]],
-    );
-    assert.equal(
-        (await contracted(server.base, "POST", `${base}/pagar`, who("ana").token, {})).status,
-        409,
-        "la mensualidad ya esta cargada",
     );
     const advanced = await contracted(server.base, "POST", `${base}/adelantar`, who("ana").token, { count: 3 });
     assert.equal(advanced.status, 200);
@@ -122,7 +117,6 @@ void test("E2E compras paso 2: pagar no escribe y adelantar mueve la tarjeta y a
         (await contracted(server.base, "POST", `${base}/adelantar`, who("ana").token, { count: 0 })).status,
         400,
     );
-    assert.equal((await contracted(server.base, "POST", `${base}/pagar`, who("beto").token, {})).status, 404);
 });
 
 void test("E2E compras paso 3: la consulta y el listado muestran la deuda restante y respetan al dueno", async () => {
@@ -153,7 +147,7 @@ void test("E2E compras paso 4: cancelar por la ruta en espanol revierte lo pagad
     const movements = await contracted(
         server.base,
         "GET",
-        `${API}/accounts/${known(state.cardId, "card")}/movements`,
+        `${API}/cuentas/${known(state.cardId, "card")}/movimientos`,
         who("ana").token,
     );
     const rows = (movements.body as unknown as { data: { type: string; amountInCents: number; description: string }[] })
@@ -166,7 +160,7 @@ void test("E2E compras paso 4: cancelar por la ruta en espanol revierte lo pagad
     assert.equal((await contracted(server.base, "POST", `${base}/cancelar`, who("ana").token, {})).status, 409);
 });
 
-void test("E2E compras paso 5: la ruta inglesa de cancelar sigue vigente", async () => {
+void test("E2E compras paso 5: cancelar una compra vigente", async () => {
     const created = await contracted(server.base, "POST", `${API}/compras-plazos`, who("ana").token, {
         accountId: known(state.cardId, "card"),
         description: "Telefono",
@@ -179,7 +173,7 @@ void test("E2E compras paso 5: la ruta inglesa de cancelar sigue vigente", async
     const cancelled = await contracted(
         server.base,
         "POST",
-        `${API}/installment-purchases/${state.otherId}/cancel`,
+        `${API}/compras-plazos/${state.otherId}/cancelar`,
         who("ana").token,
         {},
     );
@@ -226,7 +220,7 @@ void test("E2E compras paso 6: el adelanto por monto aplica 2600 a 3000/10, rech
         [7, 200, 400, 300],
     );
     assert.equal(await balanceOf(ana), before + 2_300);
-    const card = (await contracted(server.base, "GET", `${API}/accounts/${known(state.cardId, "card")}`, ana)).body;
+    const card = (await contracted(server.base, "GET", `${API}/cuentas/${known(state.cardId, "card")}`, ana)).body;
     assert.equal(card.installmentReservedInCents, 400);
 
     assert.equal((await contracted(server.base, "POST", `${base}/cancelar`, ana, {})).status, 200);
@@ -235,7 +229,7 @@ void test("E2E compras paso 6: el adelanto por monto aplica 2600 a 3000/10, rech
     const movements = await contracted(
         server.base,
         "GET",
-        `${API}/accounts/${known(state.cardId, "card")}/movements?limit=100`,
+        `${API}/cuentas/${known(state.cardId, "card")}/movimientos?limit=100`,
         ana,
     );
     const rows = (movements.body as unknown as { data: { type: string; amountInCents: number; description: string }[] })
@@ -259,10 +253,8 @@ void test("E2E compras: cada paso corresponde a una operacion documentada", () =
         "POST /compras-plazos",
         "GET /compras-plazos",
         "GET /compras-plazos/{id}",
-        "POST /compras-plazos/{id}/pagar",
         "POST /compras-plazos/{id}/adelantar",
         "POST /compras-plazos/{id}/cancelar",
-        "POST /installment-purchases/{id}/cancel",
     ]) {
         assert.ok(keys.has(key), key);
     }

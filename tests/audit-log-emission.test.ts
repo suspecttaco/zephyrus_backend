@@ -179,7 +179,7 @@ void test("R6: liquidaciones created, updated, deleted, status_changed y settled
 
         const updated = await audited(app, "settlement.updated", async () => {
             assert.equal(
-                (await app.call("PATCH", `/api/v1/liquidacionpagos/${id}`, h.ana, { notes: "efectivo" })).status,
+                (await app.call("PATCH", `/api/v1/liquidaciones/${id}`, h.ana, { notes: "efectivo" })).status,
                 200,
             );
         });
@@ -196,7 +196,7 @@ void test("R6: liquidaciones created, updated, deleted, status_changed y settled
 
         const deleted = await audited(app, "settlement.deleted", async () => {
             const other = await h.create(10);
-            assert.equal((await app.call("DELETE", `/api/v1/liquidacionpagos/${other}`, h.ana)).status, 204);
+            assert.equal((await app.call("DELETE", `/api/v1/liquidaciones/${other}`, h.ana)).status, 204);
         });
         assert.deepEqual(actions(deleted), ["settlement.created", "settlement.deleted"]);
 
@@ -238,7 +238,7 @@ void test("R15: cuentas, movimientos y cancelacion MSI por HTTP guardan la IP de
     await withEntities(async (app) => {
         let accountId = "";
         const account = await audited(app, "account.created", async () => {
-            const reply = await personal(app, "POST", "/accounts", { name: "Ahorro", type: "DEBIT" });
+            const reply = await personal(app, "POST", "/cuentas", { name: "Ahorro", type: "DEBIT" });
             assert.equal(reply.status, 201);
             accountId = String(reply.body.id);
         });
@@ -249,14 +249,14 @@ void test("R15: cuentas, movimientos y cancelacion MSI por HTTP guardan la IP de
         assert.equal(account[0].after?.name, "Ahorro");
 
         const updated = await audited(app, "account.updated", async () => {
-            assert.equal((await personal(app, "PUT", `/accounts/${accountId}`, { name: "Ahorro 2" })).status, 200);
+            assert.equal((await personal(app, "PUT", `/cuentas/${accountId}`, { name: "Ahorro 2" })).status, 200);
         });
         assert.equal(updated[0].before?.name, "Ahorro");
         assert.equal(updated[0].after?.name, "Ahorro 2");
 
         let movementId = "";
         const movement = await audited(app, "movement.created", async () => {
-            const reply = await personal(app, "POST", `/accounts/${accountId}/movements`, {
+            const reply = await personal(app, "POST", `/cuentas/${accountId}/movimientos`, {
                 type: "INCOME",
                 amountInCents: 1000,
                 description: "sueldo",
@@ -268,7 +268,7 @@ void test("R15: cuentas, movimientos y cancelacion MSI por HTTP guardan la IP de
         assert.equal(movement[0].after?.description, "sueldo");
 
         const movementUpdated = await audited(app, "movement.updated", async () => {
-            const reply = await personal(app, "PUT", `/accounts/${accountId}/movements/${movementId}`, {
+            const reply = await personal(app, "PUT", `/cuentas/${accountId}/movimientos/${movementId}`, {
                 amountInCents: 1200,
                 type: "INCOME",
                 accountId,
@@ -280,11 +280,14 @@ void test("R15: cuentas, movimientos y cancelacion MSI por HTTP guardan la IP de
         assert.deepEqual(actions(movementUpdated), ["movement.updated"]);
 
         const movementDeleted = await audited(app, "movement.deleted", async () => {
-            assert.equal((await personal(app, "DELETE", `/accounts/${accountId}/movements/${movementId}`)).status, 204);
+            assert.equal(
+                (await personal(app, "DELETE", `/cuentas/${accountId}/movimientos/${movementId}`)).status,
+                204,
+            );
         });
         assert.deepEqual(actions(movementDeleted), ["movement.deleted"]);
 
-        const card = await personal(app, "POST", "/accounts", {
+        const card = await personal(app, "POST", "/cuentas", {
             name: "Tarjeta MSI",
             type: "CREDIT",
             creditLimitInCents: 100_000,
@@ -297,15 +300,15 @@ void test("R15: cuentas, movimientos y cancelacion MSI por HTTP guardan la IP de
             monthlyPaymentInCents: 100,
         });
         const cancelled = await audited(app, "installment_purchase.cancelled", async () => {
-            assert.equal((await personal(app, "POST", `/installment-purchases/${purchase.id}/cancel`)).status, 200);
+            assert.equal((await personal(app, "POST", `/compras-plazos/${purchase.id}/cancelar`)).status, 200);
         });
         assert.deepEqual(actions(cancelled), ["installment_purchase.cancelled"]);
         assert.equal(cancelled[0].before?.active, true);
         assert.equal(cancelled[0].after?.active, false);
 
         const deleted = await audited(app, "account.deleted", async () => {
-            const spare = await personal(app, "POST", "/accounts", { name: "Sobrante", type: "DEBIT" });
-            assert.equal((await personal(app, "DELETE", `/accounts/${String(spare.body.id)}`)).status, 204);
+            const spare = await personal(app, "POST", "/cuentas", { name: "Sobrante", type: "DEBIT" });
+            assert.equal((await personal(app, "DELETE", `/cuentas/${String(spare.body.id)}`)).status, 204);
         });
         assert.deepEqual(actions(deleted), ["account.created", "account.deleted"]);
 
@@ -323,7 +326,7 @@ void test("R15: un X-Forwarded-For falsificado se ignora en las rutas de cuentas
     await withEntities(async (app) => {
         assert.equal(app.app.get("trust proxy"), false);
         const forged = { "x-forwarded-for": "203.0.113.77" };
-        const reply = await personal(app, "POST", "/accounts", { name: "Falsa", type: "DEBIT" }, forged);
+        const reply = await personal(app, "POST", "/cuentas", { name: "Falsa", type: "DEBIT" }, forged);
         assert.equal(reply.status, 201);
         const h = await house(app);
         const expense = await fetch(`${app.baseURL}/api/v1/gastos`, {
@@ -348,9 +351,9 @@ void test("R15: las lecturas de cuentas no escriben entradas", async () => {
     await withEntities(async (app) => {
         const account = await seedAccount(app.repos, { name: "Debito", type: AccountType.DEBIT });
         const before = (await allEntries(app.repos.auditLogRepository)).length;
-        assert.equal((await personal(app, "GET", "/accounts")).status, 200);
-        assert.equal((await personal(app, "GET", `/accounts/${account.id}`)).status, 200);
-        assert.equal((await personal(app, "GET", `/accounts/${account.id}/movements`)).status, 200);
+        assert.equal((await personal(app, "GET", "/cuentas")).status, 200);
+        assert.equal((await personal(app, "GET", `/cuentas/${account.id}`)).status, 200);
+        assert.equal((await personal(app, "GET", `/cuentas/${account.id}/movimientos`)).status, 200);
         assert.equal((await allEntries(app.repos.auditLogRepository)).length, before);
     });
 });
@@ -369,9 +372,9 @@ void test("R5/R6: los intentos denegados, invalidos o de lectura no dejan evento
             assert.equal((await app.call("DELETE", `/api/v1/gastos/${randomUUID()}`, h.adminGlobal)).status, 404);
             assert.equal((await app.call("GET", `/api/v1/gastos/${id}`, h.carla)).status, 200);
             assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${h.group.id}`, h.carla)).status, 200);
-            assert.equal((await app.call("GET", "/api/v1/audit-logs", h.adminGlobal)).status, 200);
+            assert.equal((await app.call("GET", "/api/v1/bitacora", h.adminGlobal)).status, 200);
             assert.equal((await app.call("GET", "/api/v1/eventos", h.carla)).status, 200);
-            assert.equal((await personal(app, "POST", "/accounts", { name: "" })).status, 400);
+            assert.equal((await personal(app, "POST", "/cuentas", { name: "" })).status, 400);
         });
         assert.deepEqual(entries, []);
     });

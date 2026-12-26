@@ -10,7 +10,7 @@ const totals = (body: Body): Body => body.totals as Body;
 const statement = (row: Body) => [row.statementBalanceInCents, row.statementPaidInCents, row.payableInCents];
 
 async function spend(w: CycleHttpWorld, who: Actor, accountId: string, cents: number, date: string): Promise<void> {
-    const reply = await w.app.call("POST", `/api/v1/accounts/${accountId}/movements`, who, {
+    const reply = await w.app.call("POST", `/api/v1/cuentas/${accountId}/movimientos`, who, {
         type: "EXPENSE",
         amountInCents: cents,
         category: "ENTERTAINMENT",
@@ -53,7 +53,7 @@ void test("R15 R4: a partial payment shows in the closed cycle and agrees with G
         const debit = await fund(w.repos, await seedDebit(w.repos, w.ana.user.id), 500_000);
         await spend(w, w.ana, card.id, 100_000, "2026-11-20T19:00:00.000Z");
         await spend(w, w.ana, card.id, 30_000, "2026-12-10T19:00:00.000Z");
-        const paid = await w.app.call("POST", `/api/v1/accounts/${debit.id}/movements`, w.ana, {
+        const paid = await w.app.call("POST", `/api/v1/cuentas/${debit.id}/movimientos`, w.ana, {
             type: "TRANSFER",
             destinationAccountId: card.id,
             amountInCents: 40_000,

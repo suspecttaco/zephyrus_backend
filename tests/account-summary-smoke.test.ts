@@ -62,7 +62,7 @@ void test("R12: el flujo completo del resumen por cuenta sobre el servidor real 
         assert.equal((await world.advance(world.ana, laptop, { count: 1 })).status, 200);
         assert.deepEqual(totals((await summary(card.id)).body), [7_000, 4_000, 11_000]);
 
-        const payback = await app.call("POST", `/api/v1/accounts/${card.id}/movements`, world.ana, {
+        const payback = await app.call("POST", `/api/v1/cuentas/${card.id}/movimientos`, world.ana, {
             type: "INCOME",
             amountInCents: 2_000,
             description: "abono",
@@ -72,9 +72,7 @@ void test("R12: el flujo completo del resumen por cuenta sobre el servidor real 
         assert.deepEqual(totals(lowered.body), [5_000, 4_000, 9_000]);
         assert.equal(lowered.body.availableCreditInCents, 41_000);
 
-        assert.equal((await world.pay(world.ana, laptop, {})).status, 409, "una mensualidad por ciclo");
         assert.equal((await world.advance(world.ana, laptop, { count: 1 })).status, 200);
-        assert.equal((await world.pay(world.ana, phone, {})).status, 409);
         assert.equal((await world.cancel(world.ana, phone, {})).status, 200);
         const end = await summary(card.id);
         assert.deepEqual(totals(end.body), [7_000, 0, 7_000]);

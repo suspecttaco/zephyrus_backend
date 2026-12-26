@@ -56,7 +56,7 @@ export async function investmentHttpWorld(app: EntitiesApp) {
         return created;
     };
     const balance = async (who: Actor, id: string): Promise<number> => {
-        const reply = await app.call("GET", `/api/v1/accounts/${id}`, who);
+        const reply = await app.call("GET", `/api/v1/cuentas/${id}`, who);
         assert.equal(reply.status, 200);
         return Number(reply.body.balanceInCents);
     };

@@ -438,7 +438,7 @@ void test("R10(c): sin ninguna DEBIT/CASH al cobrar responde 422 sin escribir; c
             }),
         );
         const id = String(debt.id);
-        await w.ok(w.call("DELETE", `/api/v1/accounts/${cash}`, w.ana), 204);
+        await w.ok(w.call("DELETE", `/api/v1/cuentas/${cash}`, w.ana), 204);
 
         const rejected = await w.collect(w.ana, id, { amountInCents: 100 });
         assert.equal(rejected.status, 422);

@@ -129,7 +129,7 @@ async function exercise(
         body: JSON.stringify({ email: credentials.email, password: credentials.password }),
     });
     const { accessToken } = (await login.json()) as { accessToken: string };
-    const response = await fetch(`${base}/accounts`, { headers: { authorization: `Bearer ${accessToken}` } });
+    const response = await fetch(`${base}/cuentas`, { headers: { authorization: `Bearer ${accessToken}` } });
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), []);
     assert.ok((await connectionsOf(APPLICATION_NAME)) >= 1);

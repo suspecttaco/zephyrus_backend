@@ -114,7 +114,7 @@ void test("R2: una transferencia aparece una sola vez con los nombres vigentes, 
         asserted((await app.call("GET", `${ALL}?accountIds=${target.id}`, ana)).body);
         asserted((await app.call("GET", `${ALL}?accountIds=${source.id}`, ana)).body);
 
-        const renamed = await app.call("PUT", `/api/v1/accounts/${target.id}`, ana, { name: "Ahorro", type: "DEBIT" });
+        const renamed = await app.call("PUT", `/api/v1/cuentas/${target.id}`, ana, { name: "Ahorro", type: "DEBIT" });
         assert.equal(renamed.status, 200);
         const after = await app.call("GET", ALL, ana);
         assert.equal(rows(after.body)[0].destinationAccountName, "Ahorro");
@@ -126,7 +126,7 @@ void test("R2: el item coincide con el del listado por cuenta mas los dos nombre
     await withCycleWorld(async ({ app, ana }) => {
         const account = await seedDebit(app.repos, ana.user.id, "Cuenta");
         await seedMovement(app.repos, { accountId: account.id, date: "2026-12-01T18:00:00.000Z", cents: 77 });
-        const byAccount = rows((await app.call("GET", `/api/v1/accounts/${account.id}/movements`, ana)).body)[0];
+        const byAccount = rows((await app.call("GET", `/api/v1/cuentas/${account.id}/movimientos`, ana)).body)[0];
         const global = rows((await app.call("GET", ALL, ana)).body)[0];
         const { accountName, destinationAccountName, ...shared } = global;
         assert.equal(accountName, "Cuenta");

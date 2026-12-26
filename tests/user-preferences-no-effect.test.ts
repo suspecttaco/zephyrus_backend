@@ -4,20 +4,20 @@ import type { Actor, EntitiesApp, Reply } from "./support/entities-support.js";
 import { withPreferencesWorld } from "./support/user-preferences-http.js";
 import type { PreferencesWorld } from "./support/user-preferences-http.js";
 
-const ACCOUNTS = "/api/v1/accounts";
+const ACCOUNTS = "/api/v1/cuentas";
 
 async function seedFinances(app: EntitiesApp, who: Actor): Promise<string> {
     const debit = await app.call("POST", ACCOUNTS, who, { name: "Debito", type: "DEBIT" });
     assert.equal(debit.status, 201);
     const accountId = String(debit.body.id);
-    const income = await app.call("POST", `${ACCOUNTS}/${accountId}/movements`, who, {
+    const income = await app.call("POST", `${ACCOUNTS}/${accountId}/movimientos`, who, {
         type: "INCOME",
         amountInCents: 250_075,
         description: "Nomina",
         date: "2026-12-01T18:00:00.000Z",
     });
     assert.equal(income.status, 201);
-    const expense = await app.call("POST", `${ACCOUNTS}/${accountId}/movements`, who, {
+    const expense = await app.call("POST", `${ACCOUNTS}/${accountId}/movimientos`, who, {
         type: "EXPENSE",
         amountInCents: 12_345,
         description: "Super",
@@ -42,14 +42,14 @@ async function observe(world: PreferencesWorld, accountId: string): Promise<stri
     const calls: [string, string, unknown?][] = [
         ["GET", ACCOUNTS],
         ["GET", `${ACCOUNTS}/${accountId}`],
-        ["GET", `${ACCOUNTS}/${accountId}/movements`],
+        ["GET", `${ACCOUNTS}/${accountId}/movimientos`],
         ["GET", `/api/v1/cuentas/${accountId}/resumen`],
         ["GET", "/api/v1/cuentas/cortes"],
         ["GET", "/api/v1/reportes/mensual?mes=2026-12"],
         ["GET", "/api/v1/categoriagastos"],
         ["GET", "/api/v1/notificaciones"],
         ["GET", `${ACCOUNTS}/00000000-0000-4000-8000-000000000000`],
-        ["POST", `${ACCOUNTS}/${accountId}/movements`, { type: "EXPENSE", amountInCents: -1 }],
+        ["POST", `${ACCOUNTS}/${accountId}/movimientos`, { type: "EXPENSE", amountInCents: -1 }],
         ["POST", ACCOUNTS, { name: "", type: "NOPE" }],
         ["PATCH", `/api/v1/usuarios/${ana.user.id}`, { name: "" }],
     ];
@@ -87,7 +87,7 @@ void test("R8: ningún DTO financiero incluye moneda, locale ni tema y los monto
         for (const path of [
             ACCOUNTS,
             `${ACCOUNTS}/${accountId}`,
-            `${ACCOUNTS}/${accountId}/movements`,
+            `${ACCOUNTS}/${accountId}/movimientos`,
             `/api/v1/cuentas/${accountId}/resumen`,
             "/api/v1/reportes/mensual?mes=2026-12",
         ]) {

@@ -58,11 +58,11 @@ export interface AccountRoutes {
 export const v1Routes: AccountRoutes = {
     name: "v1",
     token: async (h) => (await h.addUser()).token,
-    accounts: "/api/v1/accounts",
-    account: (accountId) => `/api/v1/accounts/${accountId}`,
-    movements: (accountId) => `/api/v1/accounts/${accountId}/movements`,
-    movement: (accountId, movementId) => `/api/v1/accounts/${accountId}/movements/${movementId}`,
-    cancelPurchase: (purchaseId) => `/api/v1/installment-purchases/${purchaseId}/cancel`,
+    accounts: "/api/v1/cuentas",
+    account: (accountId) => `/api/v1/cuentas/${accountId}`,
+    movements: (accountId) => `/api/v1/cuentas/${accountId}/movimientos`,
+    movement: (accountId, movementId) => `/api/v1/cuentas/${accountId}/movimientos/${movementId}`,
+    cancelPurchase: (purchaseId) => `/api/v1/compras-plazos/${purchaseId}/cancelar`,
 };
 
 export interface RaceActor {
@@ -274,11 +274,9 @@ const folioNumber = (folio: unknown): number => Number(String(folio).replace("GA
 const EXPENSE_PATHS: [string, "split" | "participants"][] = [
     ["/gastos", "split"],
     ["/gastos/repartir", "participants"],
-    ["/expenses", "split"],
-    ["/expenses/split", "participants"],
 ];
 
-// Reparte las altas entre los cuatro caminos que crean un gasto.
+// Reparte las altas entre los dos caminos que crean un gasto.
 function createViaPath(
     h: RaceHarness,
     owner: RaceActor,
@@ -844,7 +842,7 @@ const SCENARIOS: Scenario[] = [
     },
     {
         id: "S20",
-        title: "doce altas de gasto por /gastos, /gastos/repartir, /expenses y /expenses/split reparten los folios 1 a 12 sin huecos ni repetidos",
+        title: "doce altas de gasto por /gastos y /gastos/repartir reparten los folios 1 a 12 sin huecos ni repetidos",
         rounds: 3,
         run: async (h) => {
             const { owner, group } = await household(h);
@@ -935,86 +933,6 @@ const SCENARIOS: Scenario[] = [
             assert.equal(await victim.movementCount(account), 10);
             assert.equal((await h.repos.accountRepository.findById(account))?.name, "Cuenta");
             assert.equal((await h.repos.installmentPurchaseRepository.findById(purchase.id))?.isActive, true);
-        },
-    },
-    {
-        id: "S24",
-        title: "pagos HTTP simultaneos de una compra responden 409 y no escriben nada",
-        rounds: 2,
-        run: async (h) => {
-            const api = await accountApi(h);
-            const account = await creditAccount(api);
-            const purchase = await newPurchase(h, account, 6);
-            const pay = (id: string) => api.send("POST", `${API}/compras-plazos/${id}/pagar`, {});
-            const replies = await many(6, () => pay(purchase.id));
-            assert.equal(count(replies, 409), 6, JSON.stringify(statuses(replies)));
-            const stored = await h.repos.installmentPurchaseRepository.findById(purchase.id);
-            assert.equal(stored?.paidInstallments, 0);
-            assert.equal(await generated(h, account, purchase.id), 0);
-            assert.equal(await api.balance(account), 0);
-            assert.equal(await reserved(h, account), 60_000);
-        },
-    },
-    {
-        id: "S25",
-        title: "dos pagos HTTP sobre una tarjeta con credito de sobra dan 409 y el disponible no cambia",
-        rounds: 3,
-        run: async (h) => {
-            const api = await accountApi(h);
-            const card = await api.create({
-                name: "Tarjeta",
-                type: "CREDIT",
-                creditLimitInCents: 100_000,
-                cutOffDay: 5,
-            });
-            const purchase = await newPurchase(h, card, 6);
-            const available = async () =>
-                (await h.repos.accountRepository.findById(card))?.availableCredit?.amountInCents;
-            const before = await available();
-            const replies = await many(2, () => api.send("POST", `${API}/compras-plazos/${purchase.id}/pagar`, {}));
-            assert.deepEqual(statuses(replies), [409, 409]);
-            assert.equal(await api.balance(card), 0);
-            assert.equal(await available(), before);
-            assert.equal((await h.repos.installmentPurchaseRepository.findById(purchase.id))?.paidInstallments, 0);
-            assert.equal(await generated(h, card, purchase.id), 0);
-        },
-    },
-    {
-        id: "S26",
-        title: "pagar y cancelar una compra por HTTP a la vez deja la tarjeta sin deuda ni reserva y con el pago siempre rechazado",
-        rounds: 5,
-        run: async (h) => {
-            const api = await accountApi(h);
-            const account = await creditAccount(api);
-            const purchase = await newPurchase(h, account, 6);
-            const [paid, cancelled] = await Promise.all([
-                api.send("POST", `${API}/compras-plazos/${purchase.id}/pagar`, {}),
-                api.send("POST", `${API}/compras-plazos/${purchase.id}/cancelar`, {}),
-            ]);
-            assert.equal(paid.status, 409);
-            assert.equal(cancelled.status, 200);
-            assert.equal(await api.balance(account), 0);
-            assert.equal(await reserved(h, account), 0);
-            assert.equal((await h.repos.installmentPurchaseRepository.findById(purchase.id))?.isActive, false);
-            assert.equal(await generated(h, account, purchase.id), 0);
-        },
-    },
-    {
-        id: "S27",
-        title: "pagos HTTP de una compra y movimientos manuales sobre la misma tarjeta suman los gastos sin interbloqueo y ningun pago escribe",
-        rounds: 3,
-        run: async (h) => {
-            const api = await accountApi(h);
-            const account = await creditAccount(api);
-            const purchase = await newPurchase(h, account, 6);
-            const replies = await Promise.all([
-                ...Array.from({ length: 3 }, () => api.send("POST", `${API}/compras-plazos/${purchase.id}/pagar`, {})),
-                ...Array.from({ length: 3 }, () => api.move(account, { type: "EXPENSE", amountInCents: 100 })),
-            ]);
-            assert.equal(count(replies, 409), 3, JSON.stringify(statuses(replies)));
-            assert.equal(count(replies, 201), 3);
-            assert.equal(await api.balance(account), 300);
-            assert.equal(await generated(h, account, purchase.id), 0);
         },
     },
     {

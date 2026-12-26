@@ -44,7 +44,7 @@ void test("R1, R2, R5: el alta nace sin verificar, envía el correo y puede usar
         assert.equal(rig.mailer.sent[0].to, EMAIL);
         assert.doesNotMatch(rig.mailer.sent[0].text + rig.mailer.sent[0].html, /Ana/);
         assert.equal((await rig.call("GET", "/auth/me", undefined, session.access)).body.emailVerified, false);
-        assert.equal((await rig.call("GET", "/accounts", undefined, session.access)).status, 200);
+        assert.equal((await rig.call("GET", "/cuentas", undefined, session.access)).status, 200);
     }));
 
 void test("R2: el alta por un administrador también envía la verificación", () =>

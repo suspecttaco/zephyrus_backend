@@ -13,7 +13,7 @@ const CLOCK = { now: () => new Date("2026-11-24T18:00:00Z") };
 async function cardWithDebt(world: CardPaymentWorld, debitInCents: number) {
     const card = await world.card(world.ana, 0);
     const debit = await world.debit(world.ana, 500_000);
-    const spend = await world.app.call("POST", `/api/v1/accounts/${card.id}/movements`, world.ana, {
+    const spend = await world.app.call("POST", `/api/v1/cuentas/${card.id}/movimientos`, world.ana, {
         type: "EXPENSE",
         amountInCents: debitInCents,
         category: "GROCERIES",
