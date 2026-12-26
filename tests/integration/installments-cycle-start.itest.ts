@@ -29,7 +29,8 @@ before(async () => {
     const position = migrations.findIndex((migration) => new migration().name === NAME);
     previous = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, position) });
     await migrateToLatest(previous);
-    current = await connectTestDataSource({ migrations: migrations.slice(0, position + 1) });
+    // Las lecturas posteriores usan el esquema de entidades vigente, así que se migra hasta la última.
+    current = await connectTestDataSource();
 });
 
 after(async () => {
@@ -80,7 +81,13 @@ async function seedOld(userId: string, plan: OldPlan) {
         startDate: new Date("2026-09-20T18:00:00Z"),
         createdAt: new Date("2026-09-20T18:00:00Z"),
     });
-    await repos.installmentPurchaseRepository.save(purchase);
+    await previous.query(
+        `INSERT INTO installment_purchases (id, account_id, description, total_amount_cents, total_installments,
+             paid_installments, advanced_installments, monthly_payment_cents, active, charge_day, next_charge_date,
+             start_date, created_at)
+         VALUES ($1, $2, 'Laptop', 6000, 6, $3, 0, 1000, $4, $5, $6, $7, $7)`,
+        [purchase.id, account.id, paid, !plan.cancelled, plan.cut, plan.next, "2026-09-20T18:00:00Z"],
+    );
     for (const [index, date] of plan.charges.entries()) {
         await previous.query(
             `INSERT INTO movements (id, account_id, type, amount_cents, description, date, created_at,
@@ -223,6 +230,7 @@ void test("R8, R9: la migración recoloca las fechas, el barrido carga una sola 
     assert.deepEqual(await closedTotals(), expected);
     assert.equal((await nextDates(order))[0], "2026-12-15");
 
+    assert.equal(await revertLastMigration(current), "InstallmentPostingDate1793788740000");
     assert.equal(await revertLastMigration(current), NAME);
     assert.deepEqual(await nextDates(order), [
         "2026-12-15",

@@ -262,6 +262,7 @@ export function toPurchaseRow(purchase: InstallmentPurchase): InstallmentPurchas
         next_charge_date: purchase.nextChargeDate === null ? null : civilToIso(purchase.nextChargeDate),
         start_date: purchase.startDate,
         created_at: purchase.createdAt,
+        posted_date: purchase.postedDate === null ? null : civilToIso(purchase.postedDate),
     };
 }
 
@@ -282,6 +283,7 @@ export function toPurchase(row: InstallmentPurchaseRow): InstallmentPurchase {
             nextChargeDate: row.next_charge_date === null ? null : civilDate(row.next_charge_date),
             startDate: validDate(row.start_date),
             createdAt: validDate(row.created_at),
+            postedDate: row.posted_date === null ? null : civilDate(row.posted_date),
         }),
     );
 }

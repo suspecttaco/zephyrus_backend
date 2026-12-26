@@ -96,6 +96,7 @@ export class InstallmentCycleChargedError extends BusinessConflictError {
         super(message);
     }
 }
+export class InstallmentRescheduleError extends BusinessConflictError {}
 export class DisputeAlreadyResolvedError extends BusinessConflictError {}
 export class UnauthenticatedError extends DomainError {}
 export class ForbiddenError extends DomainError {

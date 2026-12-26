@@ -197,6 +197,7 @@ void test("R3: snapshots de cuenta, movimiento y compra MSI", () => {
         "nextChargeDate",
         "paidInstallments",
         "partialPaidInCents",
+        "postedDate",
         "startDate",
         "totalAmountInCents",
         "totalInstallments",

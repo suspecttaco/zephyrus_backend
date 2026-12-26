@@ -178,6 +178,7 @@ export function installmentPurchaseSnapshot(purchase: InstallmentPurchase): Json
         nextChargeDate: purchase.nextChargeDate === null ? null : civilToIso(purchase.nextChargeDate),
         startDate: iso(purchase.startDate),
         createdAt: iso(purchase.createdAt),
+        postedDate: purchase.postedDate === null ? null : civilToIso(purchase.postedDate),
     };
 }
 

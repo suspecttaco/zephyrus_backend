@@ -15,6 +15,7 @@ export interface InstallmentPurchaseRow {
     active: boolean;
     charge_day: number;
     next_charge_date: string | null;
+    posted_date: string | null;
     start_date: Date;
     created_at: Date;
 }
@@ -36,6 +37,7 @@ export const installmentPurchaseSchema = new EntitySchema<InstallmentPurchaseRow
         active: { type: "boolean" },
         charge_day: { type: "smallint" },
         next_charge_date: { type: "date", nullable: true },
+        posted_date: { type: "date", nullable: true },
         start_date: { type: "timestamptz" },
         created_at: { type: "timestamptz" },
     },

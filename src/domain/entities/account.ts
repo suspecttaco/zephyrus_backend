@@ -315,6 +315,14 @@ export class Account {
         this.balance = this.balance.add(amount);
     }
 
+    // Deshace un cargo que vuelve a quedar pendiente: no es un reembolso y no exige cupo, ya estaba dentro del límite.
+    unchargeInstallment(amount: Money): void {
+        this.assertCreditAccount();
+        assertPositiveAmount(amount);
+        this.balance = this.balance.subtract(amount);
+        this.reserved = this.reserved.add(amount);
+    }
+
     refund(amount: Money): void {
         this.assertCreditAccount();
         assertPositiveAmount(amount);

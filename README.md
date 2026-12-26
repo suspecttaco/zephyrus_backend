@@ -8,7 +8,7 @@
 
 - **Tu dinero, tuyo.** Cuentas de débito, crédito y efectivo, con ingresos, egresos y transferencias. Lo personal es privado: ningún miembro del hogar ve tus cuentas.
 - **Tus tarjetas, claras.** Fecha de corte, días para pagar, crédito disponible y aviso antes de que venza el pago.
-- **Compras a meses como en tu banco.** El total consume el límite de la tarjeta, cada mensualidad se carga sola al abrir el ciclo (la primera al registrar la compra) y puedes adelantar pagos por monto libre.
+- **Compras a meses como en tu banco.** El total consume el límite de la tarjeta, cada mensualidad se carga sola al abrir el ciclo (la primera al registrar la compra) y puedes adelantar pagos por monto libre. También puedes indicar o corregir la fecha de asiento de la compra cuando el banco la procesa tarde, con aviso si cambia un corte ya cerrado o pagado.
 - **La casa, sin discusiones.** Gastos repartidos por partes iguales, porcentajes, partes o montos exactos, con saldos entre miembros y el plan mínimo de pagos.
 - **Deudas con nombre y apellido.** Marca una compra como deuda de una persona concreta, sin repartirla entre todos. El deudor la ve, puede disputarla y el acreedor registra los cobros.
 - **Tu parte, desglosada.** Al entrar a un hogar ves cuánto debes y cuánto te deben, por persona y por origen: gasto, lista de compras, servicios, deuda, préstamo o pago.

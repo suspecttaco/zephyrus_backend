@@ -1,4 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { todayIn } from "../../src/application/business-date.js";
+import { addDays, civilToIso } from "../../src/domain/civil-date.js";
+import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 import { MovementType } from "../../src/domain/enums.js";
 import { Money } from "../../src/domain/value-objects/money.js";
 import { call } from "./bola-world.js";
@@ -85,6 +88,14 @@ async function giveCardDebt(world: World): Promise<void> {
     if (!card || card.currentBalance.amountInCents > 0) return;
     card.applyMovement(MovementType.EXPENSE, Money.fromCents(5_000));
     await accountRepository.save(card);
+}
+
+// El cargo sembrado a mano no corresponde a ninguna mensualidad: con él el cambio de asiento sería un conflicto.
+async function dropSeededCharge(world: World): Promise<void> {
+    const { movementRepository } = world.harness.repos;
+    for (const movement of await movementRepository.findByInstallmentPurchase(world.ids.purchase)) {
+        await movementRepository.delete(movement.id);
+    }
 }
 
 function personalFinanceRows(): BolaRow[] {
@@ -230,6 +241,16 @@ function personalFinanceRows(): BolaRow[] {
             personalGhost: 422,
         },
         {
+            operation: "POST /compras-plazos/simular",
+            family: "personal",
+            carriers: ["body"],
+            request: (ids) => ({ path: "/compras-plazos/simular", body: installmentBody(ids) }),
+            expect: by(200, 422, 422, 422, 422, 401),
+            write: false,
+            primary: "card",
+            personalGhost: 422,
+        },
+        {
             operation: "GET /compras-plazos",
             family: "personal",
             carriers: [],
@@ -308,6 +329,31 @@ function personalFinanceRows(): BolaRow[] {
             family: "personal",
             carriers: ["path"],
             request: read((ids) => `/compras-plazos/${ids.purchase}`),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "purchase",
+        },
+        {
+            operation: "PUT /compras-plazos/{id}/fecha-asiento",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({
+                path: `/compras-plazos/${ids.purchase}/fecha-asiento`,
+                body: { postedDate: civilToIso(addDays(todayIn(new Date(), DEFAULT_TIME_ZONE), 5)) },
+            }),
+            prepare: dropSeededCharge,
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "purchase",
+        },
+        {
+            operation: "POST /compras-plazos/{id}/fecha-asiento/simular",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({
+                path: `/compras-plazos/${ids.purchase}/fecha-asiento/simular`,
+                body: { postedDate: null },
+            }),
             expect: OWN_ONLY(200),
             write: false,
             primary: "purchase",

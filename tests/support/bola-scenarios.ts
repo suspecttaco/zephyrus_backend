@@ -567,6 +567,24 @@ function installmentPurchaseCases(): BodyCase[] {
             expect: [422, 422, 422, 422, 422],
         },
         {
+            title: "POST /compras-plazos/simular: tarjeta de otro usuario",
+            method: "POST",
+            request: edit("POST /compras-plazos/simular", (r, _i, foreign) => (r.body.accountId = foreign.card)),
+            expect: [422, 422, 422, 200, 422],
+        },
+        {
+            title: "PUT /compras-plazos/{id}/fecha-asiento: compra de otro usuario",
+            method: "PUT",
+            request: act("fecha-asiento", { postedDate: null }),
+            expect: [404, 404, 404, 200, 404],
+        },
+        {
+            title: "POST /compras-plazos/{id}/fecha-asiento/simular: compra de otro usuario",
+            method: "POST",
+            request: act("fecha-asiento/simular", { postedDate: null }),
+            expect: [404, 404, 404, 200, 404],
+        },
+        {
             title: "POST /compras-plazos/{id}/pagar: compra de otro usuario",
             method: "POST",
             request: act("pagar", {}),
@@ -816,6 +834,7 @@ export async function assertBodyUniformity(harness: BolaHarness): Promise<void> 
         ["POST /inversiones", (r, value) => (r.body.groupId = value)],
         ["POST /listas-compras", (r, value) => (r.body.groupId = value)],
         ["POST /compras-plazos", (r, value) => (r.body.accountId = value)],
+        ["POST /compras-plazos/simular", (r, value) => (r.body.accountId = value)],
     ];
     for (const [operation, change] of targets) {
         for (const actor of ["owner", "member", "reader"] as const) {
@@ -831,6 +850,7 @@ export async function assertBodyUniformity(harness: BolaHarness): Promise<void> 
                 {
                     "POST /participaciongastos": world.foreign.expense,
                     "POST /compras-plazos": world.foreign.card,
+                    "POST /compras-plazos/simular": world.foreign.card,
                 }[operation] ?? world.foreign.group;
             const existing = requestFor(idOfResource);
             const ghost = requestFor(randomUUID());
@@ -838,7 +858,7 @@ export async function assertBodyUniformity(harness: BolaHarness): Promise<void> 
             const b = await send(world, "POST", ghost.path, world.tokens[actor], ghost.body);
             for (const diff of sameResponse(a, b)) problems.push(`${operation} ${actor}: ${diff}`);
             // El alta de una compra cita una cuenta personal: el ajeno recibe 422, no 403 de hogar.
-            const wanted = operation === "POST /compras-plazos" ? 422 : 403;
+            const wanted = operation.startsWith("POST /compras-plazos") ? 422 : 403;
             if (a.status !== wanted) problems.push(`${operation} ${actor}: ${String(a.status)}`);
         }
     }

@@ -48,6 +48,7 @@ const ALL_NAMES = [
     "AccountDeletion1793788560000",
     "SpanishMovementDescriptions1793788620000",
     "InstallmentsCycleStart1793788680000",
+    "InstallmentPostingDate1793788740000",
 ];
 
 let dataSource: DataSource;

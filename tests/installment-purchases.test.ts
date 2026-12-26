@@ -43,6 +43,7 @@ void test("R1: el 201 de alta trae la forma exacta, no-store, no mueve el saldo 
             "nextChargeDate",
             "paidInstallments",
             "partialPaidInCents",
+            "postedDate",
             "remainingDebtInCents",
             "remainingInstallments",
             "startDate",

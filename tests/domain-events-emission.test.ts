@@ -26,6 +26,7 @@ import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
 import { HOUSEHOLD_DEBT_LIFECYCLE_TYPES, householdDebtLifecycle } from "./support/household-debt-lifecycle.js";
 import { withShoppingListWorld } from "./support/shopping-list-http.js";
 import { settlementWorld } from "./support/settlement-http.js";
+import { withPostingDateWorld } from "./support/posting-date-http.js";
 import { withPreferencesWorld } from "./support/user-preferences-http.js";
 
 const observedTypes = new Set<string>();
@@ -1068,6 +1069,17 @@ void test("R12: guardar preferencias emite un evento user_preferences.updated pe
             await world.patch(world.beto, world.ana.user.id, { currency: "EUR" });
         });
         assert.deepEqual(rejected, []);
+    });
+});
+
+void test("N93 R14: cambiar la fecha de asiento registra installment_purchase.rescheduled personal y sin grupo", async () => {
+    await withPostingDateWorld(async (world, app) => {
+        const card = await world.cycleCard();
+        const purchase = await world.purchase(card.id);
+        const events = await emitted(app, () => world.changed(String(purchase.id), "2026-12-20"));
+        assert.deepEqual(typesOf(events), ["installment_purchase.rescheduled"]);
+        assert.equal(events[0].groupId, null);
+        assert.equal(events[0].actorId, world.ana.user.id);
     });
 });
 

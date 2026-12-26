@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { amountField, pageShape, textField, uuidField } from "./entity-fields.js";
+import { amountField, civilDateField, pageShape, textField, uuidField } from "./entity-fields.js";
 import { pendingField, sortFields } from "./search-fields.js";
 
 export const INSTALLMENT_PURCHASE_SORTABLE = [
@@ -29,11 +29,14 @@ export const createInstallmentPurchaseSchema = z
         totalAmountInCents: amountField,
         totalInstallments: installmentsField,
         monthlyPaymentInCents: amountField,
+        postedDate: civilDateField.nullable().optional(),
     })
     .refine(
         (value) => isCeilingQuotient(value.totalAmountInCents, value.totalInstallments, value.monthlyPaymentInCents),
         { path: ["monthlyPaymentInCents"], params: { reason: "monthly_payment_mismatch" } },
     );
+
+export const installmentPostingDateSchema = z.strictObject({ postedDate: civilDateField.nullable() });
 
 // Dos ramas estrictas excluyentes: o mensualidades completas (count) o un monto libre.
 export const advanceByCountSchema = z.strictObject({ count: installmentsField });

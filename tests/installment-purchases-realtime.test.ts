@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { todayIn } from "../src/application/business-date.js";
+import { addDays, civilToIso } from "../src/domain/civil-date.js";
 import { Account } from "../src/domain/entities/account.js";
 import { AccountType } from "../src/domain/enums.js";
+import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 import { realFrames } from "./support/realtime-client.js";
 import { withRealtimeWorld } from "./support/realtime-world.js";
 
@@ -80,5 +83,43 @@ void test("R12: un pago rechazado por 409 o 404 no emite ningun mensaje", async 
         await world.quiet();
         assert.deepEqual(world.received(owner), []);
         assert.deepEqual(world.received(stranger), []);
+    });
+});
+
+void test("N93 R14: cambiar la fecha de asiento envia installment.rescheduled solo al dueno", async () => {
+    await withRealtimeWorld(async (world) => {
+        const card = Account.create({
+            id: crypto.randomUUID(),
+            userId: world.beto.id,
+            name: "Tarjeta",
+            type: AccountType.CREDIT,
+            creditLimitInCents: 1_000_000,
+            cutOffDay: 10,
+        });
+        await world.repos.accountRepository.save(card);
+        const created = await world.call(world.beto, "POST", BASE, {
+            accountId: card.id,
+            description: "Laptop",
+            totalAmountInCents: 12_000,
+            totalInstallments: 12,
+            monthlyPaymentInCents: 1_000,
+        });
+        const { id, startDate } = (await created.json()) as { id: string; startDate: string };
+        await world.quiet();
+        const owner = await world.listen(world.beto);
+        const others = [await world.listen(world.ana), await world.listen(world.carla), await world.listen(world.root)];
+        const later = civilToIso(addDays(todayIn(new Date(startDate), DEFAULT_TIME_ZONE), 3));
+        const path = `${BASE}/${id}/fecha-asiento`;
+
+        assert.equal((await world.call(world.beto, "POST", `${path}/simular`, { postedDate: later })).status, 200);
+        assert.equal((await world.call(world.beto, "PUT", path, { postedDate: later })).status, 200);
+        await world.quiet();
+
+        assert.deepEqual(world.received(owner), ["installment.rescheduled"]);
+        assert.deepEqual(
+            realFrames(owner).map((frame) => frame.data),
+            [{ purchaseId: id, accountId: card.id, paidInstallments: 0, totalInstallments: 12 }],
+        );
+        for (const socket of others) assert.deepEqual(world.received(socket), []);
     });
 });

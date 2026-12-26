@@ -24,9 +24,21 @@ export function addInstallmentPurchaseRoutes(router: Router, deps: InstallmentPu
         .get(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, controller.summary)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
     router
+        .route(`${INSTALLMENT_PURCHASE_PATH}/simular`)
+        .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.preview)
+        .all(requirePermission(RESOURCE_READ), methodNotAllowed("POST"));
+    router
         .route(`${INSTALLMENT_PURCHASE_PATH}/:id`)
         .get(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, controller.get)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
+    router
+        .route(`${INSTALLMENT_PURCHASE_PATH}/:id/fecha-asiento`)
+        .put(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.changePostingDate)
+        .all(requirePermission(RESOURCE_READ), methodNotAllowed("PUT"));
+    router
+        .route(`${INSTALLMENT_PURCHASE_PATH}/:id/fecha-asiento/simular`)
+        .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.previewPostingDate)
+        .all(requirePermission(RESOURCE_READ), methodNotAllowed("POST"));
     router
         .route(`${INSTALLMENT_PURCHASE_PATH}/:id/pagar`)
         .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.pay)

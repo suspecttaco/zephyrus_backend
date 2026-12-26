@@ -8,7 +8,8 @@ export type RealtimeMessageType =
     | "installment.paid"
     | "installment.advanced"
     | "installment.cancelled"
-    | "installment.charged";
+    | "installment.charged"
+    | "installment.rescheduled";
 
 export interface RealtimeMessage {
     id: string;

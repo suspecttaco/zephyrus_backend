@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto";
+import { ChangeInstallmentPostingDate } from "../src/application/use-cases/installment-purchases/change-installment-posting-date.js";
+import { CreateInstallmentPurchaseForOwner } from "../src/application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
 import { RegisterUser } from "../src/application/use-cases/register-user.js";
 import { createBcryptPasswordHasher } from "../src/infrastructure/security/bcrypt-password-hasher.js";
 import { CreateAccount } from "../src/application/use-cases/create-account.js";
@@ -13,7 +16,7 @@ import { RemoveMemberFromGroup } from "../src/application/use-cases/remove-membe
 import { RegisterLoan } from "../src/application/use-cases/register-loan.js";
 import { LiquidateLoan } from "../src/application/use-cases/liquidate-loan.js";
 import { Movement } from "../src/domain/entities/movement.js";
-import type { Account } from "../src/domain/entities/account.js";
+import { Account } from "../src/domain/entities/account.js";
 import type { Group } from "../src/domain/entities/group.js";
 import type { GroupMembership } from "../src/domain/entities/group-membership.js";
 import type { InstallmentPurchase } from "../src/domain/entities/installment-purchase.js";
@@ -605,6 +608,57 @@ async function main() {
         "msi: no se paga una compra liquidada",
         () => payInstallment.execute({ purchaseId: tablet.id }),
         InvalidInstallmentPurchaseError,
+    );
+
+    // --- Fecha de asiento: corregirla mueve y deshace mensualidades sin cambiar saldo mas reserva ---
+    const posting = createMemoryRepositories({ seedCatalog: false });
+    const cycleCard = Account.create({
+        id: randomUUID(),
+        userId: ana.id,
+        name: "Oro",
+        type: AccountType.CREDIT,
+        creditLimitInCents: 5_000_00,
+        cutOffDay: 18,
+    });
+    await posting.accountRepository.save(cycleCard);
+    const context = { ownerUserId: ana.id, role: UserRole.MEMBER };
+    const clock = (): Date => new Date("2026-12-25T18:00:00Z");
+    const register = new CreateInstallmentPurchaseForOwner(
+        posting.installmentPurchaseRepository,
+        posting.accountRepository,
+        posting.movementRepository,
+        posting.unitOfWork,
+        undefined,
+        clock,
+    );
+    const console6 = await register.execute({
+        context,
+        accountId: cycleCard.id,
+        description: "Consola",
+        totalAmountInCents: 600_00,
+        totalInstallments: 6,
+        monthlyPaymentInCents: 100_00,
+        postedDate: { year: 2026, month: 12, day: 10 },
+    });
+    assertEqual("asiento: el alta atrasada carga las mensualidades vencidas", console6.paidInstallments, 2);
+    const reschedule = new ChangeInstallmentPostingDate(
+        posting.installmentPurchaseRepository,
+        posting.accountRepository,
+        posting.movementRepository,
+        posting.unitOfWork,
+        undefined,
+        clock,
+    );
+    const corrected = await reschedule.execute({
+        context,
+        purchaseId: console6.id,
+        postedDate: { year: 2026, month: 12, day: 20 },
+    });
+    assertEqual("asiento: la segunda mensualidad se deshace", corrected.changes.removed.length, 1);
+    assertEqual(
+        "asiento: la tarjeta solo debe una mensualidad",
+        (await posting.accountRepository.findById(cycleCard.id))?.currentBalance.amountInCents,
+        100_00,
     );
 }
 

@@ -22,6 +22,7 @@ import type { Account } from "../domain/entities/account.js";
 import type { AccountSummary } from "../application/use-cases/get-account-summary.js";
 import type { GroupLedgerEntry } from "../application/use-cases/get-group-ledger.js";
 import type { CardCutoff } from "../application/use-cases/list-card-cutoffs.js";
+import type { PostingDateChange } from "../application/use-cases/installment-purchases/change-installment-posting-date.js";
 import type { InstallmentPurchase } from "../domain/entities/installment-purchase.js";
 import type { IssuedToken } from "../application/token-service.js";
 import type { IssuedSession } from "../application/session-issuer.js";
@@ -203,6 +204,11 @@ export interface InstallmentPurchaseDto {
     nextChargeDate: string | null;
     startDate: string;
     createdAt: string;
+    postedDate: string | null;
+}
+
+export interface PostingDateChangeDto extends Omit<PostingDateChange, "purchase"> {
+    purchase: InstallmentPurchaseDto;
 }
 
 export interface InstallmentPurchaseListItemDto extends InstallmentPurchaseDto {
@@ -494,7 +500,12 @@ export function serializeInstallmentPurchase(purchase: InstallmentPurchase): Ins
         nextChargeDate: purchase.nextChargeDate === null ? null : civilToIso(purchase.nextChargeDate),
         startDate: purchase.startDate.toISOString(),
         createdAt: purchase.createdAt.toISOString(),
+        postedDate: purchase.postedDate === null ? null : civilToIso(purchase.postedDate),
     };
+}
+
+export function serializePostingDateChange(result: PostingDateChange): PostingDateChangeDto {
+    return { ...result, purchase: serializeInstallmentPurchase(result.purchase) };
 }
 
 export function serializeInstallmentPurchaseListItem(item: {

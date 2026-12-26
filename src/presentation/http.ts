@@ -20,6 +20,7 @@ import {
     ForbiddenError,
     ForeignKeyViolationError,
     InstallmentCycleChargedError,
+    InstallmentRescheduleError,
     InvalidBudgetPeriodError,
     InvalidCredentialsError,
     InvalidInstallmentPurchaseError,
@@ -276,7 +277,7 @@ export function errorToResponse(error: unknown): ErrorResponse {
     }
 
     if (error instanceof AccountDeletionBlockedError) return deletionBlocked(error);
-    if (error instanceof InstallmentCycleChargedError) {
+    if (error instanceof InstallmentCycleChargedError || error instanceof InstallmentRescheduleError) {
         return build(409, "conflict", [{ field: "installmentPurchase", message: error.message }]);
     }
     if (

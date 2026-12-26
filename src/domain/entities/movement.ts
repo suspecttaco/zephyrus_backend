@@ -216,6 +216,29 @@ export class Movement {
         });
     }
 
+    // Fecha calculada con la regla vigente: un cargo histórico deja de contar en el estado que cerró en su fecha vieja.
+    rescheduled(date: Date, installmentNumber: number): Movement {
+        return new Movement({
+            id: this.id,
+            accountId: this.accountId,
+            destinationAccountId: this.destinationAccountId,
+            type: this.type,
+            amount: this.amount,
+            category: this.category,
+            description: this.description,
+            date,
+            createdAt: this.createdAt,
+            installmentPurchaseId: this.installmentPurchaseId,
+            installmentNumber,
+            isCashLoan: this.isCashLoan,
+            debtCollectionId: this.debtCollectionId,
+            postedDate: this.postedDate,
+            recurringPaymentId: this.recurringPaymentId,
+            occurrenceDate: this.occurrenceDate,
+            billedAtCutOff: false,
+        });
+    }
+
     static oppositeType(type: MovementType): MovementType {
         return type === MovementType.EXPENSE ? MovementType.INCOME : MovementType.EXPENSE;
     }

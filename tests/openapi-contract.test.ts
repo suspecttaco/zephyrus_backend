@@ -370,6 +370,9 @@ async function installmentPurchasesFlow(): Promise<void> {
         await world.create(world.ana, card.id, { totalInstallments: 0 });
         await world.create(world.beto, card.id);
         await world.create(world.lector, card.id);
+        await app.call("POST", `${INSTALLMENT_PURCHASES}/simular`, world.ana, world.purchaseBody(card.id));
+        await app.call("PUT", `${INSTALLMENT_PURCHASES}/${id}/fecha-asiento`, world.ana, { postedDate: null });
+        await app.call("POST", `${INSTALLMENT_PURCHASES}/${id}/fecha-asiento/simular`, world.ana, { postedDate: null });
         await world.pay(world.ana, id, {});
         await world.pay(world.ana, id, { count: 1 });
         await world.pay(world.beto, id, {});

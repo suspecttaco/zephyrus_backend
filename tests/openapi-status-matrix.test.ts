@@ -449,6 +449,37 @@ void test("cada código que declara una operación nueva se observa en las prueb
             await record("POST", `/api/v1/compras-plazos/${stranger}/adelantar`, owner, { count: 1 });
             await record("POST", `${installments}/pagar`, owner, {});
             await record("POST", `${installments}/pagar`, owner, {});
+            const preview = "/api/v1/compras-plazos/simular";
+            await record("POST", preview, owner, plan());
+            await record("POST", preview, owner, plan({ accountId: stranger }));
+            await record(
+                "POST",
+                preview,
+                owner,
+                plan({ totalAmountInCents: 4_000_000, totalInstallments: 2, monthlyPaymentInCents: 2_000_000 }),
+            );
+            const posting = `${installments}/fecha-asiento`;
+            for (const [method, path] of [
+                ["PUT", posting],
+                ["POST", `${posting}/simular`],
+            ]) {
+                await record(method, path, owner, { postedDate: null });
+                await record(method, path.replace(String(planned.body.id), stranger), owner, { postedDate: null });
+            }
+            await record("GET", posting, owner);
+            const advanced = await app.call(
+                "POST",
+                "/api/v1/compras-plazos",
+                owner,
+                plan({ totalInstallments: 3, totalAmountInCents: 3_000 }),
+            );
+            const blocked = `/api/v1/compras-plazos/${String(advanced.body.id)}`;
+            await record("POST", `${blocked}/adelantar`, owner, { count: 1 });
+            const later = new Date(Date.parse(String(advanced.body.startDate)) + 2 * 86_400_000)
+                .toISOString()
+                .slice(0, 10);
+            await record("PUT", `${blocked}/fecha-asiento`, owner, { postedDate: later });
+            await record("POST", `${blocked}/fecha-asiento/simular`, owner, { postedDate: later });
             const second = await app.call("POST", "/api/v1/compras-plazos", owner, plan());
             const toCancel = `/api/v1/compras-plazos/${String(second.body.id)}/cancelar`;
             await record("POST", toCancel, owner, {});

@@ -205,3 +205,46 @@ void test("R3: el dia del corte con NEXT la siguiente es un mes despues y con CL
         day: 16,
     });
 });
+
+void test("N93 R2, R17: el asiento pasado carga las vencidas fechadas y conserva la fecha de compra", async () => {
+    const world = await installmentWorld();
+    const card = await world.account(OWNER_ID);
+    const purchase = await world.create(ctx(OWNER_ID), card.id, {
+        postedDate: { year: 2026, month: 11, day: 12 },
+    });
+    assert.equal(purchase.paidInstallments, 2);
+    assert.deepEqual(purchase.nextChargeDate, { year: 2026, month: 12, day: 15 });
+    assert.equal(purchase.startDate.toISOString(), world.now().toISOString());
+    const dates = (await world.repos.movementRepository.findByInstallmentPurchase(purchase.id)).map((movement) =>
+        movement.date.toISOString(),
+    );
+    assert.deepEqual(dates, ["2026-11-12T18:00:00.000Z", "2026-11-15T18:00:00.000Z"]);
+    assert.equal(
+        (await world.events()).filter((row) => row.event.type === DomainEventType.INSTALLMENT_PURCHASE_CHARGED).length,
+        2,
+    );
+});
+
+void test("N93 R2, R8: el asiento futuro no carga nada y una tarjeta sin corte lo rechaza sin escribir", async () => {
+    const world = await installmentWorld();
+    const card = await world.account(OWNER_ID);
+    const purchase = await world.create(ctx(OWNER_ID), card.id, { postedDate: { year: 2026, month: 12, day: 14 } });
+    assert.equal(purchase.paidInstallments, 0);
+    assert.deepEqual(purchase.nextChargeDate, { year: 2026, month: 12, day: 14 });
+    assert.equal((await world.charge(purchase.id, 1, new Date("2026-12-13T18:00:00Z"))).charged, 0);
+    assert.equal((await world.charge(purchase.id, 1, new Date("2026-12-14T18:00:00Z"))).charged, 1);
+
+    const noCut = Account.create({
+        id: "77777777-7777-4777-8777-777777777777",
+        userId: OWNER_ID,
+        name: "Sin corte",
+        type: AccountType.CREDIT,
+        creditLimitInCents: 100_000,
+    });
+    await world.repos.accountRepository.save(noCut);
+    await assert.rejects(
+        world.create(ctx(OWNER_ID), noCut.id, { postedDate: { year: 2026, month: 12, day: 11 } }),
+        UnprocessableEntityError,
+    );
+    assert.deepEqual(await world.repos.installmentPurchaseRepository.findByAccount(noCut.id), []);
+});

@@ -391,6 +391,11 @@ export function personalFinanceSchemas(): Record<string, Json> {
         },
         startDate: DATE_TIME,
         createdAt: DATE_TIME,
+        postedDate: {
+            ...NULLABLE_DATE,
+            description:
+                "Fecha de asiento indicada para la compra; null si es la del día de alta. La mensualidad 1 se fecha en ella y las siguientes al abrir cada ciclo posterior.",
+        },
     });
     const pendingInstallment = {
         ...object({

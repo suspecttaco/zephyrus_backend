@@ -106,6 +106,7 @@ export const expectedTables: ExpectedTable[] = [
             next_charge_date: { type: "date", nullable: true },
             start_date: { type: "timestamptz", nullable: false },
             created_at: { type: "timestamptz", nullable: false },
+            posted_date: { type: "date", nullable: true },
         },
         pk: "pk_installment_purchases",
         uniques: [],

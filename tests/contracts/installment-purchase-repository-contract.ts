@@ -74,6 +74,40 @@ export function defineInstallmentPurchaseRepositoryContract(
             return { card, purchases };
         }
 
+        void test("N93 R1: la fecha de asiento se guarda y los movimientos se leen por compra", () =>
+            withRepos(async (repos) => {
+                const { card, purchases } = await seed(repos, [1_000, 2_000]);
+                const [first, second] = purchases;
+                assert.equal((await repos.installmentPurchaseRepository.findById(first.id))?.postedDate, null);
+                first.reschedule({
+                    postedDate: { year: 2026, month: 12, day: 10 },
+                    paidInstallments: 1,
+                    nextChargeDate: { year: 2027, month: 1, day: 15 },
+                });
+                await repos.installmentPurchaseRepository.save(first);
+                const stored = await repos.installmentPurchaseRepository.findById(first.id);
+                assert.deepEqual(stored?.postedDate, { year: 2026, month: 12, day: 10 });
+                assert.equal(stored.paidInstallments, 1);
+
+                const charge = (purchaseId: string, installmentNumber: number) =>
+                    Movement.create({
+                        id: randomUUID(),
+                        accountId: card.id,
+                        type: MovementType.EXPENSE,
+                        amountInCents: 1_000,
+                        description: "Cargo",
+                        installmentPurchaseId: purchaseId,
+                        installmentNumber,
+                    });
+                const mine = [charge(first.id, 2), charge(first.id, 1)];
+                for (const movement of [...mine, charge(second.id, 1)]) await repos.movementRepository.save(movement);
+                assert.deepEqual(
+                    (await repos.movementRepository.findByInstallmentPurchase(first.id)).map((movement) => movement.id),
+                    mine.map((movement) => movement.id),
+                );
+                assert.deepEqual(await repos.movementRepository.findByInstallmentPurchase(NOT_A_UUID), []);
+            }));
+
         void test("R11: findActiveByAccounts lee en lote solo compras activas de las cuentas pedidas, ordenadas por cuenta, alta e id", () =>
             withRepos(async (repos) => {
                 const first = await seed(repos, [1_000, 2_000, 3_000]);

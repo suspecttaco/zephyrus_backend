@@ -2,7 +2,7 @@ import { civilToIso, daysBetween, addDays, type CivilDate } from "../domain/civi
 import type { Account } from "../domain/entities/account.js";
 import type { Movement } from "../domain/entities/movement.js";
 import { AccountType } from "../domain/enums.js";
-import { DomainValidationError } from "../domain/errors.js";
+import { DomainValidationError, FieldValidationError } from "../domain/errors.js";
 import { statementCutOffFor } from "../domain/statement-cutoff.js";
 import { todayIn } from "./business-date.js";
 
@@ -67,6 +67,21 @@ export function assertPostedDateRange(date: Date, postedDate: CivilDate | null |
             `postedDate cannot be more than ${String(MAX_POSTING_DELAY_DAYS)} days after the payment date`,
         );
     }
+}
+
+export function assertPurchasePostingRange(
+    startDate: Date,
+    postedDate: CivilDate | null | undefined,
+    timeZone: string,
+): void {
+    if (postedDate === null || postedDate === undefined) return;
+    const offset = daysBetween(todayIn(startDate, timeZone), postedDate);
+    if (Math.abs(offset) <= MAX_POSTING_DELAY_DAYS) return;
+    const side = offset < 0 ? "before" : "after";
+    throw new FieldValidationError(
+        "postedDate",
+        `postedDate cannot be more than ${String(MAX_POSTING_DELAY_DAYS)} days ${side} the purchase date`,
+    );
 }
 
 export function defaultPostedDate(date: Date, processingDays: number, timeZone: string): CivilDate | null {

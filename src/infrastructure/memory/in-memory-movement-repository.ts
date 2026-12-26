@@ -149,6 +149,10 @@ export class InMemoryMovementRepository implements IMovementRepository, Snapshot
         return Promise.resolve(this.store.values().filter((movement) => movement.recurringPaymentId === paymentId));
     }
 
+    findByInstallmentPurchase(purchaseId: string): Promise<Movement[]> {
+        return Promise.resolve(this.store.values().filter((movement) => movement.installmentPurchaseId === purchaseId));
+    }
+
     save(movement: Movement): Promise<void> {
         if (movement.recurringPaymentId !== null && this.hasOccurrence(movement)) {
             return Promise.reject(new UniqueConstraintViolationError("recurring occurrence already confirmed"));

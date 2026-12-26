@@ -1,7 +1,7 @@
 import { Money } from "../value-objects/money.js";
 import { daysBetween, type CivilDate } from "../civil-date.js";
 import { PurchaseCycle } from "../enums.js";
-import { InvalidInstallmentPurchaseError } from "../errors.js";
+import { InstallmentRescheduleError, InvalidInstallmentPurchaseError } from "../errors.js";
 import { firstChargeDate } from "../installment-schedule.js";
 
 export type InstallmentPurchaseStatus = "ACTIVE" | "SETTLED" | "CANCELLED";
@@ -11,11 +11,12 @@ export interface ChargeSchedule {
     today: CivilDate;
     // null: tarjeta sin día de corte, que no tiene ciclos.
     cycle: PurchaseCycle | null;
+    postedDate?: CivilDate | null;
 }
 
 // Con ciclos la primera mensualidad vence el mismo día del alta.
-function firstScheduledCharge({ chargeDay, today, cycle }: ChargeSchedule): CivilDate {
-    return cycle === null ? firstChargeDate(chargeDay, today, PurchaseCycle.NEXT) : { ...today };
+function firstScheduledCharge({ chargeDay, today, cycle, postedDate }: ChargeSchedule): CivilDate {
+    return cycle === null ? firstChargeDate(chargeDay, today, PurchaseCycle.NEXT) : { ...(postedDate ?? today) };
 }
 
 function assertChargeDay(day: number): void {
@@ -39,6 +40,7 @@ export class InstallmentPurchase {
     private _nextChargeDate: CivilDate | null;
     readonly startDate: Date;
     readonly createdAt: Date;
+    private _postedDate: CivilDate | null;
 
     private constructor(props: {
         id: string;
@@ -55,7 +57,9 @@ export class InstallmentPurchase {
         nextChargeDate: CivilDate | null;
         startDate: Date;
         createdAt: Date;
+        postedDate: CivilDate | null;
     }) {
+        this._postedDate = props.postedDate;
         this.id = props.id;
         this.accountId = props.accountId;
         this.description = props.description;
@@ -87,6 +91,7 @@ export class InstallmentPurchase {
         totalInstallments: number;
         monthlyPaymentInCents: number;
         schedule?: ChargeSchedule;
+        startDate?: Date;
     }): InstallmentPurchase {
         if (props.totalInstallments <= 0) throw new InvalidInstallmentPurchaseError("totalInstallments must be > 0");
         if (props.monthlyPaymentInCents <= 0) throw new InvalidInstallmentPurchaseError("monthlyPayment must be > 0");
@@ -97,7 +102,7 @@ export class InstallmentPurchase {
         if (!safe || !Number.isSafeInteger(props.monthlyPaymentInCents * props.totalInstallments)) {
             throw new InvalidInstallmentPurchaseError("amounts and installments must be safe integers");
         }
-        const startDate = new Date();
+        const startDate = props.startDate ?? new Date();
         // Sin calendario (alta directa en pruebas o datos previos) la compra queda sin fecha y el barrido la inicializa.
         const { schedule } = props;
         if (schedule) assertChargeDay(schedule.chargeDay);
@@ -116,6 +121,7 @@ export class InstallmentPurchase {
             nextChargeDate: schedule ? firstScheduledCharge(schedule) : null,
             startDate,
             createdAt: new Date(),
+            postedDate: schedule?.postedDate ?? null,
         });
     }
 
@@ -134,9 +140,11 @@ export class InstallmentPurchase {
         nextChargeDate?: CivilDate | null;
         startDate: Date;
         createdAt: Date;
+        postedDate?: CivilDate | null;
     }): InstallmentPurchase {
         return new InstallmentPurchase({
             ...props,
+            postedDate: props.postedDate ?? null,
             partialPaidInCents: props.partialPaidInCents ?? 0,
             chargeDay: props.chargeDay ?? props.startDate.getUTCDate(),
             nextChargeDate: props.nextChargeDate ?? null,
@@ -182,6 +190,10 @@ export class InstallmentPurchase {
         return this._nextChargeDate === null ? null : { ...this._nextChargeDate };
     }
 
+    get postedDate(): CivilDate | null {
+        return this._postedDate === null ? null : { ...this._postedDate };
+    }
+
     get status(): InstallmentPurchaseStatus {
         if (this.active) return "ACTIVE";
         return this.remainingInstallments === 0 ? "SETTLED" : "CANCELLED";
@@ -215,7 +227,32 @@ export class InstallmentPurchase {
             nextChargeDate: this.nextChargeDate,
             startDate: new Date(this.startDate.getTime()),
             createdAt: new Date(this.createdAt.getTime()),
+            postedDate: this.postedDate,
         });
+    }
+
+    // Una liquidada solo por cargos puede corregirse: sus mensualidades se identifican y vuelven a quedar pendientes.
+    assertCanReschedule(): void {
+        if (this.status === "CANCELLED") throw new InstallmentRescheduleError("the purchase is cancelled");
+        if (this._advancedInstallments > 0 || this._partialPaidInCents > 0) {
+            throw new InstallmentRescheduleError("the purchase has advanced installments");
+        }
+    }
+
+    reschedule(change: {
+        postedDate: CivilDate | null;
+        paidInstallments: number;
+        nextChargeDate: CivilDate | null;
+    }): void {
+        this.assertCanReschedule();
+        const { paidInstallments } = change;
+        if (!Number.isInteger(paidInstallments) || paidInstallments < 0 || paidInstallments > this.totalInstallments) {
+            throw new InvalidInstallmentPurchaseError("paidInstallments must be between 0 and totalInstallments");
+        }
+        this._postedDate = change.postedDate;
+        this._paidInstallments = paidInstallments;
+        this._nextChargeDate = change.nextChargeDate;
+        this.active = paidInstallments < this.totalInstallments;
     }
 
     cancel(): void {

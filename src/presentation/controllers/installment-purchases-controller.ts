@@ -4,6 +4,8 @@ import type { Movement } from "../../domain/entities/movement.js";
 import type { UnitOfWork } from "../../application/unit-of-work.js";
 import type { CancelInstallmentPurchase } from "../../application/use-cases/cancel-installment-purchase.js";
 import type { AdvanceInstallmentsForOwner } from "../../application/use-cases/installment-purchases/advance-installments-for-owner.js";
+import type { ChangeInstallmentPostingDate } from "../../application/use-cases/installment-purchases/change-installment-posting-date.js";
+import type { PreviewInstallmentPurchase } from "../../application/use-cases/installment-purchases/preview-installment-purchase.js";
 import type { CreateInstallmentPurchaseForOwner } from "../../application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
 import type { GetInstallmentPurchasesSummary } from "../../application/use-cases/installment-purchases/get-installment-purchases-summary.js";
 import type { GetInstallmentPurchase } from "../../application/use-cases/installment-purchases/get-installment-purchase.js";
@@ -15,6 +17,7 @@ import { parseBody, parseSearchQuery } from "../request-validation.js";
 import {
     advanceInstallmentsSchema,
     createInstallmentPurchaseSchema,
+    installmentPostingDateSchema,
     installmentPurchaseListQuerySchema,
 } from "../schemas/installment-purchase-schemas.js";
 import { cancelPurchaseSchema } from "../schemas/movement-schemas.js";
@@ -22,6 +25,7 @@ import {
     serializeInstallmentPurchase,
     serializeInstallmentPurchaseListItem,
     serializeMovement,
+    serializePostingDateChange,
     serializePage,
 } from "../serializers.js";
 import type { InstallmentPaymentResultDto } from "../serializers.js";
@@ -30,6 +34,8 @@ import { idParams } from "../schemas/param-schemas.js";
 
 export interface InstallmentPurchasesControllerDependencies {
     createInstallmentPurchase: CreateInstallmentPurchaseForOwner;
+    previewInstallmentPurchase: PreviewInstallmentPurchase;
+    changePostingDate: ChangeInstallmentPostingDate;
     payInstallment: PayInstallmentForOwner;
     advanceInstallments: AdvanceInstallmentsForOwner;
     getInstallmentPurchase: GetInstallmentPurchase;
@@ -54,6 +60,28 @@ export class InstallmentPurchasesController {
         const body = parseBody(createInstallmentPurchaseSchema, req.body);
         const purchase = await this.deps.createInstallmentPurchase.execute({ context, ...body });
         res.status(201).json(serializeInstallmentPurchase(purchase));
+    });
+
+    preview = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const body = parseBody(createInstallmentPurchaseSchema, req.body);
+        res.status(200).json(await this.deps.previewInstallmentPurchase.execute({ context, ...body }));
+    });
+
+    changePostingDate = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const { postedDate } = parseBody(installmentPostingDateSchema, req.body);
+        const purchaseId = routeParams(idParams, req).id;
+        const result = await this.deps.changePostingDate.execute({ context, purchaseId, postedDate });
+        res.status(200).json(serializePostingDateChange(result));
+    });
+
+    previewPostingDate = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const { postedDate } = parseBody(installmentPostingDateSchema, req.body);
+        const purchaseId = routeParams(idParams, req).id;
+        const result = await this.deps.changePostingDate.preview({ context, purchaseId, postedDate });
+        res.status(200).json(serializePostingDateChange(result));
     });
 
     list = asyncHandler(async (req: Request, res: Response) => {

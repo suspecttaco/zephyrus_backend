@@ -20,15 +20,18 @@ const codes = (method: string, path: string): string[] =>
         .filter((code) => code !== "default")
         .sort();
 
-void test("R16, N83 R10: el documento declara las siete operaciones de /compras-plazos con seguridad Bearer y conserva la inglesa", () => {
+void test("R16, N83 R10: el documento declara las diez operaciones de /compras-plazos con seguridad Bearer y conserva la inglesa", () => {
     assert.deepEqual(operations.map(key).sort(), [
         "GET /compras-plazos",
         "GET /compras-plazos/resumen",
         "GET /compras-plazos/{id}",
         "POST /compras-plazos",
+        "POST /compras-plazos/simular",
         "POST /compras-plazos/{id}/adelantar",
         "POST /compras-plazos/{id}/cancelar",
+        "POST /compras-plazos/{id}/fecha-asiento/simular",
         "POST /compras-plazos/{id}/pagar",
+        "PUT /compras-plazos/{id}/fecha-asiento",
     ]);
     assert.ok(doc.tags.some((tag) => tag.name === "Compras a meses"));
     for (const operation of operations) {
@@ -47,9 +50,21 @@ void test("R16: en compras a plazos, los codigos documentados de cada operacion 
     assert.deepEqual(codes("get", "/compras-plazos/{id}"), ["200", "400", "401", "404", "405"]);
     const errors = ["400", "401", "403", "404", "405", "409", "413", "415"];
     assert.deepEqual(codes("post", "/compras-plazos/{id}/pagar"), errors);
-    for (const action of ["adelantar", "cancelar"]) {
+    for (const action of ["adelantar", "cancelar", "fecha-asiento/simular"]) {
         assert.deepEqual(codes("post", `/compras-plazos/{id}/${action}`), ["200", ...errors]);
     }
+    assert.deepEqual(codes("put", "/compras-plazos/{id}/fecha-asiento"), ["200", ...errors]);
+    assert.deepEqual(codes("post", "/compras-plazos/simular"), [
+        "200",
+        "400",
+        "401",
+        "403",
+        "405",
+        "409",
+        "413",
+        "415",
+        "422",
+    ]);
 });
 
 void test("R16: los esquemas nuevos existen, los de entrada rechazan propiedades extra y el resultado combina compra y movimiento", () => {
@@ -164,6 +179,10 @@ void test("R16: las respuestas reales de cada ruta cumplen el contrato", async (
             await world.listAll(world.ana);
             await world.summary(world.ana);
             await world.get(world.ana, id);
+            await app.call("POST", `${INSTALLMENT_PURCHASES}/simular`, world.ana, world.purchaseBody(card.id));
+            const posting = `${INSTALLMENT_PURCHASES}/${id}/fecha-asiento`;
+            await app.call("PUT", posting, world.ana, { postedDate: "2026-12-14" });
+            await app.call("POST", `${posting}/simular`, world.ana, { postedDate: "2026-12-11" });
             await world.pay(world.ana, id, {});
             await world.advance(world.ana, id, { count: 2 });
             await world.advance(world.ana, id, { amountInCents: 1_500 });

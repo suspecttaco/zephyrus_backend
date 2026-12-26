@@ -53,6 +53,8 @@ export interface IMovementRepository {
     findIdsByCollectionIds(collectionIds: readonly string[]): Promise<Map<string, string>>;
     // Movimientos que confirman ocurrencias de un pago recurrente.
     findByRecurringPayment(paymentId: string): Promise<Movement[]>;
+    // Cargos, adelantos y reembolsos de una compra a plazos, en orden de inserción.
+    findByInstallmentPurchase(purchaseId: string): Promise<Movement[]>;
     save(movement: Movement): Promise<void>;
     delete(id: string): Promise<void>;
     // `collections` borra solo los ingresos de cobros, que deben irse antes que los cobros mismos.

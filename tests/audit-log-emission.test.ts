@@ -20,6 +20,7 @@ import { withInvestmentWorld } from "./support/investment-http.js";
 import { withLoanWorld } from "./support/loan-http.js";
 import { withContactWorld } from "./support/contact-http.js";
 import { paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
+import { withPostingDateWorld } from "./support/posting-date-http.js";
 import { withPreferencesWorld } from "./support/user-preferences-http.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
 import { DEBT_LIFECYCLE_TYPES, debtLifecycle } from "./support/personal-debt-lifecycle.js";
@@ -610,6 +611,18 @@ void test("R12: guardar preferencias escribe una entrada de auditoria personal, 
             keysDeep([entry.before, entry.after]).filter((key) => SENSITIVE.test(key)),
             [],
         );
+    });
+});
+
+void test("N93 R14: cambiar la fecha de asiento deja su entrada de auditoria", async () => {
+    await withPostingDateWorld(async (world, app) => {
+        const card = await world.cycleCard();
+        const purchase = await world.purchase(card.id);
+        const entries = await audited(app, "installment_purchase.rescheduled", () =>
+            world.changed(String(purchase.id), "2026-12-20"),
+        );
+        assert.deepEqual(actions(entries), ["installment_purchase.rescheduled"]);
+        assert.equal(entries[0].actorId, world.ana.user.id);
     });
 });
 

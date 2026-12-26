@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { ChangeInstallmentPostingDate } from "../src/application/use-cases/installment-purchases/change-installment-posting-date.js";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
 import { OWNER_ID, ctx, installmentWorld } from "./support/installment-world.js";
 
@@ -117,4 +118,53 @@ void test("R3: altas simultaneas con credito para una sola aceptan exactamente u
     );
     assert.equal(results.filter((result) => result.status === "fulfilled").length, 1);
     assert.equal((await world.repos.accountRepository.findById(card.id))?.installmentReserved.amountInCents, 50_000);
+});
+
+void test("N93 R7: cambios de asiento, cargo, adelanto y cancelacion simultaneos dejan saldo mas reserva consistente", async () => {
+    for (let round = 0; round < 10; round += 1) {
+        const world = await installmentWorld();
+        const card = await world.account(OWNER_ID);
+        const purchase = await world.create(ctx(OWNER_ID), card.id);
+        const change = new ChangeInstallmentPostingDate(
+            world.repos.installmentPurchaseRepository,
+            world.repos.accountRepository,
+            world.repos.movementRepository,
+            world.repos.unitOfWork,
+            undefined,
+            () => at("2027-01-20T18:00:00Z"),
+        );
+        const posted = { year: 2026, month: 11, day: 12 };
+        const reschedule = () =>
+            change.execute({ context: ctx(OWNER_ID), purchaseId: purchase.id, postedDate: posted });
+        const cancels = round % 2 === 0;
+        const operations: (() => Promise<unknown>)[] = [
+            reschedule,
+            () => world.charge(purchase.id, 2, at("2026-12-15T20:00:00Z")),
+            () => world.advance(ctx(OWNER_ID), purchase.id, 1),
+            reschedule,
+            ...(cancels ? [() => world.cancel(ctx(OWNER_ID), purchase.id)] : []),
+        ];
+        const first = Math.floor(round / 2) % operations.length;
+        await Promise.allSettled([...operations.slice(first), ...operations.slice(0, first)].map((run) => run()));
+
+        const label = `ronda ${String(round)}`;
+        const charged = (await chargesOf(world, card.id)).map((movement) => movement.installmentNumber);
+        assert.equal(new Set(charged).size, charged.length, label);
+        const account = await world.repos.accountRepository.findById(card.id);
+        const stored = await world.repos.installmentPurchaseRepository.findById(purchase.id);
+        assert.ok(account);
+        assert.ok(stored);
+        assert.equal(stored.paidInstallments, charged.length, label);
+        assert.equal(stored.isActive, !cancels, label);
+        assert.equal(
+            account.currentBalance.amountInCents,
+            cancels ? 0 : (charged.length + stored.advancedInstallments) * 1_000,
+            label,
+        );
+        assert.equal(
+            account.installmentReserved.amountInCents,
+            cancels ? 0 : stored.remainingDebt.amountInCents,
+            label,
+        );
+    }
 });

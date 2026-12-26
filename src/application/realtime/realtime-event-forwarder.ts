@@ -32,6 +32,7 @@ const INSTALLMENT_TYPES: ReadonlyMap<string, RealtimeMessageType> = new Map([
     [DomainEventType.INSTALLMENT_PURCHASE_ADVANCED, "installment.advanced"],
     [DomainEventType.INSTALLMENT_PURCHASE_CANCELLED, "installment.cancelled"],
     [DomainEventType.INSTALLMENT_PURCHASE_CHARGED, "installment.charged"],
+    [DomainEventType.INSTALLMENT_PURCHASE_RESCHEDULED, "installment.rescheduled"],
 ]);
 
 // Solo claves conocidas: el payload y los snapshots llevan más de lo que un cliente debe ver.

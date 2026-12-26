@@ -2,6 +2,7 @@ import {
     advanceByAmountSchema,
     advanceByCountSchema,
     createInstallmentPurchaseSchema,
+    installmentPostingDateSchema,
     installmentPurchaseListQuerySchema,
 } from "../schemas/installment-purchase-schemas.js";
 import { toOpenApiSchema } from "./openapi.js";
@@ -21,6 +22,11 @@ const NOT_FOUND_NOTE =
     "Una compra de otro usuario, una inexistente y un id mal formado responden igual (404), también al administrador global.";
 const ACTION_ERRORS = [400, 401, 403, 404, 405, 409, 413, 415] as const;
 
+const RESCHEDULE_RULES = `La mensualidad 1 es la fecha de asiento efectiva (\`postedDate\` o, si es null, el día de alta) y cada una de las siguientes se fecha al abrir el ciclo posterior al de la anterior. \`postedDate\` va desde 30 días antes hasta 30 días después del día de alta, ambos inclusive (400 con \`details[0].field = "postedDate"\`). Si la fecha efectiva no cambia, responde 200 con listas vacías sin escribir nada. Si cambia, en una sola transacción: las mensualidades vencidas ya cargadas cambian de fecha en el mismo movimiento, las que quedan en el futuro se deshacen (su importe vuelve del saldo a la reserva, sin reembolso) y las vencidas que faltaban se cargan; la suma de saldo y reserva no cambia. Una compra liquidada sin adelantos se puede corregir y vuelve a ACTIVE si quedan mensualidades futuras. Los pagos a la tarjeta no cambian: lo pagado de más cubre la mensualidad en su nuevo ciclo o queda como saldo a favor. 409 \`conflict\` con \`details[0] = { field: "installmentPurchase", message }\`: \`the purchase is cancelled\`, \`the purchase has advanced installments\`, \`the card has no cut-off day\` o \`the charged installments cannot be identified\`. ${NOT_FOUND_NOTE}`;
+
+const WARNING_NOTES =
+    "`warnings` es informativo y no bloquea: `CLOSED_STATEMENT_CHANGED` si algún cargo entra o sale de un ciclo ya cerrado y `PAID_STATEMENT_CHANGED` si además el último estado cerrado estaba cubierto (puede dejar saldo a favor o un importe pendiente nuevo).";
+
 const NO_STORE: Json = {
     "Cache-Control": {
         description: "Siempre no-store: saldos y contadores cambian con cada pago y no pasan por la caché de lectura.",
@@ -38,10 +44,60 @@ export function installmentPurchaseOperations(): DocumentedOperation[] {
             operationId: "createInstallmentPurchase",
             summary: "Registrar una compra a plazos sobre una tarjeta de crédito propia",
             description:
-                "`monthlyPaymentInCents` debe ser igual a `ceil(totalAmountInCents / totalInstallments)` y `totalInstallments` va de 1 a 120. Registrar la compra reserva el crédito por la deuda total (`installmentReservedInCents` de la tarjeta; si no cabe en el crédito disponible responde 409 `credit_limit_exceeded` con `details[0].availableInCents` y sin escribir nada). En una tarjeta con `cutOffDay` la primera mensualidad se carga en la misma transacción como un movimiento EXPENSE fechado hoy (la respuesta trae `paidInstallments: 1` y `nextChargeDate` igual a la apertura del ciclo siguiente; con 1 mensualidad la compra nace liquidada). Sin `cutOffDay` no se carga nada al registrar y la primera mensualidad cae un mes después. Cada mensualidad siguiente se carga sola al abrir su ciclo (con `cutOffDayPurchaseCycle` NEXT el día del corte; con CLOSING el día siguiente) como un movimiento EXPENSE «Cargo de mensualidad k/n: <descripción>», pasando el importe de la reserva al saldo sin tocar el crédito disponible; `adelantar` adelanta las últimas. Una cuenta ajena, inexistente o que no es de crédito responde 422.",
+                '`monthlyPaymentInCents` debe ser igual a `ceil(totalAmountInCents / totalInstallments)` y `totalInstallments` va de 1 a 120. Registrar la compra reserva el crédito por la deuda total (`installmentReservedInCents` de la tarjeta; si no cabe en el crédito disponible responde 409 `credit_limit_exceeded` con `details[0].availableInCents` y sin escribir nada). En una tarjeta con `cutOffDay` la primera mensualidad se carga en la misma transacción como un movimiento EXPENSE fechado hoy (la respuesta trae `paidInstallments: 1` y `nextChargeDate` igual a la apertura del ciclo siguiente; con 1 mensualidad la compra nace liquidada). Sin `cutOffDay` no se carga nada al registrar y la primera mensualidad cae un mes después. Cada mensualidad siguiente se carga sola al abrir su ciclo (con `cutOffDayPurchaseCycle` NEXT el día del corte; con CLOSING el día siguiente) como un movimiento EXPENSE «Cargo de mensualidad k/n: <descripción>», pasando el importe de la reserva al saldo sin tocar el crédito disponible; `adelantar` adelanta las últimas. Una cuenta ajena, inexistente o que no es de crédito responde 422. `postedDate` opcional (fecha de asiento) va desde 30 días antes hasta 30 días después de hoy (400 con `details[0].field = "postedDate"`) y requiere una tarjeta con `cutOffDay` (422): hoy, null u omitida se comporta como sin ella; anterior a hoy carga en la misma transacción todas las mensualidades vencidas, cada una con su fecha (la compra puede nacer liquidada); futura no carga nada hasta ese día. Para avisar antes de registrar, usar `POST /compras-plazos/simular`.',
             success: { status: 201, schema: "InstallmentPurchase", description: "Compra activa", headers: NO_STORE },
             errors: [400, 401, 403, 405, 409, 413, 415, 422],
             body: { $ref: "#/components/schemas/CreateInstallmentPurchaseRequest" },
+        },
+        {
+            ...common,
+            method: "post",
+            path: `${BASE}/simular`,
+            operationId: "previewInstallmentPurchase",
+            summary: "Simular el alta de una compra a plazos sin registrar nada",
+            description: `Mismo cuerpo, validaciones y errores que el alta; no escribe ni emite eventos. \`changes.created\` lista las mensualidades que se cargarían al registrar (\`moved\` y \`removed\` van vacías). ${WARNING_NOTES}`,
+            success: {
+                status: 200,
+                schema: "InstallmentPurchasePreview",
+                description: "Resultado que tendría el alta",
+                headers: NO_STORE,
+            },
+            errors: [400, 401, 403, 405, 409, 413, 415, 422],
+            body: { $ref: "#/components/schemas/CreateInstallmentPurchaseRequest" },
+        },
+        {
+            ...common,
+            method: "put",
+            path: `${BASE}/{id}/fecha-asiento`,
+            operationId: "changeInstallmentPostingDate",
+            summary: "Cambiar la fecha de asiento de una compra a plazos y recalcular su calendario",
+            description: `${RESCHEDULE_RULES} ${WARNING_NOTES}`,
+            success: {
+                status: 200,
+                schema: "InstallmentPostingDateChange",
+                description: "Compra recalculada y cambios aplicados",
+                headers: NO_STORE,
+            },
+            errors: [...ACTION_ERRORS],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/InstallmentPostingDateRequest" },
+        },
+        {
+            ...common,
+            method: "post",
+            path: `${BASE}/{id}/fecha-asiento/simular`,
+            operationId: "previewInstallmentPostingDate",
+            summary: "Simular el cambio de fecha de asiento sin escribir nada",
+            description: `Devuelve la misma forma y los mismos errores que \`PUT /compras-plazos/{id}/fecha-asiento\`, sin escribir ni emitir eventos. ${NOT_FOUND_NOTE}`,
+            success: {
+                status: 200,
+                schema: "InstallmentPostingDateChange",
+                description: "Resultado que tendría el cambio",
+                headers: NO_STORE,
+            },
+            errors: [...ACTION_ERRORS],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/InstallmentPostingDateRequest" },
         },
         {
             ...common,
@@ -152,7 +208,36 @@ export function installmentPurchaseSchemas(): Record<string, Json> {
         date: { type: "string", format: "date", description: "Fecha civil YYYY-MM-DD del cargo." },
         amountInCents: { type: "integer", minimum: 1 },
     });
+    const installmentNumber = { type: "integer", minimum: 1 };
+    const amountInCents = { type: "integer", minimum: 1 };
+    const civil = { type: "string", format: "date" };
+    const datedCharges = { type: "array", items: object({ installmentNumber, amountInCents, date: civil }) };
+    const changes = object({
+        moved: { type: "array", items: object({ installmentNumber, amountInCents, from: civil, to: civil }) },
+        removed: datedCharges,
+        created: datedCharges,
+    });
+    const warnings = {
+        type: "array",
+        items: { type: "string", enum: ["CLOSED_STATEMENT_CHANGED", "PAID_STATEMENT_CHANGED"] },
+    };
+    const balanceInFavorInCents = { type: "integer", minimum: 0 };
     return {
+        InstallmentPostingDateRequest: toOpenApiSchema(installmentPostingDateSchema),
+        InstallmentPostingDateChange: object({
+            purchase: { $ref: "#/components/schemas/InstallmentPurchase" },
+            changes,
+            warnings,
+            balanceInFavorInCents,
+        }),
+        InstallmentPurchasePreview: object({
+            paidInstallments: { type: "integer", minimum: 0 },
+            status: { type: "string", enum: ["ACTIVE", "SETTLED", "CANCELLED"] },
+            nextChargeDate: { ...civil, nullable: true },
+            changes,
+            warnings,
+            balanceInFavorInCents,
+        }),
         InstallmentPurchasePage: {
             type: "object",
             required: ["data", "page", "limit", "total", "totalPages"],

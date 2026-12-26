@@ -20,6 +20,8 @@ import { CancelInstallmentPurchase } from "../application/use-cases/cancel-insta
 import { AdvanceInstallments } from "../application/use-cases/advance-installments.js";
 import { PayInstallment } from "../application/use-cases/pay-installment.js";
 import { AdvanceInstallmentsForOwner } from "../application/use-cases/installment-purchases/advance-installments-for-owner.js";
+import { ChangeInstallmentPostingDate } from "../application/use-cases/installment-purchases/change-installment-posting-date.js";
+import { PreviewInstallmentPurchase } from "../application/use-cases/installment-purchases/preview-installment-purchase.js";
 import { CreateInstallmentPurchaseForOwner } from "../application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
 import { GetInstallmentPurchasesSummary } from "../application/use-cases/installment-purchases/get-installment-purchases-summary.js";
 import { GetInstallmentPurchase } from "../application/use-cases/installment-purchases/get-installment-purchase.js";
@@ -540,6 +542,22 @@ export function createApp(deps: AppDependencies): Express {
             domainEvents,
             deps.now,
             zones,
+        ),
+        previewInstallmentPurchase: new PreviewInstallmentPurchase(
+            deps.accountRepository,
+            deps.movementRepository,
+            deps.now,
+            zones,
+        ),
+        changePostingDate: new ChangeInstallmentPostingDate(
+            deps.installmentPurchaseRepository,
+            deps.accountRepository,
+            deps.movementRepository,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+            zones,
+            debtSync,
         ),
         payInstallment: new PayInstallmentForOwner(
             deps.installmentPurchaseRepository,

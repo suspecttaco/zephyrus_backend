@@ -72,6 +72,7 @@ export const DomainEventType = {
     RECURRING_PAYMENT_UPDATED: "recurring_payment.updated",
     RECURRING_PAYMENT_DELETED: "recurring_payment.deleted",
     USER_PREFERENCES_UPDATED: "user_preferences.updated",
+    INSTALLMENT_PURCHASE_RESCHEDULED: "installment_purchase.rescheduled",
 } as const;
 
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];

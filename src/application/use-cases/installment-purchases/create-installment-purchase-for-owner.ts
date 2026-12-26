@@ -1,24 +1,19 @@
-import { randomUUID } from "node:crypto";
 import { DomainEventType } from "../../../domain/domain-event-types.js";
-import { InstallmentPurchase } from "../../../domain/entities/installment-purchase.js";
+import type { InstallmentPurchase } from "../../../domain/entities/installment-purchase.js";
 import type { Account } from "../../../domain/entities/account.js";
-import { AccountType, PurchaseCycle } from "../../../domain/enums.js";
-import { NotFoundError, UnprocessableEntityError } from "../../../domain/errors.js";
+import { NotFoundError } from "../../../domain/errors.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../../domain/repositories/movement-repository.js";
-import { todayIn } from "../../business-date.js";
-import { chargeDueInstallments } from "../../charge-due-installments.js";
+import type { CivilDate } from "../../../domain/civil-date.js";
+import { assertUsableCard, registerPurchase } from "../../installment-registration.js";
 import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
-import { installmentPurchaseSnapshot } from "../../event-snapshots.js";
 import { lockAccounts } from "../../guards/lock-accounts.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
-
-const MISSING_ACCOUNT = "the account does not exist";
 
 export class CreateInstallmentPurchaseForOwner {
     constructor(
@@ -38,30 +33,23 @@ export class CreateInstallmentPurchaseForOwner {
         totalAmountInCents: number;
         totalInstallments: number;
         monthlyPaymentInCents: number;
+        postedDate?: CivilDate | null;
     }): Promise<InstallmentPurchase> {
         const { context, ...fields } = input;
         const zone = await this.zones.forUser(context.ownerUserId);
         return this.unitOfWork.run(async () => {
-            this.assertUsable(await this.accounts.findById(fields.accountId), context);
+            assertUsableCard(await this.accounts.findById(fields.accountId), context.ownerUserId);
 
             // Misma fila que DeleteAccount bloquea antes de contar compras: o la alta o el borrado, nunca ambos.
             const account = await this.lockOwned(fields.accountId);
-            this.assertUsable(account, context);
+            assertUsableCard(account, context.ownerUserId);
 
-            // El día de cargo sigue al corte de la tarjeta; sin corte manda el día del alta (se ajusta en meses cortos).
-            const today = todayIn(this.now(), zone);
-            const purchase = InstallmentPurchase.create({
-                id: randomUUID(),
-                ...fields,
-                schedule: {
-                    chargeDay: account.cutOffDay ?? today.day,
-                    today,
-                    cycle: account.cutOffDay === null ? null : (account.cutOffDayPurchaseCycle ?? PurchaseCycle.NEXT),
-                },
+            const { purchase, created, movements, events } = registerPurchase({
+                account,
+                fields,
+                now: this.now(),
+                zone,
             });
-            account.reserveCredit(purchase.remainingDebt);
-            const created = installmentPurchaseSnapshot(purchase);
-            const { movements, events } = chargeDueInstallments({ purchase, account, today, zone });
             await this.accounts.save(account);
             await this.purchases.save(purchase);
             for (const movement of movements) await this.movements.save(movement);
@@ -85,16 +73,6 @@ export class CreateInstallmentPurchaseForOwner {
         } catch (error) {
             if (error instanceof NotFoundError) return undefined;
             throw error;
-        }
-    }
-
-    private assertUsable(
-        account: Account | null | undefined,
-        context: AuthenticatedContext,
-    ): asserts account is Account {
-        if (account?.userId !== context.ownerUserId) throw new UnprocessableEntityError(MISSING_ACCOUNT);
-        if (account.type !== AccountType.CREDIT) {
-            throw new UnprocessableEntityError("installment purchases require a credit account");
         }
     }
 }
