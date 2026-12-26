@@ -4,6 +4,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ## [Sin publicar]
 
+## [1.3.1] - 2026-12-25
+
 ### Corregido
 
 - Las búsquedas de categorías de gasto (`q` en `GET /api/v1/categoriagastos`, `GET /api/v1/categories` y el catálogo público `GET /api/v1/items`) y de contactos (`buscar` por nombre o correo en `GET /api/v1/contactos`) ignoran acentos además de mayúsculas: "alimentacion" encuentra "Alimentación" y "jose" encuentra "José". La ñ sigue siendo distinta de la n. Sin migración, sin cambios en lo guardado ni en las reglas de unicidad.
@@ -285,7 +287,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 - Secreto JWT de desarrollo solo fuera de producción.
 
-[Sin publicar]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.3.0...HEAD
+[Sin publicar]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.0...v1.2.1
