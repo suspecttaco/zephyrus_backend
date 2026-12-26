@@ -4,6 +4,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ## [Sin publicar]
 
+## [1.3.0] - 2026-12-25
+
+### Añadido
+
+- Fecha de asiento en compras a plazos (`postedDate`, de 30 días antes a 30 después del alta): se indica al registrar y se corrige con `PUT /compras-plazos/{id}/fecha-asiento`, que recalcula el calendario y mueve o deshace las mensualidades ya cargadas. `POST /compras-plazos/simular` y `POST /compras-plazos/{id}/fecha-asiento/simular` avisan antes de tocar un corte cerrado o pagado. Con adelantos o compra cancelada no se puede cambiar. Migración reversible `installment-posting-date`.
+
+### Cambiado
+
+- Cambio de compatibilidad: la mensualidad se carga al inicio de cada ciclo y cuenta en el ciclo que abre; una compra nueva carga la primera al registrarse. La migración `installments-cycle-start` ajusta los calendarios vigentes y cada compra activa recibe una sola vez la mensualidad del ciclo en curso.
+- `POST /compras-plazos/{id}/pagar` queda obsoleta y responde `409` sin escribir nada; el adelanto no cambia.
+
 ## [1.2.2] - 2026-12-25
 
 ### Corregido
@@ -270,7 +281,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 - Secreto JWT de desarrollo solo fuera de producción.
 
-[Sin publicar]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.2...HEAD
+[Sin publicar]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.1.0...v1.2.0
