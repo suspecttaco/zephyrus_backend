@@ -71,10 +71,10 @@ void test("R1: ambas rutas ven el mismo estado y devuelven el mismo listado", as
     });
 });
 
-void test("R8: q filtra por subcadena sin distinguir mayúsculas y distingue acentos, con total filtrado", async () => {
+void test("R8: q filtra por subcadena sin distinguir mayúsculas ni acentos, distingue la ñ, con total filtrado", async () => {
     await withEntities(async (app) => {
         const admin = await app.actor(HOUSEHOLD_ADMIN);
-        await seedNames(app, admin, ["Cañería", "Cañerías del mes", "Zapatos"]);
+        await seedNames(app, admin, ["Cañería", "Cañerías del mes", "Zapatos", "Alimentación"]);
         for (const path of PATHS) {
             const names = async (query: string): Promise<unknown[]> =>
                 rows((await app.call("GET", `${path}?sortBy=name&order=asc&${query}`, admin)).body).map(
@@ -82,7 +82,11 @@ void test("R8: q filtra por subcadena sin distinguir mayúsculas y distingue ace
                 );
             assert.deepEqual(await names("q=CAÑER"), ["Cañería", "Cañerías del mes"]);
             assert.deepEqual(await names("q=%20cañer%20"), ["Cañería", "Cañerías del mes"]);
+            assert.deepEqual(await names("q=cañeria"), ["Cañería", "Cañerías del mes"]);
             assert.deepEqual(await names("q=caneria"), []);
+            assert.deepEqual(await names("q=alimentacion"), ["Alimentación"]);
+            assert.deepEqual(await names("q=ALIMENTACIÓN"), ["Alimentación"]);
+            assert.deepEqual(await names("q=%CC%81"), []);
             const paged = await app.call("GET", `${path}?q=cañer&limit=1&page=2&sortBy=name`, admin);
             assert.deepEqual(
                 [rows(paged.body).map((row) => row.name), paged.body.total, paged.body.totalPages],

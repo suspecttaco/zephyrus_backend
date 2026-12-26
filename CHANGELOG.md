@@ -4,6 +4,10 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ## [Sin publicar]
 
+### Corregido
+
+- Las búsquedas de categorías de gasto (`q` en `GET /api/v1/categoriagastos`, `GET /api/v1/categories` y el catálogo público `GET /api/v1/items`) y de contactos (`buscar` por nombre o correo en `GET /api/v1/contactos`) ignoran acentos además de mayúsculas: "alimentacion" encuentra "Alimentación" y "jose" encuentra "José". La ñ sigue siendo distinta de la n. Sin migración, sin cambios en lo guardado ni en las reglas de unicidad.
+
 ## [1.3.0] - 2026-12-25
 
 ### Añadido

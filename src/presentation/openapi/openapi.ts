@@ -299,6 +299,7 @@ interface ResourceSpec {
     plural: string;
     label: string;
     listQuery: z.ZodType;
+    listDescription?: string;
     alias?: { operationSuffix: string; summarySuffix: string };
     cached?: boolean;
     createBody: z.ZodType;
@@ -324,6 +325,7 @@ function resourceOperations(spec: ResourceSpec): DocumentedOperation[] {
             path: spec.path,
             operationId: `list${spec.plural}${suffix}`,
             summary: `Listar ${spec.label} con paginación${note}`,
+            ...(spec.listDescription !== undefined && { description: spec.listDescription }),
             success: {
                 status: 200,
                 schema: `${spec.singular}Page`,
@@ -452,6 +454,9 @@ const SPLIT_EXPENSE_OPERATION: DocumentedOperation = {
     body: { $ref: "#/components/schemas/SplitExpenseRequest" },
 };
 
+const CATEGORY_SEARCH_NOTE =
+    "`q` es una subcadena del nombre que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n).";
+
 const CATEGORY_RESOURCE: ResourceSpec = {
     tag: "Categorías",
     path: "/categoriagastos",
@@ -460,6 +465,7 @@ const CATEGORY_RESOURCE: ResourceSpec = {
     label: "categoría de gasto",
     cached: true,
     listQuery: categoryListQuerySchema,
+    listDescription: CATEGORY_SEARCH_NOTE,
     createBody: categoryBodySchema,
     updateBody: categoryBodySchema,
     listErrors: [400, 401, 405],
@@ -649,6 +655,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         operationId: "listPublicCatalog",
         tag: "Categorías",
         summary: "Catálogo público de solo lectura (categorías de gasto) con paginación",
+        description: CATEGORY_SEARCH_NOTE,
         public: true,
         success: { status: 200, schema: "CategoryPage", description: "Página del catálogo" },
         errors: [400, 405],

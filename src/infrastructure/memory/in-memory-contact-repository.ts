@@ -7,6 +7,7 @@ import type {
     IContactRepository,
 } from "../../domain/repositories/contact-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
+import { accentInsensitiveMatcher } from "../../domain/search-text.js";
 import { MemoryStore, type SnapshotCapable } from "./memory-store.js";
 import { attempt, paginate, sortedBy } from "./paginate.js";
 
@@ -49,14 +50,15 @@ export class InMemoryContactRepository implements IContactRepository, SnapshotCa
 
     search(query: ContactSearchQuery): Promise<Page<Contact>> {
         const owner = query.ownerUserId.toLowerCase();
-        const text = query.text === undefined ? undefined : normalizeContactName(query.text);
+        const matches =
+            query.text === undefined ? undefined : accentInsensitiveMatcher(normalizeContactName(query.text));
         const matching = this.store
             .values()
             .filter((contact) => {
                 if (contact.ownerUserId !== owner) return false;
                 if (query.archived !== undefined && contact.isArchived !== query.archived) return false;
-                if (text === undefined) return true;
-                return contact.normalizedName.includes(text) || (contact.email?.toString().includes(text) ?? false);
+                if (matches === undefined) return true;
+                return matches(contact.normalizedName) || matches(contact.email?.toString() ?? "");
             })
             // El desempate por id sigue la dirección del orden, como el segundo criterio de PostgreSQL.
             .sort((a, b) => (a.id < b.id ? -1 : 1));

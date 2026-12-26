@@ -412,24 +412,33 @@ export function defineEntityContract(withBackend: WithBackend): void {
                 assert.deepEqual(await expenseCategoryRepository.list({ page: 5, limit: 3 }), { items: [], total: 4 });
             }));
 
-        void test("list con q filtra por subcadena sin distinguir mayúsculas, distingue acentos y cuenta el total filtrado", () =>
+        void test("list con q ignora mayúsculas y acentos en ambos sentidos, distingue la ñ y cuenta el total filtrado", () =>
             withBackend(async ({ expenseCategoryRepository }) => {
-                for (const name of ["Alimentación", "Alimentos del mes", "Transporte"]) {
-                    await expenseCategoryRepository.save(newCategory(name));
+                const stored = [
+                    "Alimentación",
+                    "Alimentos del mes",
+                    "Cañería",
+                    "Jose",
+                    "Transporte",
+                    "Música".normalize("NFD"),
+                ];
+                for (const name of stored) await expenseCategoryRepository.save(newCategory(name));
+                const search = (q: string, page = 1, limit = 10) =>
+                    expenseCategoryRepository.list({ page, limit, q, sortBy: "name" });
+                const names = async (q: string) => (await search(q)).items.map((item) => item.name);
+                for (const q of ["alimentacion", "ALIMENTACIÓN", "alimentación".normalize("NFD"), "ción"]) {
+                    assert.deepEqual(await names(q), ["Alimentación"], q);
                 }
-                const byName = (q: string) => expenseCategoryRepository.list({ page: 1, limit: 10, q, sortBy: "name" });
-                assert.deepEqual(
-                    (await byName("ALIMEN")).items.map((item) => item.name),
-                    ["Alimentación", "Alimentos del mes"],
-                );
-                assert.equal((await byName("alimentacion")).total, 0);
-                assert.deepEqual(
-                    (await byName("ción")).items.map((item) => item.name),
-                    ["Alimentación"],
-                );
-                const paged = await expenseCategoryRepository.list({ page: 2, limit: 1, q: "alimen", sortBy: "name" });
+                assert.deepEqual(await names("jósé"), ["Jose"]);
+                assert.deepEqual(await names("musica"), ["Música".normalize("NFD")]);
+                assert.deepEqual(await names("MÚSICA"), ["Música".normalize("NFD")]);
+                assert.deepEqual(await names("cañeria"), ["Cañería"]);
+                assert.deepEqual(await names("cañeria".normalize("NFD")), ["Cañería"]);
+                assert.deepEqual(await names("caneria"), []);
+                const paged = await search("alímen", 2, 1);
                 assert.deepEqual([paged.items.map((item) => item.name), paged.total], [["Alimentos del mes"], 2]);
-                assert.deepEqual(await byName("no existe"), { items: [], total: 0 });
+                assert.deepEqual(await search("\u0301\u0308"), { items: [], total: 0 });
+                assert.deepEqual(await search("no existe"), { items: [], total: 0 });
             }));
 
         void test("los comodines % _ y \\ de q se tratan como texto literal", () =>

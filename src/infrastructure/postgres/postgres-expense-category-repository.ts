@@ -1,4 +1,4 @@
-import { In } from "typeorm";
+import { In, type SelectQueryBuilder } from "typeorm";
 import type { ExpenseCategory } from "../../domain/entities/expense-category.js";
 import type {
     CategoryListQuery,
@@ -6,11 +6,13 @@ import type {
     IExpenseCategoryRepository,
 } from "../../domain/repositories/expense-category-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
-import { escapeLike } from "./like.js";
+import { stripAccents } from "../../domain/search-text.js";
+import { foldedSql } from "./accent-folding.js";
+import { containsPattern } from "./like.js";
 import { applyOrder, pageWithTotal } from "./pagination.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toExpenseCategory, toExpenseCategoryRow } from "./row-mappers.js";
-import { expenseCategorySchema } from "./schemas/index.js";
+import { expenseCategorySchema, type ExpenseCategoryRow } from "./schemas/index.js";
 import { isUuid } from "./uuid.js";
 
 const SORT_COLUMNS: Readonly<Record<CategorySortField, string>> = {
@@ -18,6 +20,15 @@ const SORT_COLUMNS: Readonly<Record<CategorySortField, string>> = {
     name: 'c.nombre COLLATE "C"',
     createdAt: "c.creado_en",
 };
+
+function applyNameFilter(builder: SelectQueryBuilder<ExpenseCategoryRow>, q: string): void {
+    const needle = stripAccents(q);
+    if (needle === "") {
+        builder.andWhere("FALSE");
+        return;
+    }
+    builder.andWhere(`${foldedSql("c.nombre")} ILIKE :q ESCAPE '\\'`, { q: containsPattern(needle) });
+}
 
 export class PostgresExpenseCategoryRepository extends PostgresRepository implements IExpenseCategoryRepository {
     findById(id: string): Promise<ExpenseCategory | null> {
@@ -51,9 +62,7 @@ export class PostgresExpenseCategoryRepository extends PostgresRepository implem
     list(query: CategoryListQuery): Promise<Page<ExpenseCategory>> {
         return this.guard(async () => {
             const builder = this.manager.getRepository(expenseCategorySchema).createQueryBuilder("c");
-            if (query.q !== undefined) {
-                builder.andWhere("c.nombre ILIKE :q ESCAPE '\\'", { q: `%${escapeLike(query.q)}%` });
-            }
+            if (query.q !== undefined) applyNameFilter(builder, query.q);
             applyOrder(builder, SORT_COLUMNS[query.sortBy ?? "createdAt"], "c.seq", query.order ?? "asc");
             return pageWithTotal(builder, query, toExpenseCategory);
         });

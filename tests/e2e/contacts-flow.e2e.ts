@@ -84,6 +84,7 @@ void test("E2E contactos paso 2: listado, busqueda, detalle y edicion", async ()
         ["Luis Perez", "Marta"],
     );
     assert.equal((await call(token, "GET", `${CONTACTS}?buscar=example.com`)).body.total, 1);
+    assert.equal((await call(token, "GET", `${CONTACTS}?buscar=${encodeURIComponent("LUÍS pérez")}`)).body.total, 1);
     assert.equal((await call(token, "GET", `${CONTACTS}?sortBy=createdAt&order=desc`)).status, 200);
     assert.equal((await call(token, "GET", `${CONTACTS}/${known(state.luis, "luis")}`)).status, 200);
     const patched = await call(token, "PATCH", `${CONTACTS}/${known(state.luis, "luis")}`, {

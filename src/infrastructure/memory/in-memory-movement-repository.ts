@@ -11,7 +11,7 @@ import type {
     MovementsByAccountsQuery,
 } from "../../domain/repositories/movement-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
-import { stripAccents } from "../../domain/search-text.js";
+import { accentInsensitiveMatcher } from "../../domain/search-text.js";
 import { MemoryStore, type SnapshotCapable } from "./memory-store.js";
 import { paginate, sortedBy } from "./paginate.js";
 
@@ -27,13 +27,8 @@ function matchesFilter(movement: Movement, filter: MovementListFilter): boolean 
     if (filter.category !== undefined && movement.category !== filter.category) return false;
     if (filter.from !== undefined && movement.date.getTime() < filter.from.getTime()) return false;
     if (filter.to !== undefined && movement.date.getTime() >= filter.to.getTime()) return false;
-    if (filter.q !== undefined && !matchesText(movement.description, filter.q)) return false;
+    if (filter.q !== undefined && !accentInsensitiveMatcher(filter.q)(movement.description)) return false;
     return true;
-}
-
-function matchesText(description: string, q: string): boolean {
-    const needle = stripAccents(q).toLowerCase();
-    return needle !== "" && stripAccents(description).toLowerCase().includes(needle);
 }
 
 export class InMemoryMovementRepository implements IMovementRepository, SnapshotCapable {

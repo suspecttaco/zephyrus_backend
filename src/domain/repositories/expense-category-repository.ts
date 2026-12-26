@@ -4,6 +4,7 @@ import type { Page, PageQuery, SortQuery } from "./pagination.js";
 export type CategorySortField = "id" | "name" | "createdAt";
 
 export interface CategoryListQuery extends PageQuery, SortQuery<CategorySortField> {
+    // Subcadena del nombre, sin distinguir mayúsculas ni acentos (la ñ sí se distingue).
     q?: string;
 }
 

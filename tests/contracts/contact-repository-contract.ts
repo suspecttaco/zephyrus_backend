@@ -168,6 +168,52 @@ export function defineContactRepositoryContract(label: string, createBackend: ()
                 assert.deepEqual(await found("zzz"), []);
             }));
 
+        void test("N91: la busqueda ignora acentos en nombre y correo, distingue la ñ y respeta estado, comodines y total", () =>
+            withRepos(async (repos) => {
+                const jose = newContact({ name: "José Núñez", email: "pena@example.com" });
+                const plain = newContact({ name: "Jose Perez", email: "josé.perez@example.com" }).archive(at(1));
+                const decomposed = newContact({ name: "Raúl".normalize("NFD"), email: "peña@example.com" });
+                const literal = newContact({ name: "Sofía 100%_ \\" });
+                const foreign = newContact({ ownerUserId: OTHER_USER_ID, name: "José Ajeno" });
+                for (const contact of [jose, plain, decomposed, literal, foreign]) {
+                    await repos.contactRepository.save(contact);
+                }
+                const found = async (text: string) => (await idsOf(repos, { text })).sort();
+                const both = [jose.id, plain.id].sort();
+                for (const text of ["jose", "JÓSÉ", "josé".normalize("NFD")]) {
+                    assert.deepEqual(await found(text), both, text);
+                }
+                assert.deepEqual(await found("raul"), [decomposed.id]);
+                assert.deepEqual(await found("RAÚL"), [decomposed.id]);
+                assert.deepEqual(await found("jose.perez@"), [plain.id]);
+                assert.deepEqual(await found("nuñez"), [jose.id]);
+                assert.deepEqual(await found("nunez"), []);
+                assert.deepEqual(await found("peña@"), [decomposed.id]);
+                assert.deepEqual(await found("pena@"), [jose.id]);
+                assert.deepEqual(await found("jose   nuñez"), [jose.id]);
+                for (const text of ["%", "_", "\\", "sofia 100%_"]) {
+                    assert.deepEqual(await found(text), [literal.id], text);
+                }
+                assert.deepEqual(await idsOf(repos, { text: "jose", archived: false }), [jose.id]);
+                assert.deepEqual(await idsOf(repos, { text: "jose", archived: true }), [plain.id]);
+                assert.deepEqual(
+                    await repos.contactRepository.search({ ...PAGE, ownerUserId: DEMO_USER_ID, text: "\u0301" }),
+                    {
+                        items: [],
+                        total: 0,
+                    },
+                );
+                const paged = await repos.contactRepository.search({
+                    ownerUserId: DEMO_USER_ID,
+                    text: "jose",
+                    page: 2,
+                    limit: 1,
+                    sortBy: "name",
+                    order: "asc",
+                });
+                assert.deepEqual([paged.items.map((contact) => contact.id), paged.total], [[jose.id], 2]);
+            }));
+
         void test("R4: search ordena por nombre o creacion con desempate por id y pagina con el total", () =>
             withRepos(async (repos) => {
                 const [low, high] = [randomUUID(), randomUUID()].sort();

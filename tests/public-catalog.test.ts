@@ -78,6 +78,27 @@ void test("R4: q filtra por nombre", async () => {
     });
 });
 
+void test("N91: q del catálogo público ignora mayúsculas y acentos y distingue la ñ", async () => {
+    await withCatalog(["Alimentación", "Cañería", "Jose"], async (get) => {
+        for (const [q, expected] of [
+            ["alimentacion", ["Alimentación"]],
+            ["JÓSÉ", ["Jose"]],
+            ["cañeria", ["Cañería"]],
+            ["caneria", []],
+        ] as const) {
+            const response = await get(`/api/v1/items?q=${encodeURIComponent(q)}`);
+            assert.equal(response.status, 200, q);
+            const body = (await response.json()) as { data: { name: string }[]; total: number };
+            assert.deepEqual(
+                body.data.map((item) => item.name),
+                expected,
+                q,
+            );
+            assert.equal(body.total, expected.length, q);
+        }
+    });
+});
+
 void test("R4: sin parámetros usa los valores por defecto y con el catálogo sembrado responde datos", async () => {
     const app = await startTestAppWith(createMemoryRepositories(), { requestLogging: false });
     try {

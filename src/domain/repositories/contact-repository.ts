@@ -6,7 +6,7 @@ export type ContactSortField = "name" | "createdAt";
 export interface ContactSearchQuery extends PageQuery, SortQuery<ContactSortField> {
     ownerUserId: string;
     archived?: boolean;
-    // Subcadena de nombre o correo, sin distinguir mayúsculas.
+    // Subcadena de nombre o correo, sin distinguir mayúsculas ni acentos (la ñ sí se distingue).
     text?: string;
 }
 

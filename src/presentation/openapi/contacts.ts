@@ -37,7 +37,7 @@ export function contactOperations(): DocumentedOperation[] {
             path: BASE,
             operationId: "listContacts",
             summary: "Listar los contactos del usuario autenticado, por nombre",
-            description: `Solo los propios. \`estado\` es ${CONTACT_STATES.join(" o ")} (ACTIVE por omisión); \`buscar\` es una subcadena del nombre o del correo sin distinguir mayúsculas; \`sortBy\` admite name y createdAt, con desempate por id.`,
+            description: `Solo los propios. \`estado\` es ${CONTACT_STATES.join(" o ")} (ACTIVE por omisión); \`buscar\` es una subcadena del nombre o del correo que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n); \`sortBy\` admite name y createdAt, con desempate por id.`,
             success: { status: 200, schema: "ContactPage", description: "Página de contactos", headers: NO_STORE },
             errors: [400, 401, 405],
             query: toOpenApiSchema(contactListQuerySchema),

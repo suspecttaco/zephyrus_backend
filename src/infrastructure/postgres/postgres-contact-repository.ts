@@ -1,3 +1,4 @@
+import type { SelectQueryBuilder } from "typeorm";
 import { normalizeContactName } from "../../domain/entities/contact.js";
 import type { Contact } from "../../domain/entities/contact.js";
 import type {
@@ -7,10 +8,12 @@ import type {
     IContactRepository,
 } from "../../domain/repositories/contact-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
+import { stripAccents } from "../../domain/search-text.js";
+import { foldedSql } from "./accent-folding.js";
 import { applyOrder, pageWithTotal } from "./pagination.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toContact, toContactRow } from "./row-mappers.js";
-import { contactSchema } from "./schemas/index.js";
+import { contactSchema, type ContactRow } from "./schemas/index.js";
 import { isUuid } from "./uuid.js";
 
 // COLLATE "C" para ordenar por punto de código, igual que el adaptador en memoria.
@@ -22,6 +25,19 @@ const SORT_COLUMNS: Readonly<Record<ContactSortField, string>> = {
 interface CountRow {
     activos: string;
     totales: string;
+}
+
+function applyTextFilter(builder: SelectQueryBuilder<ContactRow>, text: string): void {
+    const needle = stripAccents(normalizeContactName(text));
+    // strpos(x, '') devuelve 1: sin este corte se listaría todo.
+    if (needle === "") {
+        builder.andWhere("FALSE");
+        return;
+    }
+    const name = foldedSql("c.nombre_normalizado");
+    const email = foldedSql("coalesce(c.correo, '')");
+    // strpos y no LIKE: el texto del usuario nunca se interpreta como patrón (% y _ son literales).
+    builder.andWhere(`(strpos(${name}, :text) > 0 OR strpos(${email}, :text) > 0)`, { text: needle });
 }
 
 export class PostgresContactRepository extends PostgresRepository implements IContactRepository {
@@ -67,13 +83,7 @@ export class PostgresContactRepository extends PostgresRepository implements ICo
             if (query.archived !== undefined) {
                 builder.andWhere(query.archived ? "c.archivado_en IS NOT NULL" : "c.archivado_en IS NULL");
             }
-            if (query.text !== undefined) {
-                // strpos y no LIKE: el texto del usuario nunca se interpreta como patrón (% y _ son literales).
-                builder.andWhere(
-                    "(strpos(c.nombre_normalizado, :text) > 0 OR strpos(coalesce(c.correo, ''), :text) > 0)",
-                    { text: normalizeContactName(query.text) },
-                );
-            }
+            if (query.text !== undefined) applyTextFilter(builder, query.text);
             applyOrder(builder, SORT_COLUMNS[query.sortBy ?? "name"], "c.id", query.order ?? "asc");
             return pageWithTotal(builder, query, toContact);
         });

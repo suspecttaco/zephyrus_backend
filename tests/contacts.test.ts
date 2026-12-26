@@ -176,6 +176,23 @@ void test("R4: el listado filtra por estado, busca en nombre y correo, ordena y 
     });
 });
 
+void test("N91: buscar ignora acentos sin alterar lo guardado ni la unicidad", async () => {
+    await withContactWorld(async (world) => {
+        await world.contact(world.ana, { name: "José Núñez", email: "jose@example.com" });
+        assert.equal((await world.create(world.ana, { name: "Ana" })).status, 201);
+        assert.equal((await world.create(world.ana, { name: "Aná" })).status, 201);
+        assert.equal((await world.create(world.ana, { name: "josé   núñez" })).status, 409);
+
+        for (const text of ["jose", "JÓSÉ", "nuñez"]) {
+            const reply = await world.list(world.ana, `buscar=${encodeURIComponent(text)}`);
+            assert.deepEqual(names(reply), ["José Núñez"], text);
+            assert.equal(rows(reply.body)[0].email, "jose@example.com", text);
+        }
+        assert.deepEqual(names(await world.list(world.ana, "buscar=nunez")), []);
+        assert.equal((await world.list(world.ana, "buscar=ana")).body.total, 2);
+    });
+});
+
 void test("R4: una query desconocida o invalida responde 400 con el campo", async () => {
     await withContactWorld(async (world) => {
         const cases: [string, string][] = [

@@ -7,3 +7,8 @@ const ACCENT_MARKS = new RegExp(ACCENT_MARKS_PATTERN, "g");
 export function stripAccents(text: string): string {
     return text.normalize("NFD").replace(ACCENT_MARKS, "").normalize("NFC");
 }
+
+export function accentInsensitiveMatcher(query: string): (text: string) => boolean {
+    const needle = stripAccents(query).toLowerCase();
+    return (text) => needle !== "" && stripAccents(text).toLowerCase().includes(needle);
+}

@@ -6,6 +6,7 @@ import type {
     IExpenseCategoryRepository,
 } from "../../domain/repositories/expense-category-repository.js";
 import type { Page } from "../../domain/repositories/pagination.js";
+import { accentInsensitiveMatcher } from "../../domain/search-text.js";
 import { MemoryStore, type SnapshotCapable } from "./memory-store.js";
 import { paginate, sortedBy } from "./paginate.js";
 
@@ -51,10 +52,8 @@ export class InMemoryExpenseCategoryRepository implements IExpenseCategoryReposi
     }
 
     list(query: CategoryListQuery): Promise<Page<ExpenseCategory>> {
-        const needle = query.q?.toLowerCase();
-        const matching = this.store
-            .values()
-            .filter((category) => needle === undefined || category.name.toLowerCase().includes(needle));
+        const matches = query.q === undefined ? undefined : accentInsensitiveMatcher(query.q);
+        const matching = this.store.values().filter((category) => matches === undefined || matches(category.name));
         const sorted = sortedBy(matching, SORT_KEYS[query.sortBy ?? "createdAt"], query.order ?? "asc");
         const page = paginate(sorted, query);
         return Promise.resolve({ items: page.items.map(copy), total: page.total });

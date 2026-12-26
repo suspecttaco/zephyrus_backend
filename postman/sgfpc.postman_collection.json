@@ -1988,7 +1988,7 @@
           "id": "c880f7b4-5940-473b-856b-86dde59c9a11",
           "name": "Catálogo público de solo lectura (categorías de gasto) con paginación",
           "request": {
-            "description": "Catálogo público de solo lectura (categorías de gasto) con paginación",
+            "description": "`q` es una subcadena del nombre que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n).",
             "url": {
               "raw": "{{baseUrl}}/api/v1/items",
               "host": [
@@ -2047,7 +2047,7 @@
           "id": "c857bb56-6a6b-4da5-8880-2e1f0e5d9c40",
           "name": "Listar categoría de gasto con paginación",
           "request": {
-            "description": "Listar categoría de gasto con paginación",
+            "description": "`q` es una subcadena del nombre que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n).",
             "url": {
               "raw": "{{baseUrl}}/api/v1/categoriagastos",
               "host": [
@@ -2267,7 +2267,7 @@
           "id": "d9b29d6f-6a51-4bff-8add-558d70a241f4",
           "name": "Listar categoría de gasto con paginación (alias de /categoriagastos)",
           "request": {
-            "description": "Listar categoría de gasto con paginación (alias de /categoriagastos)",
+            "description": "`q` es una subcadena del nombre que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n).",
             "url": {
               "raw": "{{baseUrl}}/api/v1/categories",
               "host": [
@@ -6943,7 +6943,7 @@
           "id": "440f08c3-5ed9-4987-810d-48b1d6398b11",
           "name": "Listar los contactos del usuario autenticado, por nombre",
           "request": {
-            "description": "Solo los propios. `estado` es ACTIVE o ARCHIVED (ACTIVE por omisión); `buscar` es una subcadena del nombre o del correo sin distinguir mayúsculas; `sortBy` admite name y createdAt, con desempate por id.",
+            "description": "Solo los propios. `estado` es ACTIVE o ARCHIVED (ACTIVE por omisión); `buscar` es una subcadena del nombre o del correo que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n); `sortBy` admite name y createdAt, con desempate por id.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/contactos",
               "host": [
