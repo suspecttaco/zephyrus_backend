@@ -12,50 +12,50 @@ interface Template {
 // Ningún texto escrito por el usuario entra en un correo: así no sirve para mandar contenido ajeno.
 const TEMPLATES: Readonly<Record<AccountEmailKind, Template>> = {
     verify_email: {
-        subject: "Confirma tu correo en Zephyrus",
+        subject: "Confirma tu correo en Zaldeo",
         intro: "Confirma que este correo es tuyo para terminar de proteger tu cuenta.",
         action: "Confirmar correo",
         closing: "El enlace vale 24 horas. Si no creaste esta cuenta, ignora este mensaje.",
     },
     reset_password: {
-        subject: "Restablece tu contraseña de Zephyrus",
+        subject: "Restablece tu contraseña de Zaldeo",
         intro: "Recibimos una solicitud para restablecer la contraseña de tu cuenta.",
         action: "Elegir contraseña nueva",
         closing: "El enlace vale 30 minutos y solo sirve una vez. Si no lo pediste, ignora este mensaje.",
     },
     password_changed: {
-        subject: "Tu contraseña de Zephyrus cambió",
+        subject: "Tu contraseña de Zaldeo cambió",
         intro: "La contraseña de tu cuenta se acaba de cambiar y se cerraron las demás sesiones.",
         closing: "Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
     },
     change_password_code: {
-        subject: "Tu código para cambiar la contraseña de Zephyrus",
+        subject: "Tu código para cambiar la contraseña de Zaldeo",
         intro: "Usa este código para confirmar el cambio de contraseña de tu cuenta.",
         codeLabel: "Código",
         closing:
             "El código vale 10 minutos y solo sirve una vez; si pediste varios, usa el más reciente. Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
     },
     change_email_code: {
-        subject: "Tu código para cambiar el correo de Zephyrus",
+        subject: "Tu código para cambiar el correo de Zaldeo",
         intro: "Usa este código para confirmar el cambio de correo de tu cuenta.",
         codeLabel: "Código",
         closing:
             "El código vale 10 minutos y solo sirve una vez; si pediste varios, usa el más reciente. Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
     },
     delete_account_code: {
-        subject: "Tu código para eliminar tu cuenta de Zephyrus",
+        subject: "Tu código para eliminar tu cuenta de Zaldeo",
         intro: "Usa este código para confirmar que quieres eliminar tu cuenta. El borrado no se puede deshacer.",
         codeLabel: "Código",
         closing:
             "El código vale 10 minutos y solo sirve una vez; si pediste varios, usa el más reciente. Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
     },
     account_deleted: {
-        subject: "Tu cuenta de Zephyrus se eliminó",
+        subject: "Tu cuenta de Zaldeo se eliminó",
         intro: "La cuenta que usaba este correo se eliminó y sus datos privados se borraron.",
         closing: "No se puede recuperar. Si no fuiste tú, contacta a quien administra el servicio.",
     },
     email_changed: {
-        subject: "El correo de tu cuenta de Zephyrus cambió",
+        subject: "El correo de tu cuenta de Zaldeo cambió",
         intro: "La cuenta que usaba este correo ahora usa otra dirección.",
         closing: "Si no fuiste tú, contacta a quien administra tu hogar.",
     },

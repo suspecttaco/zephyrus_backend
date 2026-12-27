@@ -12,7 +12,7 @@ async function main(): Promise<void> {
     if (!to) return;
     await mailer.send({
         to,
-        subject: "Prueba de correo de Zephyrus",
+        subject: "Prueba de correo de Zaldeo",
         text: "El envío funciona.",
         html: "<p>El envío funciona.</p>",
     });

@@ -1,4 +1,4 @@
-# Finanzas personales y compartidas
+# Zaldeo: finanzas personales y compartidas
 
 [![CI](https://github.com/suspecttaco/zephyrus_backend/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/suspecttaco/zephyrus_backend/actions/workflows/ci.yml)
 

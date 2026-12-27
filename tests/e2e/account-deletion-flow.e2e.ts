@@ -90,5 +90,5 @@ void test("E2E borrado: hogar compartido con un gasto, código del buzón y el s
 
     assert.equal((await call("GET", "/auth/me", ana.token)).status, 401);
     assert.deepEqual(await balance(), before);
-    await mail(ana.email, /(Tu cuenta de Zephyrus se eliminó)/);
+    await mail(ana.email, /(Tu cuenta de Zaldeo se eliminó)/);
 });

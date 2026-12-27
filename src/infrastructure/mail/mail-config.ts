@@ -64,7 +64,7 @@ function gmailOf(env: NodeJS.ProcessEnv): GmailConfig {
         clientSecret: required(env, "GMAIL_CLIENT_SECRET"),
         refreshToken: required(env, "GMAIL_REFRESH_TOKEN"),
         fromAddress: required(env, "MAIL_FROM_ADDRESS"),
-        fromName: text(env, "MAIL_FROM_NAME") ?? "Zephyrus",
+        fromName: text(env, "MAIL_FROM_NAME") ?? "Zaldeo",
     };
 }
 

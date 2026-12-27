@@ -171,7 +171,7 @@ void test("R7, R8, R12, R13: restablecer cambia la clave, verifica, cierra sesio
         assert.equal(done.status, 204);
         assert.deepEqual(done.headers.getSetCookie(), []);
         await rig.flush();
-        assert.match(rig.mailer.sent[rig.mailer.sent.length - 1].subject, /contraseña de Zephyrus cambió/);
+        assert.match(rig.mailer.sent[rig.mailer.sent.length - 1].subject, /contraseña de Zaldeo cambió/);
         assert.equal((await reset(rig, second)).status, 422);
         assert.equal((await reset(rig, first)).status, 422);
         assert.equal((await rig.call("GET", "/auth/me", undefined, session.access)).status, 401);

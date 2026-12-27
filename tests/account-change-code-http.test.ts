@@ -200,7 +200,7 @@ void test("R11, R12, R18: hace falta el código y la contraseña mala no gasta i
         assert.equal(changed.status, 200);
         assert.ok(changed.body.accessToken);
         await rig.flush();
-        assert.match(rig.mailer.sent[rig.mailer.sent.length - 1].subject, /contraseña de Zephyrus cambió/);
+        assert.match(rig.mailer.sent[rig.mailer.sent.length - 1].subject, /contraseña de Zaldeo cambió/);
         const reused = await changePassword(rig, await login(NEW_PASSWORD), code, NEW_PASSWORD);
         assert.equal(reasonOf(reused.body), "code_invalid_or_expired");
     }));
