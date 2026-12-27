@@ -21,8 +21,8 @@ const NAME = "InstallmentPostingDate1793788740000";
 let dataSource: DataSource;
 
 before(async () => {
-    const position = migrations.findIndex((migration) => new migration().name === NAME);
-    dataSource = await connectTestDataSource({ dropSchema: true, migrations: migrations.slice(0, position + 1) });
+    // Las escrituras usan el esquema de entidades vigente, así que se migra hasta la última.
+    dataSource = await connectTestDataSource({ dropSchema: true });
     await migrateToLatest(dataSource);
 });
 
@@ -134,6 +134,9 @@ void test("N93 R4, R5, R7: recalcula en PostgreSQL con evento y auditoria, y los
 
 void test("N93 R16: down quita la columna y los registros del tipo nuevo sin revertir calendarios; up vuelve a aplicar", async () => {
     const charges: unknown[] = await dataSource.query(`SELECT "id" FROM "movements"`);
+    const later = migrations.slice(migrations.findIndex((migration) => new migration().name === NAME) + 1);
+    const names = later.map((migration) => new migration().name);
+    for (const name of [...names].reverse()) assert.equal(await revertLastMigration(dataSource), name);
     assert.equal(await revertLastMigration(dataSource), NAME);
     const columns: unknown[] = await dataSource.query(
         `SELECT 1 FROM information_schema.columns WHERE table_name = 'installment_purchases' AND column_name = 'posted_date'`,
@@ -144,7 +147,7 @@ void test("N93 R16: down quita la columna y los registros del tipo nuevo sin rev
     const kept: unknown[] = await dataSource.query(`SELECT "id" FROM "movements"`);
     assert.equal(kept.length, charges.length);
 
-    assert.deepEqual(await migrateToLatest(dataSource), [NAME]);
+    assert.deepEqual(await migrateToLatest(dataSource), [NAME, ...names]);
     const world = await setup();
     await world.change.execute({ context: world.context, purchaseId: world.purchase.id, postedDate: null });
     assert.equal((await world.state()).posted, null);

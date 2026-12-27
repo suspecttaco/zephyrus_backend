@@ -40,6 +40,7 @@ import { HOUSEHOLD_DEBTS, withHouseholdDebtWorld } from "./support/household-deb
 import { withMyShareWorld } from "./support/my-share-http.js";
 import { DEBTS, withDebtWorld } from "./support/personal-debt-http.js";
 import { seedCard, seedDebit } from "./support/card-payment-support.js";
+import { withGoogleRig } from "./support/google-support.js";
 import { withEntities } from "./support/entities-support.js";
 import type { Actor, EntitiesApp } from "./support/entities-support.js";
 
@@ -124,6 +125,15 @@ async function accountDeletionFlow(rig: AccountRig, observed: Observed): Promise
     for (let index = 0; index < 6; index += 1) await remove(stubborn, "no-es-la-clave-1");
 }
 
+// Los 303 solo existen con Google configurado.
+async function googleFlow(observed: Observed): Promise<void> {
+    await withGoogleRig(async (rig) => {
+        const entry = await rig.enter();
+        observed.record("GET", "/api/v1/auth/google/start", entry.flow.response.status);
+        observed.record("GET", "/api/v1/auth/google/callback", entry.response.status);
+    });
+}
+
 function concretePath(operation: DocumentedOperation): string {
     const filled = operation.path.replace(/\{[^}]+\}/g, () => randomUUID());
     const required = ((operation.query?.required as string[] | undefined) ?? []).map(
@@ -192,6 +202,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
 
     for (const step of await metricsFlow()) observed.record(step.method, step.path, step.status);
     for (const step of await refreshFlow()) observed.record(step.method, step.path, step.status);
+    await googleFlow(observed);
 
     let exhaustRetries = false;
     let exhaustTransactions = false;

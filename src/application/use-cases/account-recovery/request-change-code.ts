@@ -5,6 +5,7 @@ import type { AccountEmailDispatcher } from "../../account-email.js";
 import type { AccountEmailThrottle } from "../../account-email-throttle.js";
 import type { ChangeCodeGuard } from "../../change-code-guard.js";
 import type { CurrentPasswordGuard, RequestOrigin } from "../../current-password-guard.js";
+import { proveIdentity } from "../../prove-identity.js";
 import type { SecurityAuditRecorder } from "../../security-audit-recorder.js";
 
 const PURPOSES = {
@@ -27,14 +28,14 @@ export class RequestChangeCode {
 
     // Devuelve false si no hace falta código.
     async execute(
-        input: RequestOrigin & { userId: string; purpose: keyof typeof PURPOSES; currentPassword: string },
+        input: RequestOrigin & { userId: string; purpose: keyof typeof PURPOSES; currentPassword?: string },
     ): Promise<boolean> {
-        const { users, codes, currentPassword, throttle, dispatcher, audit } = this.deps;
+        const { users, codes, throttle, dispatcher, audit } = this.deps;
         if (!codes.required) return false;
         const user = await users.findById(input.userId);
         if (!user) throw new UnauthenticatedError("unauthenticated");
         codes.assertVerified(user);
-        await currentPassword.assert(user, input.currentPassword, input);
+        await proveIdentity(this.deps, user, input.currentPassword, input);
         const purpose = PURPOSES[input.purpose];
         const retryAfter = await throttle.consume(purpose, user.id, input.ip);
         if (retryAfter > 0) {

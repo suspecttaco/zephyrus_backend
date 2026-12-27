@@ -28,6 +28,16 @@ const TEMPLATES: Readonly<Record<AccountEmailKind, Template>> = {
         intro: "La contraseña de tu cuenta se acaba de cambiar y se cerraron las demás sesiones.",
         closing: "Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
     },
+    google_linked: {
+        subject: "Vinculaste Google a tu cuenta de Zaldeo",
+        intro: "Desde ahora se puede entrar a tu cuenta con una cuenta de Google.",
+        closing: "Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
+    },
+    google_unlinked: {
+        subject: "Google se desvinculó de tu cuenta de Zaldeo",
+        intro: "La cuenta de Google vinculada a tu cuenta ya no sirve para entrar.",
+        closing: "Si no fuiste tú, restablece tu contraseña desde la pantalla de acceso.",
+    },
     change_password_code: {
         subject: "Tu código para cambiar la contraseña de Zaldeo",
         intro: "Usa este código para confirmar el cambio de contraseña de tu cuenta.",

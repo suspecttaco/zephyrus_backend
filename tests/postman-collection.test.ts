@@ -123,6 +123,9 @@ void test("R10: bearer auth at collection level, noauth on public operations, to
         (op) => `${op.method.toUpperCase()} ${op.path}`,
     );
     assert.deepEqual(publicKeys.sort(), [
+        "GET /auth/google/callback",
+        "GET /auth/google/start",
+        "GET /auth/providers",
         "GET /health",
         "GET /items",
         "POST /auth/email-verification/confirm",

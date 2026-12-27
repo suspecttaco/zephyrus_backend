@@ -25,7 +25,7 @@ void test("el administrador crea un usuario con rol; sin rol queda como Miembro 
         const stored = await app.repos.userRepository.findByEmail("lector@example.test");
         assert.ok(stored);
         assert.notEqual(stored.passwordHash, NEW_USER.password);
-        assert.match(stored.passwordHash, /^\$2[aby]\$/);
+        assert.match(stored.passwordHash ?? "", /^\$2[aby]\$/);
     });
 });
 

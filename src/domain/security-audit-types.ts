@@ -21,6 +21,9 @@ export const SecurityAuditAction = {
     AUTH_CHANGE_CODE_REJECTED: "auth.change_code_rejected",
     AUTH_ACCOUNT_DELETED: "auth.account_deleted",
     AUTH_ACCOUNT_DELETION_BLOCKED: "auth.account_deletion_blocked",
+    AUTH_GOOGLE_LINKED: "auth.google_linked",
+    AUTH_GOOGLE_UNLINKED: "auth.google_unlinked",
+    AUTH_GOOGLE_REJECTED: "auth.google_rejected",
 } as const;
 
 export type SecurityAuditAction = (typeof SecurityAuditAction)[keyof typeof SecurityAuditAction];
@@ -85,6 +88,9 @@ export const OUTCOME_OF: Readonly<Record<SecurityAuditAction, AuditOutcome>> = {
     "auth.change_code_rejected": AuditOutcome.FAILURE,
     "auth.account_deleted": AuditOutcome.SUCCESS,
     "auth.account_deletion_blocked": AuditOutcome.FAILURE,
+    "auth.google_linked": AuditOutcome.SUCCESS,
+    "auth.google_unlinked": AuditOutcome.SUCCESS,
+    "auth.google_rejected": AuditOutcome.FAILURE,
 };
 
 export const REASONS_OF: Readonly<Record<SecurityAuditAction, readonly AuditReason[]>> = {
@@ -108,6 +114,9 @@ export const REASONS_OF: Readonly<Record<SecurityAuditAction, readonly AuditReas
     "auth.change_code_rejected": [],
     "auth.account_deleted": [],
     "auth.account_deletion_blocked": [],
+    "auth.google_linked": [],
+    "auth.google_unlinked": [],
+    "auth.google_rejected": [],
 };
 
 export const ALL_AUDIT_ACTIONS: readonly AuditAction[] = [

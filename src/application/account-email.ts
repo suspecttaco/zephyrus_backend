@@ -9,7 +9,13 @@ export type AccountCodeEmailKind = `${AccountCodePurpose}_code`;
 
 export type AccountEmailMessage =
     | {
-          kind: "verify_email" | "reset_password" | "password_changed" | AccountCodeEmailKind;
+          kind:
+              | "verify_email"
+              | "reset_password"
+              | "password_changed"
+              | "google_linked"
+              | "google_unlinked"
+              | AccountCodeEmailKind;
           userId: string;
       }
     | { kind: "email_changed" | "account_deleted"; userId: string; previousEmail: string };

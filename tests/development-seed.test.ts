@@ -45,14 +45,14 @@ void test("el seed deja el usuario demo y el administrador con el estado canóni
     assert.equal(demo.email.toString(), "demo@zephyrus.test");
     assert.equal(demo.name, "Demo User");
     assert.equal(demo.role, UserRole.MEMBER);
-    assert.match(demo.passwordHash, /^\$2b\$/);
+    assert.match(demo.passwordHash ?? "", /^\$2b\$/);
     assert.ok(demo.createdAt instanceof Date);
     const admin = await userRepository.findById("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
     assert.ok(admin);
     assert.equal(admin.email.toString(), "admin@zephyrus.test");
     assert.equal(admin.name, "Demo Admin");
     assert.equal(admin.role, UserRole.HOUSEHOLD_ADMIN);
-    assert.match(admin.passwordHash, /^\$2b\$/);
+    assert.match(admin.passwordHash ?? "", /^\$2b\$/);
 });
 
 void test("R27: el seed deja verificados a demo y administrador y al repetirlo conserva la fecha", async () => {
@@ -121,7 +121,7 @@ void test("volver a sembrar restaura el nombre y el rol alterados conservando cr
     assert.equal(restored.name, "Demo User");
     assert.equal(restored.role, UserRole.MEMBER);
     assert.notEqual(restored.passwordHash, "other");
-    assert.equal(await hasher.verify(PASSWORD, restored.passwordHash), true);
+    assert.equal(await hasher.verify(PASSWORD, restored.passwordHash ?? ""), true);
     assert.equal(restored.createdAt.getTime(), demo.createdAt.getTime());
 });
 
@@ -203,8 +203,8 @@ void test("ambos usuarios tienen hashes bcrypt distintos que verify acepta", asy
     assert.ok(demo && admin);
     assert.notEqual(demo.passwordHash, admin.passwordHash);
     for (const user of [demo, admin]) {
-        assert.equal(await hasher.verify(PASSWORD, user.passwordHash), true);
-        assert.equal(hasher.needsRehash(user.passwordHash), false);
+        assert.equal(await hasher.verify(PASSWORD, user.passwordHash ?? ""), true);
+        assert.equal(hasher.needsRehash(user.passwordHash ?? ""), false);
     }
 });
 
@@ -246,8 +246,8 @@ async function reconcileFrom(passwordHash: string) {
     const restored = await repos.userRepository.findById(DEMO_FIXTURE_USER_ID);
     assert.ok(restored);
     assert.notEqual(restored.passwordHash, passwordHash);
-    assert.equal(await hasher.verify(PASSWORD, restored.passwordHash), true);
-    assert.equal(hasher.needsRehash(restored.passwordHash), false);
+    assert.equal(await hasher.verify(PASSWORD, restored.passwordHash ?? ""), true);
+    assert.equal(hasher.needsRehash(restored.passwordHash ?? ""), false);
     assert.equal(restored.createdAt.getTime(), demo.createdAt.getTime());
 }
 

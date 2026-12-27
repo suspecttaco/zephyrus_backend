@@ -31,7 +31,7 @@ export class CurrentPasswordGuard {
             });
             throw error;
         }
-        if (!(await this.hasher.verify(password, user.passwordHash))) {
+        if (user.passwordHash === null || !(await this.hasher.verify(password, user.passwordHash))) {
             await this.throttle.recordFailure(email, origin.ip);
             await this.audit.record({
                 action: "auth.password_change_failed",

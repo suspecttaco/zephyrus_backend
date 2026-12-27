@@ -8,6 +8,7 @@ import { storeNewCredentials } from "../../credential-change.js";
 import type { CredentialChangeDependencies } from "../../credential-change.js";
 import type { CurrentPasswordGuard, RequestOrigin } from "../../current-password-guard.js";
 import type { PasswordHasher } from "../../password-hasher.js";
+import { proveIdentity } from "../../prove-identity.js";
 import type { SecurityAuditRecorder } from "../../security-audit-recorder.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 
@@ -25,13 +26,13 @@ export class ChangePassword {
     constructor(private readonly deps: ChangePasswordDependencies) {}
 
     async execute(
-        input: RequestOrigin & { userId: string; currentPassword: string; newPassword: string; code?: string },
+        input: RequestOrigin & { userId: string; currentPassword?: string; newPassword: string; code?: string },
     ): Promise<User> {
         const { users, hasher, unitOfWork, revoker, codes, now } = this.deps;
         const user = await users.findById(input.userId);
         if (!user) throw new UnauthenticatedError("unauthenticated");
         codes.assertVerified(user);
-        await this.deps.currentPassword.assert(user, input.currentPassword, input);
+        await proveIdentity(this.deps, user, input.currentPassword, input);
         const codeId = codes.required
             ? await codes.verify(user, AccountTokenPurpose.CHANGE_PASSWORD, input.code, input)
             : undefined;

@@ -64,7 +64,8 @@
     "perf:load": "tsx --env-file=.env scripts/perf/load-test.ts",
     "perf:index-experiment": "tsx --env-file=.env scripts/perf/index-experiment.ts",
     "smoke:realtime": "tsx scripts/smoke-realtime.ts",
-    "postman:export": "tsx scripts/export-postman.ts"
+    "postman:export": "tsx scripts/export-postman.ts",
+    "google:fake": "tsx scripts/fake-google/main.ts"
   },
   "repository": {
     "type": "git",

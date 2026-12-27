@@ -34,6 +34,9 @@ export const PUBLIC_V1_PATHS = [
     "/api/v1/auth/email-verification/confirm",
     "/api/v1/auth/password-recovery",
     "/api/v1/auth/password-recovery/confirm",
+    "/api/v1/auth/providers",
+    "/api/v1/auth/google/start",
+    "/api/v1/auth/google/callback",
 ] as const;
 
 const METHODS = ["get", "post", "put", "patch", "delete"] as const;

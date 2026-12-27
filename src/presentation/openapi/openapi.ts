@@ -136,7 +136,7 @@ export interface DocumentedOperation {
     // Ruta publica con credencial propia (METRICS_TOKEN): no acepta el JWT de usuario.
     metricsToken?: boolean;
     success: {
-        status: 101 | 200 | 201 | 202 | 204;
+        status: 101 | 200 | 201 | 202 | 204 | 303;
         schema?: string;
         binary?: { contentType: string };
         text?: { contentType: string };
@@ -600,6 +600,15 @@ const NO_STORE_HEADER: Json = {
     "Cache-Control": { description: "Siempre no-store.", schema: { type: "string", enum: ["no-store"] } },
 };
 
+function redirectHeaders(description: string): Json {
+    return { Location: { description, schema: { type: "string", format: "uri" } } };
+}
+
+const GOOGLE_CALLBACK_QUERY: Json = {
+    type: "object",
+    properties: { code: { type: "string" }, state: { type: "string" }, error: { type: "string" } },
+};
+
 const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     {
         method: "get",
@@ -741,6 +750,59 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         body: buildRefreshBody(revokeSchema),
     },
     {
+        method: "get",
+        path: "/auth/providers",
+        operationId: "getAuthProviders",
+        tag: "Autenticación",
+        summary: "Saber qué proveedores de acceso están configurados",
+        public: true,
+        success: { status: 200, schema: "AuthProviders", description: "Proveedores", headers: NO_STORE_HEADER },
+        errors: [400, 405],
+    },
+    {
+        method: "get",
+        path: "/auth/google/start",
+        operationId: "startGoogleSignIn",
+        tag: "Autenticación",
+        summary: "Empezar a entrar o registrarse con Google (navegación, no XHR)",
+        description:
+            "Redirige a Google con código de autorización, scope openid email profile, prompt=select_account, state, nonce y PKCE S256, y fija la cookie firmada zx_google (HttpOnly, SameSite=Lax, Path=/api/v1/auth/google, 10 minutos). 404 si Google no está configurado.",
+        public: true,
+        success: {
+            status: 303,
+            description: "Redirección a Google",
+            headers: { ...redirectHeaders("Página de autorización de Google."), ...NO_STORE_HEADER },
+        },
+        errors: [400, 404, 405],
+    },
+    {
+        method: "get",
+        path: "/auth/google/callback",
+        operationId: "completeGoogleSignIn",
+        tag: "Autenticación",
+        summary: "Retorno de Google: abre la sesión y vuelve a la aplicación",
+        description:
+            "Siempre redirige a APP_PUBLIC_URL/acceso/google: con resultado=ok (y nuevo=1 si creó la cuenta) fija zx_refresh; si no, error=cancelado, sesion_expirada, google_fallo, correo_no_verificado, cuenta_existente, cuenta_ya_vinculada o demasiados_intentos. Límite: GOOGLE_AUTH_RATE_LIMIT_IP_MAX retornos (30) por IP cada 15 minutos. 404 si Google no está configurado. Borra zx_google.",
+        public: true,
+        success: {
+            status: 303,
+            description: "Redirección a la aplicación",
+            headers: { ...redirectHeaders("Ruta fija de la aplicación."), ...NO_STORE_HEADER },
+        },
+        errors: [404, 405],
+        query: GOOGLE_CALLBACK_QUERY,
+    },
+    {
+        method: "get",
+        path: "/auth/methods",
+        operationId: "getAuthMethods",
+        tag: "Autenticación",
+        summary: "Saber cómo entra la cuenta propia y qué se le pide para las acciones delicadas",
+        public: false,
+        success: { status: 200, schema: "AuthMethods", description: "Métodos de acceso", headers: NO_STORE_HEADER },
+        errors: [400, 401, 405],
+    },
+    {
         method: "post",
         path: "/auth/email-verification",
         operationId: "requestEmailVerification",
@@ -791,7 +853,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         tag: "Autenticación",
         summary: "Pedir el código por correo para cambiar la contraseña, el correo o eliminar la cuenta",
         description:
-            "Exige la contraseña actual y un correo confirmado. El código (6 dígitos, 10 minutos, 5 intentos, un solo uso) va al correo actual de la cuenta; solo vale el último pedido por propósito. Límite: 1 cada 60 s, 3 por hora y 10 al día por cuenta y propósito.",
+            "Exige la contraseña actual (422 current_password_required si falta; las cuentas sin contraseña no la envían) y un correo confirmado. El código (6 dígitos, 10 minutos, 5 intentos, un solo uso) va al correo actual de la cuenta; solo vale el último pedido por propósito. Límite: 1 cada 60 s, 3 por hora y 10 al día por cuenta y propósito.",
         public: false,
         success: { status: 202, description: "Código en camino", headers: NO_STORE_HEADER },
         replay: { status: 204, description: "No hace falta código: el envío de correo está apagado" },
@@ -805,7 +867,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         tag: "Autenticación",
         summary: "Cambiar la contraseña con la actual; revoca las sesiones previas y devuelve una nueva",
         description:
-            "Con envío de correo activo exige además code (de POST /auth/change-code con purpose password) y el correo confirmado; 422 code_required, code_invalid_or_expired o email_not_verified.",
+            "Exige currentPassword (422 current_password_required si falta). Con envío de correo activo exige además code (de POST /auth/change-code con purpose password) y el correo confirmado; 422 code_required, code_invalid_or_expired o email_not_verified. Una cuenta sin contraseña crea la primera sin currentPassword, solo con el código; sin envío de correo responde 422 email_code_unavailable.",
         public: false,
         success: {
             status: 200,
@@ -838,7 +900,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         tag: "Autenticación",
         summary: "Eliminar la cuenta propia; es irreversible",
         description:
-            "Borra los datos privados, anonimiza el historial compartido, cierra todas las sesiones y libera el correo. Con envío de correo activo exige además code (de POST /auth/change-code con purpose delete_account) y el correo confirmado. 409 con reason last_system_admin o last_group_admin (con groupId) sin consumir el código.",
+            "Borra los datos privados, anonimiza el historial compartido, cierra todas las sesiones y libera el correo. Exige currentPassword, salvo en cuentas sin contraseña (que sin envío de correo responden 422 email_code_unavailable). Con envío de correo activo exige además code (de POST /auth/change-code con purpose delete_account) y el correo confirmado. 409 con reason last_system_admin o last_group_admin (con groupId) sin consumir el código.",
         public: false,
         success: { status: 204, description: "Cuenta eliminada", headers: NO_STORE_HEADER },
         errors: [400, 401, 405, 409, 413, 415, 422, 429],
@@ -896,7 +958,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         tag: "Usuarios",
         summary: "Editar nombre o correo de un usuario (él mismo o un administrador)",
         description:
-            "Con envío de correo activo, cambiar el correo propio exige currentPassword, code (de POST /auth/change-code con purpose email) y el correo actual confirmado. Cambiar el nombre, o que un administrador edite a otro, no los pide.",
+            "Con envío de correo activo, cambiar el correo propio exige currentPassword, code (de POST /auth/change-code con purpose email) y el correo actual confirmado. Cambiar el nombre, o que un administrador edite a otro, no los pide. Una cuenta sin contraseña no envía currentPassword; sin envío de correo responde 422 email_code_unavailable.",
         public: false,
         success: { status: 200, schema: "User", description: "Usuario actualizado" },
         errors: [400, 401, 403, 404, 405, 409, 413, 415, 422, 429],
@@ -1108,10 +1170,12 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     ...reportOperations(),
 ];
 
-// Toda operación salvo la sonda de salud valida su entrada de forma estricta, así que declara 400 aunque su literal no lo liste.
+// Toda operación salvo la sonda de salud y el retorno de Google (que añade parámetros propios) valida su entrada de forma
+// estricta, así que declara 400 aunque su literal no lo liste.
 export const OPENAPI_OPERATIONS: readonly DocumentedOperation[] = DECLARED_OPERATIONS.map((operation) =>
     operation.operationId === "getHealth" ||
     operation.operationId === "getPerformanceMetrics" ||
+    operation.operationId === "completeGoogleSignIn" ||
     operation.errors.includes(400)
         ? operation
         : { ...operation, errors: [400, ...operation.errors] },
@@ -1463,6 +1527,28 @@ function buildComponents(): OpenApiDocument["components"] {
                     limit: { type: "integer" },
                     total: { type: "integer" },
                     totalPages: { type: "integer" },
+                },
+            },
+            AuthProviders: {
+                type: "object",
+                required: ["google"],
+                properties: { google: { type: "boolean" } },
+            },
+            AuthMethods: {
+                type: "object",
+                required: ["hasPassword", "codeRequired", "google"],
+                properties: {
+                    hasPassword: { type: "boolean" },
+                    codeRequired: { type: "boolean", description: "true si las acciones delicadas piden código." },
+                    google: {
+                        type: "object",
+                        nullable: true,
+                        required: ["email", "linkedAt"],
+                        properties: {
+                            email: { type: "string", format: "email" },
+                            linkedAt: { type: "string", format: "date-time" },
+                        },
+                    },
                 },
             },
             AuthSession: {

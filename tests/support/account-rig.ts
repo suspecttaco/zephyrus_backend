@@ -7,6 +7,7 @@ import { deriveAccountCodeKey } from "../../src/domain/account-code.js";
 import { createAccountEmailHandler } from "../../src/application/use-cases/account-recovery/send-account-email.js";
 import { User } from "../../src/domain/entities/user.js";
 import type { UserRole } from "../../src/domain/enums.js";
+import type { AppDependencies } from "../../src/presentation/app.js";
 import { hashRefreshToken } from "../../src/domain/refresh-token.js";
 import { createAccountEmailRuntime } from "../../src/infrastructure/mail/account-email-runtime.js";
 import { MemoryMailer } from "../../src/infrastructure/mail/local-mailers.js";
@@ -27,6 +28,7 @@ export interface AccountRigOptions {
     env?: Record<string, string>;
     // Con clave se exige el código para cambiar contraseña y correo, como con cualquier driver distinto de none.
     changeCode?: boolean;
+    overrides?: Partial<AppDependencies>;
 }
 
 export const CODE_KEY = deriveAccountCodeKey(new TextEncoder().encode("account-code-test-secret-0123456789"));
@@ -61,6 +63,7 @@ export async function startAccountRig(options: AccountRigOptions = {}) {
             },
             now: clock.now,
             ...(options.realtime ? { realtime: options.realtime } : {}),
+            ...options.overrides,
         },
     });
     const flush = () => worker.drain();

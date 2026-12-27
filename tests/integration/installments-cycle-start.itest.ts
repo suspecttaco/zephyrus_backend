@@ -10,7 +10,6 @@ import { ScheduleInstallmentCharges } from "../../src/application/use-cases/inst
 import type { CivilDate } from "../../src/domain/civil-date.js";
 import { Account } from "../../src/domain/entities/account.js";
 import { InstallmentPurchase } from "../../src/domain/entities/installment-purchase.js";
-import { User } from "../../src/domain/entities/user.js";
 import { AccountType, PurchaseCycle } from "../../src/domain/enums.js";
 import { Money } from "../../src/domain/value-objects/money.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
@@ -114,30 +113,29 @@ const columns = async (): Promise<string[]> =>
     ).map((row) => row.column_name);
 
 void test("R8, R9: la migración recoloca las fechas, el barrido carga una sola vez, los ciclos cerrados no cambian y baja", async () => {
-    const repos = createPostgresRepositories(previous);
-    const user = User.create({
-        id: randomUUID(),
-        email: "ana@example.test",
-        passwordHash: "opaque-hash",
-        name: "Ana",
-    });
-    await repos.userRepository.save(user);
+    // El repositorio de usuarios escribe columnas posteriores a este esquema: la fila se siembra a mano.
+    const userId = randomUUID();
+    await previous.query(
+        `INSERT INTO users (id, email, password_hash, name, role, created_at)
+         VALUES ($1, 'ana@example.test', 'opaque-hash', 'Ana', 'MEMBER', now())`,
+        [userId],
+    );
     const seeded = {
-        next: await seedOld(user.id, { cut: 15, next: "2026-12-15", charges: ["2026-11-15T06:00:00Z"] }),
-        closing: await seedOld(user.id, {
+        next: await seedOld(userId, { cut: 15, next: "2026-12-15", charges: ["2026-11-15T06:00:00Z"] }),
+        closing: await seedOld(userId, {
             cut: 15,
             cycle: PurchaseCycle.CLOSING,
             next: "2026-12-15",
             charges: ["2026-11-15T06:00:00Z"],
         }),
-        lastDay: await seedOld(user.id, { cut: 31, next: "2026-12-31", charges: ["2026-11-30T06:00:00Z"] }),
-        byHand: await seedOld(user.id, {
+        lastDay: await seedOld(userId, { cut: 31, next: "2026-12-31", charges: ["2026-11-30T06:00:00Z"] }),
+        byHand: await seedOld(userId, {
             cut: 15,
             next: "2027-01-15",
             charges: ["2026-11-15T06:00:00Z", "2026-12-01T18:00:00Z"],
         }),
-        overdue: await seedOld(user.id, { cut: 15, next: "2026-11-15", charges: ["2026-10-15T06:00:00Z"] }),
-        cancelled: await seedOld(user.id, { cut: 15, next: null, charges: ["2026-11-15T06:00:00Z"], cancelled: true }),
+        overdue: await seedOld(userId, { cut: 15, next: "2026-11-15", charges: ["2026-10-15T06:00:00Z"] }),
+        cancelled: await seedOld(userId, { cut: 15, next: null, charges: ["2026-11-15T06:00:00Z"], cancelled: true }),
     };
     const order = Object.values(seeded).map((entry) => entry.purchase.id);
 
@@ -176,7 +174,7 @@ void test("R8, R9: la migración recoloca las fechas, el barrido carga una sola 
         Promise.all(
             closed.map(async ([accountId, cutOff]) => {
                 const result = await view.execute({
-                    context: { ownerUserId: user.id },
+                    context: { ownerUserId: userId },
                     accountId,
                     cutOffDate: civil(cutOff),
                     page: 1,
@@ -230,6 +228,7 @@ void test("R8, R9: la migración recoloca las fechas, el barrido carga una sola 
     assert.deepEqual(await closedTotals(), expected);
     assert.equal((await nextDates(order))[0], "2026-12-15");
 
+    assert.equal(await revertLastMigration(current), "GoogleSignIn1793788800000");
     assert.equal(await revertLastMigration(current), "InstallmentPostingDate1793788740000");
     assert.equal(await revertLastMigration(current), NAME);
     assert.deepEqual(await nextDates(order), [

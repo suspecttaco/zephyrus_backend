@@ -1,4 +1,5 @@
 import { accountFlow } from "./support/account-flow.js";
+import { withGoogleRig } from "./support/google-support.js";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
@@ -658,6 +659,14 @@ async function investmentsFlow(): Promise<void> {
     });
 }
 
+async function googleFlow(): Promise<void> {
+    await withGoogleRig(async (rig) => {
+        await fetch(`${rig.app.baseURL}/api/v1/auth/providers`);
+        const { token } = await rig.signUp();
+        await rig.call("GET", "/auth/methods", undefined, token);
+    });
+}
+
 before(async () => {
     recorder = recordResponses();
     for (const scenario of [runEntitiesScenario, runReportsScenario]) {
@@ -686,6 +695,7 @@ before(async () => {
     await householdDebtsFlow();
     await myShareFlow();
     await installmentPurchasesFlow();
+    await googleFlow();
 });
 after(() => {
     recorder.stop();
@@ -699,7 +709,8 @@ function validateAll(): { failures: string[]; successes: Set<string>; statuses: 
         try {
             const result = validator.validate(response);
             statuses.add(`${result.key} ${result.status}`);
-            if (result.status.startsWith("2")) successes.add(result.key);
+            // Las dos rutas de Google son navegaciones: su respuesta correcta es la redirección.
+            if (result.status.startsWith("2") || result.status === "303") successes.add(result.key);
         } catch (error) {
             failures.push(error instanceof ContractError ? error.message : String(error));
         }

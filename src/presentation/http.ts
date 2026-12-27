@@ -183,6 +183,7 @@ const ACCOUNT_REJECTION_MESSAGES: Record<AccountRejectionReason, string> = {
     code_required: "The verification code is required.",
     code_invalid_or_expired: "The code is invalid or has expired.",
     email_not_verified: "Confirm the account email before changing it or the password.",
+    email_code_unavailable: "This account has no password and verification codes cannot be sent right now.",
 };
 
 // En español: el texto lo fija el spec y el cliente lo muestra tal cual.

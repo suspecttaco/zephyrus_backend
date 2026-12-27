@@ -31,7 +31,7 @@ void test("LoginUser reescribe un hash de costo 10 a costo 12 tras un login corr
     const repository = new InMemoryUserRepository();
     await userWithCost10(repository);
     const result = await new LoginUser(repository, production()).execute({ email: EMAIL, password: PASSWORD });
-    assert.equal(parseBcryptHash(result.passwordHash)?.cost, 12);
+    assert.equal(parseBcryptHash(result.passwordHash ?? "")?.cost, 12);
     assert.equal(parseBcryptHash((await repository.findById("old"))?.passwordHash ?? "")?.cost, 12);
 });
 

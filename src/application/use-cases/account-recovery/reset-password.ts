@@ -40,9 +40,15 @@ export class ResetPassword {
             const user = await this.deps.users.findByIdForUpdate(record.userId);
             if (user?.email.toString() !== record.email) return null;
             if (!(await accountTokens.consume(hash, AccountTokenPurpose.RESET_PASSWORD, at))) return null;
-            const updated = user.withNewPassword(passwordHash, at).verifyEmail(at);
+            // Un Google que alguien coló en la cuenta no debe sobrevivir a la recuperación. Una cuenta solo de Google lo
+            // conserva únicamente si es el del mismo correo: otro correo delata una cuenta preparada con el de la víctima.
+            const unlinked =
+                user.google !== null &&
+                (user.hasPassword() || !user.emailVerifiedAt || user.google.email !== user.email.toString());
+            const renewed = user.withNewPassword(passwordHash, at).verifyEmail(at);
+            const updated = unlinked ? renewed.unlinkGoogle() : renewed;
             const revoked = await storeNewCredentials(this.deps, updated, RefreshRevocationReason.PASSWORD_RESET, at);
-            return { userId: user.id, email: record.email, revoked };
+            return { userId: user.id, email: record.email, revoked, unlinked };
         });
         if (!change) return this.reject(input);
         await revoker.blacklist(change.revoked);
@@ -50,6 +56,13 @@ export class ResetPassword {
         await this.deps.dispatcher.dispatch({ kind: "password_changed", userId: change.userId });
         await this.deps.audit.record({
             action: "auth.password_reset_completed",
+            ipAddress: input.ipAddress,
+            actorId: change.userId,
+        });
+        if (!change.unlinked) return;
+        await this.deps.dispatcher.dispatch({ kind: "google_unlinked", userId: change.userId });
+        await this.deps.audit.record({
+            action: "auth.google_unlinked",
             ipAddress: input.ipAddress,
             actorId: change.userId,
         });

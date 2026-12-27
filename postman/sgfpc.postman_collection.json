@@ -427,6 +427,157 @@
           }
         },
         {
+          "id": "b58a6478-ebaa-4eca-8cde-6e5c168d9c4f",
+          "name": "Saber qué proveedores de acceso están configurados",
+          "request": {
+            "description": "Saber qué proveedores de acceso están configurados",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/providers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "providers"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "cb6c950d-5e07-42ec-8dfb-4bd45f25ec5c",
+          "name": "Empezar a entrar o registrarse con Google (navegación, no XHR)",
+          "request": {
+            "description": "Redirige a Google con código de autorización, scope openid email profile, prompt=select_account, state, nonce y PKCE S256, y fija la cookie firmada zx_google (HttpOnly, SameSite=Lax, Path=/api/v1/auth/google, 10 minutos). 404 si Google no está configurado.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/google/start",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "google",
+                "start"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "5eead266-dc95-475a-8eb7-67701414eeef",
+          "name": "Retorno de Google: abre la sesión y vuelve a la aplicación",
+          "request": {
+            "description": "Siempre redirige a APP_PUBLIC_URL/acceso/google: con resultado=ok (y nuevo=1 si creó la cuenta) fija zx_refresh; si no, error=cancelado, sesion_expirada, google_fallo, correo_no_verificado, cuenta_existente, cuenta_ya_vinculada o demasiados_intentos. Límite: GOOGLE_AUTH_RATE_LIMIT_IP_MAX retornos (30) por IP cada 15 minutos. 404 si Google no está configurado. Borra zx_google.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/google/callback",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "google",
+                "callback"
+              ],
+              "query": [
+                {
+                  "key": "code",
+                  "value": "string",
+                  "disabled": true
+                },
+                {
+                  "key": "state",
+                  "value": "string",
+                  "disabled": true
+                },
+                {
+                  "key": "error",
+                  "value": "string",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "ae5c85de-4807-4d46-8fa6-2f7a3fe15d09",
+          "name": "Saber cómo entra la cuenta propia y qué se le pide para las acciones delicadas",
+          "request": {
+            "description": "Saber cómo entra la cuenta propia y qué se le pide para las acciones delicadas",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/methods",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "methods"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
           "id": "ebb6c0ec-defe-4e08-8c80-5d668a098f1b",
           "name": "Reenviar el correo de verificación (no envía nada si ya está verificado)",
           "request": {
@@ -617,7 +768,7 @@
           "id": "13a39f1c-2319-486c-8445-8f8874d3e3fe",
           "name": "Pedir el código por correo para cambiar la contraseña, el correo o eliminar la cuenta",
           "request": {
-            "description": "Exige la contraseña actual y un correo confirmado. El código (6 dígitos, 10 minutos, 5 intentos, un solo uso) va al correo actual de la cuenta; solo vale el último pedido por propósito. Límite: 1 cada 60 s, 3 por hora y 10 al día por cuenta y propósito.",
+            "description": "Exige la contraseña actual (422 current_password_required si falta; las cuentas sin contraseña no la envían) y un correo confirmado. El código (6 dígitos, 10 minutos, 5 intentos, un solo uso) va al correo actual de la cuenta; solo vale el último pedido por propósito. Límite: 1 cada 60 s, 3 por hora y 10 al día por cuenta y propósito.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/change-code",
               "host": [
@@ -645,7 +796,7 @@
             "method": "POST",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"purpose\": \"password\",\n  \"currentPassword\": \"string\"\n}",
+              "raw": "{\n  \"purpose\": \"password\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -661,7 +812,7 @@
           "id": "0d02d3f5-dfe8-40d5-887c-18bd010eacab",
           "name": "Cambiar la contraseña con la actual; revoca las sesiones previas y devuelve una nueva",
           "request": {
-            "description": "Con envío de correo activo exige además code (de POST /auth/change-code con purpose password) y el correo confirmado; 422 code_required, code_invalid_or_expired o email_not_verified.",
+            "description": "Exige currentPassword (422 current_password_required si falta). Con envío de correo activo exige además code (de POST /auth/change-code con purpose password) y el correo confirmado; 422 code_required, code_invalid_or_expired o email_not_verified. Una cuenta sin contraseña crea la primera sin currentPassword, solo con el código; sin envío de correo responde 422 email_code_unavailable.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/password",
               "host": [
@@ -689,7 +840,7 @@
             "method": "POST",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"string\",\n  \"newPassword\": \"string\"\n}",
+              "raw": "{\n  \"newPassword\": \"string\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -736,7 +887,7 @@
           "id": "10661973-41f1-4e6e-8dac-d4101e570472",
           "name": "Eliminar la cuenta propia; es irreversible",
           "request": {
-            "description": "Borra los datos privados, anonimiza el historial compartido, cierra todas las sesiones y libera el correo. Con envío de correo activo exige además code (de POST /auth/change-code con purpose delete_account) y el correo confirmado. 409 con reason last_system_admin o last_group_admin (con groupId) sin consumir el código.",
+            "description": "Borra los datos privados, anonimiza el historial compartido, cierra todas las sesiones y libera el correo. Exige currentPassword, salvo en cuentas sin contraseña (que sin envío de correo responden 422 email_code_unavailable). Con envío de correo activo exige además code (de POST /auth/change-code con purpose delete_account) y el correo confirmado. 409 con reason last_system_admin o last_group_admin (con groupId) sin consumir el código.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/account-deletion",
               "host": [
@@ -764,7 +915,7 @@
             "method": "POST",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currentPassword\": \"string\"\n}",
+              "raw": "{}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -921,7 +1072,7 @@
           "id": "72e9ffef-7577-4108-846c-a2a5cdb2100d",
           "name": "Editar nombre o correo de un usuario (él mismo o un administrador)",
           "request": {
-            "description": "Con envío de correo activo, cambiar el correo propio exige currentPassword, code (de POST /auth/change-code con purpose email) y el correo actual confirmado. Cambiar el nombre, o que un administrador edite a otro, no los pide.",
+            "description": "Con envío de correo activo, cambiar el correo propio exige currentPassword, code (de POST /auth/change-code con purpose email) y el correo actual confirmado. Cambiar el nombre, o que un administrador edite a otro, no los pide. Una cuenta sin contraseña no envía currentPassword; sin envío de correo responde 422 email_code_unavailable.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/usuarios/:id",
               "host": [

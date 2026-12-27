@@ -40,6 +40,10 @@ export class InMemoryUserRepository implements IUserRepository, SnapshotCapable 
         return Promise.resolve(this.store.values().find((user) => user.email.toString() === normalized) ?? null);
     }
 
+    findByGoogleSubject(subject: string): Promise<User | null> {
+        return Promise.resolve(this.store.values().find((user) => user.google?.subject === subject) ?? null);
+    }
+
     findByIds(ids: readonly string[]): Promise<User[]> {
         return Promise.resolve([...new Set(ids)].flatMap((id) => this.store.get(id) ?? []));
     }
@@ -50,6 +54,13 @@ export class InMemoryUserRepository implements IUserRepository, SnapshotCapable 
             .some((stored) => stored.id !== user.id && stored.email.equals(user.email));
         if (duplicate) {
             return Promise.reject(new UniqueConstraintViolationError("email already registered"));
+        }
+        const subject = user.google?.subject;
+        if (
+            subject !== undefined &&
+            this.store.values().some((stored) => stored.id !== user.id && stored.google?.subject === subject)
+        ) {
+            return Promise.reject(new UniqueConstraintViolationError("google account already linked"));
         }
         this.store.set(user.id, user);
         return Promise.resolve();

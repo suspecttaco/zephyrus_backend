@@ -18,6 +18,7 @@ export interface UserPage {
 export interface IUserRepository {
     findById(id: string): Promise<User | null>;
     findByEmail(email: string): Promise<User | null>;
+    findByGoogleSubject(subject: string): Promise<User | null>;
     // Los ids sin usuario se omiten; el orden no está garantizado.
     findByIds(ids: readonly string[]): Promise<User[]>;
     save(user: User): Promise<void>;

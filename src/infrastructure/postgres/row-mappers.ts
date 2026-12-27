@@ -144,6 +144,9 @@ export function toUserRow(user: User): UserRow {
         email_verified_at: user.emailVerifiedAt,
         credentials_changed_at: user.credentialsChangedAt,
         deleted_at: user.deletedAt,
+        google_subject: user.google?.subject ?? null,
+        google_email: user.google?.email ?? null,
+        google_linked_at: user.google?.linkedAt ?? null,
     };
 }
 
@@ -159,6 +162,14 @@ export function toUser(row: UserRow): User {
             emailVerifiedAt: optionalDate(row.email_verified_at),
             credentialsChangedAt: optionalDate(row.credentials_changed_at),
             deletedAt: optionalDate(row.deleted_at),
+            google:
+                row.google_subject !== null && row.google_email !== null && row.google_linked_at !== null
+                    ? {
+                          subject: row.google_subject,
+                          email: row.google_email,
+                          linkedAt: validDate(row.google_linked_at),
+                      }
+                    : null,
         }),
     );
 }

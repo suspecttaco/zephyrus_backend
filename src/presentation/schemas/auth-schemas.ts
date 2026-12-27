@@ -64,14 +64,14 @@ export const accountCodeField = z.string().regex(ACCOUNT_CODE_PATTERN);
 
 export const changeCodeSchema = z.strictObject({
     purpose: z.enum(["password", "email", "delete_account"]),
-    currentPassword: loginPassword,
+    currentPassword: loginPassword.optional(),
 });
 export const accountDeletionSchema = z.strictObject({
-    currentPassword: loginPassword,
+    currentPassword: loginPassword.optional(),
     code: accountCodeField.optional(),
 });
 export const changePasswordSchema = z.strictObject({
-    currentPassword: loginPassword,
+    currentPassword: loginPassword.optional(),
     newPassword: registerPassword,
     code: accountCodeField.optional(),
     refreshTransport: refreshTransportField,

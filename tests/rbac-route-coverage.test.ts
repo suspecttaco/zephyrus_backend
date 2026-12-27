@@ -54,12 +54,16 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/auth/change-code",
         "/api/v1/auth/email-verification",
         "/api/v1/auth/email-verification/confirm",
+        "/api/v1/auth/google/callback",
+        "/api/v1/auth/google/start",
         "/api/v1/auth/login",
         "/api/v1/auth/logout",
         "/api/v1/auth/me",
+        "/api/v1/auth/methods",
         "/api/v1/auth/password",
         "/api/v1/auth/password-recovery",
         "/api/v1/auth/password-recovery/confirm",
+        "/api/v1/auth/providers",
         "/api/v1/auth/refresh-token",
         "/api/v1/auth/refresh-token/revoke",
         "/api/v1/auth/register",
@@ -214,12 +218,15 @@ void test("una ruta pública fuera de la lista permitida se detecta, y una públ
     assert.ok(violations.some((message) => message.startsWith("/api/v1/fantasma")));
 });
 
-void test("las rutas públicas permitidas son exactamente health, items, register, login, las dos rutas de renovación y las tres de la cuenta por token", () => {
+void test("las rutas públicas permitidas son exactamente health, items, register, login, las dos rutas de renovación las tres de la cuenta por token y las tres de Google", () => {
     assert.deepEqual([...PUBLIC_V1_PATHS].sort(), [
         "/api/v1/auth/email-verification/confirm",
+        "/api/v1/auth/google/callback",
+        "/api/v1/auth/google/start",
         "/api/v1/auth/login",
         "/api/v1/auth/password-recovery",
         "/api/v1/auth/password-recovery/confirm",
+        "/api/v1/auth/providers",
         "/api/v1/auth/refresh-token",
         "/api/v1/auth/refresh-token/revoke",
         "/api/v1/auth/register",

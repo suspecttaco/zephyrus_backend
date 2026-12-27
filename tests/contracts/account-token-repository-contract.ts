@@ -156,7 +156,7 @@ export function defineAccountTokenRepositoryContract(
                 assert.ok(before);
                 const changed = before.withNewPassword("hash-nuevo", at(5)).verifyEmail(at(6));
                 await users.save(changed);
-                assert.equal(await users.updatePasswordHash(DEMO_USER_ID, before.passwordHash, "rehash"), false);
+                assert.equal(await users.updatePasswordHash(DEMO_USER_ID, before.passwordHash ?? "", "rehash"), false);
                 const stored = await repos.unitOfWork.run(() => users.findByIdForUpdate(DEMO_USER_ID));
                 assert.equal(stored?.passwordHash, "hash-nuevo");
                 assert.deepEqual(stored.credentialsChangedAt, at(5));

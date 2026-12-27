@@ -54,6 +54,7 @@ export const LOG_EVENTS = [
     "mail_skipped_reserved_domain",
     "mail_enqueue_failed",
     "account_email_throttled",
+    "google_sign_in_failed",
 ] as const;
 
 export type LogEvent = (typeof LOG_EVENTS)[number];

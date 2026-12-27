@@ -87,6 +87,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "SpanishMovementDescriptions1793788620000",
             "InstallmentsCycleStart1793788680000",
             "InstallmentPostingDate1793788740000",
+            "GoogleSignIn1793788800000",
         ],
     );
 });

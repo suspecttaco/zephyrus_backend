@@ -60,6 +60,13 @@ import { createErrorHandler, notFoundHandler } from "./error-handlers.js";
 import { REQUEST_ID_HEADER, rebindRequestScope, requestContext } from "./request-logging.js";
 import { addAccountRoutes } from "./routes/account-routes.js";
 import { addAuthRoutes } from "./routes/auth-routes.js";
+import { addAuthMethodsRoutes, addGoogleAuthRoutes } from "./routes/google-auth-routes.js";
+import type { GoogleIdentityProvider } from "../application/google-identity-provider.js";
+import { DEFAULT_GOOGLE_RETURN_LIMIT, GoogleReturnThrottle } from "../application/google-return-throttle.js";
+import type { LoginAttemptStore } from "../application/login-attempt-store.js";
+import { GetAuthMethods } from "../application/use-cases/google/get-auth-methods.js";
+import { SignInWithGoogle } from "../application/use-cases/google/sign-in-with-google.js";
+import { StartGoogleFlow } from "../application/use-cases/google/start-google-flow.js";
 import { addRealtimeRoutes } from "./routes/realtime-routes.js";
 import { addInstallmentPurchaseRoutes } from "./routes/installment-purchase-routes.js";
 import { addMovementRoutes } from "./routes/movement-routes.js";
@@ -323,6 +330,14 @@ export interface AuthDependencies {
     sessions?: SessionDependencies;
 }
 
+export interface GoogleDependencies {
+    provider: GoogleIdentityProvider;
+    publicUrl: string;
+    stateKey: Buffer;
+    rateLimitPerIp?: number;
+    attempts?: LoginAttemptStore;
+}
+
 export interface AppDependencies {
     accountRepository: IAccountRepository;
     movementRepository: IMovementRepository;
@@ -381,6 +396,8 @@ export interface AppDependencies {
     reportExportMaxRows?: number;
     reportExportMaxBytes?: number;
     auth: AuthDependencies;
+    // Ausente: Google no está configurado y sus rutas responden 404.
+    google?: GoogleDependencies;
     unitOfWork?: UnitOfWork;
     health?: HealthProbes;
     metrics?: MetricsAccess;
@@ -661,6 +678,27 @@ export function createApp(deps: AppDependencies): Express {
         revokeSession,
         cookieSecure,
     });
+    addGoogleAuthRoutes(publicRouter, {
+        google: deps.google && {
+            start: new StartGoogleFlow({ ...deps.google, now }),
+            signIn: new SignInWithGoogle({
+                ...deps.google,
+                users: userRepository,
+                unitOfWork,
+                throttle: new GoogleReturnThrottle(
+                    deps.google.attempts ?? new MemoryLoginAttemptStore(() => now().getTime()),
+                    deps.google.rateLimitPerIp ?? DEFAULT_GOOGLE_RETURN_LIMIT,
+                ),
+                verification,
+                dispatcher: emailDispatcher,
+                audit: securityAudit,
+                now,
+            }),
+            sessionIssuer,
+            publicUrl: deps.google.publicUrl,
+            cookieSecure,
+        },
+    });
     addPublicCatalogRoutes(publicRouter, {
         listPublicCatalog: new ListPublicCatalog(deps.expenseCategoryRepository),
     });
@@ -691,6 +729,7 @@ export function createApp(deps: AppDependencies): Express {
 
     const protectedRouter = createProtectedRouter(createAuthenticate({ tokenService, userRepository, revocations }));
     addProfileRoutes(protectedRouter, { getCurrentUser: new GetCurrentUser(userRepository) });
+    addAuthMethodsRoutes(protectedRouter, new GetAuthMethods(userRepository, changeCodes));
     const erasure = new AccountErasure({
         repositories: {
             users: userRepository,

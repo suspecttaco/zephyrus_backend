@@ -37,6 +37,7 @@ import { AccountDeletion1793788560000 } from "./1793788560000-account-deletion.j
 import { SpanishMovementDescriptions1793788620000 } from "./1793788620000-spanish-movement-descriptions.js";
 import { InstallmentsCycleStart1793788680000 } from "./1793788680000-installments-cycle-start.js";
 import { InstallmentPostingDate1793788740000 } from "./1793788740000-installment-posting-date.js";
+import { GoogleSignIn1793788800000 } from "./1793788800000-google-sign-in.js";
 
 export const migrations = [
     CreateUsers1793786400000,
@@ -78,4 +79,5 @@ export const migrations = [
     SpanishMovementDescriptions1793788620000,
     InstallmentsCycleStart1793788680000,
     InstallmentPostingDate1793788740000,
+    GoogleSignIn1793788800000,
 ];

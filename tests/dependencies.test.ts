@@ -125,6 +125,7 @@ void test("src no conserva el marcador de contraseña inutilizable", () => {
 });
 
 const JOSE_ADAPTER_FILE = join(root, "src/infrastructure/security/jose-token-service.ts");
+const GOOGLE_ADAPTER_FILE = join(root, "src/infrastructure/google/google-identity-provider.ts");
 const JOSE_ALLOWED_TEST_FILES = [join(root, "tests/token-service.test.ts"), join(root, "tests/auth-support.ts")];
 const JOSE_IMPORT = /(from\s+["']jose["']|import\(\s*["']jose["']\s*\)|require\(\s*["']jose["']\s*\))/;
 
@@ -140,15 +141,15 @@ void test("jose se fija con versión exacta y no se añaden otras librerías JWT
     }
 });
 
-void test("solo el adaptador importa jose en src y solo sus pruebas lo hacen en tests", () => {
+void test("solo los adaptadores de tokens y de Google importan jose en src y solo sus pruebas lo hacen en tests", () => {
     const importers = [...sourceFiles(join(root, "src")), ...sourceFiles(join(root, "tests"))].filter((file) =>
         JOSE_IMPORT.test(readFileSync(file, "utf8")),
     );
+    const adapters = [JOSE_ADAPTER_FILE, GOOGLE_ADAPTER_FILE];
     for (const file of importers) {
-        assert.ok(file === JOSE_ADAPTER_FILE || JOSE_ALLOWED_TEST_FILES.includes(file), file);
+        assert.ok(adapters.includes(file) || JOSE_ALLOWED_TEST_FILES.includes(file), file);
     }
-    assert.ok(importers.includes(JOSE_ADAPTER_FILE));
-    assert.ok(importers.filter((file) => file.startsWith(join(root, "src"))).length === 1);
+    assert.deepEqual(importers.filter((file) => file.startsWith(join(root, "src"))).sort(), [...adapters].sort());
 });
 
 void test("dominio, aplicación y presentación no importan jose ni infrastructure", () => {

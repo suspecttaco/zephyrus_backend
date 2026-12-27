@@ -204,7 +204,7 @@ void test("la fila guardada es un hash y no la contraseña", async () => {
         await registerAna(app);
         const user = await storedUser(app);
         assert.notEqual(user.passwordHash, PASSWORD);
-        assert.ok(!user.passwordHash.includes(PASSWORD));
+        assert.ok(!(user.passwordHash ?? "").includes(PASSWORD));
         assert.ok(app.hasher.calls.hash.includes(PASSWORD));
     });
 });
@@ -387,7 +387,7 @@ void test("ni la contraseña, ni el secreto, ni el hash aparecen en respuestas n
             for (const text of [...texts, capture.output()]) {
                 assert.ok(!text.includes(sentinel));
                 assert.ok(!text.includes(TEST_SECRET));
-                assert.ok(!text.includes(hash.slice(0, 20)));
+                assert.ok(!text.includes(String(hash).slice(0, 20)));
             }
         } finally {
             capture.restore();

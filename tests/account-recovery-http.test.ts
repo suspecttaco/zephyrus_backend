@@ -244,7 +244,7 @@ void test("R12: un token anterior al cambio se rechaza aunque no esté en la lis
         const user = await rig.repos.userRepository.findById(session.user.id);
         assert.ok(user);
         rig.clock.advance(2);
-        await rig.repos.userRepository.save(user.withNewPassword(user.passwordHash, rig.clock.now()));
+        await rig.repos.userRepository.save(user.withNewPassword(user.passwordHash ?? "", rig.clock.now()));
         assert.equal((await rig.call("GET", "/auth/me", undefined, session.access)).status, 401);
     }));
 
@@ -342,7 +342,7 @@ void test("R12: el canal de tiempo real rechaza un token anterior al cambio de c
         const user = await world.repos.userRepository.findById(world.ana.id);
         assert.ok(user);
         const changedAt = new Date("2100-01-01T00:00:00.000Z");
-        await world.repos.userRepository.save(user.withNewPassword(user.passwordHash, changedAt));
+        await world.repos.userRepository.save(user.withNewPassword(user.passwordHash ?? "", changedAt));
         const rejection = await connectExpectingRejection(world.app.realtime.wsURL, { token: world.ana.token });
         assert.equal(rejection.status, 401);
     }));

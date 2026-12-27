@@ -18,9 +18,12 @@ export class LoginUser {
         const stored = user?.passwordHash ?? (await this.decoy());
         const matches = await this.passwordHasher.verify(input.password, stored);
         if (!user) throw new InvalidCredentialsError("invalid credentials", "unknown_subject");
-        if (!matches) throw new InvalidCredentialsError("invalid credentials", "bad_password", user.id);
+        const current = user.passwordHash;
+        if (!matches || current === null) {
+            throw new InvalidCredentialsError("invalid credentials", "bad_password", user.id);
+        }
 
-        if (this.passwordHasher.needsRehash(user.passwordHash)) return this.tryRehash(user, input.password);
+        if (this.passwordHasher.needsRehash(current)) return this.tryRehash(user, current, input.password);
         return user;
     }
 
@@ -34,10 +37,10 @@ export class LoginUser {
     }
 
     // La credencial ya fue verificada: un fallo al reescribir no debe invalidar el inicio de sesión; se reintenta en el siguiente.
-    private async tryRehash(user: User, password: string): Promise<User> {
+    private async tryRehash(user: User, current: string, password: string): Promise<User> {
         try {
             const hash = await this.passwordHasher.hash(password);
-            const written = await this.userRepository.updatePasswordHash(user.id, user.passwordHash, hash);
+            const written = await this.userRepository.updatePasswordHash(user.id, current, hash);
             return written ? user.withPasswordHash(hash) : user;
         } catch {
             return user;

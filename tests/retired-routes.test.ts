@@ -149,6 +149,11 @@ const TECHNICAL_EXCEPTIONS = [
     "locales",
     "ws",
     "items",
+    "providers",
+    "google",
+    "start",
+    "callback",
+    "methods",
 ];
 
 const unknownSegments = (paths: string[]): string[] => {

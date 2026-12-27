@@ -4,16 +4,24 @@ import { DomainValidationError } from "../errors.js";
 
 export const DELETED_USER_NAME = "Usuario eliminado";
 
+export interface GoogleLink {
+    subject: string;
+    email: string;
+    linkedAt: Date;
+}
+
 export interface UserProps {
     id: string;
     email: Email;
-    passwordHash: string;
+    // null en las cuentas creadas con Google que aún no tienen contraseña.
+    passwordHash: string | null;
     name: string;
     role: UserRole;
     createdAt: Date;
     emailVerifiedAt: Date | null;
     credentialsChangedAt: Date | null;
     deletedAt: Date | null;
+    google: GoogleLink | null;
 }
 
 function ownEmail(raw: string): Email {
@@ -25,13 +33,14 @@ function ownEmail(raw: string): Email {
 export class User {
     readonly id: string;
     readonly email: Email;
-    readonly passwordHash: string;
+    readonly passwordHash: string | null;
     readonly name: string;
     readonly role: UserRole;
     readonly createdAt: Date;
     readonly emailVerifiedAt: Date | null;
     readonly credentialsChangedAt: Date | null;
     readonly deletedAt: Date | null;
+    readonly google: GoogleLink | null;
 
     private constructor(props: UserProps) {
         this.id = props.id;
@@ -43,9 +52,16 @@ export class User {
         this.emailVerifiedAt = props.emailVerifiedAt;
         this.credentialsChangedAt = props.credentialsChangedAt;
         this.deletedAt = props.deletedAt;
+        this.google = props.google;
     }
 
-    static create(props: { id: string; email: string; passwordHash: string; name: string; role?: UserRole }): User {
+    static create(props: {
+        id: string;
+        email: string;
+        passwordHash: string | null;
+        name: string;
+        role?: UserRole;
+    }): User {
         if (!props.name.trim()) {
             throw new DomainValidationError("name is required");
         }
@@ -60,19 +76,21 @@ export class User {
             emailVerifiedAt: null,
             credentialsChangedAt: null,
             deletedAt: null,
+            google: null,
         });
     }
 
     static restore(props: {
         id: string;
         email: Email;
-        passwordHash: string;
+        passwordHash: string | null;
         name: string;
         createdAt: Date;
         role?: UserRole;
         emailVerifiedAt?: Date | null;
         credentialsChangedAt?: Date | null;
         deletedAt?: Date | null;
+        google?: GoogleLink | null;
     }): User {
         return new User({
             ...props,
@@ -80,6 +98,7 @@ export class User {
             emailVerifiedAt: props.emailVerifiedAt ?? null,
             credentialsChangedAt: props.credentialsChangedAt ?? null,
             deletedAt: props.deletedAt ?? null,
+            google: props.google ?? null,
         });
     }
 
@@ -97,6 +116,7 @@ export class User {
             emailVerifiedAt: null,
             credentialsChangedAt: at,
             deletedAt: at,
+            google: null,
         });
     }
 
@@ -106,6 +126,18 @@ export class User {
 
     withNewPassword(passwordHash: string, at: Date): User {
         return this.copy({ passwordHash, credentialsChangedAt: at });
+    }
+
+    hasPassword(): boolean {
+        return this.passwordHash !== null;
+    }
+
+    linkGoogle(link: GoogleLink): User {
+        return this.copy({ google: { ...link, email: link.email.trim().toLowerCase() } });
+    }
+
+    unlinkGoogle(): User {
+        return this.copy({ google: null });
     }
 
     verifyEmail(at: Date): User {
@@ -145,6 +177,7 @@ export class User {
             emailVerifiedAt: this.emailVerifiedAt,
             credentialsChangedAt: this.credentialsChangedAt,
             deletedAt: this.deletedAt,
+            google: this.google,
             ...changes,
         });
     }

@@ -49,6 +49,7 @@ const ALL_NAMES = [
     "SpanishMovementDescriptions1793788620000",
     "InstallmentsCycleStart1793788680000",
     "InstallmentPostingDate1793788740000",
+    "GoogleSignIn1793788800000",
 ];
 
 let dataSource: DataSource;

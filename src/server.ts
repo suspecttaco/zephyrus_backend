@@ -61,6 +61,9 @@ import { createTokenAuthenticator } from "./presentation/authenticate.js";
 import { QueueAccountEmailDispatcher } from "./application/account-email.js";
 import { createAccountEmailRuntime } from "./infrastructure/mail/account-email-runtime.js";
 import { loadMailConfig } from "./infrastructure/mail/mail-config.js";
+import { deriveGoogleFlowKey } from "./application/google-flow-state.js";
+import { loadGoogleConfig } from "./infrastructure/google/google-config.js";
+import { createGoogleIdentityProvider } from "./infrastructure/google/google-identity-provider.js";
 import { createMailMonitor } from "./infrastructure/mail/mail-monitor.js";
 import { attachRealtimeServer, rejectRealtimeUpgrades } from "./presentation/realtime/realtime-server.js";
 
@@ -96,6 +99,7 @@ async function main(): Promise<void> {
     const trustProxy = loadTrustProxy(process.env);
     const realtimeConfig = loadRealtimeConfig(process.env);
     const mailConfig = loadMailConfig(process.env);
+    const googleConfig = loadGoogleConfig(process.env);
     const passwordHasher = createBcryptPasswordHasher(hashingConfig);
     const tokenService = createJwtTokenService(jwtConfig);
     const persistence = await createPersistence(config);
@@ -251,6 +255,13 @@ async function main(): Promise<void> {
             : undefined,
         cacheOutcomes: cacheConfig.debugHeader ? cache.outcomes : undefined,
         memberEmailThrottle: new MemberEmailThrottle(attemptStore),
+        google: googleConfig && {
+            provider: createGoogleIdentityProvider(googleConfig),
+            publicUrl: googleConfig.publicUrl,
+            stateKey: deriveGoogleFlowKey(jwtConfig.secret.bytes()),
+            rateLimitPerIp: googleConfig.rateLimitPerIp,
+            attempts: attemptStore,
+        },
         auth: {
             userRepository: persistence.userRepository,
             passwordHasher,

@@ -130,6 +130,8 @@ function parseMessage(data: JobContext["data"]): AccountEmailMessage | null {
         kind === "verify_email" ||
         kind === "reset_password" ||
         kind === "password_changed" ||
+        kind === "google_linked" ||
+        kind === "google_unlinked" ||
         kind === "change_password_code" ||
         kind === "change_email_code" ||
         kind === "delete_account_code"

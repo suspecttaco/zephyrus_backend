@@ -35,6 +35,9 @@ export type SecurityAttempt =
     | { action: "auth.change_code_rejected"; ipAddress: string | null; actorId: string }
     | { action: "auth.account_deleted"; ipAddress: null; actorId: string; entityId: string }
     | { action: "auth.account_deletion_blocked"; ipAddress: string | null; actorId: string }
+    | { action: "auth.google_linked"; ipAddress: string | null; actorId: string }
+    | { action: "auth.google_unlinked"; ipAddress: string | null; actorId: string }
+    | { action: "auth.google_rejected"; ipAddress: string | null; actorId: string | null; identifier?: string }
     | {
           action: "access.denied";
           ipAddress: string | null;

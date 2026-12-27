@@ -4,6 +4,7 @@ import type { IUserRepository } from "../../../domain/repositories/user-reposito
 import type { AccountErasure } from "../../account-erasure.js";
 import type { ChangeCodeGuard } from "../../change-code-guard.js";
 import type { CurrentPasswordGuard, RequestOrigin } from "../../current-password-guard.js";
+import { proveIdentity } from "../../prove-identity.js";
 
 export interface DeleteOwnAccountDependencies {
     users: Pick<IUserRepository, "findById">;
@@ -18,12 +19,12 @@ class CodeAlreadySpent extends Error {}
 export class DeleteOwnAccount {
     constructor(private readonly deps: DeleteOwnAccountDependencies) {}
 
-    async execute(input: RequestOrigin & { userId: string; currentPassword: string; code?: string }): Promise<void> {
-        const { users, codes, currentPassword, erasure, now } = this.deps;
+    async execute(input: RequestOrigin & { userId: string; currentPassword?: string; code?: string }): Promise<void> {
+        const { users, codes, erasure, now } = this.deps;
         const user = await users.findById(input.userId);
         if (!user) throw new UnauthenticatedError("unauthenticated");
         codes.assertVerified(user);
-        await currentPassword.assert(user, input.currentPassword, input);
+        await proveIdentity(this.deps, user, input.currentPassword, input);
         const codeId = codes.required
             ? await codes.verify(user, AccountTokenPurpose.DELETE_ACCOUNT, input.code, input)
             : undefined;

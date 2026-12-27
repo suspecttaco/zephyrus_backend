@@ -1280,6 +1280,31 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         write: false,
     },
     {
+        operation: "GET /auth/providers",
+        family: "public",
+        carriers: [],
+        request: () => ({ path: "/auth/providers" }),
+        expect: EVERYONE_OK,
+        write: false,
+    },
+    // La app de la matriz no tiene Google configurado.
+    {
+        operation: "GET /auth/google/start",
+        family: "public",
+        carriers: [],
+        request: () => ({ path: "/auth/google/start" }),
+        expect: by(404, 404, 404, 404, 404, 404),
+        write: false,
+    },
+    {
+        operation: "GET /auth/google/callback",
+        family: "public",
+        carriers: [],
+        request: () => ({ path: "/auth/google/callback" }),
+        expect: by(404, 404, 404, 404, 404, 404),
+        write: false,
+    },
+    {
         operation: "POST /auth/register",
         family: "public",
         carriers: [],
@@ -1404,6 +1429,14 @@ export const BOLA_ROWS: readonly BolaRow[] = [
             body: { currentPassword: "no-es-la-actual-1", newPassword: PASSWORD },
         }),
         expect: by(422, 422, 422, 422, 422, 401),
+        write: false,
+    },
+    {
+        operation: "GET /auth/methods",
+        family: "self",
+        carriers: [],
+        request: () => ({ path: "/auth/methods" }),
+        expect: AUTHENTICATED_OK,
         write: false,
     },
     {

@@ -82,8 +82,8 @@ void test("RegisterUser guarda un hash bcrypt verificable, rol MEMBER y sin la c
     const { repository, spy, user } = await registered();
     const stored = await repository.findByEmail(EMAIL);
     assert.ok(stored);
-    assert.match(stored.passwordHash, /^\$2b\$/);
-    assert.equal(await spy.verify(PASSWORD, stored.passwordHash), true);
+    assert.match(stored.passwordHash ?? "", /^\$2b\$/);
+    assert.equal(await spy.verify(PASSWORD, stored.passwordHash ?? ""), true);
     assert.equal(user.role, UserRole.MEMBER);
     assert.ok(!JSON.stringify(Object.values(user)).includes(PASSWORD));
     assert.ok(!Object.values(user).some((value) => value === PASSWORD));
@@ -248,9 +248,9 @@ void test("un hash de otra configuración se reescribe en el login correcto cons
     });
     const stored = await repository.findById("legacy");
     assert.ok(stored);
-    assert.equal(hasher.needsRehash(stored.passwordHash), false);
+    assert.equal(hasher.needsRehash(stored.passwordHash ?? ""), false);
     assert.notEqual(stored.passwordHash, legacy.passwordHash);
-    assert.equal(await hasher.verify(PASSWORD, stored.passwordHash), true);
+    assert.equal(await hasher.verify(PASSWORD, stored.passwordHash ?? ""), true);
     assert.equal(stored.id, legacy.id);
     assert.equal(stored.role, UserRole.HOUSEHOLD_ADMIN);
     assert.equal(stored.createdAt.getTime(), legacy.createdAt.getTime());

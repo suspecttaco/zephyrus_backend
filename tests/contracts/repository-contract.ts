@@ -229,6 +229,36 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                     assert.equal(await userRepository.findById(duplicate.id), null);
                 }));
 
+            void test("N95 R10, R14: el vínculo con Google se conserva, se busca por identificador y es único", () =>
+                withBackend(async ({ userRepository }) => {
+                    const linkedAt = new Date("2026-12-27T10:00:00.000Z");
+                    const google = { subject: "sub-contrato", email: "g@example.test", linkedAt };
+                    const linked = User.create({
+                        id: randomUUID(),
+                        email: "solo-google@example.test",
+                        passwordHash: null,
+                        name: "Solo Google",
+                    }).linkGoogle(google);
+                    await userRepository.save(linked);
+                    const stored = await userRepository.findByGoogleSubject("sub-contrato");
+                    assert.equal(stored?.id, linked.id);
+                    assert.equal(stored.passwordHash, null);
+                    assert.deepEqual(stored.google, google);
+                    assert.equal(await userRepository.findByGoogleSubject("otro"), null);
+
+                    const second = User.create({
+                        id: randomUUID(),
+                        email: "segunda@example.test",
+                        passwordHash: "h",
+                        name: "Otra",
+                    }).linkGoogle(google);
+                    await assert.rejects(userRepository.save(second), UniqueConstraintViolationError);
+
+                    await userRepository.save(stored.unlinkGoogle());
+                    assert.equal((await userRepository.findById(linked.id))?.google, null);
+                    assert.equal(await userRepository.findByGoogleSubject("sub-contrato"), null);
+                }));
+
             void test("el rol de administrador se conserva ida y vuelta y Miembro es el valor por defecto", () =>
                 withBackend(async ({ userRepository }) => {
                     const admin = User.create({

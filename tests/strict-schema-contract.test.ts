@@ -88,6 +88,7 @@ const MASS_KEYS = [
 ];
 
 const EMPTY_BODY_OK = [
+    "POST /auth/account-deletion",
     "POST /auth/email-verification",
     "POST /auth/logout",
     "POST /auth/refresh-token/revoke",
@@ -119,6 +120,7 @@ const AT_LEAST_ONE = [
 
 const WITH_QUERY_SCHEMA = [
     "GET /items",
+    "GET /auth/google/callback",
     "GET /usuarios",
     "GET /grupohogares",
     "GET /grupos/{id}/libreta",
@@ -165,7 +167,7 @@ const WITH_QUERY_SCHEMA = [
 ];
 
 // Sin parametros ni cuerpo: la sonda de salud y la ruta de metricas (solo montada con METRICS_TOKEN).
-const QUERY_EXEMPT = ["GET /health", "GET /metricas/rendimiento"];
+const QUERY_EXEMPT = ["GET /health", "GET /metricas/rendimiento", "GET /auth/google/callback"];
 
 let app: RbacApp;
 let token: string;
@@ -237,7 +239,7 @@ void test("el documento declara cada cuerpo y variante sin propiedades adicional
         const declared = "400" in document400.paths[operation.path][operation.method].responses;
         assert.equal(
             declared,
-            !["getHealth", "getPerformanceMetrics"].includes(operation.operationId),
+            !["getHealth", "getPerformanceMetrics", "completeGoogleSignIn"].includes(operation.operationId),
             label(operation),
         );
     }
@@ -312,7 +314,11 @@ void test("un cuerpo vacío o ausente da 400 salvo en las operaciones que lo ace
         const accepts = EMPTY_BODY_OK.includes(label(operation));
         for (const options of [{ body: {} }, {}]) {
             const outcome = await call(operation, options);
-            if (accepts) {
+            if (label(operation) === "POST /auth/account-deletion") {
+                // El esquema admite el cuerpo vacío por las cuentas sin contraseña; a las demás se la pide el caso de uso.
+                const expected = "body" in options ? 422 : 400;
+                assert.equal(outcome.status, expected, `${label(operation)}: ${outcome.text}`);
+            } else if (accepts) {
                 assert.ok(
                     [200, 202, 204, 404, 429].includes(outcome.status),
                     `${label(operation)}: ${String(outcome.status)}`,

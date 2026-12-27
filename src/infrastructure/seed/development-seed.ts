@@ -52,14 +52,16 @@ export async function seedDevelopmentData(target: {
     const prepared: {
         canonical: (typeof CANONICAL_USERS)[number];
         createdAt: Date;
-        passwordHash: string;
+        passwordHash: string | null;
         emailVerifiedAt: Date;
         credentialsChangedAt: Date | null;
+        google: User["google"];
     }[] = [];
     for (const canonical of CANONICAL_USERS) {
         const existing = await userRepository.findById(canonical.id);
         const reusable =
             existing !== null &&
+            !!existing.passwordHash &&
             !passwordHasher.needsRehash(existing.passwordHash) &&
             (await passwordHasher.verify(password, existing.passwordHash));
         prepared.push({
@@ -68,6 +70,7 @@ export async function seedDevelopmentData(target: {
             passwordHash: reusable ? existing.passwordHash : await passwordHasher.hash(password),
             emailVerifiedAt: existing?.emailVerifiedAt ?? new Date(),
             credentialsChangedAt: existing?.credentialsChangedAt ?? null,
+            google: existing?.google ?? null,
         });
     }
 

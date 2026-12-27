@@ -9,6 +9,7 @@ import type { IUserRepository } from "../../../domain/repositories/user-reposito
 import type { AccountEmailDispatcher } from "../../account-email.js";
 import type { ChangeCodeGuard } from "../../change-code-guard.js";
 import type { CurrentPasswordGuard, RequestOrigin } from "../../current-password-guard.js";
+import { proveIdentity } from "../../prove-identity.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 import type { VerificationSender } from "../../verification-sender.js";
@@ -23,7 +24,7 @@ export interface EmailChangeDependencies {
 }
 
 interface OwnershipProof {
-    passwordHash: string;
+    passwordHash: string | null;
     email: User["email"];
     codeId?: string;
 }
@@ -91,22 +92,27 @@ export class UpdateUser {
         input: { changes: { email?: string }; currentPassword?: string; code?: string },
         origin: RequestOrigin,
     ): Promise<OwnershipProof | undefined> {
-        const { codes, currentPassword } = this.emailChange;
+        const { codes } = this.emailChange;
         if (input.changes.email === undefined || !isUuid(id)) return undefined;
         const user = await this.users.findById(id);
         if (!user || user.withProfile(input.changes).email.equals(user.email)) return undefined;
-        if (!codes.required && !user.emailVerifiedAt) return undefined;
+        if (this.isUnprotected(user)) return undefined;
         codes.assertVerified(user);
-        await currentPassword.assert(user, input.currentPassword, origin);
+        await proveIdentity(this.emailChange, user, input.currentPassword, origin);
         const codeId = codes.required
             ? await codes.verify(user, AccountTokenPurpose.CHANGE_EMAIL, input.code, origin)
             : undefined;
         return { passwordHash: user.passwordHash, email: user.email, codeId };
     }
 
+    // Sin envío de correo, una cuenta con contraseña y sin confirmar cambia su correo sin prueba; sin contraseña, nunca.
+    private isUnprotected(user: User): boolean {
+        return user.hasPassword() && !this.emailChange.codes.required && !user.emailVerifiedAt;
+    }
+
     // La fila pudo cambiar entre la prueba y el bloqueo.
     private isProofStale(user: User, proof: OwnershipProof | undefined): boolean {
-        if (!this.emailChange.codes.required && !user.emailVerifiedAt) return false;
+        if (this.isUnprotected(user)) return false;
         if (user.passwordHash !== proof?.passwordHash) return true;
         return this.emailChange.codes.required && !user.email.equals(proof.email);
     }

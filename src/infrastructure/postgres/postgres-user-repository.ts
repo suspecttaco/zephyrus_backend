@@ -36,6 +36,13 @@ export class PostgresUserRepository extends PostgresRepository implements IUserR
         });
     }
 
+    findByGoogleSubject(subject: string): Promise<User | null> {
+        return this.guard(async () => {
+            const row = await this.manager.getRepository(userSchema).findOne({ where: { google_subject: subject } });
+            return row ? toUser(row) : null;
+        });
+    }
+
     findByIds(ids: readonly string[]): Promise<User[]> {
         const wellFormed = ids.filter(isUuid);
         if (wellFormed.length === 0) return Promise.resolve([]);
