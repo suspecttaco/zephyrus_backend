@@ -60,3 +60,17 @@ void test("N81 R2: timeZone solo admite los codigos exactos del catalogo y acept
         assert.equal(ok({ timeZone: value }), false, JSON.stringify(value));
     }
 });
+
+void test("N94 R1, R5, R6: palette solo admite los cuatro valores exactos y acepta null", () => {
+    for (const palette of ["BOSQUE", "MARINO", "ARCILLA", "CIRUELA", null]) {
+        assert.deepEqual(updateUserPreferencesSchema.parse({ palette }), { palette });
+    }
+    for (const value of ["bosque", "Marino", "", "ROJO", 1, true, [], {}]) {
+        const result = updateUserPreferencesSchema.safeParse({ palette: value, currency: "USD" });
+        assert.ok(!result.success, JSON.stringify(value));
+        assert.deepEqual(
+            result.error.issues.map((issue) => issue.path[0]),
+            ["palette"],
+        );
+    }
+});

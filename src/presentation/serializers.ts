@@ -1645,6 +1645,7 @@ export interface UserPreferencesDto {
     theme: string;
     locale: string;
     timeZone: string;
+    palette: string;
     updatedAt: string | null;
 }
 

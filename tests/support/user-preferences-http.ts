@@ -18,6 +18,7 @@ export const DEFAULT_BODY = {
     theme: "LIGHT",
     locale: "es-MX",
     timeZone: "America/Mexico_City",
+    palette: "BOSQUE",
     updatedAt: null,
 } as const;
 

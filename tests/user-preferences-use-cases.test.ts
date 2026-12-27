@@ -84,6 +84,7 @@ void test("R1: un usuario sin fila lee los valores por defecto y la lectura no p
         theme: "LIGHT",
         locale: "es-MX",
         timeZone: "America/Mexico_City",
+        palette: "BOSQUE",
     });
     assert.equal(preferences.updatedAt, null);
     assert.equal((await repos.eventRepository.readAfter(0, 10)).length, 0);
@@ -169,6 +170,7 @@ void test("R12: el cambio registra user_preferences.updated como último efecto 
         theme: "LIGHT",
         locale: "es-MX",
         timeZone: "America/Mexico_City",
+        palette: "BOSQUE",
     });
     assert.deepEqual(event.after, {
         userId: user.id,
@@ -176,6 +178,7 @@ void test("R12: el cambio registra user_preferences.updated como último efecto 
         theme: "DARK",
         locale: "es-MX",
         timeZone: "America/Mexico_City",
+        palette: "BOSQUE",
     });
 });
 
@@ -256,6 +259,7 @@ void test("R10: un valor guardado que ya no es válido se lee como el defecto y 
         theme: "DARK",
         locale: "es-MX",
         timeZone: "America/Mexico_City",
+        palette: "BOSQUE",
     });
     const saved = await update.execute({ context, userId: user.id, changes: { locale: "en-US" } });
     assert.deepEqual(saved.explicit, { theme: "DARK", locale: "en-US" });

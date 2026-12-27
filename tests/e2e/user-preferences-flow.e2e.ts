@@ -72,6 +72,7 @@ void test("E2E preferencias paso 2: lectura inicial con defectos y catálogos co
         theme: "LIGHT",
         locale: "es-MX",
         timeZone: "America/Mexico_City",
+        palette: "BOSQUE",
         updatedAt: null,
     });
     const currencies = await call(who("beto"), "GET", `${API}/monedas`);
@@ -100,6 +101,17 @@ void test("E2E preferencias paso 3: PATCH de moneda, tema y locale, lectura post
     assert.deepEqual(after.body, partial.body);
 });
 
+void test("E2E preferencias paso 3b (N94): paleta por defecto, elegir, rechazar y restablecer", async () => {
+    assert.equal((await call(who("ana"), "GET", mine("ana"))).body.palette, "BOSQUE");
+    const saved = await call(who("ana"), "PATCH", mine("ana"), { palette: "MARINO" });
+    assert.equal(saved.status, 200);
+    assert.equal(saved.body.palette, "MARINO");
+    assert.equal((await call(who("ana"), "PATCH", mine("ana"), { palette: "marino" })).status, 400);
+    assert.equal((await call(who("ana"), "GET", mine("ana"))).body.palette, "MARINO");
+    const reset = await call(who("ana"), "PATCH", mine("ana"), { palette: null });
+    assert.equal(reset.body.palette, "BOSQUE");
+});
+
 void test("E2E preferencias paso 4: lo ajeno da 404, también al administrador, y la víctima queda intacta", async () => {
     const before = await call(who("ana"), "GET", mine("ana"));
     for (const person of [who("beto"), who("admin")]) {
@@ -115,7 +127,7 @@ void test("E2E preferencias paso 5: el evento está en la bitácora propia y no 
     const own = await call(who("ana"), "GET", `${API}/eventos?agregado=user_preferences`);
     assert.equal(own.status, 200);
     const events = own.body.data as { type: string; actorId: string }[];
-    assert.equal(events.length, 2);
+    assert.equal(events.length, 4);
     assert.ok(events.every((event) => event.type === "user_preferences.updated" && event.actorId === who("ana").id));
     const viaAdmin = await call(who("admin"), "GET", `${API}/eventos?agregado=user_preferences`);
     assert.equal(viaAdmin.body.total, 0);

@@ -612,6 +612,9 @@ async function userPreferencesFlow(): Promise<void> {
         await world.mine(world.ana);
         await world.patch(world.ana, id, { currency: "USD", theme: "DARK", locale: "en-US" });
         await world.patch(world.ana, id, { currency: null });
+        await world.patch(world.ana, id, { palette: "ARCILLA" });
+        await world.patch(world.ana, id, { palette: null });
+        await world.patch(world.ana, id, { palette: "ROJO" });
         await world.patch(world.ana, id, {});
         await world.patch(world.ana, id, { currency: "JPY" });
         await world.get(world.beto, id);

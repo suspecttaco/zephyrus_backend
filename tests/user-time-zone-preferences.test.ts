@@ -25,6 +25,7 @@ void test("N81 R1: el PATCH guarda la zona, la devuelve en el mismo objeto y el 
             theme: "LIGHT",
             locale: "es-MX",
             timeZone: "America/Mazatlan",
+            palette: "BOSQUE",
             updatedAt: FIXED_NOW.toISOString(),
         });
         const read = await world.mine(world.ana);
@@ -58,7 +59,14 @@ void test("N81 R1: el evento user_preferences.updated trae changed [timeZone] y 
         const [{ event: stored }] = await app.repos.eventRepository.readAfter(0, 10);
         assert.equal((stored.before as Record<string, unknown>).timeZone, "America/Mexico_City");
         assert.equal((stored.after as Record<string, unknown>).timeZone, "America/Mazatlan");
-        assert.deepEqual(Object.keys(stored.after ?? {}).sort(), ["currency", "locale", "theme", "timeZone", "userId"]);
+        assert.deepEqual(Object.keys(stored.after ?? {}).sort(), [
+            "currency",
+            "locale",
+            "palette",
+            "theme",
+            "timeZone",
+            "userId",
+        ]);
     });
 });
 

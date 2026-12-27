@@ -52,6 +52,7 @@ void test("R18: los esquemas declaran la forma exacta, los catálogos cerrados y
     assert.deepEqual((schemas.UserPreferences.required as string[]).sort(), [
         "currency",
         "locale",
+        "palette",
         "theme",
         "timeZone",
         "updatedAt",
@@ -62,10 +63,18 @@ void test("R18: los esquemas declaran la forma exacta, los catálogos cerrados y
     assert.equal((properties.currency.enum as string[]).length, 15);
     assert.deepEqual(properties.locale.enum, ["en-GB", "en-US", "es-AR", "es-CO", "es-ES", "es-MX", "pt-BR"]);
     assert.equal(properties.updatedAt.nullable, true);
+    const palettes = ["BOSQUE", "MARINO", "ARCILLA", "CIRUELA"];
+    assert.deepEqual(properties.palette.enum, palettes);
+    assert.match(String(properties.palette.description), /presentación.*BOSQUE/);
+    const patchPalette = (schemas.UpdateUserPreferences.properties as Record<string, Json>).palette;
+    assert.match(JSON.stringify(patchPalette), /"nullable":true|"type":"null"/);
+    for (const palette of palettes) assert.ok(JSON.stringify(patchPalette).includes(palette), palette);
+    assert.equal(schemas.UpdateUserPreferences.required, undefined);
     assert.equal(schemas.UpdateUserPreferences.additionalProperties, false);
     assert.deepEqual(Object.keys(schemas.UpdateUserPreferences.properties as Json).sort(), [
         "currency",
         "locale",
+        "palette",
         "theme",
         "timeZone",
     ]);

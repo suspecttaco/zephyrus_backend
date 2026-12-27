@@ -57,6 +57,7 @@ void test("R10: una fila con claves y valores inválidos se lee con los defectos
         theme: "DARK",
         locale: "es-MX",
         timeZone: "America/Mexico_City",
+        palette: "BOSQUE",
     });
     const now = new Date("2026-12-11T10:00:00.000Z");
     await repos.userPreferencesRepository.save(read.apply({ currency: "EUR" }, now).preferences);

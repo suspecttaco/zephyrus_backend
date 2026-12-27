@@ -47,6 +47,22 @@ export function defineUserPreferencesRepositoryContract(
                 assert.deepEqual((await repos.userPreferencesRepository.findByUser(OTHER_USER_ID)).explicit, {});
             }));
 
+        void test("N94 R11: la paleta se guarda, se reemplaza y se elimina al restablecerla", () =>
+            withRepos(async (repos) => {
+                const preferences = repos.userPreferencesRepository;
+                const first = stored(DEMO_USER_ID, { palette: "MARINO", theme: "DARK" });
+                await preferences.save(first);
+                assert.deepEqual((await preferences.findByUser(DEMO_USER_ID)).explicit, {
+                    palette: "MARINO",
+                    theme: "DARK",
+                });
+                const second = first.apply({ palette: "CIRUELA" }, T1).preferences;
+                await preferences.save(second);
+                assert.equal((await preferences.findByUser(DEMO_USER_ID)).effective().palette, "CIRUELA");
+                await preferences.save(second.apply({ palette: null }, T1).preferences);
+                assert.deepEqual((await preferences.findByUser(DEMO_USER_ID)).explicit, { theme: "DARK" });
+            }));
+
         void test("R9: save sobre una fila existente la reemplaza (upsert) y elimina las claves reiniciadas", () =>
             withRepos(async (repos) => {
                 const first = stored(DEMO_USER_ID, { currency: "USD", theme: "DARK" });

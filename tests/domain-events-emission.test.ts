@@ -1051,6 +1051,7 @@ void test("R12: guardar preferencias emite un evento user_preferences.updated pe
             theme: "LIGHT",
             locale: "es-MX",
             timeZone: "America/Mexico_City",
+            palette: "BOSQUE",
         });
         assert.deepEqual(event.after, {
             userId: world.ana.user.id,
@@ -1058,6 +1059,7 @@ void test("R12: guardar preferencias emite un evento user_preferences.updated pe
             theme: "LIGHT",
             locale: "es-MX",
             timeZone: "America/Mexico_City",
+            palette: "BOSQUE",
         });
 
         const rejected = await emitted(app, async () => {

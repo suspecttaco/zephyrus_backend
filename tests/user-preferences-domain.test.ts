@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DomainValidationError } from "../src/domain/errors.js";
-import { DEFAULT_PREFERENCES, Theme, UserPreferences } from "../src/domain/entities/user-preferences.js";
+import { DEFAULT_PREFERENCES, Palette, Theme, UserPreferences } from "../src/domain/entities/user-preferences.js";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const T0 = new Date("2026-12-10T18:00:00.000Z");
@@ -17,6 +17,7 @@ void test("R5: sin preferencias guardadas los valores efectivos son los de por d
         theme: "LIGHT",
         locale: "es-MX",
         timeZone: "America/Mexico_City",
+        palette: "BOSQUE",
     });
     assert.deepEqual(DEFAULT_PREFERENCES, empty.effective());
 });
@@ -34,6 +35,7 @@ void test("R3: apply fusiona solo las claves enviadas y marca updatedAt con el r
         theme: "DARK",
         locale: "en-US",
         timeZone: "America/Mexico_City",
+        palette: "BOSQUE",
     });
     assert.equal(second.preferences.updatedAt, T1);
     assert.deepEqual(first.preferences.explicit, { currency: "USD" });
@@ -96,6 +98,7 @@ void test("R10: restore ignora claves desconocidas, valores retirados del catál
         theme: "DARK",
         locale: "es-MX",
         timeZone: "America/Mexico_City",
+        palette: "BOSQUE",
     });
     assert.equal(restored.updatedAt, T0);
     for (const raw of [null, undefined, "x", 7, [], ["USD"], true]) {
@@ -112,4 +115,52 @@ void test("R10: el siguiente apply que cambia algo guarda solo claves válidas (
     const next = dirty.apply({ locale: "es-ES" }, T1).preferences;
     assert.deepEqual(next.explicit, { theme: "LIGHT", locale: "es-ES" });
     assert.deepEqual(Object.keys(next.explicit).sort(), ["locale", "theme"]);
+});
+
+void test("N94 R1, R3, R4: BOSQUE es la paleta por defecto y cada valor del catálogo se guarda", () => {
+    const empty = UserPreferences.empty(USER);
+    assert.equal(empty.effective().palette, "BOSQUE");
+    assert.deepEqual(Object.values(Palette), ["BOSQUE", "MARINO", "ARCILLA", "CIRUELA"]);
+    for (const palette of Object.values(Palette)) {
+        const result = empty.apply({ palette }, T0);
+        assert.deepEqual(result.changed, ["palette"]);
+        assert.equal(result.preferences.effective().palette, palette);
+    }
+    const set = empty.apply({ palette: "MARINO", theme: "DARK" }, T0).preferences;
+    const same = set.apply({ palette: "MARINO" }, T1);
+    assert.equal(same.preferences, set);
+    assert.deepEqual(same.changed, []);
+});
+
+void test("N94 R5, R6: apply rechaza paletas fuera de catálogo, null la elimina y la clave ausente la conserva", () => {
+    const set = UserPreferences.empty(USER).apply({ palette: "CIRUELA", currency: "USD" }, T0).preferences;
+    for (const palette of ["marino", "", "ROJO", 1, true, {}]) {
+        assert.throws(() => set.apply({ palette } as never, T1), DomainValidationError, JSON.stringify(palette));
+    }
+    const kept = set.apply({ currency: null, locale: null, theme: null, timeZone: null }, T1).preferences;
+    assert.deepEqual(kept.explicit, { palette: "CIRUELA" });
+    const reset = kept.apply({ palette: null }, T1);
+    assert.deepEqual(reset.changed, ["palette"]);
+    assert.deepEqual(reset.preferences.explicit, {});
+    assert.equal(reset.preferences.effective().palette, "BOSQUE");
+});
+
+void test("N94 R3, R7: un JSON sin paleta o con una retirada se lee como BOSQUE y el siguiente cambio la depura", () => {
+    for (const raw of [{ theme: "DARK" }, { theme: "DARK", palette: "NEON" }]) {
+        const restored = UserPreferences.restore({ userId: USER, raw, updatedAt: T0 });
+        assert.equal(restored.effective().palette, "BOSQUE");
+        assert.equal(restored.updatedAt, T0);
+        assert.deepEqual(restored.apply({ currency: "EUR" }, T1).preferences.explicit, {
+            currency: "EUR",
+            theme: "DARK",
+        });
+    }
+});
+
+void test("N94 R8: changed mantiene el orden fijo currency, locale, palette, theme, timeZone", () => {
+    const { changed } = UserPreferences.empty(USER).apply(
+        { timeZone: "UTC", theme: "DARK", palette: "ARCILLA", locale: "en-US", currency: "USD" },
+        T0,
+    );
+    assert.deepEqual(changed, ["currency", "locale", "palette", "theme", "timeZone"]);
 });

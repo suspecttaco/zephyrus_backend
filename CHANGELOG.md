@@ -4,6 +4,10 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ## [Sin publicar]
 
+### Agregado
+
+- Preferencia `palette` en `GET` y `PATCH /api/v1/usuarios/{id}/preferencias`, con los valores `BOSQUE` (por defecto), `MARINO`, `ARCILLA` y `CIRUELA`; `null` la restablece y un valor distinto responde `400 invalid_request`. Es solo de presentación y no requiere migración.
+
 ### Eliminado
 
 - Cambio de compatibilidad: las rutas de la API quedan solo en español y se retiran las rutas en inglés, los alias y las rutas heredadas. Una ruta retirada responde `404 not_found` con token y `401` sin él; fuera de `/api/v1` responde `404`. No hay redirecciones.

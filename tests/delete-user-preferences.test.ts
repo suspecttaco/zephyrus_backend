@@ -20,17 +20,18 @@ async function setup() {
         update.execute({
             context: { ownerUserId: userId, role: UserRole.MEMBER },
             userId,
-            changes: { currency: "USD", theme: "DARK" },
+            changes: { currency: "USD", theme: "DARK", palette: "MARINO" },
         });
     return { repos, admin, target, remove, saveFor };
 }
 
-void test("R13: dar de baja al usuario borra su fila de preferencias y no la deja recrear con el mismo id", async () => {
+void test("R13, N94 R10: dar de baja al usuario borra su fila de preferencias, paleta incluida, y no la deja recrear con el mismo id", async () => {
     const { repos, admin, target, remove, saveFor } = await setup();
     await saveFor(target.id);
     assert.deepEqual((await repos.userPreferencesRepository.findByUser(target.id)).explicit, {
         currency: "USD",
         theme: "DARK",
+        palette: "MARINO",
     });
     await remove.execute({ context: { ownerUserId: admin.id, role: admin.role }, userId: target.id });
     assert.equal((await repos.userRepository.findById(target.id))?.isDeleted(), true);
@@ -48,6 +49,7 @@ void test("R13: las preferencias no cuentan como referencia que bloquee la baja,
     assert.deepEqual((await repos.userPreferencesRepository.findByUser(admin.id)).explicit, {
         currency: "USD",
         theme: "DARK",
+        palette: "MARINO",
     });
 });
 

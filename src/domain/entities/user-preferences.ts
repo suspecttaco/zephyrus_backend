@@ -6,11 +6,15 @@ import { DEFAULT_TIME_ZONE, isSupportedTimeZone } from "../time-zone-catalog.js"
 export const Theme = { LIGHT: "LIGHT", DARK: "DARK", SYSTEM: "SYSTEM" } as const;
 export type Theme = (typeof Theme)[keyof typeof Theme];
 
+export const Palette = { BOSQUE: "BOSQUE", MARINO: "MARINO", ARCILLA: "ARCILLA", CIRUELA: "CIRUELA" } as const;
+export type Palette = (typeof Palette)[keyof typeof Palette];
+
 export interface PreferenceValues {
     currency: string;
     theme: Theme;
     locale: string;
     timeZone: string;
+    palette: Palette;
 }
 
 export type PreferenceKey = keyof PreferenceValues;
@@ -22,16 +26,19 @@ export const DEFAULT_PREFERENCES: Readonly<PreferenceValues> = {
     theme: Theme.LIGHT,
     locale: DEFAULT_LOCALE,
     timeZone: DEFAULT_TIME_ZONE,
+    palette: Palette.BOSQUE,
 };
 
 // Orden fijo: `changed` y el objeto guardado salen siempre en el mismo orden.
-const KEYS: readonly PreferenceKey[] = ["currency", "locale", "theme", "timeZone"];
+const KEYS: readonly PreferenceKey[] = ["currency", "locale", "palette", "theme", "timeZone"];
 
 const VALIDATORS: { readonly [K in PreferenceKey]: (value: unknown) => value is PreferenceValues[K] } = {
     currency: isSupportedCurrency,
     theme: (value): value is Theme => typeof value === "string" && (Object.values(Theme) as string[]).includes(value),
     locale: isSupportedLocale,
     timeZone: isSupportedTimeZone,
+    palette: (value): value is Palette =>
+        typeof value === "string" && (Object.values(Palette) as string[]).includes(value),
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -45,6 +52,7 @@ function sanitize(raw: unknown): ExplicitPreferences {
     if (VALIDATORS.locale(raw.locale)) explicit.locale = raw.locale;
     if (VALIDATORS.theme(raw.theme)) explicit.theme = raw.theme;
     if (VALIDATORS.timeZone(raw.timeZone)) explicit.timeZone = raw.timeZone;
+    if (VALIDATORS.palette(raw.palette)) explicit.palette = raw.palette;
     return explicit;
 }
 

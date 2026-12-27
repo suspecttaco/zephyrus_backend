@@ -25,7 +25,14 @@ void test("R12: before y after llevan solo la lista blanca de valores efectivos"
         await world.set(world.ana, { currency: "USD" });
         const [{ event }] = await app.repos.eventRepository.readAfter(0, 10);
         for (const state of [event.before, event.after]) {
-            assert.deepEqual(Object.keys(state ?? {}).sort(), ["currency", "locale", "theme", "timeZone", "userId"]);
+            assert.deepEqual(Object.keys(state ?? {}).sort(), [
+                "currency",
+                "locale",
+                "palette",
+                "theme",
+                "timeZone",
+                "userId",
+            ]);
         }
         assert.equal((event.before as Record<string, unknown>).currency, "MXN");
         assert.equal((event.after as Record<string, unknown>).currency, "USD");
@@ -76,4 +83,22 @@ void test("R12: un fallo del sink revierte el PATCH y no deja fila ni evento", a
         },
         { eventSinks: [{ onRecorded: () => (failing ? Promise.reject(new Error("sink roto")) : Promise.resolve()) }] },
     );
+});
+
+void test("N94 R8: cambiar la paleta emite changed [palette] con before y after efectivos, también en la bitácora propia", async () => {
+    await withPreferencesWorld(async (world, app) => {
+        await world.set(world.ana, { palette: "MARINO" });
+        const [{ event }] = await app.repos.eventRepository.readAfter(0, 10);
+        assert.deepEqual(event.payload, { changed: ["palette"] });
+        assert.equal((event.before as Record<string, unknown>).palette, "BOSQUE");
+        assert.equal((event.after as Record<string, unknown>).palette, "MARINO");
+        const audited = await app.repos.auditLogRepository.search({
+            page: 1,
+            limit: 10,
+            entity: "user_preferences",
+            visibility: { kind: "all" },
+        });
+        assert.equal((audited.items[0].entry as { after: Record<string, unknown> }).after.palette, "MARINO");
+        assert.equal((await app.call("GET", EVENTS, world.admin)).body.total, 0);
+    });
 });

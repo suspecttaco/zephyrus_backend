@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CURRENCY_CODES } from "../../domain/currency-catalog.js";
-import { Theme } from "../../domain/entities/user-preferences.js";
+import { Palette, Theme } from "../../domain/entities/user-preferences.js";
 import { LOCALE_CODES } from "../../domain/locale-catalog.js";
 import { TIME_ZONE_CODES } from "../../domain/time-zone-catalog.js";
 import { atLeastOneField } from "./entity-fields.js";
@@ -12,5 +12,6 @@ export const updateUserPreferencesSchema = atLeastOneField(
         theme: z.enum(Theme).nullable().optional(),
         locale: z.enum(LOCALE_CODES).nullable().optional(),
         timeZone: z.enum(TIME_ZONE_CODES).nullable().optional(),
+        palette: z.enum(Palette).nullable().optional(),
     }),
 );

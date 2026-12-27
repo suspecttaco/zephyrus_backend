@@ -1,5 +1,5 @@
 import { SUPPORTED_CURRENCIES } from "../../domain/currency-catalog.js";
-import { Theme } from "../../domain/entities/user-preferences.js";
+import { Palette, Theme } from "../../domain/entities/user-preferences.js";
 import { SUPPORTED_LOCALES } from "../../domain/locale-catalog.js";
 import { SUPPORTED_TIME_ZONES } from "../../domain/time-zone-catalog.js";
 import { updateUserPreferencesSchema } from "../schemas/user-preferences-schemas.js";
@@ -25,7 +25,7 @@ const NOT_FOUND_NOTE =
     "Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador global.";
 
 const PRESENTATION_NOTE =
-    "`currency`, `theme` y `locale` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario.";
+    "`currency`, `theme`, `locale` y `palette` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario.";
 
 const TIME_ZONE_NOTE =
     "Zona IANA del usuario (valor de `GET /zonas-horarias`; `America/Mexico_City` por defecto). El servidor calcula con ella el día civil de hoy, los cortes, los ciclos, las fechas límite de pago, las mensualidades, los pagos recurrentes y vencidos, el mes del tablero y de los reportes, y los nombres de archivo y rótulos de las exportaciones. Los instantes guardados (`date`, `createdAt`) no cambian, ni las fechas civiles ya guardadas; cambiarla surte efecto en la siguiente lectura y los días civiles que se derivan en cada lectura (movimientos sin `postedDate`) se recalculan con la zona vigente.";
@@ -36,6 +36,9 @@ const CURRENCY_NOTE =
 const LOCALE_NOTE =
     "Solo de presentación: etiqueta BCP 47 para formatear fechas, números e importes con `Intl`. No traduce contenido ni errores del servidor.";
 
+const PALETTE_NOTE =
+    "Solo de presentación: paleta de colores de la interfaz (`BOSQUE` por defecto). No cambia montos ni cálculos.";
+
 export function userPreferencesOperations(): DocumentedOperation[] {
     const common = { tag: "Usuarios", public: false } as const;
     return [
@@ -45,7 +48,7 @@ export function userPreferencesOperations(): DocumentedOperation[] {
             path: "/usuarios/{id}/preferencias",
             operationId: "getUserPreferences",
             summary: "Leer las preferencias del usuario autenticado",
-            description: `${PRESENTATION_NOTE} Devuelve las preferencias efectivas (las guardadas sobre los valores por defecto \`MXN\`, \`LIGHT\`, \`es-MX\`); \`updatedAt\` es \`null\` si nunca se modificaron. Cualquier rol lee las propias. ${NOT_FOUND_NOTE}`,
+            description: `${PRESENTATION_NOTE} Devuelve las preferencias efectivas (las guardadas sobre los valores por defecto \`MXN\`, \`LIGHT\`, \`es-MX\`, \`America/Mexico_City\`, \`BOSQUE\`); \`updatedAt\` es \`null\` si nunca se modificaron. Cualquier rol lee las propias. ${NOT_FOUND_NOTE}`,
             success: {
                 status: 200,
                 schema: "UserPreferences",
@@ -61,7 +64,7 @@ export function userPreferencesOperations(): DocumentedOperation[] {
             path: "/usuarios/{id}/preferencias",
             operationId: "updateUserPreferences",
             summary: "Actualizar parcialmente las preferencias del usuario autenticado",
-            description: `${PRESENTATION_NOTE} Fusiona solo las claves enviadas; \`null\` reinicia esa preferencia a su valor por defecto y una clave ausente no se toca. Se exige al menos una clave; las desconocidas y los valores fuera del catálogo responden 400. Un cambio sin efecto responde 200 sin modificar \`updatedAt\`. \`currency\`: ${CURRENCY_NOTE} \`locale\`: ${LOCALE_NOTE} ${NOT_FOUND_NOTE}`,
+            description: `${PRESENTATION_NOTE} Fusiona solo las claves enviadas; \`null\` reinicia esa preferencia a su valor por defecto y una clave ausente no se toca. Se exige al menos una clave; las desconocidas y los valores fuera del catálogo responden 400. Un cambio sin efecto responde 200 sin modificar \`updatedAt\`. \`currency\`: ${CURRENCY_NOTE} \`locale\`: ${LOCALE_NOTE} \`palette\`: ${PALETTE_NOTE} ${NOT_FOUND_NOTE}`,
             success: {
                 status: 200,
                 schema: "UserPreferences",
@@ -110,6 +113,7 @@ export function userPreferencesSchemas(): Record<string, Json> {
     const localeCodes = SUPPORTED_LOCALES.map((locale) => locale.code);
     const timeZoneCodes = SUPPORTED_TIME_ZONES.map((zone) => zone.code);
     const themes = Object.values(Theme);
+    const palettes = Object.values(Palette);
     return {
         UserPreferences: object({
             userId: UUID,
@@ -117,11 +121,18 @@ export function userPreferencesSchemas(): Record<string, Json> {
             theme: { type: "string", enum: themes },
             locale: { type: "string", enum: localeCodes, description: LOCALE_NOTE },
             timeZone: { type: "string", enum: timeZoneCodes, description: TIME_ZONE_NOTE },
+            palette: { type: "string", enum: palettes, description: PALETTE_NOTE },
             updatedAt: { type: "string", format: "date-time", nullable: true },
         }),
         UpdateUserPreferences: {
             ...toOpenApiSchema(updateUserPreferencesSchema),
-            example: { currency: "USD", theme: "DARK", locale: "en-US", timeZone: "America/Mazatlan" },
+            example: {
+                currency: "USD",
+                theme: "DARK",
+                locale: "en-US",
+                timeZone: "America/Mazatlan",
+                palette: "MARINO",
+            },
         },
         Currency: object({
             code: { type: "string", enum: currencyCodes },

@@ -24,6 +24,7 @@ void test("R1: un usuario sin fila recibe 200 con los valores por defecto, userI
         assert.deepEqual(Object.keys(reply.body).sort(), [
             "currency",
             "locale",
+            "palette",
             "theme",
             "timeZone",
             "updatedAt",
@@ -54,6 +55,7 @@ void test("R3: PATCH parcial fusiona solo lo enviado y el GET posterior lo refle
             theme: "LIGHT",
             locale: "es-MX",
             timeZone: "America/Mexico_City",
+            palette: "BOSQUE",
             updatedAt: FIXED_NOW.toISOString(),
         });
         world.advance(3_600_000);
@@ -64,6 +66,7 @@ void test("R3: PATCH parcial fusiona solo lo enviado y el GET posterior lo refle
             theme: "DARK",
             locale: "pt-BR",
             timeZone: "America/Mexico_City",
+            palette: "BOSQUE",
             updatedAt: "2026-12-10T19:00:00.000Z",
         });
         assert.deepEqual((await world.mine(world.ana)).body, second);
@@ -292,5 +295,103 @@ void test("R16: GET /usuarios/:id y /auth/me no cambian de forma tras guardar pr
         const after = await app.call("GET", `${USERS}/${world.ana.user.id}`, world.ana);
         assert.deepEqual(after.body, before.body);
         assert.deepEqual(Object.keys(after.body).sort(), ["createdAt", "email", "emailVerified", "id", "name", "role"]);
+    });
+});
+
+void test("N94 R2, R3: sin paleta guardada el GET responde BOSQUE sin escribir ni mover updatedAt", async () => {
+    await withPreferencesWorld(async (world, app) => {
+        assert.equal((await world.mine(world.ana)).body.palette, "BOSQUE");
+        assert.deepEqual((await app.repos.userPreferencesRepository.findByUser(world.ana.user.id)).explicit, {});
+        const saved = await world.set(world.ana, { theme: "DARK" });
+        world.advance(60_000);
+        const read = (await world.mine(world.ana)).body;
+        assert.equal(read.palette, "BOSQUE");
+        assert.equal(read.updatedAt, saved.updatedAt);
+        assert.deepEqual((await app.repos.userPreferencesRepository.findByUser(world.ana.user.id)).explicit, {
+            theme: "DARK",
+        });
+    });
+});
+
+void test("N94 R4: el PATCH guarda la paleta, conserva las demás claves y repetirla no cambia updatedAt ni emite", async () => {
+    await withPreferencesWorld(async (world, app) => {
+        await world.set(world.ana, { currency: "USD" });
+        for (const palette of ["MARINO", "ARCILLA", "CIRUELA", "BOSQUE"]) {
+            world.advance(1000);
+            const saved = await world.set(world.ana, { palette });
+            assert.equal(saved.palette, palette);
+            assert.equal(saved.currency, "USD");
+            assert.equal((await world.mine(world.ana)).body.palette, palette);
+        }
+        const before = (await world.mine(world.ana)).body;
+        const events = (await app.repos.eventRepository.readAfter(0, 100)).length;
+        world.advance(86_400_000);
+        const same = await world.patch(world.ana, world.ana.user.id, { palette: "BOSQUE" });
+        assert.equal(same.status, 200);
+        assert.deepEqual(same.body, before);
+        assert.equal((await app.repos.eventRepository.readAfter(0, 100)).length, events);
+    });
+});
+
+void test("N94 R5: una paleta inválida da 400 invalid_request en palette sin guardar ninguna clave", async () => {
+    await withPreferencesWorld(async (world, app) => {
+        for (const palette of ["marino", "", "ROJO", 3, false, { name: "MARINO" }]) {
+            const reply = await world.patch(world.ana, world.ana.user.id, { currency: "USD", palette });
+            assert.equal(reply.status, 400, JSON.stringify(palette));
+            assert.equal(errorCode(reply), "invalid_request");
+            const details = (reply.body.error as Body).details as { field: string }[];
+            assert.ok(
+                details.some((detail) => detail.field === "palette"),
+                JSON.stringify(palette),
+            );
+        }
+        assert.deepEqual((await app.repos.userPreferencesRepository.findByUser(world.ana.user.id)).explicit, {});
+    });
+});
+
+void test("N94 R6, R14: null restablece la paleta y los PATCH de un cliente anterior la conservan", async () => {
+    await withPreferencesWorld(async (world, app) => {
+        await world.set(world.ana, { palette: "CIRUELA", currency: "EUR" });
+        world.advance(1000);
+        assert.equal((await world.set(world.ana, { theme: "DARK" })).palette, "CIRUELA");
+        world.advance(1000);
+        const legacyReset = await world.set(world.ana, { currency: null, locale: null, theme: null, timeZone: null });
+        assert.equal(legacyReset.palette, "CIRUELA");
+        world.advance(1000);
+        assert.equal((await world.set(world.ana, { palette: null })).palette, "BOSQUE");
+        assert.deepEqual((await app.repos.userPreferencesRepository.findByUser(world.ana.user.id)).explicit, {});
+    });
+});
+
+void test("N94 R7: una paleta guardada fuera del catálogo se lee como BOSQUE y el siguiente guardado la depura", async () => {
+    await withPreferencesWorld(async (world, app) => {
+        await app.repos.userPreferencesRepository.save(
+            UserPreferences.restore({
+                userId: world.ana.user.id,
+                raw: { palette: "NEON", theme: "DARK" },
+                updatedAt: FIXED_NOW,
+            }),
+        );
+        const read = await world.mine(world.ana);
+        assert.equal(read.status, 200);
+        assert.equal(read.body.palette, "BOSQUE");
+        world.advance(1000);
+        await world.set(world.ana, { currency: "EUR" });
+        assert.deepEqual((await app.repos.userPreferencesRepository.findByUser(world.ana.user.id)).explicit, {
+            currency: "EUR",
+            theme: "DARK",
+        });
+    });
+});
+
+void test("N94 R9: con palette, lo ajeno e inexistente sigue dando 404 y sin sesión 401", async () => {
+    await withPreferencesWorld(async (world, app) => {
+        const body = { palette: "MARINO" };
+        for (const who of [world.beto, world.lector, world.admin]) {
+            assert.equal((await world.patch(who, world.ana.user.id, body)).status, 404);
+        }
+        assert.equal((await world.patch(world.ana, "not-a-uuid", body)).status, 404);
+        assert.equal((await world.patch(undefined, world.ana.user.id, body)).status, 401);
+        assert.deepEqual((await app.repos.userPreferencesRepository.findByUser(world.ana.user.id)).explicit, {});
     });
 });

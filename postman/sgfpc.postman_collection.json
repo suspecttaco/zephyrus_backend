@@ -1056,7 +1056,7 @@
           "id": "25324b94-ec96-4a3f-83d4-23fcad425860",
           "name": "Leer las preferencias del usuario autenticado",
           "request": {
-            "description": "`currency`, `theme` y `locale` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario. Devuelve las preferencias efectivas (las guardadas sobre los valores por defecto `MXN`, `LIGHT`, `es-MX`); `updatedAt` es `null` si nunca se modificaron. Cualquier rol lee las propias. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador global.",
+            "description": "`currency`, `theme`, `locale` y `palette` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario. Devuelve las preferencias efectivas (las guardadas sobre los valores por defecto `MXN`, `LIGHT`, `es-MX`, `America/Mexico_City`, `BOSQUE`); `updatedAt` es `null` si nunca se modificaron. Cualquier rol lee las propias. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador global.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/usuarios/:id/preferencias",
               "host": [
@@ -1093,7 +1093,7 @@
           "id": "d8c20879-a6f6-4cc2-81d5-7d4645d28c71",
           "name": "Actualizar parcialmente las preferencias del usuario autenticado",
           "request": {
-            "description": "`currency`, `theme` y `locale` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario. Fusiona solo las claves enviadas; `null` reinicia esa preferencia a su valor por defecto y una clave ausente no se toca. Se exige al menos una clave; las desconocidas y los valores fuera del catálogo responden 400. Un cambio sin efecto responde 200 sin modificar `updatedAt`. `currency`: Solo de presentación: no convierte montos ni cambia la contabilidad; el cliente usa el código para formatear los mismos centavos (`amountInCents / 100`). `locale`: Solo de presentación: etiqueta BCP 47 para formatear fechas, números e importes con `Intl`. No traduce contenido ni errores del servidor. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador global.",
+            "description": "`currency`, `theme`, `locale` y `palette` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario. Fusiona solo las claves enviadas; `null` reinicia esa preferencia a su valor por defecto y una clave ausente no se toca. Se exige al menos una clave; las desconocidas y los valores fuera del catálogo responden 400. Un cambio sin efecto responde 200 sin modificar `updatedAt`. `currency`: Solo de presentación: no convierte montos ni cambia la contabilidad; el cliente usa el código para formatear los mismos centavos (`amountInCents / 100`). `locale`: Solo de presentación: etiqueta BCP 47 para formatear fechas, números e importes con `Intl`. No traduce contenido ni errores del servidor. `palette`: Solo de presentación: paleta de colores de la interfaz (`BOSQUE` por defecto). No cambia montos ni cálculos. Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador global.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/usuarios/:id/preferencias",
               "host": [
@@ -1127,7 +1127,7 @@
             "method": "PATCH",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"currency\": \"USD\",\n  \"theme\": \"DARK\",\n  \"locale\": \"en-US\",\n  \"timeZone\": \"America/Mazatlan\"\n}",
+              "raw": "{\n  \"currency\": \"USD\",\n  \"theme\": \"DARK\",\n  \"locale\": \"en-US\",\n  \"timeZone\": \"America/Mazatlan\",\n  \"palette\": \"MARINO\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
