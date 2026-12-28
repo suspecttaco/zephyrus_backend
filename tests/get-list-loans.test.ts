@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { Group } from "../src/domain/entities/group.js";
 import { GroupRole, LoanStatus, UserRole } from "../src/domain/enums.js";
-import { ForbiddenError, NotFoundError } from "../src/domain/errors.js";
+import { ForbiddenError } from "../src/domain/errors.js";
 import {
     ADMIN_ID,
     BORROWER_ID,
@@ -18,7 +18,7 @@ import {
 
 const PAGE = { page: 1, limit: 50 } as const;
 
-void test("R10: cualquier rol del hogar y el administrador global leen el detalle y el listado", async () => {
+void test("R10: cualquier rol del hogar lee el detalle y el listado; el administrador del sistema ajeno no", async () => {
     const world = await loanWorld();
     const loan = await world.create(ctx(LENDER_ID));
     for (const actor of [ADMIN_ID, LENDER_ID, BORROWER_ID, READER_ID]) {
@@ -27,9 +27,9 @@ void test("R10: cualquier rol del hogar y el administrador global leen el detall
         const page = await world.list.execute({ context: ctx(actor), groupId: GROUP_ID, query: PAGE });
         assert.equal(page.total, 1);
     }
-    const global = ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN);
-    assert.equal((await world.get.execute({ context: global, loanId: loan.id })).id, loan.id);
-    assert.equal((await world.list.execute({ context: global, groupId: GROUP_ID, query: PAGE })).total, 1);
+    const global = ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN);
+    await assert.rejects(world.get.execute({ context: global, loanId: loan.id }), ForbiddenError);
+    await assert.rejects(world.list.execute({ context: global, groupId: GROUP_ID, query: PAGE }), ForbiddenError);
 });
 
 void test("R8, R10: un ajeno recibe 403 en detalle y listado, exista o no el prestamo o el hogar", async () => {
@@ -42,8 +42,8 @@ void test("R8, R10: un ajeno recibe 403 en detalle y listado, exista o no el pre
     await assert.rejects(world.list.execute({ context: outsider, groupId: GROUP_ID, query: PAGE }), ForbiddenError);
     await assert.rejects(world.list.execute({ context: outsider, groupId: randomUUID(), query: PAGE }), ForbiddenError);
     await assert.rejects(
-        world.get.execute({ context: ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), loanId: randomUUID() }),
-        NotFoundError,
+        world.get.execute({ context: ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), loanId: randomUUID() }),
+        ForbiddenError,
     );
 });
 

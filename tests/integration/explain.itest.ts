@@ -307,7 +307,7 @@ void test("un sortBy fuera de la lista blanca responde 400 y no ejecuta ninguna 
         const missing = await api.call("GET", "/api/v1/gastos?grupo=11111111", "admin");
         assert.equal(missing.status, 400);
         const unknown = await api.call("GET", "/api/v1/gastos?grupo=ffffffff-ffff-4fff-8fff-ffffffffffff", "admin");
-        assert.equal(unknown.status, 404);
+        assert.equal(unknown.status, 403);
     } finally {
         await api.close();
     }

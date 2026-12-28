@@ -49,7 +49,7 @@ void test("R1, R2, R5: el alta nace sin verificar, envía el correo y puede usar
 
 void test("R2: el alta por un administrador también envía la verificación", () =>
     withRig(async (rig) => {
-        const admin = await rig.addUser({ role: UserRole.HOUSEHOLD_ADMIN, verified: true });
+        const admin = await rig.addUser({ role: UserRole.SYSTEM_ADMIN, verified: true });
         const token = String((await rig.login(admin.email.toString())).body.accessToken);
         const body = { email: "nuevo@example.test", password: RIG_PASSWORD, name: "Nuevo" };
         const created = await rig.call("POST", "/usuarios", body, token);
@@ -272,18 +272,18 @@ void test("R14, R15: cambiar el correo propio verificado exige la clave, avisa a
         assert.deepEqual(rig.mailer.sent.map((mail) => mail.to).sort(), [EMAIL, "nueva@example.test"]);
     }));
 
-void test("R15: sin verificar no se pide la clave, ni al administrador que edita a otro", () =>
+void test("R15: sin verificar no se pide la clave, y el administrador no puede cambiar el correo ajeno", () =>
     withRig(async (rig) => {
         const own = await rig.addUser({ email: EMAIL });
         const ownToken = String((await rig.login(EMAIL)).body.accessToken);
         const first = await rig.call("PATCH", `/usuarios/${own.id}`, { email: "a2@example.test" }, ownToken);
         assert.equal(first.status, 200);
-        const admin = await rig.addUser({ role: UserRole.HOUSEHOLD_ADMIN });
+        const admin = await rig.addUser({ role: UserRole.SYSTEM_ADMIN });
         const adminToken = String((await rig.login(admin.email.toString())).body.accessToken);
         const other = await rig.addUser({ verified: true });
         const edited = await rig.call("PATCH", `/usuarios/${other.id}`, { email: "a3@example.test" }, adminToken);
-        assert.equal(edited.status, 200);
-        assert.equal(edited.body.emailVerified, false);
+        assert.equal(edited.status, 403);
+        assert.equal((await rig.repos.userRepository.findById(other.id))?.email.toString(), other.email.toString());
     }));
 
 void test("R12: un login en vuelo con la contraseña antigua no obtiene sesión si el restablecimiento se confirma", () =>

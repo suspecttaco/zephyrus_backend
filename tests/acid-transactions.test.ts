@@ -27,7 +27,7 @@ import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, OTHER_USER_ID, seedFi
 import { errorCode, withEntities } from "./support/entities-support.js";
 import { GroupRole } from "../src/domain/enums.js";
 
-const ADMIN: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.HOUSEHOLD_ADMIN };
+const ADMIN: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.SYSTEM_ADMIN };
 
 function conflict(sqlState: "40001" | "40P01" = "40001"): SerializationFailureError {
     return new SerializationFailureError("transaction conflict", { cause: { sqlState } });

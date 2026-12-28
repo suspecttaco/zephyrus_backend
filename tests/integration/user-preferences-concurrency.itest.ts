@@ -67,7 +67,7 @@ void test("R14: un PATCH concurrente con la baja del usuario termina en 200 con 
             email: "admin@example.test",
             passwordHash: "opaque-hash",
             name: "Admin",
-            role: UserRole.HOUSEHOLD_ADMIN,
+            role: UserRole.SYSTEM_ADMIN,
         });
         await repos.userRepository.save(admin);
         const remove = new DeleteUser(erasureFor(repos));

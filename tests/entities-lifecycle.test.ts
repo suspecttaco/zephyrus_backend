@@ -178,7 +178,7 @@ void test("borrar un gasto no toca liquidaciones ni miembros: solo sus participa
 
 void test("las bajas físicas de usuarios, categorías y miembros no dejan rastro y las lógicas conservan la fila", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const { ana, beto, group } = await household(app);
         const extra = await app.actor();
         const category = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Temporal" });

@@ -7,7 +7,6 @@ import {
     ComputeTimeoutError,
     ComputeUnavailableError,
     ForbiddenError,
-    NotFoundError,
     UnprocessableEntityError,
 } from "../src/domain/errors.js";
 import { InlineComputePool } from "../src/infrastructure/compute/inline-compute-pool.js";
@@ -21,11 +20,11 @@ import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 
 const period = REPORT_RANGE;
 
-void test("R3/R4: cada rol del hogar y el administrador global reciben el archivo en ambos formatos", async () => {
+void test("R3/R4: cada rol del hogar recibe el archivo en ambos formatos", async () => {
     const w = await reportsWorld();
     await seedExportData(w);
     const exporter = exporterFor(w, new InlineComputePool());
-    for (const context of [w.people.groupAdmin, w.people.member, w.people.reader, w.people.globalAdmin]) {
+    for (const context of [w.people.groupAdmin, w.people.member, w.people.reader]) {
         const xlsx = await exporter.execute({ context, groupId: DEMO_GROUP_ID, period, format: "xlsx" });
         assert.equal(xlsx.format, "xlsx");
         assert.deepEqual([...xlsx.bytes.subarray(0, 4)], [0x50, 0x4b, 0x03, 0x04]);
@@ -54,19 +53,21 @@ void test("R3: un no miembro recibe Forbidden exista o no el hogar, sin leer dat
     assert.deepEqual(pool.runs, []);
 });
 
-void test("R3: el administrador global recibe NotFound con un hogar inexistente", async () => {
+void test("R3: el administrador del sistema ajeno recibe Forbidden, exista o no el hogar", async () => {
     const w = await reportsWorld();
     const pool = recordingPool(new InlineComputePool());
-    await assert.rejects(
-        () =>
-            exporterFor(w, pool).execute({
-                context: w.people.globalAdmin,
-                groupId: randomUUID(),
-                period,
-                format: "xlsx",
-            }),
-        NotFoundError,
-    );
+    for (const groupId of [DEMO_GROUP_ID, randomUUID()]) {
+        await assert.rejects(
+            () =>
+                exporterFor(w, pool).execute({
+                    context: w.people.globalAdmin,
+                    groupId,
+                    period,
+                    format: "xlsx",
+                }),
+            ForbiddenError,
+        );
+    }
     assert.deepEqual(pool.exports, []);
 });
 
@@ -272,11 +273,11 @@ void test("R7: quien deja el hogar y conserva su registro de usuario sale enmasc
     assert.ok(!cells.includes("Other"));
 });
 
-void test("R2/R4: el CSV llega a cada rol y al administrador global con el nombre esperado", async () => {
+void test("R2/R4: el CSV llega a cada rol del hogar con el nombre esperado", async () => {
     const w = await reportsWorld();
     await seedExportData(w);
     const exporter = exporterFor(w, new InlineComputePool());
-    for (const context of [w.people.groupAdmin, w.people.member, w.people.reader, w.people.globalAdmin]) {
+    for (const context of [w.people.groupAdmin, w.people.member, w.people.reader]) {
         const csv = await exporter.execute({ context, groupId: DEMO_GROUP_ID, period, format: "csv" });
         assert.equal(csv.format, "csv");
         assert.deepEqual([...csv.bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf]);
@@ -286,7 +287,7 @@ void test("R2/R4: el CSV llega a cada rol y al administrador global con el nombr
     assert.equal(exportFileName(june, "csv", DEFAULT_TIME_ZONE), "reporte-ejecutivo-20260601-20261130.csv");
 });
 
-void test("R4: el CSV de un no miembro es Forbidden sin encolar; admin global con hogar inexistente es NotFound", async () => {
+void test("R4: el CSV de un no miembro es Forbidden sin encolar; tambien el del administrador del sistema", async () => {
     const w = await reportsWorld();
     const pool = recordingPool(new InlineComputePool());
     const exporter = exporterFor(w, pool);
@@ -296,10 +297,12 @@ void test("R4: el CSV de un no miembro es Forbidden sin encolar; admin global co
             ForbiddenError,
         );
     }
-    await assert.rejects(
-        () => exporter.execute({ context: w.people.globalAdmin, groupId: randomUUID(), period, format: "csv" }),
-        NotFoundError,
-    );
+    for (const groupId of [DEMO_GROUP_ID, randomUUID()]) {
+        await assert.rejects(
+            () => exporter.execute({ context: w.people.globalAdmin, groupId, period, format: "csv" }),
+            ForbiddenError,
+        );
+    }
     assert.deepEqual(pool.runs, []);
 });
 

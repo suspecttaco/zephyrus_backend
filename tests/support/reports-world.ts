@@ -38,7 +38,7 @@ export async function reportsWorld(options: ReportsWorldOptions = {}) {
         groupAdmin: ctx(DEMO_USER_ID),
         member: ctx(OTHER_USER_ID),
         reader: ctx(readerId, UserRole.READER),
-        globalAdmin: ctx(randomUUID(), UserRole.HOUSEHOLD_ADMIN),
+        globalAdmin: ctx(randomUUID(), UserRole.SYSTEM_ADMIN),
         outsider: ctx(randomUUID()),
     };
     const shared = {

@@ -51,7 +51,7 @@ const IDEMPOTENCY_HEADER = [
 ];
 
 const VISIBILITY_NOTE =
-    "Solo la ven el acreedor, el deudor y los gestores del hogar (administrador global y administrador del hogar). Un miembro que no la ve recibe 404, igual que si no existiera o su id estuviera mal formado; quien no pertenece al hogar recibe 403.";
+    "Solo la ven el acreedor, el deudor y los gestores del hogar (sus administradores del hogar). Un miembro que no la ve recibe 404, igual que si no existiera o su id estuviera mal formado; quien no pertenece al hogar recibe 403.";
 
 const BASE = "/deudas-hogar";
 

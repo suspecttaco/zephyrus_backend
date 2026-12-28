@@ -114,13 +114,13 @@ void test("R18/R4: 401 antes de validar y 403 para lector global, ajeno, lector 
     });
 });
 
-void test("R18/R5: id inexistente o mal formado da 403 al miembro y 404 al administrador global; eliminada 404", async () => {
+void test("R18/R5: id inexistente o mal formado da 403 al miembro y al administrador global; eliminada 404", async () => {
     await withEntities(async (app) => {
         const world = await settlementWorld(app);
         for (const id of [randomUUID(), "1"]) {
             const body = { estado: NOTIFIED };
             assert.equal((await app.call("PATCH", `${PREFIXES[0]}/${id}/estado`, world.carla, body)).status, 403);
-            assert.equal((await app.call("PATCH", `${PREFIXES[0]}/${id}/estado`, world.adminGlobal, body)).status, 404);
+            assert.equal((await app.call("PATCH", `${PREFIXES[0]}/${id}/estado`, world.adminGlobal, body)).status, 403);
         }
         const id = await world.create();
         assert.equal((await app.call("DELETE", `${PREFIXES[0]}/${id}`, world.ana)).status, 204);

@@ -13,7 +13,6 @@ import {
     BusinessConflictError,
     ForbiddenError,
     InvalidBudgetPeriodError,
-    NotFoundError,
     UnprocessableEntityError,
 } from "../src/domain/errors.js";
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
@@ -105,8 +104,8 @@ void test("R3: autorización en el hogar, categoría, periodo y solape producen 
     await assert.rejects(create.execute(input(reader)), ForbiddenError);
     await assert.rejects(create.execute(input(outsider)), ForbiddenError);
     await assert.rejects(create.execute(input(admin, { groupId: randomUUID() })), ForbiddenError);
-    const globalAdmin: AuthenticatedContext = { ownerUserId: randomUUID(), role: UserRole.HOUSEHOLD_ADMIN };
-    await assert.rejects(create.execute(input(globalAdmin, { groupId: randomUUID() })), NotFoundError);
+    const globalAdmin: AuthenticatedContext = { ownerUserId: randomUUID(), role: UserRole.SYSTEM_ADMIN };
+    await assert.rejects(create.execute(input(globalAdmin, { groupId: randomUUID() })), ForbiddenError);
     await assert.rejects(create.execute(input(admin, { categoryId: randomUUID() })), UnprocessableEntityError);
     await assert.rejects(create.execute(input(admin, { categoryId: "no-uuid" })), UnprocessableEntityError);
     await assert.rejects(create.execute(input(admin, { periodEnd: start })), UnprocessableEntityError);
@@ -175,7 +174,7 @@ void test("R6: DeleteCategory se niega mientras la categoría tenga presupuestos
         repos.budgetRepository,
         repos.unitOfWork,
     );
-    const context: AuthenticatedContext = { ownerUserId: randomUUID(), role: UserRole.HOUSEHOLD_ADMIN };
+    const context: AuthenticatedContext = { ownerUserId: randomUUID(), role: UserRole.SYSTEM_ADMIN };
     await assert.rejects(remove.execute({ context, categoryId: category.id }), BusinessConflictError);
     assert.notEqual(await repos.expenseCategoryRepository.findById(category.id), null);
 });

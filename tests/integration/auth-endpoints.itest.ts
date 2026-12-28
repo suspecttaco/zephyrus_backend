@@ -67,7 +67,7 @@ void test("los usuarios del seed inician sesión y me devuelve su rol", async ()
     assert.equal(demo.status, 200);
     assert.deepEqual([demo.body.id, demo.body.role], [DEMO_FIXTURE_USER_ID, "MEMBER"]);
     const admin = await me(await login("admin@zephyrus.test", SEED_TEST_PASSWORD));
-    assert.deepEqual([admin.body.id, admin.body.role], [DEMO_ADMIN_USER_ID, "HOUSEHOLD_ADMIN"]);
+    assert.deepEqual([admin.body.id, admin.body.role], [DEMO_ADMIN_USER_ID, "SYSTEM_ADMIN"]);
 });
 
 void test("la fila guardada empieza por $2b$ y un cambio de rol en la base se ve en la misma petición", async () => {
@@ -82,8 +82,8 @@ void test("la fila guardada empieza por $2b$ y un cambio de rol en la base se ve
     assert.match(rows[0]?.password_hash ?? "", /^\$2b\$/);
 
     assert.equal((await me(accessToken)).body.role, "MEMBER");
-    await dataSource.query("UPDATE users SET role = 'HOUSEHOLD_ADMIN' WHERE email = 'ana@example.com'");
-    assert.equal((await me(accessToken)).body.role, "HOUSEHOLD_ADMIN");
+    await dataSource.query("UPDATE users SET role = 'SYSTEM_ADMIN' WHERE email = 'ana@example.com'");
+    assert.equal((await me(accessToken)).body.role, "SYSTEM_ADMIN");
     await dataSource.query("DELETE FROM users");
     assert.equal((await me(accessToken)).status, 401);
 });

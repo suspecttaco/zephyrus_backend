@@ -20,8 +20,7 @@ export interface BolaRow {
     write: boolean;
     // Operaciones que no tocan ningun hogar (altas publicas): un solo mundo compartido basta.
     sharedWorld?: boolean;
-    // Estado que recibe el administrador global cuando el id principal no existe; el resto siempre ve la politica
-    // de la familia.
+    // Estado que recibe el administrador del sistema cuando el id principal no existe, fuera de los hogares.
     adminGhost?: number;
     // Estado de un id ajeno o inexistente en una fila personal cuya alta no responde 404 (cuenta citada en el cuerpo).
     personalGhost?: number;
@@ -42,16 +41,13 @@ const by = (
 
 const EVERYONE_OK = by(200, 200, 200, 200, 200, 200);
 const AUTHENTICATED_OK = by(200, 200, 200, 200, 200, 401);
-const HOUSEHOLD_READ = by(200, 200, 200, 403, 200, 401);
-// Mi parte es personal: el administrador global que no pertenece al hogar recibe 403 igual que un extraño.
-const MEMBERS_ONLY_READ = by(200, 200, 200, 403, 403, 401);
-const MANAGER_ONLY_200 = by(200, 403, 403, 403, 200, 401);
-const MANAGER_ONLY_201 = by(201, 403, 403, 403, 201, 401);
-const MANAGER_ONLY_204 = by(204, 403, 403, 403, 204, 401);
-const MEMBER_WRITES_ADMIN_422 = by(201, 201, 403, 403, 422, 401);
-const DEBTOR_WRITES_201 = by(201, 201, 403, 403, 201, 401);
-const OWN_OR_MANAGER_200 = by(200, 200, 403, 403, 200, 401);
-const OWN_OR_MANAGER_204 = by(204, 204, 403, 403, 204, 401);
+const HOUSEHOLD_READ = by(200, 200, 200, 403, 403, 401);
+const MANAGER_ONLY_200 = by(200, 403, 403, 403, 403, 401);
+const MANAGER_ONLY_201 = by(201, 403, 403, 403, 403, 401);
+const MANAGER_ONLY_204 = by(204, 403, 403, 403, 403, 401);
+const DEBTOR_WRITES_201 = by(201, 201, 403, 403, 403, 401);
+const OWN_OR_MANAGER_200 = by(200, 200, 403, 403, 403, 401);
+const OWN_OR_MANAGER_204 = by(204, 204, 403, 403, 403, 401);
 const ONLY_ADMIN_200 = by(403, 403, 403, 403, 200, 401);
 const ONLY_ADMIN_201 = by(403, 403, 403, 403, 201, 401);
 const ONLY_ADMIN_204 = by(403, 403, 403, 403, 204, 401);
@@ -739,7 +735,6 @@ function settlementRows(prefix: "liquidaciones"): BolaRow[] {
             expect: DEBTOR_WRITES_201,
             write: true,
             primary: "group",
-            adminGhost: 422,
         },
         {
             operation: `GET /${prefix}/{id}`,
@@ -849,10 +844,9 @@ function expenseRows(prefix: "gastos", splitSegment: "repartir"): BolaRow[] {
             family: "household",
             carriers: ["body"],
             request: (ids) => ({ path: `/${prefix}/${splitSegment}`, body: splitBody(ids) }),
-            expect: MEMBER_WRITES_ADMIN_422,
+            expect: DEBTOR_WRITES_201,
             write: true,
             primary: "group",
-            adminGhost: 422,
         },
         {
             operation: `GET /${prefix}`,
@@ -868,10 +862,9 @@ function expenseRows(prefix: "gastos", splitSegment: "repartir"): BolaRow[] {
             family: "household",
             carriers: ["body"],
             request: (ids) => ({ path: `/${prefix}`, body: expenseBody(ids) }),
-            expect: MEMBER_WRITES_ADMIN_422,
+            expect: DEBTOR_WRITES_201,
             write: true,
             primary: "group",
-            adminGhost: 422,
         },
         {
             operation: `GET /${prefix}/{id}`,
@@ -954,7 +947,6 @@ function loanRows(): BolaRow[] {
             expect: DEBTOR_WRITES_201,
             write: true,
             primary: "group",
-            adminGhost: 422,
         },
         {
             operation: "GET /prestamos/{id}",
@@ -995,9 +987,9 @@ function loanRows(): BolaRow[] {
     ];
 }
 
-const SEES_DEBT = by(200, 200, 404, 404, 200, 401);
-const CREDITOR_WRITES_200 = by(200, 403, 404, 404, 200, 401);
-const CREDITOR_WRITES_201 = by(201, 403, 404, 404, 201, 401);
+const SEES_DEBT = by(200, 200, 404, 404, 403, 401);
+const CREDITOR_WRITES_200 = by(200, 403, 404, 404, 403, 401);
+const CREDITOR_WRITES_201 = by(201, 403, 404, 404, 403, 401);
 const DEBTOR_WRITES_200 = by(403, 200, 404, 404, 403, 401);
 
 const householdDebtBody = (ids: HouseholdIds) => ({
@@ -1038,10 +1030,9 @@ function householdDebtRows(): BolaRow[] {
             family: "household",
             carriers: ["body"],
             request: (ids) => ({ path: "/deudas-hogar", body: householdDebtBody(ids) }),
-            expect: MEMBER_WRITES_ADMIN_422,
+            expect: DEBTOR_WRITES_201,
             write: true,
             primary: "group",
-            adminGhost: 422,
         },
         {
             operation: "GET /deudas-hogar/resumen",
@@ -1126,7 +1117,6 @@ function investmentRows(): BolaRow[] {
             expect: MANAGER_ONLY_201,
             write: true,
             primary: "group",
-            adminGhost: 422,
         },
         {
             operation: "GET /inversiones/{id}",
@@ -1197,7 +1187,6 @@ function shoppingListRows(): BolaRow[] {
             expect: DEBTOR_WRITES_201,
             write: true,
             primary: "group",
-            adminGhost: 422,
         },
         {
             operation: "GET /listas-compras/{id}",
@@ -1597,13 +1586,13 @@ export const BOLA_ROWS: readonly BolaRow[] = [
     groupRead("GET /grupos/{id}/libreta", (ids) => `/grupos/${ids.group}/libreta`),
     {
         ...groupRead("GET /grupos/{id}/mi-parte", (ids) => `/grupos/${ids.group}/mi-parte`),
-        expect: MEMBERS_ONLY_READ,
+        expect: HOUSEHOLD_READ,
     },
     {
         ...groupRead("GET /grupos/{id}/mi-parte/detalle", (ids) => `/grupos/${ids.group}/mi-parte/detalle`),
         carriers: ["path", "query"],
         request: read((ids) => `/grupos/${ids.group}/mi-parte/detalle?counterpartyId=${ids.spare}`),
-        expect: MEMBERS_ONLY_READ,
+        expect: HOUSEHOLD_READ,
     },
     groupRead("GET /grupos/{id}/resumen", (ids) => `/grupos/${ids.group}/resumen`),
     {
@@ -1614,7 +1603,6 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         expect: DEBTOR_WRITES_201,
         write: true,
         primary: "group",
-        adminGhost: 422,
     },
     ...categoryRows("categoriagastos"),
     ...expenseRows("gastos", "repartir"),
@@ -1639,7 +1627,6 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         expect: MANAGER_ONLY_201,
         write: true,
         primary: "expense",
-        adminGhost: 422,
     },
     {
         operation: "GET /participaciongastos/{id}",
@@ -1768,7 +1755,8 @@ export function ghostStatus(row: BolaRow, actor: Actor): number {
     if (actor === "anonymous") return 401;
     if (row.family === "personal") return row.personalGhost ?? 404;
     if (row.family === "catalog") return row.write && actor !== "admin" ? 403 : 404;
-    if (actor === "admin") return row.adminGhost ?? 404;
+    // En un hogar ajeno el administrador no es nadie: sin ningun hogar, ni siquiera distingue las filas ocultas.
+    if (actor === "admin") return row.family === "household" ? 403 : (row.adminGhost ?? 404);
     return row.hiddenGhost ?? 403;
 }
 

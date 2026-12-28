@@ -1,3 +1,4 @@
+import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -146,9 +147,12 @@ void test("R11: dos envíos concurrentes con la misma clave crean un solo gasto"
 
 void test("R14: dar de baja a quien registró con clave borra solo sus solicitudes", async () => {
     await withEntities(async (app) => {
-        const { ana, beto, body, send, list } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        const root = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const { ana, beto, group, body, send, list } = await household(app);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
+        const root = await app.actor(UserRole.SYSTEM_ADMIN);
+        await app.repos.groupMembershipRepository.save(
+            new GroupMembership({ groupId: group.id, userId: admin.user.id, role: GroupRole.GROUP_ADMIN }),
+        );
         assert.equal((await send(admin, body({ paidBy: ana.user.id }))).status, 201);
         assert.equal((await send(beto)).status, 201);
 

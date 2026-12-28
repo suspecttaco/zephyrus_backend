@@ -37,9 +37,9 @@ void test("R2: el rol se lee de la base al renovar", async () => {
     const world = sessionWorld();
     const user = await world.addUser();
     const first = await world.issuer.issue(user);
-    await world.repos.userRepository.save(user.withRole(UserRole.HOUSEHOLD_ADMIN));
+    await world.repos.userRepository.save(user.withRole(UserRole.SYSTEM_ADMIN));
     const outcome = okOf(await world.refresh.execute({ refreshToken: first.refreshToken, ip: IP }));
-    assert.equal(outcome.user.role, UserRole.HOUSEHOLD_ADMIN);
+    assert.equal(outcome.user.role, UserRole.SYSTEM_ADMIN);
 });
 
 void test("R2: un usuario inexistente se deniega como desconocido y cuenta como fallo", async () => {

@@ -22,7 +22,7 @@ async function household(app: EntitiesApp) {
     const ana = await app.actor();
     const beto = await app.actor();
     const ajeno = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const group = await app.seedGroup(ana.user, [[beto.user, GroupRole.MEMBER]]);
     const categoryId = await app.firstCategoryId();
     const base = { groupId: group.id, categoryId, description: "Cena", amountInCents: 1000 };
@@ -122,8 +122,8 @@ void test("R3: not_a_member señala el primer campo que falla y no distingue usu
         assertRejected(await app.call("POST", GASTOS, ana, direct({ split })), "split.0.userId", "not_a_member");
         const payer = direct({ paidBy: ajeno.user.id, split });
         assertRejected(await app.call("POST", GASTOS, ana, payer), "paidBy", "not_a_member");
-        assertRejected(await app.call("POST", GASTOS, admin, direct()), "paidBy", "not_a_member");
-        assertRejected(await app.call("POST", REPARTIR, admin, equal()), "paidBy", "not_a_member");
+        assertForbidden(await app.call("POST", GASTOS, admin, direct()));
+        assertForbidden(await app.call("POST", REPARTIR, admin, equal()));
 
         const created = await app.call("POST", GASTOS, ana, direct());
         const patch = {
@@ -141,7 +141,7 @@ void test("R4 y R14: hogar eliminado o inexistente da group_deleted a quien pert
     await withEntities(async (app) => {
         const { ana, ajeno, admin, group, direct, equal } = await household(app);
         const unknown = randomUUID();
-        assertRejected(await app.call("POST", GASTOS, admin, direct({ groupId: unknown })), "groupId", "group_deleted");
+        assertForbidden(await app.call("POST", GASTOS, admin, direct({ groupId: unknown })));
         assertForbidden(await app.call("POST", GASTOS, ajeno, direct({ groupId: unknown })));
         assertForbidden(await app.call("POST", GASTOS, ajeno, direct()));
 

@@ -219,6 +219,7 @@ void test("los clientes de conexión se crean solo en la raíz de composición y
             .filter((file) => file !== "infrastructure/persistence.ts")
             .sort(),
         [
+            "infrastructure/admin/cli/admin-cli.ts",
             "infrastructure/notifications/cli/reconcile-cli.ts",
             "infrastructure/projections/cli/rebuild-cli.ts",
             "infrastructure/queue/worker-process.ts",
@@ -287,7 +288,7 @@ void test("R17: createApp, memory, Postgres, Persistence y server.ts cablean el 
     const app = read("src/presentation/app.ts");
     assert.match(app, /auditLogRepository: IAuditLogRepository/);
     assert.match(app, /sinks: \[new AuditLogSink\(deps\.auditLogRepository\), \.\.\.\(deps\.eventSinks \?\? \[\]\)\]/);
-    assert.match(app, /new ListAuditLogs\(deps\.auditLogRepository\)/);
+    assert.match(app, /new ListAuditLogs\(deps\.auditLogRepository, memberships\)/);
     assert.match(read("src/infrastructure/memory/index.ts"), /new InMemoryAuditLogRepository\(\)/);
     assert.match(
         read("src/infrastructure/postgres/index.ts"),

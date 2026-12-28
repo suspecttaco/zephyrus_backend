@@ -11,7 +11,7 @@ const GASTOS = "/api/v1/gastos";
 async function household(app: EntitiesApp) {
     const ana = await app.actor();
     const beto = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const group = await app.seedGroup(ana.user, [[beto.user, GroupRole.MEMBER]]);
     const category = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Mascotas" });
     assert.equal(category.status, 201);

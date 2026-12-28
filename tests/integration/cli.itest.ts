@@ -50,6 +50,7 @@ const ALL_NAMES = [
     "InstallmentsCycleStart1793788680000",
     "InstallmentPostingDate1793788740000",
     "GoogleSignIn1793788800000",
+    "SystemAdminRole1793788860000",
 ];
 
 let dataSource: DataSource;
@@ -152,7 +153,7 @@ void test("seed sobre una base migrada sale con 0 y es repetible", async () => {
     const first = ok(await runCli(["seed"], cliEnv()));
     assert.match(
         first.stdout,
-        /^seeded: demo 11111111-1111-4111-8111-111111111111 \(MEMBER\), admin aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa \(HOUSEHOLD_ADMIN\)$/m,
+        /^seeded: demo 11111111-1111-4111-8111-111111111111 \(MEMBER\), admin aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa \(SYSTEM_ADMIN\)$/m,
     );
     ok(await runCli(["seed"], cliEnv()));
     const rows = await dataSource.query<unknown[]>(`SELECT 1 FROM users`);
@@ -206,7 +207,7 @@ void test("LoginUser inicia sesión en Postgres con los usuarios sembrados por e
     );
     const demo = await login.execute({ email: "demo@zephyrus.test", password: SEED_TEST_PASSWORD });
     const admin = await login.execute({ email: "admin@zephyrus.test", password: SEED_TEST_PASSWORD });
-    assert.deepEqual([demo.role, admin.role], ["MEMBER", "HOUSEHOLD_ADMIN"]);
+    assert.deepEqual([demo.role, admin.role], ["MEMBER", "SYSTEM_ADMIN"]);
 });
 
 void test("una base inexistente sale con 1 y «database does not exist»", async () => {

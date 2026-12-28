@@ -51,8 +51,11 @@ export function isPerfProfile(value: string): value is PerfProfile {
 // que decide el hogar caliente, y sin recurrir a random() (la misma entrada da siempre el mismo contenido).
 const MIX = "((n * 2654435761) % 4294967296 / 65536)";
 const GROUP_OF = (groups: number) => `CASE WHEN n % 5 = 0 THEN 1 ELSE 2 + (n % ${String(groups - 1)}) END`;
+// El usuario 1 ocupa un puesto de miembro del hogar promedio (seq 2): las cargas por HTTP lo consultan y su rol de
+// sistema no da acceso a hogares ajenos.
 const MEMBER_USER_SEQ = (groupExpr: string, memberExpr: string, users: number) =>
-    `((${groupExpr} - 1) * ${String(MEMBERS_PER_GROUP)} + (${memberExpr}) % ${String(MEMBERS_PER_GROUP)}) % ${String(users)} + 1`;
+    `CASE WHEN (${groupExpr}) = 2 AND (${memberExpr}) % ${String(MEMBERS_PER_GROUP)} = 1 THEN 1
+          ELSE ((${groupExpr} - 1) * ${String(MEMBERS_PER_GROUP)} + (${memberExpr}) % ${String(MEMBERS_PER_GROUP)}) % ${String(users)} + 1 END`;
 // Los validadores de la API exigen versión y variante RFC 4122: md5 a secas produce UUID que se rechazan.
 export const SYNTHETIC_UUID = (expr: string) =>
     `overlay(overlay(md5(${expr}) placing '4' from 13) placing '8' from 17)::uuid`;
@@ -93,7 +96,7 @@ export async function seedSynthetic(
             `INSERT INTO users (id, seq, email, password_hash, name, created_at, role)
              SELECT ${SYNTHETIC_UUID("'usuario:' || n")}, n, 'perf-user-' || n || '@example.test', $1, 'Usuario ' || n,
                     timestamptz '2024-01-01T00:00:00Z' + n * interval '1 minute',
-                    CASE WHEN n = 1 THEN 'HOUSEHOLD_ADMIN' ELSE 'MEMBER' END
+                    CASE WHEN n = 1 THEN 'SYSTEM_ADMIN' ELSE 'MEMBER' END
              FROM generate_series(1::bigint, ${String(users)}) AS n`,
             [options.passwordHash],
         );

@@ -32,7 +32,7 @@ void test("R19: anonimas dan 401 (dentro de lo esperado) y con un usuario real d
 
 void test("R19: los roles global miembro, administrador y lector responden dentro de lo esperado, sin 5xx ni 405", async () => {
     await withNotifications(async (app) => {
-        for (const role of [UserRole.MEMBER, UserRole.HOUSEHOLD_ADMIN, UserRole.READER]) {
+        for (const role of [UserRole.MEMBER, UserRole.SYSTEM_ADMIN, UserRole.READER]) {
             const who = await app.actor(role);
             for (const route of PATHS) {
                 const reply = await app.call("GET", route, who);

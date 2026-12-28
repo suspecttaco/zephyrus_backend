@@ -205,14 +205,14 @@ void test("R13: a global admin who is not a member gets 403 not_owner_or_member;
         const deps = dependencies(w);
         await assert.rejects(
             new GetMyShare(deps).execute({
-                context: context(w, w.admin, UserRole.HOUSEHOLD_ADMIN),
+                context: context(w, w.admin, UserRole.SYSTEM_ADMIN),
                 groupId: w.group.id,
             }),
             (error: unknown) => error instanceof ForbiddenError && error.reason === "not_owner_or_member",
         );
         await assert.rejects(
             new GetMyShareDetail(deps).execute({
-                context: context(w, w.admin, UserRole.HOUSEHOLD_ADMIN),
+                context: context(w, w.admin, UserRole.SYSTEM_ADMIN),
                 groupId: w.group.id,
                 filters: {},
                 query: { page: 1, limit: 10 },
@@ -231,7 +231,7 @@ void test("R13: a global admin who is not a member gets 403 not_owner_or_member;
             ForbiddenError,
         );
         const own = await new GetMyShare(deps).execute({
-            context: context(w, w.ana, UserRole.HOUSEHOLD_ADMIN),
+            context: context(w, w.ana, UserRole.SYSTEM_ADMIN),
             groupId: w.group.id,
         });
         assert.equal(own.userId, w.ana.user.id);

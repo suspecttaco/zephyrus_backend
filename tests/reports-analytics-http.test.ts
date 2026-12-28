@@ -141,7 +141,7 @@ void test("R2: 400 invalid_request con details para cada validacion", () =>
         assert.equal((await app.call("GET", "/api/v1/reportes/analitica?grupo=nope", w.ana)).status, 400);
     }));
 
-void test("R9: sin token 401 antes de validar; 403 al ajeno exista o no el hogar; 404 al administrador sin hogar", () =>
+void test("R9: sin token 401 antes de validar; 403 al ajeno exista o no el hogar; tambien al administrador sin hogar", () =>
     withWorld(async (w, app) => {
         for (const path of [
             w.path("analitica", ""),
@@ -154,8 +154,9 @@ void test("R9: sin token 401 antes de validar; 403 al ajeno exista o no el hogar
         }
         assert.equal((await analytics(w, w.ajeno)).status, 403);
         assert.equal((await w.get("analitica", w.ajeno, "", randomUUID())).status, 403);
-        assert.equal((await w.get("analitica", w.adminGlobal, "", randomUUID())).status, 404);
-        for (const who of [w.ana, w.beto, w.lector, w.adminGlobal]) assert.equal((await analytics(w, who)).status, 200);
+        assert.equal((await w.get("analitica", w.adminGlobal, "", randomUUID())).status, 403);
+        for (const who of [w.ana, w.beto, w.lector]) assert.equal((await analytics(w, who)).status, 200);
+        assert.equal((await analytics(w, w.adminGlobal)).status, 403);
     }));
 
 void test("R9: otros metodos dan 405 con Allow: GET, HEAD y HEAD responde 200 sin cuerpo", () =>

@@ -95,7 +95,7 @@ void test("los hogares tienen diez miembros distintos y el usuario administrador
     const [admin] = await dataSource.query<{ role: string; password_hash: string }[]>(
         "SELECT role, password_hash FROM users WHERE email = 'perf-user-1@example.test'",
     );
-    assert.equal(admin.role, "HOUSEHOLD_ADMIN");
+    assert.equal(admin.role, "SYSTEM_ADMIN");
     assert.equal(admin.password_hash, passwordHash);
 });
 

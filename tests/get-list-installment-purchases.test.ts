@@ -23,7 +23,7 @@ void test("R9: consultar una compra ajena, del administrador global, inexistente
     const world = await installmentWorld();
     const card = await world.account(OWNER_ID);
     const purchase = await world.seedPurchase(card.id);
-    for (const actor of [ctx(STRANGER_ID), ctx(GLOBAL_ADMIN_ID, UserRole.HOUSEHOLD_ADMIN)]) {
+    for (const actor of [ctx(STRANGER_ID), ctx(GLOBAL_ADMIN_ID, UserRole.SYSTEM_ADMIN)]) {
         await assert.rejects(world.get(actor, purchase.id), NotFoundError);
     }
     for (const id of [world.newId(), "no-es-uuid"]) {
@@ -80,7 +80,7 @@ void test("R8, R9: el listado aisla por cuenta y rechaza cuentas ajenas o inexis
         await assert.rejects(world.list(ctx(OWNER_ID), { accountId, query: PAGE }), NotFoundError);
     }
     await assert.rejects(
-        world.list(ctx(GLOBAL_ADMIN_ID, UserRole.HOUSEHOLD_ADMIN), { accountId: mine.id, query: PAGE }),
+        world.list(ctx(GLOBAL_ADMIN_ID, UserRole.SYSTEM_ADMIN), { accountId: mine.id, query: PAGE }),
         NotFoundError,
     );
 });

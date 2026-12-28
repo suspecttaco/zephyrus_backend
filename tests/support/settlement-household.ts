@@ -46,7 +46,7 @@ export async function settlementHousehold(repos = createMemoryRepositories({ see
         third: person(UserRole.MEMBER),
         reader: person(UserRole.MEMBER),
         outsider: person(UserRole.MEMBER),
-        globalAdmin: person(UserRole.HOUSEHOLD_ADMIN),
+        globalAdmin: person(UserRole.SYSTEM_ADMIN),
         globalReader: person(UserRole.READER),
     };
     const group = Group.create({ id: randomUUID(), name: "Casa", createdBy: people.admin.id });

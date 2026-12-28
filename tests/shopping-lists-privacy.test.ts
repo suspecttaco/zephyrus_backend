@@ -51,7 +51,8 @@ void test("R7: un miembro ve lo agregado y comprado por otro, con el comprador y
         const id = String((await world.shoppingList({}, world.beto)).id);
         const item = await world.item(id, { name: "Leche", quantity: 2 }, world.beto);
         await world.purchase(world.beto, id, String(item.id), { priceInCents: 999 });
-        for (const who of [world.carla, world.lector, world.ana, world.admin]) {
+        assert.equal((await world.get(world.admin, id)).status, 403);
+        for (const who of [world.carla, world.lector, world.ana]) {
             const detail = await world.get(who, id);
             assert.deepEqual(
                 [detail.body.itemCount, detail.body.purchasedCount, detail.body.spentInCents],

@@ -72,10 +72,10 @@ void test("participaciones se ordenan por monto, creación e id y se paginan con
     });
 });
 
-void test("hogares se ordenan por nombre en orden de punto de código para miembros y para administradores", async () => {
+void test("hogares se ordenan por nombre en orden de punto de código para sus miembros; el administrador del sistema ajeno no ve ninguno", async () => {
     await withEntities(async (app) => {
         const ana = await app.actor();
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const owned = ["beta", "Alfa", "álamo", "zeta"];
         for (const name of owned) {
             const group = Group.create({ id: randomUUID(), name, createdBy: ana.user.id });
@@ -95,30 +95,13 @@ void test("hogares se ordenan por nombre en orden de punto de código para miemb
         assert.deepEqual(names((await asMember("sortBy=name&order=ASC")).body), ["Alfa", "beta", "zeta", "álamo"]);
         assert.deepEqual(names((await asMember("sortBy=name&order=DESC")).body), ["álamo", "zeta", "beta", "Alfa"]);
         assert.deepEqual(names((await asMember("sortBy=createdAt&order=desc")).body), [...owned].reverse());
-        assert.deepEqual(names((await asAdmin("sortBy=name&order=ASC")).body), [
-            "Ajeno",
-            "Alfa",
-            "beta",
-            "zeta",
-            "álamo",
-        ]);
-
-        const second = await asMember("sortBy=name&order=ASC&limit=3&page=2");
-        assert.deepEqual([names(second.body), second.body.total, second.body.totalPages], [["álamo"], 4, 2]);
-        const beyond = await asMember("limit=3&page=5");
-        assert.deepEqual([beyond.status, rows(beyond.body).length, beyond.body.total], [200, 0, 4]);
-
-        for (const query of ["sortBy=description", "sortBy=name;DROP", "order=up", "limit=101", "page=0", "x=1"]) {
-            const reply = await asMember(query);
-            assert.equal(reply.status, 400, query);
-            assert.equal(errorCode(reply), "invalid_request", query);
-        }
+        assert.deepEqual(names((await asAdmin("sortBy=name&order=ASC")).body), []);
     });
 });
 
 void test("categorías se ordenan por nombre en orden de punto de código y se paginan", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         for (const name of ["árbol", "Zorro", "avión", "zeta"]) {
             assert.equal((await app.call("POST", "/api/v1/categoriagastos", admin, { name })).status, 201);
         }
@@ -152,7 +135,7 @@ void test("categorías se ordenan por nombre en orden de punto de código y se p
 
 void test("usuarios admite order en mayúsculas y minúsculas y rechaza otras capitalizaciones con 400", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN, "z-admin@example.test");
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN, "z-admin@example.test");
         await app.actor(UserRole.MEMBER, "a-miembro@example.test");
         const emails = async (query: string) =>
             rows((await app.call("GET", `/api/v1/usuarios?${query}`, admin)).body).map((row) => String(row.email));

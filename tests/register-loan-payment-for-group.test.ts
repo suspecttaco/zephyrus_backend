@@ -8,7 +8,6 @@ import {
     InvalidLoanError,
     LoanAlreadySettledError,
     LoanPaymentExceedsBalanceError,
-    NotFoundError,
 } from "../src/domain/errors.js";
 import {
     ADMIN_ID,
@@ -119,11 +118,10 @@ void test("R22: un monto cero o negativo es InvalidLoanError sin escrituras", as
     assert.equal(await world.net(LENDER_ID), 10000);
 });
 
-void test("R23: abonan el prestatario, el administrador del hogar y el global; no el prestamista, el lector ni ajenos", async () => {
+void test("R23: abonan el prestatario, el administrador del hogar; no el prestamista, el lector ni ajenos, incluido el del sistema", async () => {
     for (const [actor, role] of [
         [BORROWER_ID, UserRole.MEMBER],
         [ADMIN_ID, UserRole.MEMBER],
-        [OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN],
     ] as const) {
         const { world, loan } = await withLoan();
         const { loan: after } = await world.pay.execute({
@@ -135,18 +133,22 @@ void test("R23: abonan el prestatario, el administrador del hogar y el global; n
     }
     for (const actor of [LENDER_ID, READER_ID, OUTSIDER_ID]) {
         const { world, loan } = await withLoan();
-        await assert.rejects(payAs(world, actor, loan.id, 100), ForbiddenError, actor);
+        await assert.rejects(
+            world.pay.execute({ context: ctx(actor, UserRole.SYSTEM_ADMIN), loanId: loan.id, amountInCents: 100 }),
+            ForbiddenError,
+            actor,
+        );
         assert.equal(await world.net(LENDER_ID), 10000);
     }
 });
 
-void test("R23: un id inexistente o mal formado es 403 y para el administrador global 404", async () => {
+void test("R23: un id inexistente o mal formado es 403, también para el administrador del sistema", async () => {
     const { world } = await withLoan();
     for (const loanId of [randomUUID(), "no-es-uuid"]) {
         await assert.rejects(payAs(world, BORROWER_ID, loanId, 1), ForbiddenError);
         await assert.rejects(
-            world.pay.execute({ context: ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), loanId, amountInCents: 1 }),
-            NotFoundError,
+            world.pay.execute({ context: ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), loanId, amountInCents: 1 }),
+            ForbiddenError,
         );
     }
 });

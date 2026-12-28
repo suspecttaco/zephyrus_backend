@@ -219,7 +219,7 @@ void test("R5, R6: en PostgreSQL dos administradores que se borran a la vez no d
         for (const member of [first, second]) {
             const user = await repos.userRepository.findById(member.id);
             assert.ok(user);
-            await repos.userRepository.save(user.withRole(UserRole.HOUSEHOLD_ADMIN));
+            await repos.userRepository.save(user.withRole(UserRole.SYSTEM_ADMIN));
         }
         const house = String((await api("POST", "/grupohogares", first.token, { name: "Casa" })).body.id);
         await api("POST", `/grupohogares/${house}/miembros`, first.token, { userId: second.id });

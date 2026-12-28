@@ -43,12 +43,12 @@ const ANALYTICS_FILTERS = FILTERS.replace(
 
 const ANALYTICS_PRIVACY =
     "Solo hogar: no incluye datos personales (cuentas, saldos ni movimientos de nadie) y solo expone ids de usuario. " +
-    "Autorización: cualquier miembro del hogar (incluido el lector) y el administrador global; sin sesión 401 antes de validar. " +
+    "Autorización: cualquier miembro del hogar (incluido el lector); sin sesión 401 antes de validar. " +
     "El cálculo se cachea en el servidor con invalidación al escribir (el indicador `complete` se fija al calcular y puede tardar hasta el TTL en cambiar); el cliente recibe siempre `Cache-Control: no-store`. " +
     `Con más de ${MAX_REPORT_FACTS.toLocaleString("en-US")} filas de hechos responde 422 (acotar el periodo); 503 si el pool de cómputo está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la tarea excede su tiempo límite.`;
 
 const PRIVACY =
-    "Autorización: cualquier miembro del hogar (incluido el lector) y el administrador global; sin sesión 401 antes de validar. El bloque `household` solo expone ids de usuario. El bloque `personal` contiene únicamente las cuentas y movimientos del solicitante, también para el administrador global y los administradores del hogar. El cálculo del hogar se cachea en el servidor con invalidación al escribir; el cliente recibe siempre `Cache-Control: no-store`. Con más de " +
+    "Autorización: cualquier miembro del hogar (incluido el lector); sin sesión 401 antes de validar. El bloque `household` solo expone ids de usuario. El bloque `personal` contiene únicamente las cuentas y movimientos del solicitante, también para el administrador del sistema y los administradores del hogar. El cálculo del hogar se cachea en el servidor con invalidación al escribir; el cliente recibe siempre `Cache-Control: no-store`. Con más de " +
     MAX_REPORT_FACTS.toLocaleString("en-US") +
     " filas de hechos responde 422 (acotar el periodo); 503 si el pool de cómputo está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la tarea excede su tiempo límite.";
 
@@ -60,9 +60,9 @@ const SUCCESS_HEADERS = {
 };
 
 const EXPORT_PRIVACY =
-    "Solo hogar: no incluye cuentas, saldos ni movimientos personales de nadie (ni del solicitante ni del administrador global); " +
+    "Solo hogar: no incluye cuentas, saldos ni movimientos personales de nadie (ni del solicitante ni del administrador del sistema); " +
     "los miembros aparecen por nombre visible, nunca por correo, y quien ya no es miembro como `Ex miembro (<8 primeros caracteres del id>)`. " +
-    "Autorización: cualquier miembro del hogar (incluido el lector) y el administrador global; sin sesión 401 antes de validar. " +
+    "Autorización: cualquier miembro del hogar (incluido el lector); sin sesión 401 antes de validar. " +
     "Los datos se leen con los mismos casos de uso y la misma caché del servidor que las rutas JSON; el archivo en sí no se cachea (lleva la fecha de generación) y el cliente recibe siempre `Cache-Control: no-store`. " +
     "El archivo se genera en un hilo de trabajo del pool de cómputo. " +
     `Con más de ${MAX_REPORT_FACTS.toLocaleString("en-US")} filas de hechos, más de ${MAX_EXPORT_ROWS.toLocaleString("en-US")} filas en las tablas del documento o un archivo mayor de ${String(MAX_EXPORT_BYTES / (1024 * 1024))} MiB responde 422 (acotar el periodo) y nunca un archivo parcial; ` +
@@ -101,7 +101,7 @@ const MONTHLY_ERRORS = [400, 401, 403, 404, 405, 422] as const;
 const MONTHLY_DESCRIPTION =
     "Filtros: `mes` (AAAA-MM o 1 a 12; sin él, el mes en curso) y `grupo` (UUID, opcional); cualquier otro parámetro responde 400. " +
     "El mes es el calendario de la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto), intervalo semiabierto [`from`, `to`) devuelto en UTC junto con `timeZone`. " +
-    "Solo cuentas propias del solicitante, también para el administrador global y el lector global; sin cuentas devuelve ceros y arreglos vacíos. " +
+    "Solo cuentas propias del solicitante, también para el administrador del sistema y el lector global; sin cuentas devuelve ceros y arreglos vacíos. " +
     "`totalIncomeInCents` suma los INCOME (salvo los cobros de deudas personales) y `totalExpensesInCents` los EXPENSE (salvo las salidas de préstamos de efectivo; incluidas las mensualidades de compras a plazos); las transferencias no suman a ninguno y `netInCents` es ingresos menos gastos. Un INCOME sobre una tarjeta cuenta como ingreso. Los cobros de deudas personales no son ingresos: el cobro de un gasto suma a `reimbursementsInCents` y la devolución de un préstamo de efectivo a `loanRepaymentsInCents`; la salida de un préstamo no es gasto y suma a `cashLoansInCents`; `netAfterReimbursementsInCents = netInCents + reimbursementsInCents` y `netCashInCents = netAfterReimbursementsInCents - cashLoansInCents + loanRepaymentsInCents` (la caja real). " +
     "`byCategory`: gastos por categoría de movimiento (sin categoría = OTHER), de mayor a menor. `byAccount`: ingresos y gastos de cada cuenta con actividad. " +
     "`byPerson`: solo con `grupo`, pagado y debido por persona en los gastos del hogar del mes (misma definición que distribucion-gastos); sin `grupo` es `[]`, y las cifras personales no dependen de `grupo`. " +

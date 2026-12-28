@@ -76,7 +76,7 @@ void test("el mundo sembrado tiene los seis actores con sus roles y dos mundos n
     const first = await seedWorld(app);
     const second = await seedWorld(app);
     const role = async (user: string) => (await app.repos.userRepository.findById(user))?.role;
-    assert.equal(await role(first.userIds.admin), UserRole.HOUSEHOLD_ADMIN);
+    assert.equal(await role(first.userIds.admin), UserRole.SYSTEM_ADMIN);
     for (const actor of ["owner", "member", "reader", "stranger"] as const) {
         assert.equal(await role(first.userIds[actor]), UserRole.MEMBER);
     }
@@ -151,7 +151,7 @@ void test("cada actor ve solo sus listados, su bandeja y los eventos de sus hoga
     await assertListings(app);
 });
 
-void test("el administrador global conserva el acceso total y recibe 404 sobre lo inexistente", async () => {
+void test("el administrador del sistema no entra en hogares ajenos y recibe 404 solo sobre usuarios inexistentes", async () => {
     await assertAdminAsymmetry(app);
 });
 

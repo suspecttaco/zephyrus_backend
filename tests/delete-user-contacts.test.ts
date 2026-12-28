@@ -7,7 +7,7 @@ const USERS = "/api/v1/usuarios";
 
 void test("N87 R22: los contactos, también los archivados, no impiden el borrado por el administrador y se eliminan", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const owner = await app.actor();
         assert.equal((await app.call("POST", "/api/v1/contactos", owner, { name: "Ana" })).status, 201);
         const created = await app.call("POST", "/api/v1/contactos", owner, { name: "Beto" });

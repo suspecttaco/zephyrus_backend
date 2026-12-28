@@ -108,7 +108,7 @@ void test("R2, R4: misma persona (mayusculas y minusculas), hogar inexistente y 
             assert.equal(reply.status, 422);
             assert.equal(errorCode(reply), "unprocessable_entity");
         }
-        assert.equal((await world.create(world.admin, { groupId: randomUUID() })).status, 422);
+        assert.equal((await world.create(world.admin, { groupId: randomUUID() })).status, 403);
         assert.equal((await world.create(world.ana, { borrowerId: world.ajeno.user.id })).status, 422);
         assert.equal((await world.create(world.ana, { lenderId: world.ajeno.user.id })).status, 422);
         assert.equal(rows((await world.list(world.ana)).body).length, 0);
@@ -132,12 +132,10 @@ void test("R4: 401 sin token, 403 al lector global, al lector del hogar, al ajen
 
 const ana = (world: { ana: { user: { id: string } } }): string => world.ana.user.id;
 
-void test("R4: el administrador del hogar y el global registran entre terceros", async () => {
+void test("R4: el administrador del hogar registra entre terceros; el del sistema ajeno no", async () => {
     await withLoanWorld(async (world) => {
         assert.equal((await world.create(world.ana)).status, 201);
-        const global = await world.create(world.admin);
-        assert.equal(global.status, 201);
-        assert.equal(global.body.createdBy, world.admin.user.id);
+        assert.equal((await world.create(world.admin)).status, 403);
     });
 });
 
@@ -257,7 +255,7 @@ void test("R8: liquidar es 403 para el prestatario, el lector y ajenos, y 401, 4
         for (const phantom of [randomUUID(), "no-es-uuid"]) {
             assert.equal((await world.liquidate(world.beto, phantom)).status, 403);
             assert.equal((await world.liquidate(world.ajeno, phantom)).status, 403);
-            assert.equal((await world.liquidate(world.admin, phantom)).status, 404);
+            assert.equal((await world.liquidate(world.admin, phantom)).status, 403);
         }
         assert.equal((await world.get(world.beto, id)).body.status, "ACTIVE");
         assert.equal((await world.liquidate(world.ana, id)).status, 200);
@@ -332,7 +330,7 @@ void test("R22: exceso por un centavo y abono sobre un prestamo liquidado dan 40
     });
 });
 
-void test("R23: abonan el prestatario, el administrador del hogar y el global; el prestamista, el lector y ajenos no", async () => {
+void test("R23: abonan el prestatario, el administrador del hogar; el prestamista, el lector y ajenos no", async () => {
     await withLoanWorld(async (world) => {
         const id = String((await world.loan()).id);
         assert.equal((await world.pay(undefined, id, 100)).status, 401);
@@ -341,12 +339,13 @@ void test("R23: abonan el prestatario, el administrador del hogar y el global; e
         }
         for (const phantom of [randomUUID(), "no-es-uuid"]) {
             assert.equal((await world.pay(world.carla, phantom, 100)).status, 403);
-            assert.equal((await world.pay(world.admin, phantom, 100)).status, 404);
+            assert.equal((await world.pay(world.admin, phantom, 100)).status, 403);
         }
-        for (const actor of [world.carla, world.ana, world.admin]) {
+        assert.equal((await world.pay(world.admin, id, 100)).status, 403);
+        for (const actor of [world.carla, world.ana]) {
             assert.equal((await world.pay(actor, id, 100)).status, 201);
         }
-        assert.equal((await world.get(world.beto, id)).body.remainingInCents, 9700);
+        assert.equal((await world.get(world.beto, id)).body.remainingInCents, 9800);
     });
 });
 
@@ -381,7 +380,8 @@ void test("R10: el listado filtra por estado, prestamista y prestatario, ordena 
             rows(page.body).map((row) => row.id),
             [first],
         );
-        for (const actor of [world.lector, world.beto, world.admin]) {
+        assert.equal((await world.list(world.admin)).status, 403);
+        for (const actor of [world.lector, world.beto]) {
             assert.equal((await world.list(actor)).status, 200);
         }
     });
@@ -428,7 +428,7 @@ void test("R10: el listado nunca incluye prestamos de otro hogar y el detalle aj
         );
         assert.equal((await world.get(world.ajeno, mine)).status, 403);
         assert.equal((await world.get(world.ajeno, randomUUID())).status, 403);
-        assert.equal((await world.get(world.admin, randomUUID())).status, 404);
+        assert.equal((await world.get(world.admin, randomUUID())).status, 403);
         assert.equal((await world.get(undefined, mine)).status, 401);
         assert.equal((await world.get(world.lector, mine)).status, 200);
     });
@@ -470,9 +470,9 @@ void test("R26: el listado de abonos pagina, ordena y respeta roles y parametros
         assert.equal((await world.payments(world.beto, id, "grupo=x")).status, 400);
         assert.equal((await world.payments(world.ajeno, id)).status, 403);
         assert.equal((await world.payments(world.ajeno, randomUUID())).status, 403);
-        assert.equal((await world.payments(world.admin, randomUUID())).status, 404);
+        assert.equal((await world.payments(world.admin, randomUUID())).status, 403);
         assert.equal((await world.payments(undefined, id)).status, 401);
-        assert.equal((await world.payments(world.admin, id)).status, 200);
+        assert.equal((await world.payments(world.admin, id)).status, 403);
 
         const other = String((await world.loan()).id);
         assert.equal((await world.payments(world.beto, other)).body.total, 0);

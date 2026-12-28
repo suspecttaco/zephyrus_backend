@@ -22,7 +22,7 @@ const NO_STORE: Json = {
 };
 
 const NOT_FOUND_NOTE =
-    "Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador global.";
+    "Las preferencias de otro usuario, de un usuario inexistente o con id mal formado responden igual (404), también al administrador del sistema.";
 
 const PRESENTATION_NOTE =
     "`currency`, `theme`, `locale` y `palette` son solo de presentación: no convierten montos ni cambian ningún cálculo. Los montos del servidor siguen siendo centavos enteros sin moneda. La excepción es `timeZone`, que fija el calendario de negocio del usuario.";

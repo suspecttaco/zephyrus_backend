@@ -14,7 +14,7 @@ export async function householdDebtWorld(app: EntitiesApp) {
     const dora = await app.actor();
     const lector = await app.actor();
     const ajeno = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const group = await app.seedGroup(ana.user, [
         [beto.user, GroupRole.MEMBER],
         [carla.user, GroupRole.MEMBER],

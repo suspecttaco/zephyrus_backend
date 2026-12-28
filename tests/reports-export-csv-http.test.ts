@@ -115,7 +115,7 @@ void test("R3: 400 invalid_request con details para cada validacion, en ambas ru
         }
     }));
 
-void test("R4: sin token 401 antes de validar; 403 al ajeno; 404 al admin sin hogar; lector y admin global 200", () =>
+void test("R4: sin token 401 antes de validar; 403 al ajeno; tambien al admin sin hogar; lector 200", () =>
     withWorld(async (w, app) => {
         for (const route of ROUTES) {
             const base = w.exportPath(route, "").split("?")[0];
@@ -126,10 +126,11 @@ void test("R4: sin token 401 antes de validar; 403 al ajeno; 404 al admin sin ho
             }
             assert.equal((await w.download(route, w.ajeno)).status, 403);
             assert.equal((await w.download(route, w.ajeno, "", randomUUID())).status, 403);
-            assert.equal((await w.download(route, w.adminGlobal, "", randomUUID())).status, 404);
-            for (const who of [w.ana, w.beto, w.lector, w.adminGlobal]) {
+            assert.equal((await w.download(route, w.adminGlobal, "", randomUUID())).status, 403);
+            for (const who of [w.ana, w.beto, w.lector]) {
                 assert.equal((await w.download(route, who)).status, 200);
             }
+            assert.equal((await w.download(route, w.adminGlobal)).status, 403);
         }
     }));
 

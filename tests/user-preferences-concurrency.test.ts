@@ -47,7 +47,7 @@ void test("R14: con fila previa, PATCH simultáneos de claves distintas tampoco 
 void test("R14: un PATCH concurrente con la baja del usuario termina en 200 con borrado completo o en 404, sin fila huérfana", async () => {
     for (let round = 0; round < 10; round += 1) {
         const repos = createMemoryRepositories({ seedCatalog: false });
-        const admin = makeUser({ role: UserRole.HOUSEHOLD_ADMIN });
+        const admin = makeUser({ role: UserRole.SYSTEM_ADMIN });
         const target = makeUser({ role: UserRole.MEMBER });
         await repos.userRepository.save(admin);
         await repos.userRepository.save(target);

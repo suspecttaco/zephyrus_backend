@@ -1,7 +1,7 @@
 import { DomainEventType } from "../../../domain/domain-event-types.js";
 import type { Loan } from "../../../domain/entities/loan.js";
 import { ForbiddenError } from "../../../domain/errors.js";
-import { Permission, can } from "../../../domain/permissions.js";
+import { Permission, canInGroup } from "../../../domain/permissions.js";
 import type { ILoanPaymentRepository } from "../../../domain/repositories/loan-payment-repository.js";
 import type { CrossBalanceLedger } from "../../cross-balance-ledger.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
@@ -39,7 +39,7 @@ export class LiquidateLoanForGroup {
                 groups: this.access.groups,
                 memberships: this.access.memberships,
             });
-            if (loan.lenderId !== actor && !can(role, Permission.RESOURCE_MANAGE)) {
+            if (loan.lenderId !== actor && !canInGroup(role, Permission.RESOURCE_MANAGE)) {
                 throw new ForbiddenError("forbidden");
             }
 

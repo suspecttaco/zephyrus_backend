@@ -41,7 +41,7 @@ async function scenario(app: EntitiesApp) {
     const ana = await app.actor();
     const lector = await app.actor(UserRole.READER);
     const ajeno = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const group = await app.seedGroup(ana.user, [[lector.user, GroupRole.READER]]);
     const other = await app.seedGroup(ajeno.user);
     const categories = (await app.repos.expenseCategoryRepository.list({ page: 1, limit: 2 })).items;
@@ -237,14 +237,14 @@ void test("el orden de validación es autenticación, permiso, consulta y perten
 
         assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${group.id}`, lector)).status, 200);
         assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${group.id}`, ana)).status, 200);
-        assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${group.id}`, admin)).status, 200);
+        assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${group.id}`, admin)).status, 403);
 
         assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${group.id}`, ajeno)).status, 403);
         assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${randomUUID()}`, ajeno)).status, 403);
         assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${other.id}&limit=0`, ana)).status, 400);
         assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${other.id}`, ana)).status, 403);
-        assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${other.id}`, admin)).status, 200);
-        assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${randomUUID()}`, admin)).status, 404);
+        assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${other.id}`, admin)).status, 403);
+        assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${randomUUID()}`, admin)).status, 403);
         assert.equal((await app.call("GET", "/api/v1/gastos?grupo=1", admin)).status, 400);
     }, clock);
 });

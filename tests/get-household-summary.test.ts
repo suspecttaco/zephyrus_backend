@@ -5,7 +5,7 @@ import { HouseholdProjectionRunner } from "../src/application/projections/househ
 import type { AuthenticatedContext } from "../src/application/request-context.js";
 import { GetHouseholdSummary } from "../src/application/use-cases/projections/get-household-summary.js";
 import { UserRole } from "../src/domain/enums.js";
-import { ForbiddenError, NotFoundError } from "../src/domain/errors.js";
+import { ForbiddenError } from "../src/domain/errors.js";
 import type { IHouseholdProjectionRepository } from "../src/domain/repositories/household-projection-repository.js";
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, seedFixtures } from "./contracts/fixtures.js";
@@ -66,7 +66,7 @@ void test("R12: un hogar ajeno da Forbidden sin tocar la proyeccion ni el log", 
     assert.deepEqual(touched, []);
 });
 
-void test("R12: un id inexistente o mal formado da Forbidden a un miembro y NotFound al administrador global", async () => {
+void test("R12: un id inexistente o mal formado da Forbidden a un miembro y al administrador del sistema", async () => {
     const { useCase } = await setup();
     for (const groupId of [randomUUID(), "no-es-uuid"]) {
         await assert.rejects(
@@ -75,21 +75,20 @@ void test("R12: un id inexistente o mal formado da Forbidden a un miembro y NotF
             groupId,
         );
         await assert.rejects(
-            () => useCase.execute({ context: ctx(randomUUID(), UserRole.HOUSEHOLD_ADMIN), groupId, filter: {} }),
-            NotFoundError,
+            () => useCase.execute({ context: ctx(randomUUID(), UserRole.SYSTEM_ADMIN), groupId, filter: {} }),
+            ForbiddenError,
             groupId,
         );
     }
 });
 
-void test("R12: el administrador global ve el resumen de cualquier hogar existente", async () => {
+void test("R12: el administrador del sistema ajeno no ve el resumen de un hogar", async () => {
     const { useCase } = await setup();
-    const result = await useCase.execute({
-        context: ctx(randomUUID(), UserRole.HOUSEHOLD_ADMIN),
-        groupId: DEMO_GROUP_ID,
-        filter: {},
-    });
-    assert.equal(result.groupId, DEMO_GROUP_ID);
+    await assert.rejects(
+        () =>
+            useCase.execute({ context: ctx(randomUUID(), UserRole.SYSTEM_ADMIN), groupId: DEMO_GROUP_ID, filter: {} }),
+        ForbiddenError,
+    );
 });
 
 void test("R8: stale es falso solo cuando el checkpoint alcanza el ultimo evento del log", async () => {

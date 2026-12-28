@@ -61,7 +61,7 @@ void test("R15: un ajeno recibe 403 al quitar un miembro o borrar el hogar, nunc
         await world.loan();
         assert.equal((await removeMember(world, world.ajeno, world.beto.user.id)).status, 403);
         assert.equal((await deleteGroup(world, world.ajeno)).status, 403);
-        assert.equal((await deleteGroup(world, world.admin)).status, 409);
+        assert.equal((await deleteGroup(world, world.admin)).status, 403);
     });
 });
 
@@ -105,7 +105,7 @@ void test("R15: el 409 se evalua tras autorizar: un ajeno recibe ForbiddenError 
     );
     await assert.rejects(world.deleteGroup.execute({ context: ctx(OUTSIDER_ID), groupId: GROUP_ID }), ForbiddenError);
     await assert.rejects(
-        world.deleteGroup.execute({ context: ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), groupId: GROUP_ID }),
-        BusinessConflictError,
+        world.deleteGroup.execute({ context: ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), groupId: GROUP_ID }),
+        ForbiddenError,
     );
 });

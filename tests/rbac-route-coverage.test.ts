@@ -256,7 +256,7 @@ void test("R13: /api/v1/bitacora lleva la guardia de AUDIT_READ como primer mane
     for (const method of ["get", "post", "put", "patch", "delete"]) {
         assert.equal(isAuthorizationGuard(firstOf(method)), true, method);
     }
-    assert.deepEqual(rolesWith(Permission.AUDIT_READ), [UserRole.HOUSEHOLD_ADMIN]);
+    assert.deepEqual(rolesWith(Permission.AUDIT_READ), [UserRole.SYSTEM_ADMIN]);
 });
 
 void test("R13: /api/v1/bitacora da 401 sin token y 403 con el rol real de un miembro o lector", async () => {
@@ -267,7 +267,7 @@ void test("R13: /api/v1/bitacora da 401 sin token y 403 con el rol real de un mi
         const reply = await app.send("GET", "/api/v1/bitacora", { token: await app.tokenOf(user) });
         assert.equal(reply.status, 403, role);
     }
-    const admin = await app.addUser(UserRole.HOUSEHOLD_ADMIN, "admin-audit@example.test");
+    const admin = await app.addUser(UserRole.SYSTEM_ADMIN, "admin-audit@example.test");
     assert.equal((await app.send("GET", "/api/v1/bitacora", { token: await app.tokenOf(admin) })).status, 200);
 });
 
@@ -308,13 +308,13 @@ void test("R21: sin token /api/v1/eventos da 401 y una guardia aislada de rol ni
             tokenService,
             userRepository: users,
             configureProtected: (router) => {
-                router.route("/api/v1/test/solo-admin").get(requireRole(UserRole.HOUSEHOLD_ADMIN), noop);
+                router.route("/api/v1/test/solo-admin").get(requireRole(UserRole.SYSTEM_ADMIN), noop);
             },
         }),
     );
     try {
         const member = users.add(makeUser({ role: UserRole.MEMBER }));
-        const admin = users.add(makeUser({ role: UserRole.HOUSEHOLD_ADMIN }));
+        const admin = users.add(makeUser({ role: UserRole.SYSTEM_ADMIN }));
         const call = async (who: { id: string }) =>
             fetch(`${isolated.baseURL}/api/v1/test/solo-admin`, {
                 headers: { authorization: `Bearer ${(await tokenService.sign(who.id)).accessToken}` },
@@ -429,6 +429,6 @@ void test("R21: /bitacora sigue con AUDIT_READ como primer manejador y solo el a
         const handler: unknown = route.handlers.find(
             (entry) => entry.method === undefined || entry.method === method,
         )?.handler;
-        assert.deepEqual(guardRoles(handler), [UserRole.HOUSEHOLD_ADMIN], method);
+        assert.deepEqual(guardRoles(handler), [UserRole.SYSTEM_ADMIN], method);
     }
 });

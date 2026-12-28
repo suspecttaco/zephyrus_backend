@@ -72,7 +72,7 @@ curl http://localhost:3000/api/v1/health
 
 Verificación de correo, recuperación de contraseña y avisos de cambio. Con `MAIL_DRIVER=none` (defecto) no se envía ni se genera ningún enlace; `console` y `file` sirven para desarrollo y en producción abortan el arranque. Las variables están en `.env.example`. Sin Redis la cola vive en memoria: un reinicio pierde los envíos pendientes y la persona vuelve a pedirlos.
 
-Con envío activo (`MAIL_DRIVER` distinto de `none`), cambiar la contraseña o el correo exige la contraseña actual, el correo confirmado y un código de 6 dígitos enviado al correo actual: vale 10 minutos, admite 5 intentos, sirve una vez y se pide como mucho 1 vez cada 60 s, 3 por hora y 10 al día por cuenta y propósito. Quien escribió mal su correo no puede confirmarlo ni cambiarlo: lo corrige un administrador. Los códigos se guardan como HMAC con una clave derivada de `JWT_SECRET`, así que el proceso `worker` necesita el mismo `JWT_SECRET` que la API (compose ya se lo pasa); rotarlo solo anula los códigos pendientes. Las cuentas de dominios reservados (la demo `@zephyrus.test`) no reciben correo con Gmail y no podrán hacer esos cambios.
+Con envío activo (`MAIL_DRIVER` distinto de `none`), cambiar la contraseña o el correo exige la contraseña actual, el correo confirmado y un código de 6 dígitos enviado al correo actual: vale 10 minutos, admite 5 intentos, sirve una vez y se pide como mucho 1 vez cada 60 s, 3 por hora y 10 al día por cuenta y propósito. Quien escribió mal su correo no puede confirmarlo ni cambiarlo, y nadie puede hacerlo por él: se registra de nuevo y el administrador del sistema elimina la cuenta errónea. Los códigos se guardan como HMAC con una clave derivada de `JWT_SECRET`, así que el proceso `worker` necesita el mismo `JWT_SECRET` que la API (compose ya se lo pasa); rotarlo solo anula los códigos pendientes. Las cuentas de dominios reservados (la demo `@zephyrus.test`) no reciben correo con Gmail y no podrán hacer esos cambios.
 
 Configuración de Gmail en Google Cloud:
 
@@ -137,9 +137,27 @@ Quita `GOOGLE_AUTH_CLIENT_ID` y `GOOGLE_AUTH_CLIENT_SECRET`: el botón desaparec
 
 Éxito: `GET /api/v1/auth/providers` responde `{"google":true}` y la comprobación manual termina en la aplicación con la sesión abierta.
 
+## Administrador del sistema y hogares
+
+El rol global `SYSTEM_ADMIN` gestiona cuentas, categorías y bitácora. No da acceso a ningún hogar: para eso hay que ser miembro, con el rol del hogar (`GROUP_ADMIN`, `MEMBER` o `READER`).
+
+No hay ruta HTTP, variable de entorno ni arranque que conceda el primer rol. Se usa la consola, solo con PostgreSQL y las migraciones al día:
+
+```bash
+npm run admin -- grant <correo> [--confirm]
+npm run admin -- orphan-households
+npm run admin -- assign-group-admin <groupId> <userId> [--confirm]
+```
+
+Dentro del contenedor: `node dist/infrastructure/admin/cli/admin.js`. Sin `--confirm` solo muestra la base de destino y lo que haría. `grant` exige una cuenta activa con el correo confirmado y queda en la bitácora como `user.role_changed` con `source: "cli"`. `orphan-households` lista los hogares sin ningún administrador activo (cuenta no eliminada y rol global distinto de `READER`); `assign-group-admin` nombra a un miembro de uno de ellos y rehúsa si el hogar ya tiene. Salida: 0 correcto, 1 rechazo o fallo, 2 uso.
+
+Contra producción: desde la máquina del operador, con `PERSISTENCE_DRIVER=postgres` y `DATABASE_URL` de producción en el entorno (tiene precedencia sobre `.env`) y el certificado de la base en `sslrootcert`. No escribas la URL en un archivo versionado ni la dejes en el historial de la shell. Revisa el host y la base del simulacro antes de añadir `--confirm`.
+
+Al desplegar el renombrado `HOUSEHOLD_ADMIN` a `SYSTEM_ADMIN` (migración `system-admin-role`): la versión anterior no reconoce el valor nuevo, así que no convivan las dos. Para volver atrás, revierte la migración antes de arrancar la versión anterior. Ejecuta `orphan-households` después de migrar. La bitácora y los eventos anteriores conservan el valor antiguo: son de solo anexado.
+
 ## Eliminación de cuentas
 
-La cuenta se elimina desde `POST /api/v1/auth/account-deletion` (la propia) o `DELETE /api/v1/usuarios/{id}` (un administrador). Es irreversible: no hay papelera.
+La cuenta se elimina desde `POST /api/v1/auth/account-deletion` (la propia) o `DELETE /api/v1/usuarios/{id}` (un administrador del sistema). Es irreversible: no hay papelera.
 
 - Un respaldo anterior al borrado todavía contiene los datos. Después de restaurarlo, repite cada eliminación posterior a su fecha con `DELETE /api/v1/usuarios/{id}`; los ids están en la bitácora con la acción `auth.account_deleted`, así que expórtalos antes de restaurar.
 - Publica a la vez el backend y el frontend: los miembros de un hogar pueden llegar con `email: null` y `deleted: true`.

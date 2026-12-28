@@ -94,10 +94,12 @@ export async function runReportsScenario(api: ParityApi): Promise<void> {
 
     for (const report of REPORT_ROUTES) {
         const path = (query: string, group = groupId) => `/api/v1/reportes/${report}?grupo=${group}&${query}`;
-        for (const who of ["ana", "beto", "lector", "admin"] as const) {
+        for (const who of ["ana", "beto", "lector"] as const) {
             const reply = await api.call("GET", path("mes=2026-11"), who);
             assert.equal(reply.status, 200, `${report} ${who}`);
         }
+        const foreign = await api.call("GET", path("mes=2026-11"), "admin");
+        assert.equal(foreign.status, 403, `${report} admin`);
         await api.call("GET", path("mes=2026-10"), "ana");
         await api.call("GET", path("from=2026-10-01T06:00:00Z&to=2026-12-01T06:00:00Z"), "beto");
         await api.call("GET", path("mes=2026-09"), "ana");
@@ -138,7 +140,7 @@ export function assertReportsTranscript(transcript: Step[]): void {
     const reports = transcript.filter((step) => step.label.includes("/reportes/"));
     assert.equal(reports.length, REPORT_ROUTES.length * 13);
     const statuses = reports.slice(0, 13).map((step) => step.status);
-    assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 200, 403, 403, 404, 400, 401, 405]);
+    assert.deepEqual(statuses, [200, 200, 200, 403, 200, 200, 200, 403, 403, 403, 400, 401, 405]);
 
     const balance = reports.find((step) => step.label.includes("balance?") && step.label.endsWith("mes=2026-11"));
     const data = (balance?.body as Json).data as Json;
@@ -165,7 +167,7 @@ export function assertReportsTranscript(transcript: Step[]): void {
 function assertAnalytics(steps: Step[]): void {
     assert.deepEqual(
         steps.map((step) => step.status),
-        [200, 200, 200, 200, 200, 200, 200, 403, 403, 404, 400, 401, 405],
+        [200, 200, 200, 403, 200, 200, 200, 403, 403, 403, 400, 401, 405],
     );
     const november = (steps[0].body as Json).data as Json;
     assert.equal((november.summary as Json).totalInCents, 11_000);

@@ -160,6 +160,6 @@ void test("R12: el orden de evaluacion es 401, 403 (rol), 400 y 403/404 de perte
         assert.equal((await app.call("GET", path(w.group.id, "?foo=1"), w.ajeno)).status, 400);
         assert.equal((await app.call("GET", path(w.group.id), w.ajeno)).status, 403);
         assert.equal((await app.call("GET", path(randomUUID()), w.ana)).status, 403);
-        assert.equal((await app.call("GET", path(randomUUID()), w.adminGlobal)).status, 404);
+        assert.equal((await app.call("GET", path(randomUUID()), w.adminGlobal)).status, 403);
     });
 });

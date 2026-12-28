@@ -51,7 +51,7 @@ void test("el seed deja el usuario demo y el administrador con el estado canóni
     assert.ok(admin);
     assert.equal(admin.email.toString(), "admin@zephyrus.test");
     assert.equal(admin.name, "Demo Admin");
-    assert.equal(admin.role, UserRole.HOUSEHOLD_ADMIN);
+    assert.equal(admin.role, UserRole.SYSTEM_ADMIN);
     assert.match(admin.passwordHash ?? "", /^\$2b\$/);
 });
 
@@ -87,7 +87,7 @@ void test("el seed devuelve los usuarios sembrados", async () => {
     const result = await seedDevelopmentData(seedTarget(createMemoryRepositories()));
     assert.deepEqual(result.users, [
         { id: DEMO_FIXTURE_USER_ID, email: "demo@zephyrus.test", role: UserRole.MEMBER },
-        { id: DEMO_ADMIN_USER_ID, email: "admin@zephyrus.test", role: UserRole.HOUSEHOLD_ADMIN },
+        { id: DEMO_ADMIN_USER_ID, email: "admin@zephyrus.test", role: UserRole.SYSTEM_ADMIN },
     ]);
 });
 
@@ -111,7 +111,7 @@ void test("volver a sembrar restaura el nombre y el rol alterados conservando cr
             email: demo.email,
             passwordHash: "other",
             name: "Changed",
-            role: UserRole.HOUSEHOLD_ADMIN,
+            role: UserRole.SYSTEM_ADMIN,
             createdAt: demo.createdAt,
         }),
     );
@@ -214,7 +214,7 @@ void test("LoginUser inicia sesión con los usuarios sembrados", async () => {
     assert.equal((await login.execute({ email: "demo@zephyrus.test", password: PASSWORD })).id, DEMO_FIXTURE_USER_ID);
     assert.equal(
         (await login.execute({ email: "admin@zephyrus.test", password: PASSWORD })).role,
-        UserRole.HOUSEHOLD_ADMIN,
+        UserRole.SYSTEM_ADMIN,
     );
 });
 

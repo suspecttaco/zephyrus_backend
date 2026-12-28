@@ -5,12 +5,12 @@ import { Account } from "../src/domain/entities/account.js";
 import { AccountType, GroupRole, UserRole } from "../src/domain/enums.js";
 import { errorCode, withEntities } from "./support/entities-support.js";
 
-const { HOUSEHOLD_ADMIN, MEMBER, READER } = UserRole;
+const { SYSTEM_ADMIN, MEMBER, READER } = UserRole;
 const NEW_USER = { email: "nuevo@example.test", password: "clave-segura-1", name: "Nuevo" };
 
 void test("el administrador crea un usuario con rol; sin rol queda como Miembro y la contraseña no se expone", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const plain = await app.call("POST", "/api/v1/usuarios", admin, NEW_USER);
         assert.equal(plain.status, 201);
         assert.deepEqual(Object.keys(plain.body).sort(), ["createdAt", "email", "emailVerified", "id", "name", "role"]);
@@ -31,7 +31,7 @@ void test("el administrador crea un usuario con rol; sin rol queda como Miembro 
 
 void test("crear un usuario valida: 400 de forma y contraseña, 409 correo repetido, 403 y 401 por rol", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const member = await app.actor(MEMBER);
         const reader = await app.actor(READER);
         for (const body of [
@@ -59,9 +59,9 @@ void test("crear un usuario valida: 400 de forma y contraseña, 409 correo repet
     });
 });
 
-void test("un usuario edita su propio nombre y correo y el administrador edita a cualquiera; no cambia rol ni contraseña", async () => {
+void test("un usuario edita su propio nombre y correo y el administrador solo cambia el nombre ajeno; no cambia rol ni contraseña", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const ana = await app.actor(MEMBER, "ana@example.test");
         const lector = await app.actor(READER, "lector@example.test");
         const path = `/api/v1/usuarios/${ana.user.id}`;
@@ -73,17 +73,13 @@ void test("un usuario edita su propio nombre y correo y el administrador edita a
         const ownLector = await app.call("PATCH", `/api/v1/usuarios/${lector.user.id}`, lector, { name: "Lola" });
         assert.equal(ownLector.status, 200);
 
-        const byAdmin = await app.call("PATCH", path, admin, { email: "Ana.Nueva@Example.test" });
+        const byAdmin = await app.call("PATCH", path, admin, { name: "Anita" });
         assert.equal(byAdmin.status, 200);
-        assert.equal(byAdmin.body.email, "ana.nueva@example.test");
+        assert.equal(byAdmin.body.name, "Anita");
+        const foreignEmail = await app.call("PATCH", path, admin, { email: "Ana.Nueva@Example.test" });
+        assert.equal(foreignEmail.status, 403);
 
-        for (const body of [
-            { role: HOUSEHOLD_ADMIN },
-            { password: "nueva-clave-1" },
-            {},
-            { name: "" },
-            { email: "x" },
-        ]) {
+        for (const body of [{ role: SYSTEM_ADMIN }, { password: "nueva-clave-1" }, {}, { name: "" }, { email: "x" }]) {
             assert.equal((await app.call("PATCH", path, admin, body)).status, 400, JSON.stringify(body));
         }
         const stored = await app.repos.userRepository.findById(ana.user.id);
@@ -95,7 +91,7 @@ void test("un usuario edita su propio nombre y correo y el administrador edita a
 
 void test("editar a otro usuario sin ser administrador da 403 exista o no; un correo repetido da 409; un id desconocido 404", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN, "admin@example.test");
+        const admin = await app.actor(SYSTEM_ADMIN, "admin@example.test");
         const ana = await app.actor(MEMBER, "ana@example.test");
         const beto = await app.actor(MEMBER, "beto@example.test");
 
@@ -115,7 +111,7 @@ void test("editar a otro usuario sin ser administrador da 403 exista o no; un co
 
 void test("borrar un usuario limpio responde 204, lo elimina y su token deja de valer con 401", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const ana = await app.actor(MEMBER);
         const path = `/api/v1/usuarios/${ana.user.id}`;
         assert.equal((await app.call("GET", "/api/v1/auth/me", ana)).status, 200);
@@ -141,11 +137,11 @@ void test("borrar usuarios es solo del administrador: 403 a Miembro y Lector, 40
 
 void test("un administrador no puede borrarse a sí mismo ni borrar al último administrador", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
-        const otro = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
+        const otro = await app.actor(SYSTEM_ADMIN);
         assert.equal((await app.call("DELETE", `/api/v1/usuarios/${admin.user.id}`, admin)).status, 409);
         assert.equal((await app.call("DELETE", `/api/v1/usuarios/${otro.user.id}`, admin)).status, 204);
-        const sinAdmin = await app.actor(HOUSEHOLD_ADMIN);
+        const sinAdmin = await app.actor(SYSTEM_ADMIN);
         await app.repos.userRepository.delete(admin.user.id);
         assert.equal((await app.call("DELETE", `/api/v1/usuarios/${sinAdmin.user.id}`, sinAdmin)).status, 409);
     });
@@ -153,7 +149,7 @@ void test("un administrador no puede borrarse a sí mismo ni borrar al último a
 
 void test("R22: tener referencias ya no impide la baja; solo dejar sin administrador un hogar compartido", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const dueño = await app.actor();
         const gastador = await app.actor();
         const participante = await app.actor();
@@ -193,7 +189,7 @@ void test("R22: tener referencias ya no impide la baja; solo dejar sin administr
 
 void test("los métodos no admitidos de usuarios autorizan primero y responden 405 con Allow", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const member = await app.actor(MEMBER);
         const path = `/api/v1/usuarios/${admin.user.id}`;
         const reply = await app.call("PUT", path, admin, {});

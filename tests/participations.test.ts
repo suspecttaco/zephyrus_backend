@@ -76,7 +76,7 @@ void test("el remanente sin asignar se atribuye al pagador y los saldos del grup
 void test("agregar una participación valida: 400 de forma, 422 no miembro o gasto inexistente, 409 duplicada", async () => {
     await withEntities(async (app) => {
         const { beto, carla, ajeno, expense } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const create = (who: typeof beto, body: Body) => app.call("POST", "/api/v1/participaciongastos", who, body);
         for (const body of [
             {},
@@ -91,7 +91,7 @@ void test("agregar una participación valida: 400 de forma, 422 no miembro o gas
         assert.equal(stranger.status, 422);
         assert.equal(errorCode(stranger), "unprocessable_entity");
         const missing = await create(admin, { expenseId: randomUUID(), userId: carla.user.id, amountInCents: 5 });
-        assert.equal(missing.status, 422);
+        assert.equal(missing.status, 403);
         assert.equal(
             (await create(beto, { expenseId: randomUUID(), userId: carla.user.id, amountInCents: 5 })).status,
             403,
@@ -161,8 +161,8 @@ void test("listar participaciones exige expenseId y permiso de lectura, y detall
         assert.equal((await app.call("GET", path, ajeno)).status, 403);
         assert.equal((await app.call("GET", `/api/v1/participaciongastos/${randomUUID()}`, ajeno)).status, 403);
         assert.equal((await app.call("GET", "/api/v1/participaciongastos/1", ajeno)).status, 403);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        assert.equal((await app.call("GET", "/api/v1/participaciongastos/1", admin)).status, 404);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
+        assert.equal((await app.call("GET", "/api/v1/participaciongastos/1", admin)).status, 403);
         assert.ok(group.id);
     });
 });

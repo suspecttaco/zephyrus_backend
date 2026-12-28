@@ -114,12 +114,12 @@ void test("R13: the reader and a regular member read their own share", async () 
     });
 });
 
-void test("R13: unknown, malformed or deleted households: 403 for strangers, 404 for those who belong or admins", async () => {
+void test("R13: unknown, malformed or deleted households: 403 for strangers and admins who do not belong, 404 for members", async () => {
     await withMyShareWorld(async (w) => {
         assert.equal((await w.summary(w.ajeno, MISSING)).status, 403);
         assert.equal((await w.summary(w.ajeno, "no-es-uuid")).status, 403);
-        assert.equal((await w.summary(w.admin, MISSING)).status, 404);
-        assert.equal((await w.detail(w.admin, "", "no-es-uuid")).status, 404);
+        assert.equal((await w.summary(w.admin, MISSING)).status, 403);
+        assert.equal((await w.detail(w.admin, "", "no-es-uuid")).status, 403);
         assert.equal((await call(w, "DELETE", `/api/v1/grupohogares/${w.group.id}`, w.ana)).status, 204);
         assert.equal((await w.summary(w.beto)).status, 404);
         assert.equal((await w.detail(w.beto)).status, 404);

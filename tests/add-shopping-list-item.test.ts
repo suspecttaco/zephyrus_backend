@@ -2,12 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
 import { ShoppingListStatus, UserRole } from "../src/domain/enums.js";
-import {
-    DomainValidationError,
-    ForbiddenError,
-    NotFoundError,
-    ShoppingListNotOpenError,
-} from "../src/domain/errors.js";
+import { DomainValidationError, ForbiddenError, ShoppingListNotOpenError } from "../src/domain/errors.js";
 import {
     ADMIN_ID,
     GROUP_ID,
@@ -68,18 +63,17 @@ void test("R5: cantidad y precio estimado se conservan", async () => {
     assert.equal(item.estimatedPriceInCents, 1250);
 });
 
-void test("R7: el lector, el ajeno y un id inexistente reciben 403; el administrador global con id fantasma 404", async () => {
+void test("R7: el lector, el ajeno y un id inexistente reciben 403; el administrador del sistema ajeno también", async () => {
     const world = await shoppingListWorld();
     const list = await world.create(ctx(ADMIN_ID));
     for (const actor of [READER_ID, OUTSIDER_ID]) {
         await assert.rejects(world.addItem(ctx(actor), list.id), ForbiddenError, actor);
     }
     await assert.rejects(world.addItem(ctx(MEMBER_ID), world.newId()), ForbiddenError);
-    await assert.rejects(world.addItem(ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), world.newId()), NotFoundError);
-    const created = await world.addItem(ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), list.id);
-    assert.equal(created.addedBy, OUTSIDER_ID);
+    await assert.rejects(world.addItem(ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), world.newId()), ForbiddenError);
+    await assert.rejects(world.addItem(ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), list.id), ForbiddenError);
     const page = await world.listItems.execute({ context: ctx(ADMIN_ID), listId: list.id, query: PAGE });
-    assert.equal(page.total, 1);
+    assert.equal(page.total, 0);
 });
 
 void test("R6: una lista PURCHASED o CANCELLED es 409 sin escrituras", async () => {

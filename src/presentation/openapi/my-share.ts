@@ -22,7 +22,7 @@ const NO_STORE: Json = {
 };
 
 const PERSONAL_NOTE =
-    "Es la parte del solicitante (no hay parámetro de usuario ni vista de terceros). Exige pertenecer al hogar: quien no pertenece, incluido un administrador global, recibe 403; un hogar inexistente o borrado, 404 para quien pertenece. Con id mal formado se comporta como un hogar inexistente. Nunca incluye notas ni el motivo de una disputa, ni deudas ajenas.";
+    "Es la parte del solicitante (no hay parámetro de usuario ni vista de terceros). Exige pertenecer al hogar: quien no pertenece, incluido un administrador del sistema, recibe 403; un hogar inexistente o borrado, 404 para quien pertenece. Con id mal formado se comporta como un hogar inexistente. Nunca incluye notas ni el motivo de una disputa, ni deudas ajenas.";
 
 export function myShareOperations(): DocumentedOperation[] {
     const common = { tag: "Hogares", public: false } as const;

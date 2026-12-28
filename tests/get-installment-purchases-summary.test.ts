@@ -79,7 +79,7 @@ void test("N83 R11, R12: excluye debito y tarjetas ajenas, cuenta las terminadas
         all: { purchases: 2, cards: 1 },
     });
     assert.equal(own.nextCharge?.accountName, "Mia");
-    const admin = await useCase.execute({ context: ctx(GLOBAL_ADMIN_ID, UserRole.HOUSEHOLD_ADMIN) });
+    const admin = await useCase.execute({ context: ctx(GLOBAL_ADMIN_ID, UserRole.SYSTEM_ADMIN) });
     assert.equal(admin.activePlans, 0);
     assert.equal(admin.nextCharge, null);
     const stranger = await useCase.execute({ context: ctx(STRANGER_ID) });

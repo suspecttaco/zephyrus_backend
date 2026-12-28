@@ -55,7 +55,7 @@ export async function realtimeWorld(realtime: RealtimeTestOptions | false = {}):
         await person(),
         await person(),
         await person(),
-        await person(UserRole.HOUSEHOLD_ADMIN),
+        await person(UserRole.SYSTEM_ADMIN),
     ];
     const group = Group.create({ id: randomUUID(), name: "Casa", createdBy: ana.id });
     await repos.groupRepository.save(group);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { UserRole } from "../src/domain/enums.js";
 import { hashRefreshToken } from "../src/domain/refresh-token.js";
 import { readJson } from "./helpers.js";
-import { EMAIL, startRefreshApp } from "./support/refresh-http.js";
+import { EMAIL, startRefreshApp, PASSWORD } from "./support/refresh-http.js";
 import type { RefreshApp } from "./support/refresh-http.js";
 import { sessionWorld } from "./support/session-world.js";
 
@@ -13,7 +13,7 @@ async function adminAndTarget(app: RefreshApp) {
     const admin = await app.signUp();
     const adminUser = await app.repos.userRepository.findByEmail(EMAIL);
     assert.ok(adminUser);
-    await app.repos.userRepository.save(adminUser.withRole(UserRole.HOUSEHOLD_ADMIN));
+    await app.repos.userRepository.save(adminUser.withRole(UserRole.SYSTEM_ADMIN));
     const target = await app.signUp(LUIS);
     return { admin, target, targetId: (target.body.user as { id: string }).id };
 }
@@ -72,8 +72,8 @@ void test("R11: cambiar el rol se ve tras renovar y cambiar el correo conserva l
         assert.equal(role.status, 200);
         const email = await fetch(`${app.baseURL}/api/v1/usuarios/${targetId}`, {
             method: "PATCH",
-            headers: authorization(admin.body.accessToken),
-            body: JSON.stringify({ email: "nuevo-luis@example.com" }),
+            headers: authorization(target.body.accessToken),
+            body: JSON.stringify({ email: "nuevo-luis@example.com", currentPassword: PASSWORD }),
         });
         assert.equal(email.status, 200);
         const renewed = await readJson(await app.refresh({ refreshToken: target.body.refreshToken }));

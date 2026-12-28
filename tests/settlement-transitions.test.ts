@@ -245,15 +245,16 @@ void test("R4: el actor equivocado recibe 403 (acreedor paga, deudor verifica o 
     });
 });
 
-void test("R4: el administrador del hogar y HOUSEHOLD_ADMIN global ejecutan cualquier transicion valida y quedan como autores", async () => {
+void test("R4: el administrador del hogar ejecuta cualquier transicion valida y quedan como autores", async () => {
     await withEntities(async (app) => {
         const world = await settlementWorld(app);
         const id = await world.create();
         assert.equal((await world.patch(world.ana, id, NOTIFIED)).status, 200);
-        assert.equal((await world.patch(world.adminGlobal, id, PAID_UNDER_REVIEW)).status, 200);
+        assert.equal((await world.patch(world.adminGlobal, id, PAID_UNDER_REVIEW)).status, 403);
+        assert.equal((await world.patch(world.ana, id, PAID_UNDER_REVIEW)).status, 200);
         assert.equal((await world.patch(world.ana, id, VERIFIED_SETTLED)).status, 200);
         const authors = (await world.history(id)).map((entry) => entry.actorUserId);
-        assert.deepEqual(authors, [world.ana.user.id, world.ana.user.id, world.adminGlobal.user.id, world.ana.user.id]);
+        assert.deepEqual(authors, [world.ana.user.id, world.ana.user.id, world.ana.user.id, world.ana.user.id]);
     });
 });
 
@@ -266,7 +267,7 @@ void test("R4: un 403 por actor gana a un 409 por transicion invalida", async ()
     });
 });
 
-void test("R5: id inexistente o mal formado da 403 al miembro y 404 al administrador global, en ambas formas", async () => {
+void test("R5: id inexistente o mal formado da 403 al miembro y al administrador del sistema, en ambas formas", async () => {
     await withEntities(async (app) => {
         const world = await settlementWorld(app);
         for (const id of [randomUUID(), "1"]) {
@@ -274,7 +275,7 @@ void test("R5: id inexistente o mal formado da 403 al miembro y 404 al administr
                 const member = await world.patch(world.carla, id, status);
                 assert.equal(member.status, 403, `${id} ${status}`);
                 const admin = await world.patch(world.adminGlobal, id, status);
-                assert.equal(admin.status, 404, `${id} ${status}`);
+                assert.equal(admin.status, 403, `${id} ${status}`);
             }
             assert.equal(
                 (await app.call("PATCH", `${PREFIXES[0]}/${id}`, world.carla, { estado: "NOTIFIED" })).status,
@@ -282,7 +283,7 @@ void test("R5: id inexistente o mal formado da 403 al miembro y 404 al administr
             );
             assert.equal(
                 (await app.call("PATCH", `${PREFIXES[0]}/${id}`, world.adminGlobal, { estado: "NOTIFIED" })).status,
-                404,
+                403,
             );
         }
     });

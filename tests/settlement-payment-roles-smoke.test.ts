@@ -41,7 +41,7 @@ void test("R16: el rol lector global recibe 403 en las seis rutas de transicion"
 void test("R16: miembro y administrador global responden dentro del conjunto esperado, sin 5xx ni 405", async () => {
     await withEntities(async (app) => {
         const member = await app.actor(UserRole.MEMBER);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         for (const line of LINES) {
             for (const [name, who] of [
                 ["miembro", member],
@@ -55,13 +55,13 @@ void test("R16: miembro y administrador global responden dentro del conjunto esp
     });
 });
 
-void test("R16: el id 1 da 403 al miembro y 404 al administrador global en las cinco transiciones", async () => {
+void test("R16: el id 1 da 403 al miembro y al administrador del sistema en las cinco transiciones", async () => {
     await withEntities(async (app) => {
         const member = await app.actor(UserRole.MEMBER);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         for (const line of LINES.filter((entry) => !entry.path.endsWith("/estado"))) {
             assert.equal((await app.call(line.method, line.path, member, line.body)).status, 403, line.path);
-            assert.equal((await app.call(line.method, line.path, admin, line.body)).status, 404, line.path);
+            assert.equal((await app.call(line.method, line.path, admin, line.body)).status, 403, line.path);
         }
     });
 });
@@ -72,7 +72,7 @@ void test("R16/R18: PATCH /liquidaciones/1/estado con { estado: CONFIRMADO } da 
     await withEntities(async (app) => {
         const reader = await app.actor(UserRole.READER);
         const member = await app.actor(UserRole.MEMBER);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const status = async (who?: typeof member) => (await app.call(line.method, line.path, who, line.body)).status;
         assert.equal(await status(undefined), 401);
         assert.equal(await status(reader), 403);
@@ -80,6 +80,6 @@ void test("R16/R18: PATCH /liquidaciones/1/estado con { estado: CONFIRMADO } da 
         assert.equal(await status(admin), 400);
         const valid = { estado: "NOTIFIED" };
         assert.equal((await app.call(line.method, line.path, member, valid)).status, 403);
-        assert.equal((await app.call(line.method, line.path, admin, valid)).status, 404);
+        assert.equal((await app.call(line.method, line.path, admin, valid)).status, 403);
     });
 });

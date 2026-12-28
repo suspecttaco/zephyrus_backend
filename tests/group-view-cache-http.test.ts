@@ -9,12 +9,12 @@ import { VIEWS, viewPath } from "./support/group-view-support.js";
 async function fixture(app: CachedApp) {
     const ana = await app.actor();
     const ajeno = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const group = await app.seedGroup(ana.user, [[(await app.actor()).user, GroupRole.MEMBER]]);
     return { ana, ajeno, admin, group };
 }
 
-void test("R8: 401, 403, 404 y 400 son identicos con la cache fria y con la caliente", async () => {
+void test("R8: 401, 403 y 400 son identicos con la cache fria y con la caliente", async () => {
     await withCachedApp({ redis: true }, async (app) => {
         const { ana, ajeno, admin, group } = await fixture(app);
         const ghost = randomUUID();
@@ -39,7 +39,7 @@ void test("R8: 401, 403, 404 y 400 son identicos con la cache fria y con la cali
         for (const view of VIEWS) assert.equal((await app.call("GET", viewPath(group.id, view), ana)).status, 200);
         const hot = await probe();
         assert.deepEqual(hot, cold);
-        assert.deepEqual(cold.map(([status]) => status).slice(0, 4), [401, 403, 403, 404]);
+        assert.deepEqual(cold.map(([status]) => status).slice(0, 4), [401, 403, 403, 403]);
         assert.equal(cold.at(-1)?.[0], 400);
     });
 });

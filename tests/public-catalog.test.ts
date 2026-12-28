@@ -166,7 +166,7 @@ void test("R5: una cabecera Authorization inválida no cambia la respuesta públ
 void test("R5: las rutas privadas siguen dando 401 sin token y la ruta pública no concede acceso a ellas", async () => {
     const app = await startRbacApp();
     try {
-        const admin = await app.addUser(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.addUser(UserRole.SYSTEM_ADMIN);
         const token = await app.tokenOf(admin);
         for (const path of ["/api/v1/usuarios", "/api/v1/categoriagastos", "/api/v1/gastos", "/api/v1/grupohogares"]) {
             const anonymous = await app.send("GET", path);

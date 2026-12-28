@@ -173,7 +173,7 @@ let token: string;
 
 before(async () => {
     app = await startRbacApp();
-    token = await app.tokenOf(await app.addUser(UserRole.HOUSEHOLD_ADMIN, "retiradas@example.test"));
+    token = await app.tokenOf(await app.addUser(UserRole.SYSTEM_ADMIN, "retiradas@example.test"));
 });
 
 after(async () => {

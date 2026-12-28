@@ -84,22 +84,22 @@ void test("R6: un recurso ajeno deja not_owner_or_member y el cuerpo del 403 es 
     });
 });
 
-void test("R6: un id inexistente para un miembro es 403 y deja la fila; para un 404 no hay fila", async () => {
+void test("R6: un id inexistente para un miembro es 403 y deja la fila, también para el administrador del sistema; un 404 de ruta no deja fila", async () => {
     await withEntities(async (app) => {
         const member = await app.actor(UserRole.MEMBER);
         assert.equal((await app.call("GET", `/api/v1/gastos/${randomUUID()}`, member)).status, 403);
         assert.equal((await denied(app)).length, 1);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        assert.equal((await app.call("GET", `/api/v1/gastos/${randomUUID()}`, admin)).status, 404);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
+        assert.equal((await app.call("GET", `/api/v1/gastos/${randomUUID()}`, admin)).status, 403);
         assert.equal((await app.call("GET", "/api/v1/no-existe", admin)).status, 404);
         assert.equal((await app.call("GET", "/api/v1/bitacora")).status, 401);
-        assert.equal((await denied(app)).length, 1);
+        assert.equal((await denied(app)).length, 2);
     });
 });
 
 void test("R6: los 401, 404, 400 y 409 no dejan fila access.denied", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         await app.call("GET", "/api/v1/bitacora");
         await app.call("GET", "/api/v1/bitacora?foo=1", admin);
         await app.call("GET", "/api/v1/ruta-inexistente", admin);

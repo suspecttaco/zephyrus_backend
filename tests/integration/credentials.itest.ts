@@ -102,7 +102,7 @@ void test("el rehash se persiste y conserva seq, created_at y role", async () =>
             email: EMAIL,
             passwordHash: await older.hash(PASSWORD),
             name: "Ana",
-            role: UserRole.HOUSEHOLD_ADMIN,
+            role: UserRole.SYSTEM_ADMIN,
         }),
     );
     const [before] = await rows();

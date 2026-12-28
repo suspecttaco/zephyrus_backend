@@ -349,7 +349,7 @@ void test("R14: el lector global lee (200) pero no puede marcar (403 antes que e
             assert.equal(errorCode(reply), "forbidden");
         }
         assert.equal((await app.call("PATCH", `${BASE}/${String(mine.id)}/leida`, w.beto)).status, 200);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         assert.deepEqual((await app.call("PATCH", `${BASE}/leidas`, admin)).body, { updated: 0 });
         assert.equal((await app.call("PATCH", `${BASE}/${String(mine.id)}/leida`, admin)).status, 404);
         assert.equal((await w.list(admin)).status, 200);

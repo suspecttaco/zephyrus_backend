@@ -10,7 +10,7 @@ void test("saldar con el cuerpo {}: 401 sin token, 403 al lector y 400 a miembro
         assert.equal((await app.call("POST", SETTLE, undefined, {})).status, 401);
         const reader = await app.actor(UserRole.READER);
         assert.equal((await app.call("POST", SETTLE, reader, {})).status, 403);
-        for (const role of [UserRole.MEMBER, UserRole.HOUSEHOLD_ADMIN]) {
+        for (const role of [UserRole.MEMBER, UserRole.SYSTEM_ADMIN]) {
             const actor = await app.actor(role);
             const reply = await app.call("POST", SETTLE, actor, {});
             assert.equal(reply.status, 400, role);

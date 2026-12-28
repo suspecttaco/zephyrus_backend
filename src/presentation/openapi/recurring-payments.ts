@@ -26,7 +26,7 @@ const NO_STORE: Json = {
 };
 
 const NOT_FOUND_NOTE =
-    "Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador global.";
+    "Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.";
 
 const REMINDER_NOTE =
     "El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento.";

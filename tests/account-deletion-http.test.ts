@@ -1,3 +1,5 @@
+import { GroupRole } from "../src/domain/enums.js";
+import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -75,7 +77,7 @@ async function systemAdmin(api: DeletionApi, rig: AccountRig): Promise<Member> {
     const member = await signUp(api, "Raiz");
     const user = await rig.repos.userRepository.findById(member.id);
     assert.ok(user);
-    await rig.repos.userRepository.save(user.withRole(UserRole.HOUSEHOLD_ADMIN));
+    await rig.repos.userRepository.save(user.withRole(UserRole.SYSTEM_ADMIN));
     return member;
 }
 
@@ -325,6 +327,9 @@ void test("R15, R17, R18, R19, R20: después nadie puede meter a la cuenta en na
         const share = { amountInCents: 100 };
         // Quien debe nunca se da por cobrado: la cierra un gestor que no sea parte de la deuda.
         assert.equal((await api("POST", collect, b, share, headers)).status, 403);
+        await rig.repos.groupMembershipRepository.save(
+            new GroupMembership({ groupId: house, userId: root.id, role: GroupRole.GROUP_ADMIN }),
+        );
         const collected = await api("POST", collect, root.token, share, headers);
         assert.equal(collected.status, 201, JSON.stringify(collected.body));
         const resplit = await api("PATCH", `/gastos/${world.expense}`, b, {

@@ -11,7 +11,7 @@ async function household(app: EntitiesApp) {
         await app.actor(),
         await app.actor(),
         await app.actor(),
-        await app.actor(UserRole.HOUSEHOLD_ADMIN),
+        await app.actor(UserRole.SYSTEM_ADMIN),
     ];
     const group = await app.seedGroup(ana.user, [
         [beto.user, GroupRole.MEMBER],
@@ -101,10 +101,11 @@ void test("R6: pagina con page y limit y no incluye gastos borrados", async () =
     });
 });
 
-void test("R6: miembro, lector y administrador global leen; ajeno recibe el mismo 403 que un hogar inexistente", async () => {
+void test("R6: miembro y lector leen; el ajeno, incluido el administrador del sistema, recibe el mismo 403 que un hogar inexistente", async () => {
     await withEntities(async (app) => {
         const { ana, beto, lector, ajeno, admin, path } = await household(app);
-        for (const who of [ana, beto, lector, admin]) assert.equal((await app.call("GET", path(), who)).status, 200);
+        for (const who of [ana, beto, lector]) assert.equal((await app.call("GET", path(), who)).status, 200);
+        assert.equal((await app.call("GET", path(), admin)).status, 403);
         const foreign = await app.call("GET", path(), ajeno);
         const ghost = await app.call("GET", path("", randomUUID()), ajeno);
         const malformed = await app.call("GET", path("", "no-es-uuid"), ajeno);
@@ -114,7 +115,7 @@ void test("R6: miembro, lector y administrador global leen; ajeno recibe el mism
         assert.equal(errorCode(foreign), "forbidden");
         const adminGhost = await app.call("GET", path("", randomUUID()), admin);
         const adminBad = await app.call("GET", path("", "no-es-uuid"), admin);
-        assert.deepEqual([adminGhost.status, adminBad.status], [404, 404]);
+        assert.deepEqual([adminGhost.status, adminBad.status], [403, 403]);
         assert.equal((await app.call("GET", path())).status, 401);
     });
 });

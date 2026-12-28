@@ -1,4 +1,3 @@
-import { UserRole } from "../../../domain/enums.js";
 import type { Expense } from "../../../domain/entities/expense.js";
 import type { IExpenseRepository } from "../../../domain/repositories/expense-repository.js";
 import type { IHouseholdDebtRepository } from "../../../domain/repositories/household-debt-repository.js";
@@ -43,7 +42,7 @@ export async function lockExpenseGroup(
     const expense = await repositories.expenses.findById(expenseId, { includeDeleted: true });
     if (!expense) return;
     const isMember = (await repositories.memberships.find(expense.groupId, context.ownerUserId)) !== null;
-    if (isMember || context.role === UserRole.HOUSEHOLD_ADMIN) await ledger.lock(expense.groupId);
+    if (isMember) await ledger.lock(expense.groupId);
 }
 
 export function expensePermissionFor(context: AuthenticatedContext): (expense: Expense) => Permission {

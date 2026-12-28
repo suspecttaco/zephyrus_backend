@@ -22,7 +22,7 @@ export async function personalWorld(overrides: AppOverrides = {}): Promise<Perso
     const app = await startAuthedApp(overrides);
     const owner: Session = { user: app.user, token: app.token };
     const stranger = await app.session();
-    const admin = await app.session(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.session(UserRole.SYSTEM_ADMIN);
     const reader = await app.session(UserRole.READER);
     const account = await created(
         await app.api("/cuentas", { method: "POST", body: { name: "Cartera", type: "CASH" } }),

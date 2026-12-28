@@ -9,7 +9,6 @@ import { paginate, sortedBy } from "./paginate.js";
 function isVisible(stored: StoredDomainEvent, visibility: EventSearchQuery["visibility"]): boolean {
     if (visibility.kind === "all") return true;
     const { groupId, actorId, aggregate } = stored.event;
-    if (visibility.kind === "admin") return !(isPersonalAggregate(aggregate) && actorId !== visibility.userId);
     // Un agregado personal con hogar (deudas del hogar) solo lo ve quien lo realizó, aunque el resto comparta el hogar.
     if (isPersonalAggregate(aggregate)) return actorId === visibility.userId;
     return groupId === null ? actorId === visibility.userId : visibility.groupIds.includes(groupId);

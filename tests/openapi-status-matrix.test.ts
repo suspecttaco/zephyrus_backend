@@ -42,7 +42,7 @@ import { DEBTS, withDebtWorld } from "./support/personal-debt-http.js";
 import { seedCard, seedDebit } from "./support/card-payment-support.js";
 import { withGoogleRig } from "./support/google-support.js";
 import { withEntities } from "./support/entities-support.js";
-import type { Actor, EntitiesApp } from "./support/entities-support.js";
+import type { Actor, Body, EntitiesApp } from "./support/entities-support.js";
 
 const PREEXISTING = new Set([
     "getHealth",
@@ -118,7 +118,7 @@ async function accountDeletionFlow(rig: AccountRig, observed: Observed): Promise
         const reply = await rig.call("POST", "/auth/account-deletion", body, token);
         observed.record("POST", "/api/v1/auth/account-deletion", reply.status);
     };
-    await remove(await signIn(UserRole.HOUSEHOLD_ADMIN));
+    await remove(await signIn(UserRole.SYSTEM_ADMIN));
     const member = await signIn(UserRole.MEMBER);
     await remove(member);
     const stubborn = await signIn(UserRole.MEMBER);
@@ -153,6 +153,117 @@ async function googleFlow(observed: Observed): Promise<void> {
             const body = { currentPassword: "no-es-la-clave-1" };
             const wrong = await rig.call("POST", "/auth/google/unlink", body, stubborn);
             observed.record("POST", "/api/v1/auth/google/unlink", wrong.status);
+        }
+    });
+}
+
+// El 404 de un hogar solo lo ve quien pertenece a un hogar ya eliminado: a los demás se les responde 403.
+async function deletedHouseholdFlow(observed: Observed): Promise<void> {
+    await withHouseholdDebtWorld(async (w, app) => {
+        const owner = w.ana;
+        const gid = w.group.id;
+        const categoryId = await app.firstCategoryId();
+        const created = async (path: string, body: Body): Promise<string> => {
+            const reply = await app.call("POST", path, owner, body);
+            assert.equal(reply.status, 201, `${path}: ${JSON.stringify(reply.body)}`);
+            return String(reply.body.id);
+        };
+        const expense = await app.seedExpense({ group: w.group, paidBy: owner.user });
+        const share = await created("/api/v1/participaciongastos", {
+            expenseId: expense.id,
+            userId: w.beto.user.id,
+            amountInCents: 100,
+        });
+        const settlement = await app.seedSettlement({ group: w.group, from: w.beto.user, to: owner.user });
+        const loan = await created("/api/v1/prestamos", {
+            groupId: gid,
+            lenderId: owner.user.id,
+            borrowerId: w.beto.user.id,
+            amountInCents: 500,
+            description: "Prestamo",
+        });
+        const investment = await created("/api/v1/inversiones", { groupId: gid, name: "Fondo" });
+        const list = await created("/api/v1/listas-compras", { groupId: gid, name: "Super" });
+        const debt = await w.debt(w.beto);
+        const account = (await seedDebit(app.repos, owner.user.id)).id;
+        await app.repos.groupRepository.softDelete(gid, new Date());
+
+        const home = `/api/v1/grupohogares/${gid}`;
+        const views = ["balance", "balances", "deudas", "libreta", "resumen", "mi-parte", "mi-parte/detalle"];
+        const reports = ["balance", "distribucion-gastos", "gasto-vs-presupuesto", "analitica", "mensual"];
+        const exports = ["excel", "pdf", "csv"].map((format) => `exportar/${format}`);
+        const transitions = [
+            "calculada_pendiente",
+            "notificada",
+            "pagada_en_revision",
+            "verificada_liquidada",
+            "anulada",
+        ];
+        const gets = [
+            home,
+            `${home}/miembros`,
+            ...views.map((view) => `/api/v1/grupos/${gid}/${view}`),
+            `/api/v1/gastos?grupo=${gid}`,
+            `/api/v1/participaciongastos?expenseId=${expense.id}`,
+            `/api/v1/liquidaciones?grupo=${gid}`,
+            `/api/v1/presupuestos?grupo=${gid}`,
+            `/api/v1/prestamos?grupo=${gid}`,
+            `/api/v1/prestamos/${loan}`,
+            `/api/v1/prestamos/${loan}/abonos`,
+            `/api/v1/inversiones?grupo=${gid}`,
+            `/api/v1/inversiones/${investment}`,
+            `/api/v1/inversiones/${investment}/aportes`,
+            `/api/v1/inversiones/${investment}/rendimientos`,
+            `/api/v1/listas-compras?grupo=${gid}`,
+            `/api/v1/listas-compras/${list}`,
+            `/api/v1/listas-compras/${list}/items`,
+            `/api/v1/deudas-hogar?grupo=${gid}`,
+            `/api/v1/deudas-hogar/resumen?grupo=${gid}`,
+            `/api/v1/deudas-hogar/${String(debt.id)}/cobros`,
+            `/api/v1/eventos?grupo=${gid}`,
+            ...[...reports, ...exports].map((report) => `/api/v1/reportes/${report}?grupo=${gid}&mes=2026-11`),
+        ];
+        const writes: [string, string, unknown?][] = [
+            ["PATCH", home, { name: "x" }],
+            ["DELETE", home],
+            ["POST", `${home}/miembros`, { userId: w.ajeno.user.id }],
+            ["DELETE", `${home}/miembros/${w.beto.user.id}`],
+            ["PATCH", `/api/v1/gastos/${expense.id}`, { description: "x" }],
+            ["DELETE", `/api/v1/gastos/${expense.id}`],
+            ["PATCH", `/api/v1/participaciongastos/${share}`, { amountInCents: 50 }],
+            ["DELETE", `/api/v1/participaciongastos/${share}`],
+            ["PATCH", `/api/v1/liquidaciones/${settlement.id}`, { notes: "x" }],
+            ["DELETE", `/api/v1/liquidaciones/${settlement.id}`],
+            ...transitions.map((step): [string, string, unknown] => [
+                "PATCH",
+                `/api/v1/liquidaciones/${settlement.id}/${step}`,
+                {},
+            ]),
+            ["PATCH", `/api/v1/liquidaciones/${settlement.id}/estado`, { estado: "NOTIFIED" }],
+            [
+                "POST",
+                "/api/v1/presupuestos",
+                {
+                    groupId: gid,
+                    categoryId,
+                    limitAmountInCents: 100,
+                    periodStart: "2026-11-01T00:00:00Z",
+                    periodEnd: "2026-12-01T00:00:00Z",
+                },
+            ],
+            ["POST", `/api/v1/prestamos/${loan}/liquidar`, {}],
+            ["POST", `/api/v1/prestamos/${loan}/abonos`, { amountInCents: 1 }],
+            ["POST", "/api/v1/inversiones", { groupId: gid, name: "Otro" }],
+            ["POST", `/api/v1/inversiones/${investment}/aportes`, { accountId: account, amountInCents: 1 }],
+            ["POST", `/api/v1/inversiones/${investment}/rendimientos`, { amountInCents: 1 }],
+            ["POST", "/api/v1/listas-compras", { groupId: gid, name: "Otra" }],
+            ["POST", `/api/v1/listas-compras/${list}/items`, { name: "Pan" }],
+            ["POST", `/api/v1/deudas-hogar/${String(debt.id)}/retirar-disputa`, {}],
+            ["POST", `/api/v1/deudas-hogar/${String(debt.id)}/anular`, {}],
+        ];
+        for (const path of gets) observed.record("GET", path, (await app.call("GET", path, owner)).status);
+        for (const [method, path, body] of writes) {
+            observed.record(method, path, (await app.call(method, path, owner, body)).status);
         }
     });
 }
@@ -194,12 +305,12 @@ async function probe(app: EntitiesApp, observed: Observed, actors: Record<string
         // El cierre de sesion revoca el token con el que se llama: cada peticion usa un actor nuevo.
         const revokes = operation.path === "/auth/logout";
         const as = async (role: UserRole, shared: Actor): Promise<Actor> => (revokes ? app.actor(role) : shared);
-        const admin = (): Promise<Actor> => as(UserRole.HOUSEHOLD_ADMIN, actors.admin);
+        const admin = (): Promise<Actor> => as(UserRole.SYSTEM_ADMIN, actors.admin);
         await send(method, path, undefined, hasBody ? {} : undefined);
         for (const [role, shared] of [
             [UserRole.MEMBER, actors.member],
             [UserRole.READER, actors.reader],
-            [UserRole.HOUSEHOLD_ADMIN, actors.admin],
+            [UserRole.SYSTEM_ADMIN, actors.admin],
         ] as const) {
             await send(method, path, await as(role, shared), hasBody ? {} : undefined);
         }
@@ -246,7 +357,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
     await withEntities(
         async (app) => {
             const actors = {
-                admin: await app.actor(UserRole.HOUSEHOLD_ADMIN),
+                admin: await app.actor(UserRole.SYSTEM_ADMIN),
                 member: await app.actor(UserRole.MEMBER),
                 reader: await app.actor(UserRole.READER),
             };
@@ -279,7 +390,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 password: "clave-segura-1",
                 name: "D",
             });
-            await record("PATCH", `/api/v1/usuarios/${actors.member.user.id}`, actors.admin, {
+            await record("PATCH", `/api/v1/usuarios/${actors.member.user.id}`, actors.member, {
                 email: "dup@example.test",
             });
             await record("DELETE", `/api/v1/usuarios/${randomUUID()}`, actors.admin);
@@ -1005,6 +1116,8 @@ void test("cada código que declara una operación nueva se observa en las prueb
         await record("POST", `${DEBTS}/${String(viaCard.id)}/cobros`, w.ana, { amountInCents: 10, accountId: card });
         await record("POST", `${DEBTS}/${String(viaCard.id)}/anular`, w.ana, {});
     });
+
+    await deletedHouseholdFlow(observed);
 
     await withHouseholdDebtWorld(async (w, app) => {
         const record = async (method: string, path: string, who: Actor, body?: unknown) => {

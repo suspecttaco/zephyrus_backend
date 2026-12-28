@@ -4,12 +4,7 @@ import assert from "node:assert/strict";
 import type { ComputePool } from "../src/application/compute-pool.js";
 import { ExpenseCategory } from "../src/domain/entities/expense-category.js";
 import { AccountType, MovementCategory, MovementType } from "../src/domain/enums.js";
-import {
-    ComputeUnavailableError,
-    ForbiddenError,
-    NotFoundError,
-    UnprocessableEntityError,
-} from "../src/domain/errors.js";
+import { ComputeUnavailableError, ForbiddenError, UnprocessableEntityError } from "../src/domain/errors.js";
 import { GetDistributionReport } from "../src/application/use-cases/reports/get-distribution-report.js";
 import { InlineComputePool } from "../src/infrastructure/compute/inline-compute-pool.js";
 import { counting } from "./support/counting-repositories.js";
@@ -82,11 +77,11 @@ void test("R2: personal agrupa EXPENSE de cuentas del solicitante por cuenta y c
     ]);
 });
 
-void test("R6: personal nunca incluye movimientos de cuentas ajenas, ni para el administrador global", async () => {
+void test("R6: personal nunca incluye movimientos de cuentas ajenas, ni para el lector", async () => {
     const w = await reportsWorld();
     const secret = await addAccount(w.repos, { userId: OTHER_USER_ID, name: "Secreta", balanceInCents: 5000 });
     await addMovement(w.repos, secret.id, { amountInCents: 4242 });
-    for (const context of [w.people.groupAdmin, w.people.globalAdmin, w.people.reader]) {
+    for (const context of [w.people.groupAdmin, w.people.reader]) {
         const { personal } = await run(w, context);
         assert.deepEqual(personal, { totalInCents: 0, byAccount: [], byCategory: [] });
     }
@@ -98,7 +93,7 @@ void test("R2: un hogar sin gastos responde 200 con ceros y listas vacias", asyn
     assert.deepEqual(report.household, { expenseCount: 0, totalInCents: 0, byCategory: [], byPerson: [] });
 });
 
-void test("R6: no miembro Forbidden (exista o no el hogar), admin global NotFound si no existe", async () => {
+void test("R6: no miembro Forbidden (exista o no el hogar), tambien el admin del sistema", async () => {
     const w = await reportsWorld();
     for (const groupId of [DEMO_GROUP_ID, randomUUID()]) {
         await assert.rejects(
@@ -106,11 +101,12 @@ void test("R6: no miembro Forbidden (exista o no el hogar), admin global NotFoun
             ForbiddenError,
         );
     }
-    await assert.rejects(
-        () => w.distribution.execute({ context: w.people.globalAdmin, groupId: randomUUID(), period }),
-        NotFoundError,
-    );
-    assert.ok(await w.distribution.execute({ context: w.people.globalAdmin, groupId: DEMO_GROUP_ID, period }));
+    for (const groupId of [DEMO_GROUP_ID, randomUUID()]) {
+        await assert.rejects(
+            () => w.distribution.execute({ context: w.people.globalAdmin, groupId, period }),
+            ForbiddenError,
+        );
+    }
 });
 
 void test("R5/R12: un ComputeError se propaga sin envolver", async () => {
@@ -217,8 +213,10 @@ void test("R4: un exceso de movimientos personales no hace fallar a executeHouse
             ForbiddenError,
         );
     }
-    await assert.rejects(
-        () => counted.useCase.executeHousehold({ context: w.people.globalAdmin, groupId: randomUUID(), period }),
-        NotFoundError,
-    );
+    for (const groupId of [DEMO_GROUP_ID, randomUUID()]) {
+        await assert.rejects(
+            () => counted.useCase.executeHousehold({ context: w.people.globalAdmin, groupId, period }),
+            ForbiddenError,
+        );
+    }
 });

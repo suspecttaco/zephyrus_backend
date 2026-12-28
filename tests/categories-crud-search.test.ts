@@ -5,7 +5,7 @@ import { UserRole } from "../src/domain/enums.js";
 import { errorCode, rows, withEntities } from "./support/entities-support.js";
 import type { Actor, EntitiesApp } from "./support/entities-support.js";
 
-const { HOUSEHOLD_ADMIN, MEMBER, READER } = UserRole;
+const { SYSTEM_ADMIN, MEMBER, READER } = UserRole;
 const PATH = "/api/v1/categoriagastos";
 
 async function seedNames(app: EntitiesApp, admin: Actor, names: string[]): Promise<void> {
@@ -15,8 +15,8 @@ async function seedNames(app: EntitiesApp, admin: Actor, names: string[]): Promi
 void test("R1: listar, crear, duplicado, 400, 401, 403 y detalle", async () => {
     const path = PATH;
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
-        for (const role of [HOUSEHOLD_ADMIN, MEMBER, READER]) {
+        const admin = await app.actor(SYSTEM_ADMIN);
+        for (const role of [SYSTEM_ADMIN, MEMBER, READER]) {
             const list = await app.call("GET", path, await app.actor(role));
             assert.equal(list.status, 200, role);
             assert.ok(rows(list.body).length > 0);
@@ -44,7 +44,7 @@ void test("R1: listar, crear, duplicado, 400, 401, 403 y detalle", async () => {
 void test("R1: 405 con Allow y PATCH y DELETE", async () => {
     const path = PATH;
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const who = await app.actor(MEMBER);
         const collection = await app.call("PUT", path, who, {});
         assert.equal(collection.status, 405);
@@ -63,7 +63,7 @@ void test("R1: 405 con Allow y PATCH y DELETE", async () => {
 });
 void test("R8: q filtra por subcadena sin distinguir mayúsculas ni acentos, distingue la ñ, con total filtrado", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         await seedNames(app, admin, ["Cañería", "Cañerías del mes", "Zapatos", "Alimentación"]);
         const path = PATH;
         const names = async (query: string): Promise<unknown[]> =>
@@ -87,7 +87,7 @@ void test("R8: q filtra por subcadena sin distinguir mayúsculas ni acentos, dis
 
 void test("R8: los comodines % _ y \\ de q se tratan como texto literal", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         await seedNames(app, admin, ["100% real", "a_b", "axb", "ruta\\sub"]);
         const names = async (q: string): Promise<unknown[]> =>
             rows((await app.call("GET", `${PATH}?q=${encodeURIComponent(q)}&sortBy=name`, admin)).body).map(

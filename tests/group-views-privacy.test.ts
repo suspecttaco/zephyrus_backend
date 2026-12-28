@@ -75,7 +75,7 @@ function viewPaths(groupId: string): string[] {
     ];
 }
 
-void test("R5: ninguna vista de hogar contiene datos de otros miembros; el administrador no ve ninguno", async () => {
+void test("R5: ninguna vista de hogar contiene datos de otros miembros; el administrador del sistema ajeno recibe 403", async () => {
     const app = await startEntitiesApp();
     try {
         const { members, group, admin } = await householdOfThree(app);
@@ -93,7 +93,7 @@ void test("R5: ninguna vista de hogar contiene datos de otros miembros; el admin
         }
         for (const path of viewPaths(group.id)) {
             const reply = await app.call("GET", path, admin);
-            assert.equal(reply.status, 200, path);
+            assert.equal(reply.status, 403, path);
             assert.doesNotMatch(JSON.stringify(reply.body), EVERYONE, `${path} admin`);
         }
     } finally {

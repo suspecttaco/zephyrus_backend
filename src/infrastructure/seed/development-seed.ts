@@ -21,7 +21,7 @@ export class SeedNotAllowedError extends Error {
 
 const CANONICAL_USERS = [
     { id: DEMO_FIXTURE_USER_ID, email: "demo@zephyrus.test", name: "Demo User", role: UserRole.MEMBER },
-    { id: DEMO_ADMIN_USER_ID, email: "admin@zephyrus.test", name: "Demo Admin", role: UserRole.HOUSEHOLD_ADMIN },
+    { id: DEMO_ADMIN_USER_ID, email: "admin@zephyrus.test", name: "Demo Admin", role: UserRole.SYSTEM_ADMIN },
 ] as const;
 
 export function assertSeedAllowed(env: NodeJS.ProcessEnv): void {

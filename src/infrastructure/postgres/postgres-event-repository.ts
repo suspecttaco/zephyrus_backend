@@ -59,13 +59,6 @@ export class PostgresEventRepository extends PostgresRepository implements IEven
                     },
                 );
             }
-            if (query.visibility.kind === "admin") {
-                // IS DISTINCT FROM: un agregado personal sin actor tampoco se muestra.
-                builder.where("NOT (e.agregado = ANY(:personal::text[]) AND e.actor_id IS DISTINCT FROM :userId)", {
-                    personal: [...PERSONAL_AGGREGATES],
-                    userId: query.visibility.userId,
-                });
-            }
             if (query.type !== undefined) builder.andWhere("e.tipo = :type", { type: query.type });
             if (query.aggregate !== undefined)
                 builder.andWhere("e.agregado = :aggregate", { aggregate: query.aggregate });

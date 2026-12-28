@@ -53,7 +53,7 @@ void test("N83 R1, R5, R7: sin cuenta lista solo las compras de las tarjetas pro
             [b.id, "Nu"],
         ]),
     );
-    const admin = await world.list(ctx(GLOBAL_ADMIN_ID, UserRole.HOUSEHOLD_ADMIN), { query: PAGE });
+    const admin = await world.list(ctx(GLOBAL_ADMIN_ID, UserRole.SYSTEM_ADMIN), { query: PAGE });
     assert.deepEqual(admin, { items: [], total: 0 });
     const other = await world.list(ctx(STRANGER_ID), { query: PAGE });
     assert.deepEqual(
@@ -108,7 +108,7 @@ void test("N83 R6, R7: con cuenta conserva el nombre, la cuenta propia no credit
         await assert.rejects(world.list(ctx(OWNER_ID), { accountId, query: PAGE }), NotFoundError);
     }
     await assert.rejects(
-        world.list(ctx(GLOBAL_ADMIN_ID, UserRole.HOUSEHOLD_ADMIN), { accountId: mine.id, query: PAGE }),
+        world.list(ctx(GLOBAL_ADMIN_ID, UserRole.SYSTEM_ADMIN), { accountId: mine.id, query: PAGE }),
         NotFoundError,
     );
 });

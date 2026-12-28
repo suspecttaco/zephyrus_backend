@@ -30,7 +30,7 @@ export async function preferencesHttpWorld(app: EntitiesApp, clock: PreferencesC
     const ana = await app.actor();
     const beto = await app.actor();
     const lector = await app.actor(UserRole.READER);
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
 
     const get = (who: Actor | undefined, userId: string, query = ""): Promise<Reply> =>
         app.call("GET", `${preferencesPath(userId)}${query}`, who);

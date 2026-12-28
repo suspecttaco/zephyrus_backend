@@ -87,7 +87,7 @@ void test("R8, R18: la descripción dice que la moneda es solo de presentación 
     assert.match(patch, /no convierte montos/);
     assert.match(patch, /Solo de presentación/);
     assert.match(patch, /No traduce contenido ni errores/);
-    assert.match(patch, /también al administrador global/);
+    assert.match(patch, /también al administrador del sistema/);
     const currencySchema = JSON.stringify((doc.components.schemas.UserPreferences.properties as Json).currency);
     assert.match(currencySchema, /no convierte montos/);
     const localeSchema = JSON.stringify((doc.components.schemas.UserPreferences.properties as Json).locale);

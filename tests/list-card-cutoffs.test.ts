@@ -157,7 +157,7 @@ void test("R12: nunca devuelve cuentas ajenas, tampoco al administrador global n
     const { make, useCase } = setup();
     const mine = await make(ME, "Mia", AccountType.CREDIT, 15);
     await make(OTHER, "Ajena", AccountType.CREDIT, 15);
-    for (const role of [UserRole.MEMBER, UserRole.READER, UserRole.HOUSEHOLD_ADMIN]) {
+    for (const role of [UserRole.MEMBER, UserRole.READER, UserRole.SYSTEM_ADMIN]) {
         const rows = await useCase.execute({ context: ctx(ME, role) });
         assert.deepEqual(
             rows.map((row) => row.accountId),
@@ -165,7 +165,7 @@ void test("R12: nunca devuelve cuentas ajenas, tampoco al administrador global n
             role,
         );
     }
-    const admin = await useCase.execute({ context: ctx(randomUUID(), UserRole.HOUSEHOLD_ADMIN) });
+    const admin = await useCase.execute({ context: ctx(randomUUID(), UserRole.SYSTEM_ADMIN) });
     assert.deepEqual(admin, []);
 });
 

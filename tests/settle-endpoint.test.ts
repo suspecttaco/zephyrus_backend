@@ -155,13 +155,13 @@ void test("R3: 403 al rol global lector (antes de validar), al lector del hogar,
     });
 });
 
-void test("R3: el administrador del hogar y el HOUSEHOLD_ADMIN global registran el pago de otro miembro", async () => {
+void test("R3: el administrador del hogar registra el pago de otro miembro; el del sistema ajeno no", async () => {
     await withEntities(async (app) => {
         const { ana, body, pay, balance } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         assert.equal((await pay(ana, body(10))).status, 201);
-        assert.equal((await pay(admin, body(10))).status, 201);
-        assert.deepEqual(await balance(), [80]);
+        assert.equal((await pay(admin, body(10))).status, 403);
+        assert.deepEqual(await balance(), [90]);
     });
 });
 
@@ -169,8 +169,8 @@ void test("R4: mismo usuario, hogar inexistente y no miembros responden 422; sin
     await withEntities(async (app) => {
         const { ana, beto, ajeno, body, pay, balance, settlements } = await household(app);
         assert.equal((await pay(ana, body(10, { fromUserId: ana.user.id }))).status, 422);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        assert.equal((await pay(admin, body(10, { groupId: randomUUID() }))).status, 422);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
+        assert.equal((await pay(admin, body(10, { groupId: randomUUID() }))).status, 403);
         assert.equal((await pay(beto, body(10, { groupId: randomUUID() }))).status, 403);
         assert.equal((await pay(ana, body(10, { fromUserId: ajeno.user.id }))).status, 422);
         assert.equal((await pay(beto, body(10, { toUserId: ajeno.user.id }))).status, 422);

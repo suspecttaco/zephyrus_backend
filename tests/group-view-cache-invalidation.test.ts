@@ -10,7 +10,7 @@ async function world(app: CachedApp) {
     const ana = await app.actor();
     const beto = await app.actor();
     const carla = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const group = await app.seedGroup(ana.user, [[beto.user, GroupRole.MEMBER]]);
     const other = await app.seedGroup(beto.user, [[ana.user, GroupRole.MEMBER]]);
     const categoryId = await app.firstCategoryId();
@@ -179,13 +179,13 @@ void test("R7: tras el alta y la baja de un miembro las vistas son frescas", asy
     });
 });
 
-void test("R7: tras la baja del hogar sus vistas dejan de existir (404 del administrador)", async () => {
+void test("R7: tras la baja del hogar sus vistas dejan de existir (404 a sus miembros)", async () => {
     await withCachedApp({}, async (app) => {
         const w = await world(app);
         await w.warm();
         ok(204, await app.call("DELETE", `/api/v1/grupohogares/${w.group.id}`, w.ana));
         for (const view of ["balance", "balances", "deudas", "libreta"]) {
-            const reply = await app.call("GET", `/api/v1/grupos/${w.group.id}/${view}`, w.admin);
+            const reply = await app.call("GET", `/api/v1/grupos/${w.group.id}/${view}`, w.ana);
             assert.equal(reply.status, 404, view);
         }
     });

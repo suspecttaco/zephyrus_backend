@@ -261,7 +261,7 @@ void test("R4: 403 al rol global lector (antes de validar), lector del hogar, no
 void test("R4: un miembro con cuerpo invalido recibe 400 y el administrador global tambien", async () => {
     await withEntities(async (app) => {
         const { beto, split } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         assert.equal((await split(beto, {})).status, 400);
         assert.equal((await split(admin, {})).status, 400);
     });
@@ -270,7 +270,7 @@ void test("R4: un miembro con cuerpo invalido recibe 400 y el administrador glob
 void test("R3: sumas que no cuadran, categoria, no miembros y hogar inexistente responden 422 sin escribir", async () => {
     await withEntities(async (app) => {
         const { ana, beto, ajeno, common, equal, split, balance, expenses } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const pct = (a: number, b: number) =>
             common({
                 splitType: "percentage",
@@ -295,13 +295,13 @@ void test("R3: sumas que no cuadran, categoria, no miembros y hogar inexistente 
             ["categoria inexistente", ana, equal([ana], { categoryId: randomUUID() })],
             ["participante no miembro", ana, equal([ana, ajeno])],
             ["paidBy no miembro", ana, equal([ana], { paidBy: ajeno.user.id })],
-            ["hogar inexistente (admin global)", admin, equal([ana], { groupId: randomUUID() })],
         ];
         for (const [name, who, payload] of cases) {
             const reply = await split(who, payload);
             assert.equal(reply.status, 422, name);
             assert.equal(errorCode(reply), "unprocessable_entity", name);
         }
+        assert.equal((await split(admin, equal([ana], { groupId: randomUUID() }))).status, 403);
         assert.deepEqual(await balance(), []);
         assert.deepEqual(await expenses(), []);
     });

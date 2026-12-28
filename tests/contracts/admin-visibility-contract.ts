@@ -10,7 +10,8 @@ import { makeSecurityEntry } from "../support/security-audit.js";
 import { DEMO_USER_ID, OTHER_USER_ID } from "./fixtures.js";
 import type { ContractBackend, ContractRepositories } from "./repository-contract.js";
 
-const ADMIN: EventVisibility = { kind: "admin", userId: DEMO_USER_ID };
+const MY_GROUP = "44444444-4444-4444-8444-444444444444";
+const ADMIN: EventVisibility = { kind: "scoped", userId: DEMO_USER_ID, groupIds: [MY_GROUP] };
 const at = (minute: number): Date => new Date(Date.UTC(2026, 10, 20, 10, minute));
 
 async function withRepos(
@@ -48,15 +49,20 @@ export function defineAdminEventVisibilityContract(label: string, createBackend:
                     actorId: OTHER_USER_ID,
                 }),
                 ownAccount: makeEvent({ type: DomainEventType.ACCOUNT_CREATED, groupId: null, actorId: DEMO_USER_ID }),
-                expense: makeEvent({ type: DomainEventType.EXPENSE_CREATED, actorId: OTHER_USER_ID }),
-                loan: makeEvent({ type: DomainEventType.LOAN_REGISTERED, actorId: OTHER_USER_ID }),
-                role: makeEvent({ type: DomainEventType.USER_ROLE_CHANGED, groupId: null, actorId: OTHER_USER_ID }),
+                expense: makeEvent({
+                    type: DomainEventType.EXPENSE_CREATED,
+                    groupId: MY_GROUP,
+                    actorId: OTHER_USER_ID,
+                }),
+                loan: makeEvent({ type: DomainEventType.LOAN_REGISTERED, groupId: MY_GROUP, actorId: OTHER_USER_ID }),
+                foreignExpense: makeEvent({ type: DomainEventType.EXPENSE_CREATED, actorId: OTHER_USER_ID }),
+                role: makeEvent({ type: DomainEventType.USER_ROLE_CHANGED, groupId: null, actorId: DEMO_USER_ID }),
             };
             for (const event of Object.values(rows)) await repos.eventRepository.append(event);
             return rows;
         }
 
-        void test("R1/R3: el administrador no ve agregados personales ajenos, pero si los propios, los compartidos y user.role_changed", () =>
+        void test("R1/R3: el administrador ve sus hogares y lo propio, nunca hogares ni personales ajenos", () =>
             run(async (repos) => {
                 const rows = await seedMixed(repos);
                 const page = await repos.eventRepository.search({
@@ -77,7 +83,7 @@ export function defineAdminEventVisibilityContract(label: string, createBackend:
                         page: 1,
                         limit: 50,
                         aggregate,
-                        visibility: { kind: "admin", userId: "33333333-3333-4333-8333-333333333333" },
+                        visibility: { kind: "scoped", userId: "33333333-3333-4333-8333-333333333333", groupIds: [] },
                     });
                     assert.equal(page.total, 0, aggregate);
                     assert.deepEqual(page.items, []);
@@ -105,7 +111,11 @@ export function defineAdminEventVisibilityContract(label: string, createBackend:
                     await repos.eventRepository.append(
                         makeEvent({ type: DomainEventType.MOVEMENT_CREATED, groupId: null, actorId: OTHER_USER_ID }),
                     );
-                    const shared = makeEvent({ type: DomainEventType.EXPENSE_CREATED, occurredAt: at(index) });
+                    const shared = makeEvent({
+                        type: DomainEventType.EXPENSE_CREATED,
+                        groupId: MY_GROUP,
+                        occurredAt: at(index),
+                    });
                     await repos.eventRepository.append(shared);
                     visible.push(shared.id);
                 }
@@ -127,8 +137,12 @@ export function defineAdminEventVisibilityContract(label: string, createBackend:
 
         void test("R4: ordenar por occurredAt y combinar con tipo y fechas respeta la visibilidad", () =>
             run(async (repos) => {
-                const early = makeEvent({ type: DomainEventType.EXPENSE_CREATED, occurredAt: at(1) });
-                const late = makeEvent({ type: DomainEventType.EXPENSE_CREATED, occurredAt: at(9) });
+                const early = makeEvent({
+                    type: DomainEventType.EXPENSE_CREATED,
+                    groupId: MY_GROUP,
+                    occurredAt: at(1),
+                });
+                const late = makeEvent({ type: DomainEventType.EXPENSE_CREATED, groupId: MY_GROUP, occurredAt: at(9) });
                 const hidden = makeEvent({
                     type: DomainEventType.ACCOUNT_UPDATED,
                     groupId: null,
@@ -158,7 +172,7 @@ export function defineAdminEventVisibilityContract(label: string, createBackend:
             run(async (repos) => {
                 await seedMixed(repos);
                 const page = await repos.eventRepository.search({ page: 1, limit: 50, visibility: { kind: "all" } });
-                assert.equal(page.total, 7);
+                assert.equal(page.total, 8);
             }));
     });
 }
@@ -166,7 +180,7 @@ export function defineAdminEventVisibilityContract(label: string, createBackend:
 export function defineAdminAuditVisibilityContract(label: string, createBackend: () => Promise<ContractBackend>): void {
     void describe(`admin audit visibility contract: ${label}`, () => {
         const run = (body: (repos: ContractRepositories) => Promise<void>) => withRepos(createBackend, body);
-        const admin = { kind: "admin", userId: DEMO_USER_ID } as const;
+        const admin = { kind: "admin", userId: DEMO_USER_ID, groupIds: [MY_GROUP] } as const;
         const entryIds = (items: { entry: { id: string } }[]): string[] => items.map(({ entry }) => entry.id);
 
         async function seedMixed(repos: ContractRepositories) {
@@ -191,7 +205,12 @@ export function defineAdminAuditVisibilityContract(label: string, createBackend:
                     groupId: null,
                     actorId: DEMO_USER_ID,
                 }),
-                expense: makeAuditEntry({ action: DomainEventType.EXPENSE_CREATED, actorId: OTHER_USER_ID }),
+                expense: makeAuditEntry({
+                    action: DomainEventType.EXPENSE_CREATED,
+                    groupId: MY_GROUP,
+                    actorId: OTHER_USER_ID,
+                }),
+                foreignExpense: makeAuditEntry({ action: DomainEventType.EXPENSE_CREATED, actorId: OTHER_USER_ID }),
                 role: makeAuditEntry({
                     action: DomainEventType.USER_ROLE_CHANGED,
                     groupId: null,
@@ -204,7 +223,7 @@ export function defineAdminAuditVisibilityContract(label: string, createBackend:
             return { ...rows, security };
         }
 
-        void test("R2/R3: el administrador no ve entradas personales ajenas; si las propias, las compartidas, user.role_changed y las de seguridad", () =>
+        void test("R2/R3: el administrador ve las propias, las de sus hogares, user.role_changed y las de seguridad, nunca hogares ni personales ajenos", () =>
             run(async (repos) => {
                 const rows = await seedMixed(repos);
                 const page = await repos.auditLogRepository.search({
@@ -262,7 +281,8 @@ export function defineAdminAuditVisibilityContract(label: string, createBackend:
                             actorId: OTHER_USER_ID,
                         }),
                     );
-                    const shared = makeAuditEntry({ action: DomainEventType.EXPENSE_CREATED });
+                    const shared = makeAuditEntry({ action: DomainEventType.EXPENSE_CREATED, groupId: MY_GROUP });
+                    await repos.auditLogRepository.append(makeAuditEntry({ action: DomainEventType.EXPENSE_CREATED }));
                     await repos.auditLogRepository.append(shared);
                     visible.push(shared.id);
                 }
@@ -286,7 +306,7 @@ export function defineAdminAuditVisibilityContract(label: string, createBackend:
             run(async (repos) => {
                 await seedMixed(repos);
                 const all = await repos.auditLogRepository.search({ page: 1, limit: 50, visibility: { kind: "all" } });
-                assert.equal(all.total, 7);
+                assert.equal(all.total, 8);
             }));
     });
 }

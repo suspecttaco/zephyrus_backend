@@ -153,7 +153,7 @@ void test("R8: actualizar registra expense.updated con changed, before y after; 
             assert.equal((await app.call("PATCH", `/api/v1/gastos/${id}`, h.ana, {})).status, 400);
             assert.equal(
                 (await app.call("PATCH", `/api/v1/gastos/${randomUUID()}`, h.adminGlobal, { description: "x" })).status,
-                404,
+                403,
             );
         });
         assert.deepEqual(rejected, []);
@@ -408,7 +408,7 @@ void test("R10: saldar registra settlement.settled con remainingInCents; un sald
 
 void test("R13: cambiar el rol registra user.role_changed con before y after solo de id y rol", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const target = await app.actor(UserRole.MEMBER, "objetivo@example.test");
         const events = await emitted(app, async () => {
             const reply = await app.call("PATCH", `/api/v1/usuarios/${target.user.id}/rol`, admin, { role: "READER" });
@@ -428,7 +428,7 @@ void test("R13: cambiar el rol registra user.role_changed con before y after sol
 
 void test("R13/R15: mismo rol, auto-modificacion, no administrador y usuario inexistente no dejan evento", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const member = await app.actor(UserRole.MEMBER);
         const events = await emitted(app, async () => {
             const same = await app.call("PATCH", `/api/v1/usuarios/${member.user.id}/rol`, admin, { role: "MEMBER" });

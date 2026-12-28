@@ -574,7 +574,7 @@ export const REALTIME_OPERATION: DocumentedOperation = {
     tag: "Tiempo real",
     summary: "Abrir el canal WebSocket de eventos en tiempo real",
     description:
-        'Canal WebSocket de solo servidor a cliente (OpenAPI 3 no modela WebSockets: esta operacion documenta el handshake y el catalogo de mensajes). Solo existe con WS_ENABLED distinto de false; sin el, un Upgrade recibe 404. Conexion: new WebSocket("wss://host/api/v1/ws", ["bearer", "<jwt>"]) en el navegador, o la cabecera Authorization: Bearer <jwt> desde Node, k6 o curl. El token nunca se acepta en la query string. El servidor negocia solo el subprotocolo bearer (nunca devuelve el token). Una peticion HTTP normal sin Upgrade responde 426; sin credencial valida, 401 sin motivo; con WS_ALLOWED_ORIGINS configurada y un Origin ausente o no listado, 403; al superar WS_MAX_CONNECTIONS_PER_USER (defecto 5), 429. Al abrir, el servidor envia {"type":"connection.ready","data":{"userId","heartbeatIntervalMs"}}. Cada evento llega como un mensaje de texto JSON {"id","type","occurredAt","groupId","data"}: expense.created {expenseId, categoryId, amountInCents, paidBy, participantCount} y balance.changed {cause} a los miembros actuales del hogar (la pertenencia se consulta al emitir; el administrador global recibe solo lo de sus hogares); budget.exceeded {budgetId, categoryId, limitAmountInCents, spentAmountInCents} a los miembros cuando el gasto acumulado de una categoria pasa de no superar a superar el limite de un presupuesto del periodo; installment.created|paid|advanced|cancelled|charged|rescheduled {purchaseId, accountId, paidInstallments, totalInstallments} solo al dueno de la cuenta. Los mensajes no se persisten ni se reenvian: tras una desconexion el cliente se pone al dia con GET /eventos. Latidos: ping del servidor cada WS_HEARTBEAT_INTERVAL_MS (defecto 30000); la conexion que no responde pong se termina en el ciclo siguiente. Codigos de cierre: 1001 apagado del servidor, 1003 mensaje binario, 1009 mensaje del cliente mayor de 1 KiB, 1013 cliente lento, 4401 token expirado o revocado con POST /auth/logout. Los mensajes del cliente se ignoran. Con varias replicas o con npm run cluster solo recibe el cliente conectado al proceso que atendio la escritura.',
+        'Canal WebSocket de solo servidor a cliente (OpenAPI 3 no modela WebSockets: esta operacion documenta el handshake y el catalogo de mensajes). Solo existe con WS_ENABLED distinto de false; sin el, un Upgrade recibe 404. Conexion: new WebSocket("wss://host/api/v1/ws", ["bearer", "<jwt>"]) en el navegador, o la cabecera Authorization: Bearer <jwt> desde Node, k6 o curl. El token nunca se acepta en la query string. El servidor negocia solo el subprotocolo bearer (nunca devuelve el token). Una peticion HTTP normal sin Upgrade responde 426; sin credencial valida, 401 sin motivo; con WS_ALLOWED_ORIGINS configurada y un Origin ausente o no listado, 403; al superar WS_MAX_CONNECTIONS_PER_USER (defecto 5), 429. Al abrir, el servidor envia {"type":"connection.ready","data":{"userId","heartbeatIntervalMs"}}. Cada evento llega como un mensaje de texto JSON {"id","type","occurredAt","groupId","data"}: expense.created {expenseId, categoryId, amountInCents, paidBy, participantCount} y balance.changed {cause} a los miembros actuales del hogar (la pertenencia se consulta al emitir; el administrador del sistema recibe solo lo de sus hogares); budget.exceeded {budgetId, categoryId, limitAmountInCents, spentAmountInCents} a los miembros cuando el gasto acumulado de una categoria pasa de no superar a superar el limite de un presupuesto del periodo; installment.created|paid|advanced|cancelled|charged|rescheduled {purchaseId, accountId, paidInstallments, totalInstallments} solo al dueno de la cuenta. Los mensajes no se persisten ni se reenvian: tras una desconexion el cliente se pone al dia con GET /eventos. Latidos: ping del servidor cada WS_HEARTBEAT_INTERVAL_MS (defecto 30000); la conexion que no responde pong se termina en el ciclo siguiente. Codigos de cierre: 1001 apagado del servidor, 1003 mensaje binario, 1009 mensaje del cliente mayor de 1 KiB, 1013 cliente lento, 4401 token expirado o revocado con POST /auth/logout. Los mensajes del cliente se ignoran. Con varias replicas o con npm run cluster solo recibe el cliente conectado al proceso que atendio la escritura.',
     public: false,
     success: {
         status: 101,
@@ -967,6 +967,8 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         operationId: "changeUserRole",
         tag: "Usuarios",
         summary: "Cambiar el rol global de un usuario",
+        description:
+            "Responde 409 sin cambiar nada si es el propio rol, si degrada al último administrador del sistema o si pasa a READER a quien es el único administrador efectivo de algún hogar.",
         public: false,
         success: { status: 200, schema: "User", description: "Usuario con el rol actualizado" },
         errors: [400, 401, 403, 404, 405, 409, 413, 415],
@@ -978,7 +980,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         path: "/usuarios",
         operationId: "createUser",
         tag: "Usuarios",
-        summary: "Crear un usuario con rol (administrador)",
+        summary: "Crear un usuario con rol (administrador del sistema)",
         public: false,
         success: { status: 201, schema: "User", description: "Usuario creado" },
         errors: [400, 401, 403, 405, 409, 413, 415],
@@ -989,9 +991,9 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         path: "/usuarios/{id}",
         operationId: "updateUser",
         tag: "Usuarios",
-        summary: "Editar nombre o correo de un usuario (él mismo o un administrador)",
+        summary: "Editar nombre o correo de un usuario (él mismo o un administrador del sistema)",
         description:
-            "Con envío de correo activo, cambiar el correo propio exige currentPassword, code (de POST /auth/change-code con purpose email) y el correo actual confirmado. Cambiar el nombre, o que un administrador edite a otro, no los pide. Una cuenta sin contraseña no envía currentPassword; sin envío de correo responde 422 email_code_unavailable.",
+            "Con envío de correo activo, cambiar el correo propio exige currentPassword, code (de POST /auth/change-code con purpose email) y el correo actual confirmado. Cambiar el nombre no los pide. Un administrador del sistema puede cambiar el nombre de otra cuenta, no su correo: un correo distinto responde 403 sin cambiar nada. Una cuenta sin contraseña no envía currentPassword; sin envío de correo responde 422 email_code_unavailable.",
         public: false,
         success: { status: 200, schema: "User", description: "Usuario actualizado" },
         errors: [400, 401, 403, 404, 405, 409, 413, 415, 422, 429],
@@ -1003,9 +1005,9 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         path: "/usuarios/{id}",
         operationId: "deleteUser",
         tag: "Usuarios",
-        summary: "Eliminar la cuenta de otro usuario (administrador); es irreversible",
+        summary: "Eliminar la cuenta de otro usuario (administrador del sistema); es irreversible",
         description:
-            "Aplica el mismo borrado que POST /auth/account-deletion, sin contraseña ni código. 409 si es la propia cuenta, si es el único administrador del sistema (reason last_system_admin) o si deja un hogar compartido sin administrador (reason last_group_admin con groupId).",
+            "Aplica el mismo borrado que POST /auth/account-deletion, sin contraseña ni código. 409 si es la propia cuenta, si es el único administrador del sistema (reason last_system_admin) o si deja un hogar compartido sin administrador efectivo (reason last_group_admin con groupId).",
         public: false,
         success: { status: 204, description: "Usuario eliminado" },
         errors: [401, 403, 404, 405, 409],
@@ -1047,7 +1049,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
             "El cuerpo lleva exactamente uno de `userId` o `email` (con `role` opcional). Por `email` la cuenta debe existir y tener el correo confirmado; si no, 422 `member_not_addable` con `reason` `user_not_found` o `email_not_verified`. Las altas por correo se limitan a 20 por hora por persona y 60 por IP: al exceder, 429 `too_many_requests` con `Retry-After`.",
         public: false,
         success: { status: 201, schema: "Member", description: "Miembro agregado" },
-        errors: [400, 401, 403, 404, 405, 409, 413, 415, 422, 429],
+        errors: [400, 401, 403, 405, 409, 413, 415, 422, 429],
         pathParams: ["id"],
         body: { oneOf: [toOpenApiSchema(addMemberByIdSchema), buildAddMemberByEmailBody()] },
     },
@@ -1057,6 +1059,8 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         operationId: "updateMember",
         tag: "Miembros",
         summary: "Cambiar el rol de un miembro en el hogar",
+        description:
+            "Responde 409 sin cambiar nada si degrada al único `GROUP_ADMIN` o al único administrador efectivo del hogar. Un administrador del hogar es efectivo si es `GROUP_ADMIN`, su cuenta no está eliminada y su rol global no es `READER`.",
         public: false,
         success: { status: 200, schema: "Member", description: "Miembro actualizado" },
         errors: [400, 401, 403, 404, 405, 409, 413, 415],
@@ -1069,6 +1073,8 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         operationId: "removeMember",
         tag: "Miembros",
         summary: "Quitar a un miembro del hogar o abandonarlo",
+        description:
+            "Responde 409 sin cambiar nada si retira al único `GROUP_ADMIN` o al único administrador efectivo del hogar, o si el miembro tiene dependencias en él. Un administrador del hogar es efectivo si es `GROUP_ADMIN`, su cuenta no está eliminada y su rol global no es `READER`.",
         public: false,
         success: { status: 204, description: "Miembro eliminado" },
         errors: [401, 403, 404, 405, 409],
@@ -1320,7 +1326,7 @@ function buildEntitySchemas(): Record<string, Json> {
                 type: "string",
                 nullable: true,
                 enum: [...Object.values(GroupRole), null],
-                description: "Rol de quien consulta; null si no es miembro (administrador global).",
+                description: "Rol de quien consulta dentro del hogar.",
             },
             memberCount: { type: "integer", minimum: 0 },
         }),
@@ -1870,7 +1876,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
             title: "Zaldeo API",
             version,
             description:
-                "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones); el administrador global opera sobre todos los hogares y recibe 404 si el recurso no existe. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). Cuentas, movimientos y compras a meses (/cuentas, /cuentas/cortes, /cuentas/{id}/resumen, /cuentas/{accountId}/movimientos, /compras-plazos) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador global. Fuera de /api/v1 solo existe esta documentación (/api/docs y /api/docs-json). Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
+                "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones). Roles: el rol global (SYSTEM_ADMIN, MEMBER, READER) es independiente del rol dentro de cada hogar (GROUP_ADMIN, MEMBER, READER). El administrador del sistema gestiona cuentas, categorías y bitácora, y accede a un hogar solo si es miembro, con el rol que tenga en él. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). Cuentas, movimientos y compras a meses (/cuentas, /cuentas/cortes, /cuentas/{id}/resumen, /cuentas/{accountId}/movimientos, /compras-plazos) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador del sistema. Fuera de /api/v1 solo existe esta documentación (/api/docs y /api/docs-json). Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
         },
         servers: [{ url: "/api/v1" }],
         tags: [

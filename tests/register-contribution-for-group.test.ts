@@ -9,7 +9,6 @@ import {
     ForbiddenError,
     InvestmentNotActiveError,
     NegativeBalanceError,
-    NotFoundError,
     UnprocessableEntityError,
 } from "../src/domain/errors.js";
 import { Account } from "../src/domain/entities/account.js";
@@ -211,14 +210,14 @@ void test("R7: lector, no miembro, administrador global no miembro e id inexiste
     const outsiderAccount = await world.accountFor(OUTSIDER_ID, 1000);
     await assert.rejects(contributeAs(world, OUTSIDER_ID, investment.id, outsiderAccount.id, 1), ForbiddenError);
     await assert.rejects(
-        contributeAs(world, OUTSIDER_ID, investment.id, outsiderAccount.id, 1, UserRole.HOUSEHOLD_ADMIN),
+        contributeAs(world, OUTSIDER_ID, investment.id, outsiderAccount.id, 1, UserRole.SYSTEM_ADMIN),
         ForbiddenError,
     );
     for (const investmentId of [randomUUID(), "no-es-uuid"]) {
         await assert.rejects(contributeAs(world, MEMBER_ID, investmentId, account.id, 1), ForbiddenError);
         await assert.rejects(
-            contributeAs(world, OUTSIDER_ID, investmentId, outsiderAccount.id, 1, UserRole.HOUSEHOLD_ADMIN),
-            NotFoundError,
+            contributeAs(world, OUTSIDER_ID, investmentId, outsiderAccount.id, 1, UserRole.SYSTEM_ADMIN),
+            ForbiddenError,
         );
     }
     assert.equal(await world.balanceOf(outsiderAccount), 1000);

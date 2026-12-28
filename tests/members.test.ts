@@ -89,11 +89,11 @@ void test("agregar un miembro valida: 400 de forma, 422 usuario inexistente, 409
     });
 });
 
-void test("agregar un miembro a un hogar eliminado da 422 y a uno inexistente 404 para el administrador global", async () => {
+void test("agregar un miembro a un hogar eliminado da 422 y a uno inexistente 403 al administrador del sistema", async () => {
     await withEntities(async (app) => {
         const ana = await app.actor();
         const beto = await app.actor();
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const group = await app.seedGroup(ana.user);
         await app.repos.groupRepository.softDelete(group.id, new Date());
         assert.equal(
@@ -101,7 +101,7 @@ void test("agregar un miembro a un hogar eliminado da 422 y a uno inexistente 40
             422,
         );
         const unknown = `/api/v1/grupohogares/${randomUUID()}/miembros`;
-        assert.equal((await app.call("POST", unknown, admin, { userId: beto.user.id })).status, 404);
+        assert.equal((await app.call("POST", unknown, admin, { userId: beto.user.id })).status, 403);
     });
 });
 
@@ -318,10 +318,10 @@ void test("sin permiso no se consulta el correo ni se consume límite; al excede
     );
 });
 
-void test("agregar por correo a un hogar eliminado da 422 y a uno inexistente 404 para el administrador global", async () => {
+void test("agregar por correo a un hogar eliminado da 422 y a uno inexistente 403 al administrador del sistema", async () => {
     await withEntities(async (app) => {
         const ana = await app.actor();
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const group = await app.seedGroup(ana.user);
         await app.repos.groupRepository.softDelete(group.id, new Date());
         const body = { email: "nadie@example.test" };
@@ -329,7 +329,7 @@ void test("agregar por correo a un hogar eliminado da 422 y a uno inexistente 40
         const deleted = await app.call("POST", `/api/v1/grupohogares/${group.id}/miembros`, ana, body);
         assert.deepEqual([deleted.status, errorCode(deleted)], [422, "unprocessable_entity"]);
         const unknown = await app.call("POST", `/api/v1/grupohogares/${randomUUID()}/miembros`, admin, body);
-        assert.equal(unknown.status, 404);
+        assert.equal(unknown.status, 403);
     });
 });
 

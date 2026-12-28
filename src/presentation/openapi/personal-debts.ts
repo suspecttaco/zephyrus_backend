@@ -47,7 +47,7 @@ const IDEMPOTENCY_HEADER = [
 ];
 
 const NOT_FOUND_NOTE =
-    "Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador global.";
+    "Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.";
 
 const BASE = "/deudas-personales";
 

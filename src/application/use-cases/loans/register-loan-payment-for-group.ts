@@ -2,7 +2,7 @@ import { DomainEventType } from "../../../domain/domain-event-types.js";
 import type { Loan } from "../../../domain/entities/loan.js";
 import type { LoanPayment } from "../../../domain/entities/loan-payment.js";
 import { ForbiddenError } from "../../../domain/errors.js";
-import { Permission, can } from "../../../domain/permissions.js";
+import { Permission, canInGroup } from "../../../domain/permissions.js";
 import type { ILoanPaymentRepository } from "../../../domain/repositories/loan-payment-repository.js";
 import { Money } from "../../../domain/value-objects/money.js";
 import type { CrossBalanceLedger } from "../../cross-balance-ledger.js";
@@ -45,7 +45,7 @@ export class RegisterLoanPaymentForGroup {
                 groups: this.access.groups,
                 memberships: this.access.memberships,
             });
-            if (loan.borrowerId !== actor && !can(role, Permission.RESOURCE_MANAGE)) {
+            if (loan.borrowerId !== actor && !canInGroup(role, Permission.RESOURCE_MANAGE)) {
                 throw new ForbiddenError("forbidden");
             }
 

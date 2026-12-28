@@ -7,8 +7,9 @@ import { TransactionalDomainEventRecorder } from "../../src/application/domain-e
 import type { DomainEventDraft } from "../../src/application/domain-event-recorder.js";
 import { Account } from "../../src/domain/entities/account.js";
 import type { StoredDomainEvent } from "../../src/domain/entities/domain-event.js";
+import { GroupMembership } from "../../src/domain/entities/group-membership.js";
 import { User } from "../../src/domain/entities/user.js";
-import { AccountType, UserRole } from "../../src/domain/enums.js";
+import { AccountType, GroupRole, UserRole } from "../../src/domain/enums.js";
 import { DomainEventType } from "../../src/domain/domain-event-types.js";
 import { ForeignKeyViolationError, UniqueConstraintViolationError } from "../../src/domain/errors.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
@@ -423,7 +424,7 @@ void test("R14/R19: sobre Postgres un gasto HTTP persiste su evento y GET /event
         };
         const ana = await add(UserRole.MEMBER, "ana@example.test");
         const beto = await add(UserRole.MEMBER, "beto@example.test");
-        const admin = await add(UserRole.HOUSEHOLD_ADMIN, "admin@example.test");
+        const admin = await add(UserRole.SYSTEM_ADMIN, "admin@example.test");
         const [category] = (await repos.expenseCategoryRepository.list({ page: 1, limit: 1 })).items;
         const homeOf = async (owner: { token: string }, name: string) => {
             const created = await call("POST", "/api/v1/grupohogares", owner, { name });
@@ -432,6 +433,11 @@ void test("R14/R19: sobre Postgres un gasto HTTP persiste su evento y GET /event
         };
         const casaAna = await homeOf(ana, "Casa Ana");
         const casaBeto = await homeOf(beto, "Casa Beto");
+        for (const groupId of [casaAna, casaBeto]) {
+            await repos.groupMembershipRepository.save(
+                new GroupMembership({ groupId, userId: admin.user.id, role: GroupRole.READER }),
+            );
+        }
         const spend = async (owner: { token: string; user: User }, groupId: string, amountInCents: number) => {
             const reply = await call("POST", "/api/v1/gastos", owner, {
                 groupId,
@@ -465,7 +471,7 @@ void test("R14/R19: sobre Postgres un gasto HTTP persiste su evento y GET /event
         assert.equal(byRange.body.total, 2);
         const none = await call("GET", `/api/v1/eventos?from=${encodeURIComponent("2999-01-01T00:00:00Z")}`, admin);
         assert.equal(none.body.total, 0);
-        assert.equal((await call("GET", `/api/v1/eventos?grupo=${randomUUID()}`, admin)).status, 404);
+        assert.equal((await call("GET", `/api/v1/eventos?grupo=${randomUUID()}`, admin)).status, 403);
 
         const rejected = await call("POST", "/api/v1/gastos", beto, {
             groupId: casaAna,
@@ -510,12 +516,12 @@ void test("R3: eventos con un userId de administrador mal formado devuelve la pa
     const page = await repos.eventRepository.search({
         page: 1,
         limit: 10,
-        visibility: { kind: "admin", userId: "no-es-uuid" },
+        visibility: { kind: "scoped", userId: "no-es-uuid", groupIds: [] },
     });
     assert.equal(page.total, 0);
 });
 
-void test("R4: con 20000 eventos mezclados el total y la pagina del administrador salen de la consulta", async () => {
+void test("R4: con 20000 eventos mezclados el total y la pagina con alcance salen de la consulta", async () => {
     const repos = await freshRepos();
     const OTHER = "22222222-2222-4222-8222-222222222222";
     await dataSource.query(
@@ -524,7 +530,7 @@ void test("R4: con 20000 eventos mezclados el total y la pagina del administrado
                 CASE WHEN n % 2 = 0 THEN 'movement.created' ELSE 'expense.created' END,
                 CASE WHEN n % 2 = 0 THEN 'movement' ELSE 'expense' END,
                 gen_random_uuid(),
-                CASE WHEN n % 2 = 0 THEN NULL ELSE gen_random_uuid() END,
+                CASE WHEN n % 2 = 0 THEN NULL ELSE '44444444-4444-4444-8444-444444444444'::uuid END,
                 $1::uuid, now(), '{}'::jsonb
          FROM generate_series(1, 20000) AS n`,
         [OTHER],
@@ -533,7 +539,7 @@ void test("R4: con 20000 eventos mezclados el total y la pagina del administrado
     const page = await repos.eventRepository.search({
         page: 3,
         limit: 25,
-        visibility: { kind: "admin", userId: DEMO_USER_ID },
+        visibility: { kind: "scoped", userId: DEMO_USER_ID, groupIds: ["44444444-4444-4444-8444-444444444444"] },
     });
     assert.equal(page.total, 10000);
     assert.equal(page.items.length, 25);

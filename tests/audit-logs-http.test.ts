@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
-import { UserRole } from "../src/domain/enums.js";
+import { GroupRole, UserRole } from "../src/domain/enums.js";
 import { errorCode, rows, withEntities } from "./support/entities-support.js";
 import type { EntitiesApp, Reply } from "./support/entities-support.js";
 import { allEntries, makeAuditEntry } from "./support/audit-log.js";
@@ -28,14 +29,24 @@ const DTO_KEYS = [
     "subject",
 ];
 
+// El administrador ve lo de sus hogares: las entradas sembradas por defecto pertenecen a uno suyo.
+const HOME = randomUUID();
+
+const homeEntry = (overrides: Parameters<typeof makeAuditEntry>[0] = {}) =>
+    makeAuditEntry({ groupId: HOME, ...overrides });
+
 async function admin(app: EntitiesApp) {
-    return app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const who = await app.actor(UserRole.SYSTEM_ADMIN);
+    await app.repos.groupMembershipRepository.save(
+        new GroupMembership({ groupId: HOME, userId: who.user.id, role: GroupRole.READER }),
+    );
+    return who;
 }
 
 async function seed(app: EntitiesApp, count: number, overrides: Parameters<typeof makeAuditEntry>[0] = {}) {
     const entries = [];
     for (let index = 0; index < count; index += 1) {
-        const entry = makeAuditEntry({ occurredAt: new Date(Date.UTC(2026, 10, 1 + index)), ...overrides });
+        const entry = homeEntry({ occurredAt: new Date(Date.UTC(2026, 10, 1 + index)), ...overrides });
         await app.repos.auditLogRepository.append(entry);
         entries.push(entry);
     }
@@ -102,8 +113,8 @@ void test("R11: pagina con limit, page, total y totalPages, y orden por sequence
 void test("R11: sortBy occurredAt ordena por instante en ambas direcciones", async () => {
     await withEntities(async (app) => {
         const who = await admin(app);
-        const late = makeAuditEntry({ occurredAt: new Date("2026-12-01T00:00:00.000Z") });
-        const early = makeAuditEntry({ occurredAt: new Date("2026-01-01T00:00:00.000Z") });
+        const late = homeEntry({ occurredAt: new Date("2026-12-01T00:00:00.000Z") });
+        const early = homeEntry({ occurredAt: new Date("2026-01-01T00:00:00.000Z") });
         await app.repos.auditLogRepository.append(late);
         await app.repos.auditLogRepository.append(early);
         assert.deepEqual(idsOf(await app.call("GET", `${BASE}?sortBy=occurredAt&order=asc`, who)), [early.id, late.id]);
@@ -119,13 +130,13 @@ void test("R12: filtra por actor, entidad, entidadId y accion, con total sobre e
     await withEntities(async (app) => {
         const who = await admin(app);
         const actor = randomUUID();
-        const created = makeAuditEntry({ action: DomainEventType.EXPENSE_CREATED, actorId: actor });
-        const deleted = makeAuditEntry({
+        const created = homeEntry({ action: DomainEventType.EXPENSE_CREATED, actorId: actor });
+        const deleted = homeEntry({
             action: DomainEventType.EXPENSE_DELETED,
             entityId: created.entityId,
             actorId: actor,
         });
-        const account = makeAuditEntry({
+        const account = homeEntry({
             action: DomainEventType.ACCOUNT_CREATED,
             groupId: null,
             actorId: who.user.id,
@@ -231,9 +242,10 @@ void test("R13/R14: READER y MEMBER reciben 403 aun filtrando por su propio enti
     await withEntities(async (app) => {
         const member = await app.actor(UserRole.MEMBER);
         const reader = await app.actor(UserRole.READER);
-        const group = await app.seedGroup(member.user);
+        const viewer = await admin(app);
+        const group = await app.seedGroup(member.user, [[viewer.user, GroupRole.READER]]);
         await app.repos.auditLogRepository.append(
-            makeAuditEntry({ actorId: member.user.id, entityId: member.user.id, groupId: group.id }),
+            homeEntry({ actorId: member.user.id, entityId: member.user.id, groupId: group.id }),
         );
         for (const who of [member, reader]) {
             for (const query of [
@@ -247,8 +259,7 @@ void test("R13/R14: READER y MEMBER reciben 403 aun filtrando por su propio enti
             }
         }
         assert.equal(
-            (await app.call("GET", `${BASE}?actor=${member.user.id}&accion=expense.created`, await admin(app))).body
-                .total,
+            (await app.call("GET", `${BASE}?actor=${member.user.id}&accion=expense.created`, viewer)).body.total,
             1,
         );
     });

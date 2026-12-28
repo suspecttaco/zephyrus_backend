@@ -1,4 +1,4 @@
-import { UserRole } from "./enums.js";
+import { GroupRole, UserRole } from "./enums.js";
 import { ForbiddenError } from "./errors.js";
 
 export const Permission = {
@@ -26,7 +26,7 @@ const MEMBER_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
     Permission.RESOURCE_WRITE_OWN,
 ]);
 
-const HOUSEHOLD_ADMIN_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
+const SYSTEM_ADMIN_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
     ...MEMBER_PERMISSIONS,
     Permission.USERS_READ_ANY,
     Permission.USERS_LIST,
@@ -39,7 +39,7 @@ const HOUSEHOLD_ADMIN_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>
 export const ROLE_PERMISSIONS: Readonly<Record<UserRole, ReadonlySet<Permission>>> = {
     [UserRole.READER]: READER_PERMISSIONS,
     [UserRole.MEMBER]: MEMBER_PERMISSIONS,
-    [UserRole.HOUSEHOLD_ADMIN]: HOUSEHOLD_ADMIN_PERMISSIONS,
+    [UserRole.SYSTEM_ADMIN]: SYSTEM_ADMIN_PERMISSIONS,
 };
 
 export function can(role: UserRole, permission: Permission): boolean {
@@ -52,4 +52,23 @@ export function assertPermission(role: UserRole, permission: Permission): void {
 
 export function rolesWith(permission: Permission): readonly UserRole[] {
     return Object.values(UserRole).filter((role) => can(role, permission));
+}
+
+// El rol dentro de un hogar no concede nada fuera de él: nunca incluye permisos de sistema.
+export const GROUP_ROLE_PERMISSIONS: Readonly<Record<GroupRole, ReadonlySet<Permission>>> = {
+    [GroupRole.READER]: new Set<Permission>([Permission.RESOURCE_READ]),
+    [GroupRole.MEMBER]: new Set<Permission>([Permission.RESOURCE_READ, Permission.RESOURCE_WRITE_OWN]),
+    [GroupRole.GROUP_ADMIN]: new Set<Permission>([
+        Permission.RESOURCE_READ,
+        Permission.RESOURCE_WRITE_OWN,
+        Permission.RESOURCE_MANAGE,
+    ]),
+};
+
+export function canInGroup(role: GroupRole, permission: Permission): boolean {
+    return GROUP_ROLE_PERMISSIONS[role].has(permission);
+}
+
+export function assertInGroup(role: GroupRole, permission: Permission): void {
+    if (!canInGroup(role, permission)) throw new ForbiddenError("forbidden", "insufficient_role");
 }

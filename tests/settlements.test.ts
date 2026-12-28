@@ -86,7 +86,7 @@ void test("un miembro solo crea liquidaciones donde es el deudor; el administrad
 void test("crear una liquidación valida: 400 de forma y de campos de estado, 422 mismos usuarios, no miembros y hogar inexistente", async () => {
     await withEntities(async (app) => {
         const { beto, carla, ajeno, group } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const body = (overrides: Body = {}): Body => ({
             groupId: group.id,
             fromUserId: beto.user.id,
@@ -115,7 +115,7 @@ void test("crear una liquidación valida: 400 de forma y de campos de estado, 42
         );
         assert.equal(
             (await app.call("POST", "/api/v1/liquidaciones", admin, body({ groupId: randomUUID() }))).status,
-            422,
+            403,
         );
         await app.repos.groupRepository.softDelete(group.id, new Date());
         assert.equal((await app.call("POST", "/api/v1/liquidaciones", beto, body())).status, 422);
@@ -151,7 +151,7 @@ void test("el listado exige grupo, filtra por deudor, acreedor y estado y rechaz
     });
 });
 
-void test("el detalle devuelve la liquidación; ajeno, inexistente y no UUID dan 403 y el administrador global 404", async () => {
+void test("el detalle devuelve la liquidación; ajeno, inexistente y no UUID dan 403, también al administrador del sistema", async () => {
     await withEntities(async (app) => {
         const { beto, carla, lector, ajeno, group } = await household(app);
         const settlement = await app.seedSettlement({ group, from: beto.user, to: carla.user });
@@ -160,8 +160,8 @@ void test("el detalle devuelve la liquidación; ajeno, inexistente y no UUID dan
         assert.equal((await app.call("GET", path, ajeno)).status, 403);
         assert.equal((await app.call("GET", `/api/v1/liquidaciones/${randomUUID()}`, ajeno)).status, 403);
         assert.equal((await app.call("GET", "/api/v1/liquidaciones/1", ajeno)).status, 403);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        assert.equal((await app.call("GET", "/api/v1/liquidaciones/1", admin)).status, 404);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
+        assert.equal((await app.call("GET", "/api/v1/liquidaciones/1", admin)).status, 403);
         assert.equal((await app.call("GET", path)).status, 401);
     });
 });

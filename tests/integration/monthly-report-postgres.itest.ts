@@ -203,7 +203,7 @@ void test("R15/R12: el administrador global y el lector global no reciben datos 
     const postgres = (await createPostgresBackend(dataSource)).repos;
     await seedScenario(postgres);
     const report = reportOn(postgres);
-    for (const role of [UserRole.HOUSEHOLD_ADMIN, UserRole.READER]) {
+    for (const role of [UserRole.SYSTEM_ADMIN, UserRole.READER]) {
         const result = await report.execute({ context: { ownerUserId: OTHER_USER_ID, role } });
         assert.equal(result.totalExpensesInCents, 99_999);
         assert.deepEqual(

@@ -27,7 +27,7 @@ export async function withCutoffHttp(
 export async function cutoffHttpWorld(app: EntitiesApp, setClock: (iso: string) => void) {
     const ana = await app.actor();
     const beto = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const lector = await app.actor(UserRole.READER);
     const setZone = async (who: Actor, timeZone: string): Promise<void> => {
         await app.repos.userPreferencesRepository.save(

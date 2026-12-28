@@ -73,10 +73,10 @@ void test("el rol de administrador hace ida y vuelta por la fila y Miembro es el
         email: "a@b.co",
         passwordHash: "h",
         name: "n",
-        role: UserRole.HOUSEHOLD_ADMIN,
+        role: UserRole.SYSTEM_ADMIN,
     });
-    assert.equal(toUserRow(admin).role, "HOUSEHOLD_ADMIN");
-    assert.equal(toUser(toUserRow(admin)).role, UserRole.HOUSEHOLD_ADMIN);
+    assert.equal(toUserRow(admin).role, "SYSTEM_ADMIN");
+    assert.equal(toUser(toUserRow(admin)).role, UserRole.SYSTEM_ADMIN);
     assert.equal(toUserRow(User.create({ id: "u", email: "a@b.co", passwordHash: "h", name: "n" })).role, "MEMBER");
 });
 

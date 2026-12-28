@@ -106,14 +106,12 @@ void test("R2: 401 sin token, 403 al lector global, al lector del hogar y al aje
     });
 });
 
-void test("R2: el administrador global crea; el hogar inexistente es 422 para el global", async () => {
+void test("R2: el administrador del sistema ajeno no crea; el hogar inexistente es 403", async () => {
     await withShoppingListWorld(async (world) => {
-        const global = await world.create(world.admin);
-        assert.equal(global.status, 201);
-        assert.equal(global.body.createdBy, world.admin.user.id);
+        assert.equal((await world.create(world.admin)).status, 403);
         const missing = await world.create(world.admin, { groupId: randomUUID() });
-        assert.equal(missing.status, 422);
-        assert.equal(errorCode(missing), "unprocessable_entity");
+        assert.equal(missing.status, 403);
+        assert.equal(errorCode(missing), "forbidden");
     });
 });
 
@@ -224,17 +222,18 @@ void test("R7: item 401 sin token y 403 al lector global, al lector, al ajeno y 
         assert.equal((await world.addItem(world.ajeno, id, { name: "a" })).status, 403);
         for (const fake of [randomUUID(), "no-es-uuid"]) {
             assert.equal((await world.addItem(world.beto, fake, { name: "a" })).status, 403);
-            assert.equal((await world.addItem(world.admin, fake, { name: "a" })).status, 404);
+            assert.equal((await world.addItem(world.admin, fake, { name: "a" })).status, 403);
             assert.equal((await world.get(world.beto, fake)).status, 403);
-            assert.equal((await world.get(world.admin, fake)).status, 404);
+            assert.equal((await world.get(world.admin, fake)).status, 403);
             assert.equal((await world.items(world.beto, fake)).status, 403);
-            assert.equal((await world.items(world.admin, fake)).status, 404);
+            assert.equal((await world.items(world.admin, fake)).status, 403);
         }
         assert.equal(rows((await world.items(world.ana, id)).body).length, 0);
         assert.equal((await world.get(undefined, id)).status, 401);
         assert.equal((await world.items(undefined, id)).status, 401);
         assert.equal((await world.get(world.ajeno, id)).status, 403);
-        for (const who of [world.lector, world.admin, world.beto]) {
+        assert.equal((await world.get(world.admin, id)).status, 403);
+        for (const who of [world.lector, world.beto]) {
             assert.equal((await world.get(who, id)).status, 200);
             assert.equal((await world.items(who, id)).status, 200);
         }
@@ -328,10 +327,10 @@ void test("R9: compra 401 sin token; 403 al lector global, al lector, al ajeno y
         }
         for (const fake of [randomUUID(), "no-es-uuid"]) {
             assert.equal((await world.purchase(world.beto, fake, item, body)).status, 403);
-            assert.equal((await world.purchase(world.admin, fake, item, body)).status, 404);
+            assert.equal((await world.purchase(world.admin, fake, item, body)).status, 403);
         }
         assert.equal((await world.get(world.ana, id)).body.purchasedCount, 0);
-        assert.equal((await world.purchase(world.admin, id, item, body)).status, 200);
+        assert.equal((await world.purchase(world.admin, id, item, body)).status, 403);
     });
 });
 
@@ -358,14 +357,14 @@ void test("R11: listado de listas por estado, orden y paginacion; hogar ajeno 40
         );
         assert.equal((await world.list(world.ajeno)).status, 403);
         assert.equal((await world.list(world.lector)).status, 200);
-        assert.equal((await world.list(world.admin)).status, 200);
+        assert.equal((await world.list(world.admin)).status, 403);
         assert.equal((await world.list(world.beto, "estado=ACTIVE")).status, 400);
         assert.equal((await world.list(world.beto, "sortBy=quantity")).status, 400);
         assert.equal((await world.list(world.beto, "otro=1")).status, 400);
         assert.equal((await app.call("GET", SHOPPING_LISTS, world.beto)).status, 400);
         const missing = `${SHOPPING_LISTS}?grupo=${randomUUID()}`;
         assert.equal((await app.call("GET", missing, world.beto)).status, 403);
-        assert.equal((await app.call("GET", missing, world.admin)).status, 404);
+        assert.equal((await app.call("GET", missing, world.admin)).status, 403);
     });
 });
 

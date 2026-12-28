@@ -92,10 +92,10 @@ void test("cambiar el rol en la base surte efecto en la misma petición con el m
         role: "MEMBER",
         ipAddress: "127.0.0.1",
     });
-    await dataSource.query(`UPDATE users SET role = 'HOUSEHOLD_ADMIN' WHERE id = $1`, [user.id]);
+    await dataSource.query(`UPDATE users SET role = 'SYSTEM_ADMIN' WHERE id = $1`, [user.id]);
     assert.deepEqual(JSON.parse((await me(accessToken)).text), {
         ownerUserId: user.id,
-        role: "HOUSEHOLD_ADMIN",
+        role: "SYSTEM_ADMIN",
         ipAddress: "127.0.0.1",
     });
     await dataSource.query(`UPDATE users SET role = 'MEMBER' WHERE id = $1`, [user.id]);
@@ -139,7 +139,7 @@ void test("flujo completo con el seed, login de admin y de demo, y rol de la bas
     };
 
     const admin = JSON.parse((await me(await loginAs("admin@zephyrus.test"))).text) as Record<string, unknown>;
-    assert.equal(admin.role, "HOUSEHOLD_ADMIN");
+    assert.equal(admin.role, "SYSTEM_ADMIN");
     const demo = JSON.parse((await me(await loginAs("demo@zephyrus.test"))).text) as Record<string, unknown>;
     assert.equal(demo.role, "MEMBER");
     assert.notEqual(admin.ownerUserId, demo.ownerUserId);

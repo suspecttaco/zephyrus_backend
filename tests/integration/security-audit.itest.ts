@@ -190,7 +190,7 @@ async function boot(recorder?: (repos: Repos) => SecurityAuditRecorder): Promise
         repos,
         running,
         call,
-        admin: await add(UserRole.HOUSEHOLD_ADMIN, "admin-seg@example.test"),
+        admin: await add(UserRole.SYSTEM_ADMIN, "admin-seg@example.test"),
         member: await add(UserRole.MEMBER, "miembro-seg@example.test"),
         reader: await add(UserRole.READER, "lector-seg@example.test"),
     };

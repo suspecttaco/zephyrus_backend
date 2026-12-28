@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { shoppingListSnapshot } from "../src/application/event-snapshots.js";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
 import { ShoppingListStatus, UserRole } from "../src/domain/enums.js";
-import { DomainValidationError, ForbiddenError, UnprocessableEntityError } from "../src/domain/errors.js";
+import { DomainValidationError, ForbiddenError } from "../src/domain/errors.js";
 import {
     ADMIN_ID,
     GROUP_ID,
@@ -64,9 +64,9 @@ void test("R13: shoppingListSnapshot expone solo la lista blanca de campos", asy
     ]);
 });
 
-void test("R2: el administrador del hogar, cualquier miembro no lector y el administrador global pueden crear", async () => {
+void test("R2: el administrador del hogar, y cualquier miembro no lector pueden crear", async () => {
     const world = await shoppingListWorld();
-    for (const actor of [ctx(ADMIN_ID), ctx(MEMBER_ID), ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN)]) {
+    for (const actor of [ctx(ADMIN_ID), ctx(MEMBER_ID)]) {
         const list = await world.create(actor);
         assert.equal(list.createdBy, actor.ownerUserId);
     }
@@ -82,11 +82,11 @@ void test("R2: el lector del hogar y el ajeno reciben 403 sin escrituras, exista
     assert.equal((await world.events()).length, 0);
 });
 
-void test("R2: un hogar inexistente es 422 para el administrador global", async () => {
+void test("R2: un hogar inexistente es 403 para el administrador del sistema ajeno", async () => {
     const world = await shoppingListWorld();
     await assert.rejects(
-        world.create(ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), { groupId: world.newId() }),
-        UnprocessableEntityError,
+        world.create(ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), { groupId: world.newId() }),
+        ForbiddenError,
     );
 });
 

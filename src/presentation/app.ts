@@ -880,7 +880,7 @@ export function createApp(deps: AppDependencies): Express {
     addUserRoutes(protectedRouter, {
         listUsers: new ListUsers(userRepository),
         getUser: new GetUser(userRepository),
-        changeUserRole: new ChangeUserRole(userRepository, unitOfWork, domainEvents),
+        changeUserRole: new ChangeUserRole(userRepository, unitOfWork, { groups, memberships }, domainEvents),
         createUser: new CreateUser(new RegisterUser(userRepository, passwordHasher, verification)),
         updateUser: new UpdateUser(userRepository, unitOfWork, {
             accountTokens,
@@ -922,6 +922,7 @@ export function createApp(deps: AppDependencies): Express {
         removeMember: new RemoveMember(
             groups,
             memberships,
+            userRepository,
             { expenses, participations, settlements, loans, debts: householdDebts },
             unitOfWork,
         ),
@@ -1254,7 +1255,7 @@ export function createApp(deps: AppDependencies): Express {
             deps.eventRepository,
         ),
     });
-    addAuditLogRoutes(protectedRouter, { listAuditLogs: new ListAuditLogs(deps.auditLogRepository) });
+    addAuditLogRoutes(protectedRouter, { listAuditLogs: new ListAuditLogs(deps.auditLogRepository, memberships) });
     addBudgetRoutes(protectedRouter, {
         listBudgets: new ListBudgets(groups, memberships, budgets, deps.now, zones),
         createBudget: new CreateBudget(groups, memberships, categories, budgets, unitOfWork),

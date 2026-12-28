@@ -14,7 +14,7 @@ void test("R26: anonima da 401 y con un usuario real cada rol recibe 200", async
         const world = await settlementWorld(app);
         const id = await world.create();
         assert.ok(id);
-        for (const role of [UserRole.MEMBER, UserRole.HOUSEHOLD_ADMIN, UserRole.READER]) {
+        for (const role of [UserRole.MEMBER, UserRole.SYSTEM_ADMIN, UserRole.READER]) {
             const reply = await app.call("GET", EVENTS, await app.actor(role));
             assert.equal(reply.status, 200, role);
         }

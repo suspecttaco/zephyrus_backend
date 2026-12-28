@@ -37,7 +37,8 @@ void test("R6: ninguna respuesta contiene cuentas, saldos ni movimientos ajenos,
         );
         await w.account(w.ana, { name: OWN_NAME, balanceInCents: 1234 });
 
-        for (const who of [w.ana, w.adminGlobal, w.lector]) {
+        assert.equal((await w.get("balance", w.adminGlobal)).status, 403);
+        for (const who of [w.ana, w.lector]) {
             for (const report of REPORT_PATHS) {
                 const reply = await w.get(report, who);
                 assert.equal(reply.status, 200);

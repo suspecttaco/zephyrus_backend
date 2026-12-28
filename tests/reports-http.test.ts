@@ -193,16 +193,17 @@ void test("R6: sin token responde 401 antes de validar la consulta", async () =>
     });
 });
 
-void test("R6: 403 al no miembro (exista o no el hogar), 404 al administrador global sin hogar y 200 a miembro, lector y administrador", async () => {
+void test("R6: 403 al no miembro (exista o no el hogar), tambien al administrador del sistema, y 200 a miembro y lector", async () => {
     await withEntities(async (app) => {
         const w = await reportsHttpWorld(app);
         for (const report of REPORT_PATHS) {
             assert.equal((await w.get(report, w.ajeno)).status, 403, report);
             assert.equal((await w.get(report, w.ajeno, undefined, randomUUID())).status, 403, report);
-            assert.equal((await w.get(report, w.adminGlobal, undefined, randomUUID())).status, 404, report);
-            for (const who of [w.ana, w.beto, w.lector, w.adminGlobal]) {
+            assert.equal((await w.get(report, w.adminGlobal, undefined, randomUUID())).status, 403, report);
+            for (const who of [w.ana, w.beto, w.lector]) {
                 assert.equal((await w.get(report, who)).status, 200, report);
             }
+            assert.equal((await w.get(report, w.adminGlobal)).status, 403, report);
         }
     });
 });

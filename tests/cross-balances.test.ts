@@ -305,13 +305,14 @@ void test("R8: 401 sin token o con token invalido", async () => {
     });
 });
 
-void test("R8: 200 a cualquier rol del grupo y al administrador global", async () => {
+void test("R8: 200 a cualquier rol del grupo; 403 al administrador del sistema ajeno", async () => {
     await withEntities(async (app) => {
         const { ana, beto, lector, balancePath } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        for (const who of [ana, beto, lector, admin]) {
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
+        for (const who of [ana, beto, lector]) {
             assert.equal((await app.call("GET", balancePath, who)).status, 200);
         }
+        assert.equal((await app.call("GET", balancePath, admin)).status, 403);
     });
 });
 
@@ -326,18 +327,18 @@ void test("R8: 403 a quien no pertenece, exista o no el grupo, y con id mal form
     });
 });
 
-void test("R8: 404 de grupo inexistente o eliminado solo a miembros o administrador global", async () => {
+void test("R8: 404 de grupo eliminado solo a miembros; 403 al administrador del sistema ajeno", async () => {
     await withEntities(async (app) => {
         const { ana, ajeno, group, balancePath } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        assert.equal((await app.call("GET", `/api/v1/grupos/${randomUUID()}/balance`, admin)).status, 404);
-        assert.equal((await app.call("GET", "/api/v1/grupos/no-uuid/balance", admin)).status, 404);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
+        assert.equal((await app.call("GET", `/api/v1/grupos/${randomUUID()}/balance`, admin)).status, 403);
+        assert.equal((await app.call("GET", "/api/v1/grupos/no-uuid/balance", admin)).status, 403);
 
         const alone = await app.seedGroup(ana.user);
         assert.equal((await app.call("DELETE", `/api/v1/grupohogares/${alone.id}`, ana)).status, 204);
         const gone = `/api/v1/grupos/${alone.id}/balance`;
         assert.equal((await app.call("GET", gone, ana)).status, 404);
-        assert.equal((await app.call("GET", gone, admin)).status, 404);
+        assert.equal((await app.call("GET", gone, admin)).status, 403);
         assert.equal((await app.call("GET", gone, ajeno)).status, 403);
         assert.equal((await app.call("GET", balancePath, ana)).status, 200);
         assert.ok(group.id);

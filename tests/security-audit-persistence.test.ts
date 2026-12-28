@@ -65,7 +65,7 @@ void test("R7: un login fallido concurrente con una operacion de negocio que rev
 
 void test("R7/R8: registrar entradas de seguridad no crea eventos ni entradas de dominio y /eventos no las muestra", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         for (let i = 0; i < 3; i += 1) await app.repos.securityAuditRepository.append(makeSecurityEntry());
         assert.equal((await allEvents(app.repos.eventRepository)).length, 0);
         assert.equal((await allEntries(app.repos.auditLogRepository)).length, 0);

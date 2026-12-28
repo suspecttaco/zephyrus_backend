@@ -1,8 +1,8 @@
 import type { HouseholdDebt } from "../../../domain/entities/household-debt.js";
-import { UserRole } from "../../../domain/enums.js";
+import type { GroupRole } from "../../../domain/enums.js";
 import { ForbiddenError, NotFoundError } from "../../../domain/errors.js";
 import { isUuid } from "../../../domain/identifiers.js";
-import { Permission, assertPermission, can } from "../../../domain/permissions.js";
+import { Permission, assertInGroup, canInGroup } from "../../../domain/permissions.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { IHouseholdDebtRepository } from "../../../domain/repositories/household-debt-repository.js";
@@ -24,8 +24,8 @@ export interface DebtAccess extends GroupAccess {
     debtRole: HouseholdDebtRole;
 }
 
-export function isManager(groupRole: UserRole): boolean {
-    return can(groupRole, Permission.RESOURCE_MANAGE);
+export function isManager(groupRole: GroupRole): boolean {
+    return canInGroup(groupRole, Permission.RESOURCE_MANAGE);
 }
 
 // Una parte que además es gestor conserva su rol de parte: nunca actúa como el otro lado de su propia deuda.
@@ -55,7 +55,6 @@ async function missingDebt(
     repositories: HouseholdDebtAccessRepositories,
     context: AuthenticatedContext,
 ): Promise<never> {
-    if (context.role === UserRole.HOUSEHOLD_ADMIN) throw new NotFoundError("debt not found");
     if ((await repositories.memberships.findByUser(context.ownerUserId)).length > 0) {
         throw new NotFoundError("debt not found");
     }
@@ -72,10 +71,7 @@ export async function authorizeDebt(
     const id = debtId.toLowerCase();
     const seen = isUuid(id) ? await repositories.debts.findById(id) : null;
     if (!seen) return missingDebt(repositories, context);
-    if (
-        context.role !== UserRole.HOUSEHOLD_ADMIN &&
-        !(await repositories.memberships.find(seen.groupId, context.ownerUserId))
-    ) {
+    if (!(await repositories.memberships.find(seen.groupId, context.ownerUserId))) {
         return missingDebt(repositories, context);
     }
     // La visibilidad decide antes que el permiso de escritura: quien no ve la deuda no debe poder distinguir, por un 403
@@ -91,7 +87,7 @@ export async function authorizeDebt(
     if (!debt) throw new NotFoundError("debt not found");
     const debtRole = roleInDebt(debt, context.ownerUserId, isManager(access.role));
     if (debtRole === null) throw new NotFoundError("debt not found");
-    if (permission !== Permission.RESOURCE_READ) assertPermission(access.role, permission);
+    if (permission !== Permission.RESOURCE_READ) assertInGroup(access.role, permission);
     return { ...access, debt, debtRole };
 }
 

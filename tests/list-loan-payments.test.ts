@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { UserRole } from "../src/domain/enums.js";
-import { ForbiddenError, NotFoundError } from "../src/domain/errors.js";
+import { ForbiddenError } from "../src/domain/errors.js";
 import { ADMIN_ID, BORROWER_ID, LENDER_ID, OUTSIDER_ID, READER_ID, ctx, loanWorld } from "./support/loan-world.js";
 
 const PAGE = { page: 1, limit: 50 } as const;
@@ -47,14 +47,14 @@ void test("R26: lista los abonos del prestamo, mas recientes primero y con pagin
     );
 });
 
-void test("R26: cualquier miembro del hogar y el administrador global leen; el lector tambien", async () => {
+void test("R26: cualquier miembro del hogar lee, el lector tambien; el administrador del sistema ajeno no", async () => {
     const { world, loan } = await withPayments([100]);
     for (const actor of [ADMIN_ID, LENDER_ID, BORROWER_ID, READER_ID]) {
         const page = await world.listPayments.execute({ context: ctx(actor), loanId: loan.id, query: PAGE });
         assert.equal(page.total, 1, actor);
     }
-    const global = ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN);
-    assert.equal((await world.listPayments.execute({ context: global, loanId: loan.id, query: PAGE })).total, 1);
+    const global = ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN);
+    await assert.rejects(world.listPayments.execute({ context: global, loanId: loan.id, query: PAGE }), ForbiddenError);
 });
 
 void test("R26: los abonos de un prestamo no aparecen en otro", async () => {
@@ -77,10 +77,10 @@ void test("R26: ajenos, ids inexistentes o mal formados siguen la politica de R8
     }
     await assert.rejects(
         world.listPayments.execute({
-            context: ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN),
+            context: ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN),
             loanId: randomUUID(),
             query: PAGE,
         }),
-        NotFoundError,
+        ForbiddenError,
     );
 });

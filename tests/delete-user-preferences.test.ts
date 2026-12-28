@@ -10,7 +10,7 @@ import { makeUser } from "./support/auth-support.js";
 
 async function setup() {
     const repos = createMemoryRepositories({ seedCatalog: false });
-    const admin = makeUser({ role: UserRole.HOUSEHOLD_ADMIN });
+    const admin = makeUser({ role: UserRole.SYSTEM_ADMIN });
     const target = makeUser({ role: UserRole.MEMBER });
     await repos.userRepository.save(admin);
     await repos.userRepository.save(target);

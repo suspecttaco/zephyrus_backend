@@ -1,3 +1,4 @@
+import { GroupMembership } from "../../src/domain/entities/group-membership.js";
 import { randomUUID } from "node:crypto";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
@@ -10,7 +11,7 @@ import { Account } from "../../src/domain/entities/account.js";
 import type { AuditEntry } from "../../src/domain/entities/audit-entry.js";
 import { Group } from "../../src/domain/entities/group.js";
 import { User } from "../../src/domain/entities/user.js";
-import { AccountType, UserRole } from "../../src/domain/enums.js";
+import { GroupRole, AccountType, UserRole } from "../../src/domain/enums.js";
 import { DomainEventType } from "../../src/domain/domain-event-types.js";
 import { ForeignKeyViolationError, PersistenceError, UniqueConstraintViolationError } from "../../src/domain/errors.js";
 import type { IAuditLogRepository } from "../../src/domain/repositories/audit-log-repository.js";
@@ -407,11 +408,14 @@ void test("R6/R11/R13: sobre Postgres los flujos HTTP concilian eventos y entrad
         };
         const ana = await add(UserRole.MEMBER, "ana-audit@example.test");
         const beto = await add(UserRole.MEMBER, "beto-audit@example.test");
-        const admin = await add(UserRole.HOUSEHOLD_ADMIN, "admin-audit@example.test");
+        const admin = await add(UserRole.SYSTEM_ADMIN, "admin-audit@example.test");
         const [category] = (await repos.expenseCategoryRepository.list({ page: 1, limit: 1 })).items;
         const home = await call("POST", "/api/v1/grupohogares", ana, { name: "Casa" });
         assert.equal(home.status, 201);
         const groupId = String(home.body.id);
+        await repos.groupMembershipRepository.save(
+            new GroupMembership({ groupId, userId: admin.user.id, role: GroupRole.READER }),
+        );
         const expense = await call("POST", "/api/v1/gastos", ana, {
             groupId,
             categoryId: category.id,
@@ -486,6 +490,20 @@ void test("R6/R11/R13: sobre Postgres los flujos HTTP concilian eventos y entrad
         assert.equal((await call("GET", "/api/v1/bitacora?limit=0", admin)).status, 400);
         assert.equal((await call("POST", "/api/v1/bitacora", admin, {})).status, 405);
         assert.equal(await count("audit_logs"), 8);
+
+        const other = await call("POST", "/api/v1/grupohogares", ana, { name: "Ajena" });
+        const foreign = await call("POST", "/api/v1/gastos", ana, {
+            groupId: other.body.id,
+            categoryId: category.id,
+            description: "Fuera",
+            amountInCents: 7,
+            split: [{ userId: ana.user.id, amountInCents: 7 }],
+        });
+        assert.equal(foreign.status, 201, JSON.stringify(foreign.body));
+        // A las cuatro entradas previas se suman los tres accesos denegados de arriba; la del hogar ajeno no.
+        const scoped = await call("GET", "/api/v1/bitacora", admin);
+        assert.equal(scoped.body.total, 7);
+        assert.doesNotMatch(JSON.stringify(scoped.body), /Fuera/);
     } finally {
         await running?.close();
     }
@@ -499,7 +517,7 @@ void test("R3: bitacora con un userId de administrador mal formado devuelve la p
     const page = await repos.auditLogRepository.search({
         page: 1,
         limit: 10,
-        visibility: { kind: "admin", userId: "no-es-uuid" },
+        visibility: { kind: "admin", userId: "no-es-uuid", groupIds: [] },
     });
     assert.equal(page.total, 0);
 });

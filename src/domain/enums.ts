@@ -11,7 +11,7 @@ export enum MovementType {
 }
 
 export enum UserRole {
-    HOUSEHOLD_ADMIN = "HOUSEHOLD_ADMIN",
+    SYSTEM_ADMIN = "SYSTEM_ADMIN",
     MEMBER = "MEMBER",
     READER = "READER",
 }

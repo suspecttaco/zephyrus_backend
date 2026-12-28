@@ -5,7 +5,7 @@ import { GetBalanceReport } from "../src/application/use-cases/reports/get-balan
 import { GetMonthlyReport } from "../src/application/use-cases/reports/get-monthly-report.js";
 import type { AuthenticatedContext } from "../src/application/request-context.js";
 import { AccountType, MovementCategory, MovementType, UserRole } from "../src/domain/enums.js";
-import { ForbiddenError, NotFoundError, UnprocessableEntityError } from "../src/domain/errors.js";
+import { ForbiddenError, UnprocessableEntityError } from "../src/domain/errors.js";
 import type { IReportDataRepository } from "../src/domain/repositories/report-data-repository.js";
 import { InlineComputePool } from "../src/infrastructure/compute/inline-compute-pool.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, OTHER_USER_ID } from "./contracts/fixtures.js";
@@ -18,7 +18,7 @@ const OWNER: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.
 const OTHER: AuthenticatedContext = { ownerUserId: OTHER_USER_ID, role: UserRole.MEMBER };
 const GLOBAL_ADMIN: AuthenticatedContext = {
     ownerUserId: "77777777-7777-4777-8777-777777777777",
-    role: UserRole.HOUSEHOLD_ADMIN,
+    role: UserRole.SYSTEM_ADMIN,
 };
 const GLOBAL_READER: AuthenticatedContext = {
     ownerUserId: "88888888-8888-4888-8888-888888888888",
@@ -402,7 +402,7 @@ void test("R6/R12: el acceso al grupo responde igual que el balance para miembro
     await assert.rejects(report.execute({ context: outsider, groupId: DEMO_GROUP_ID }), ForbiddenError);
     await assert.rejects(
         report.execute({ context: GLOBAL_ADMIN, groupId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" }),
-        NotFoundError,
+        ForbiddenError,
     );
 });
 

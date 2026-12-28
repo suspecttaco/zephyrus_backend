@@ -28,6 +28,7 @@ import type { IRefreshSessionRepository } from "../domain/repositories/refresh-s
 import type { IUserPreferencesRepository } from "../domain/repositories/user-preferences-repository.js";
 import type { IUserRepository } from "../domain/repositories/user-repository.js";
 import type { AccountEmailDispatcher } from "./account-email.js";
+import { isLastHouseholdAdmin } from "./household-admins.js";
 import type { PasswordHasher } from "./password-hasher.js";
 import type { SecurityAuditRecorder } from "./security-audit-recorder.js";
 import type { SubjectFingerprint } from "./security-subject-fingerprint.js";
@@ -64,7 +65,10 @@ export async function groupStandings(sources: GroupBlockerSources, userId: strin
         const alive = new Set(users.filter((user) => !user.isDeleted()).map((user) => user.id));
         const remaining = others.filter((member) => alive.has(member.userId));
         const shared = remaining.length > 0;
-        const soleAdmin = shared && membership.isAdmin() && !remaining.some((member) => member.isAdmin());
+        const soleAdmin =
+            shared &&
+            membership.isAdmin() &&
+            (!remaining.some((member) => member.isAdmin()) || (await isLastHouseholdAdmin(sources, group.id, userId)));
         standings.push({ group, membership, shared, soleAdmin });
     }
     return standings;
@@ -145,7 +149,7 @@ export class AccountErasure {
     ): Promise<Erased> {
         const { users, groups, memberships } = this.deps.repositories;
         // Administradores, hogares y usuario, en ese orden: un alta de gasto tiene el hogar y pide la fila del usuario.
-        const adminIds = await users.lockIdsByRole(UserRole.HOUSEHOLD_ADMIN);
+        const adminIds = await users.lockIdsByRole(UserRole.SYSTEM_ADMIN);
         const locked = new Set<string>();
         const lockGroups = async () => {
             const ids = (await memberships.findByUser(userId)).map((membership) => membership.groupId).sort();
@@ -277,7 +281,7 @@ export function blockReasons(
     standings: readonly GroupStanding[],
 ): [AccountDeletionBlockReason, string[]][] {
     const reasons: [AccountDeletionBlockReason, string[]][] = [];
-    if (user.role === UserRole.HOUSEHOLD_ADMIN && adminIds.length <= 1) reasons.push(["last_system_admin", []]);
+    if (user.role === UserRole.SYSTEM_ADMIN && adminIds.length <= 1) reasons.push(["last_system_admin", []]);
     const orphaned = standings.filter((standing) => standing.soleAdmin).map((standing) => standing.group.id);
     if (orphaned.length > 0) reasons.push(["last_group_admin", orphaned]);
     return reasons;

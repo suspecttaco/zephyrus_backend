@@ -43,6 +43,7 @@
     "db:status": "tsx --env-file=.env src/infrastructure/postgres/cli/db.ts status",
     "mail:authorize": "tsx --env-file=.env src/infrastructure/mail/cli/authorize.ts",
     "mail:check": "tsx --env-file=.env src/infrastructure/mail/cli/check.ts",
+    "admin": "tsx --env-file=.env src/infrastructure/admin/cli/admin.ts",
     "db:seed": "tsx --env-file=.env src/infrastructure/postgres/cli/db.ts seed",
     "db:test:prune": "tsx scripts/db-test-prune.ts",
     "lint": "eslint .",

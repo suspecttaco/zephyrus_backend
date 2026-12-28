@@ -79,7 +79,7 @@ void test("R3: cuenta ajena, inexistente y la del dueno vista por el administrad
     for (const [actor, accountId] of [
         [ctx(OWNER_ID), foreign.id],
         [ctx(OWNER_ID), world.newId()],
-        [ctx(GLOBAL_ADMIN_ID, UserRole.HOUSEHOLD_ADMIN), foreign.id],
+        [ctx(GLOBAL_ADMIN_ID, UserRole.SYSTEM_ADMIN), foreign.id],
     ] as const) {
         await assert.rejects(world.create(actor, accountId), (error: unknown) => {
             assert.ok(error instanceof UnprocessableEntityError);

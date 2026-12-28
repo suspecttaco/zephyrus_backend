@@ -140,7 +140,7 @@ void test("R10, R22: borrar un usuario acreedor o deudor conserva sus deudas del
         const remove = (userId: string) => app.call("DELETE", `/api/v1/usuarios/${userId}`, w.admin);
         assert.equal((await remove(w.carla.user.id)).status, 204);
         assert.ok(await app.repos.householdDebtRepository.findById(String(debt.id)));
-        assert.equal(w.admin.user.role, UserRole.HOUSEHOLD_ADMIN);
+        assert.equal(w.admin.user.role, UserRole.SYSTEM_ADMIN);
     });
 });
 

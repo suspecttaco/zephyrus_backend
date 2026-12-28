@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GroupRole, UserRole } from "../src/domain/enums.js";
+import { GroupRole } from "../src/domain/enums.js";
 import { TransactionRetriesExhaustedError } from "../src/domain/errors.js";
 import { withEntities } from "./support/entities-support.js";
 import type { Actor } from "./support/entities-support.js";
@@ -22,7 +22,6 @@ interface Case {
 
 void test("la matriz de códigos del plan se observa en gastos, balance y saldar", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
         const ana = await app.actor();
         const beto = await app.actor();
         const lector = await app.actor();
@@ -31,6 +30,9 @@ void test("la matriz de códigos del plan se observa en gastos, balance y saldar
             [lector.user, GroupRole.READER],
         ]);
         const categoryId = await app.firstCategoryId();
+        const gone = await app.seedGroup(ana.user);
+        const goneExpense = await app.seedExpense({ group: gone, paidBy: ana.user });
+        await app.repos.groupRepository.softDelete(gone.id, new Date());
         const expenseBody = (overrides: Record<string, unknown> = {}) => ({
             groupId: group.id,
             categoryId,
@@ -121,7 +123,7 @@ void test("la matriz de códigos del plan se observa en gastos, balance y saldar
                 name: "consultar gasto inexistente",
                 route: "GET /gastos/:id",
                 expected: 404,
-                run: () => call("GET", `/api/v1/gastos/${randomUUID()}`, admin),
+                run: () => call("GET", `/api/v1/gastos/${goneExpense.id}`, ana),
             },
             {
                 name: "consultar gasto de otro hogar",
@@ -151,7 +153,7 @@ void test("la matriz de códigos del plan se observa en gastos, balance y saldar
                 name: "balance de hogar inexistente",
                 route: "GET /grupos/:id/balance",
                 expected: 404,
-                run: () => call("GET", `/api/v1/grupos/${randomUUID()}/balance`, admin),
+                run: () => call("GET", `/api/v1/grupos/${gone.id}/balance`, ana),
             },
             {
                 name: "balance sin token",
@@ -233,7 +235,6 @@ void test("la matriz de códigos {200, 201, 400, 401, 403, 404, 405, 409, 422} s
     let exhaustRetries = false;
     await withEntities(
         async (app) => {
-            const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
             const ana = await app.actor();
             const beto = await app.actor();
             const lector = await app.actor();
@@ -242,6 +243,8 @@ void test("la matriz de códigos {200, 201, 400, 401, 403, 404, 405, 409, 422} s
                 [lector.user, GroupRole.READER],
             ]);
             const categoryId = await app.firstCategoryId();
+            const gone = await app.seedGroup(ana.user);
+            await app.repos.groupRepository.softDelete(gone.id, new Date());
             const body = (overrides: Record<string, unknown> = {}) => ({
                 groupId: group.id,
                 categoryId,
@@ -254,7 +257,6 @@ void test("la matriz de códigos {200, 201, 400, 401, 403, 404, 405, 409, 422} s
             const call = (method: string, path: string, who?: Actor, payload?: unknown) =>
                 app.call(method, path, who, payload);
             const REPARTIR = "/api/v1/gastos/repartir";
-            const missing = randomUUID();
 
             const cases: Case[] = [
                 {
@@ -341,7 +343,7 @@ void test("la matriz de códigos {200, 201, 400, 401, 403, 404, 405, 409, 422} s
                         name: `${suffix} de un hogar inexistente`,
                         route,
                         expected: 404,
-                        run: () => call("GET", `/api/v1/grupos/${missing}/${suffix}`, admin),
+                        run: () => call("GET", `/api/v1/grupos/${gone.id}/${suffix}`, ana),
                     },
                     {
                         name: `${suffix} con otro metodo`,
@@ -406,7 +408,7 @@ void test("la matriz de codigos de prestamos y abonos se observa por ruta", asyn
             ["GET /prestamos", 403, () => world.list(world.ajeno)],
             ["GET /prestamos/:id", 200, () => world.get(world.carla, id)],
             ["GET /prestamos/:id", 403, () => world.get(world.ajeno, id)],
-            ["GET /prestamos/:id", 404, () => world.get(world.admin, ghost)],
+            ["GET /prestamos/:id", 403, () => world.get(world.admin, ghost)],
             ["POST /prestamos/:id/abonos", 201, () => world.pay(world.carla, id, 100)],
             ["POST /prestamos/:id/abonos", 403, () => world.pay(world.lector, id, 100)],
             ["POST /prestamos/:id/abonos", 409, () => world.pay(world.carla, id, 100_000)],
@@ -414,6 +416,14 @@ void test("la matriz de codigos de prestamos y abonos se observa por ruta", asyn
             ["POST /prestamos/:id/liquidar", 200, () => world.liquidate(world.beto, id)],
             ["POST /prestamos/:id/liquidar", 409, () => world.liquidate(world.beto, id)],
             ["PUT /prestamos/:id", 405, () => app.call("PUT", `/api/v1/prestamos/${id}`, world.beto, {})],
+            [
+                "GET /prestamos/:id",
+                404,
+                async () => {
+                    await app.repos.groupRepository.softDelete(world.group.id, new Date());
+                    return world.get(world.carla, id);
+                },
+            ],
         ];
         for (const [route, expected, run] of checks) {
             assert.equal(seen(route, (await run()).status), expected, route);
@@ -439,13 +449,13 @@ void test("la matriz de codigos de inversiones, aportes y rendimientos se observ
             ["POST /inversiones", 400, () => world.create(world.ana, { name: "" })],
             ["POST /inversiones", 401, () => app.call("POST", "/api/v1/inversiones", undefined, {})],
             ["POST /inversiones", 403, () => world.create(world.beto)],
-            ["POST /inversiones", 422, () => world.create(world.admin, { groupId: ghost })],
+            ["POST /inversiones", 403, () => world.create(world.admin, { groupId: ghost })],
             ["GET /inversiones", 200, () => world.list(world.ana)],
             ["GET /inversiones", 400, () => app.call("GET", "/api/v1/inversiones", world.ana)],
             ["GET /inversiones", 403, () => world.list(world.ajeno)],
             ["GET /inversiones/:id", 200, () => world.get(world.carla, id)],
             ["GET /inversiones/:id", 403, () => world.get(world.ajeno, id)],
-            ["GET /inversiones/:id", 404, () => world.get(world.admin, ghost)],
+            ["GET /inversiones/:id", 403, () => world.get(world.admin, ghost)],
             [
                 "POST /inversiones/:id/aportes",
                 201,
@@ -463,7 +473,7 @@ void test("la matriz de codigos de inversiones, aportes y rendimientos se observ
             ],
             [
                 "POST /inversiones/:id/aportes",
-                404,
+                403,
                 () => world.contribute(world.admin, ghost, { accountId: account.id, amountInCents: 1 }),
             ],
             [
@@ -494,7 +504,7 @@ void test("la matriz de codigos de inversiones, aportes y rendimientos se observ
             ],
             [
                 "POST /inversiones/:id/rendimientos",
-                404,
+                403,
                 () => world.registerReturn(world.admin, ghost, { amountInCents: 1 }),
             ],
             ["GET /inversiones/:id/rendimientos", 200, () => world.returns(world.beto, id)],
@@ -503,6 +513,25 @@ void test("la matriz de codigos de inversiones, aportes y rendimientos se observ
                 "DELETE /inversiones/:id/aportes",
                 405,
                 () => app.call("DELETE", `/api/v1/inversiones/${id}/aportes`, world.ana),
+            ],
+            [
+                "GET /inversiones/:id",
+                404,
+                async () => {
+                    await app.repos.groupRepository.softDelete(world.group.id, new Date());
+                    return world.get(world.carla, id);
+                },
+            ],
+            ["POST /inversiones", 422, () => world.create(world.ana)],
+            [
+                "POST /inversiones/:id/aportes",
+                404,
+                () => world.contribute(world.beto, id, { accountId: account.id, amountInCents: 1 }),
+            ],
+            [
+                "POST /inversiones/:id/rendimientos",
+                404,
+                () => world.registerReturn(world.ana, id, { amountInCents: 1 }),
             ],
         ];
         for (const [route, expected, run] of checks) {
@@ -529,17 +558,17 @@ void test("la matriz de codigos de listas de compras e items se observa por ruta
             ["POST /listas-compras", 400, () => world.create(world.ana, { name: "" })],
             ["POST /listas-compras", 401, () => app.call("POST", "/api/v1/listas-compras", undefined, {})],
             ["POST /listas-compras", 403, () => world.create(world.lector)],
-            ["POST /listas-compras", 422, () => world.create(world.admin, { groupId: ghost })],
+            ["POST /listas-compras", 403, () => world.create(world.admin, { groupId: ghost })],
             ["GET /listas-compras", 200, () => world.list(world.ana)],
             ["GET /listas-compras", 400, () => app.call("GET", "/api/v1/listas-compras", world.ana)],
             ["GET /listas-compras", 403, () => world.list(world.ajeno)],
             ["GET /listas-compras/:id", 200, () => world.get(world.carla, id)],
             ["GET /listas-compras/:id", 403, () => world.get(world.ajeno, id)],
-            ["GET /listas-compras/:id", 404, () => world.get(world.admin, ghost)],
+            ["GET /listas-compras/:id", 403, () => world.get(world.admin, ghost)],
             ["POST /listas-compras/:id/items", 201, () => world.addItem(world.beto, id, { name: "Pan" })],
             ["POST /listas-compras/:id/items", 400, () => world.addItem(world.beto, id, { name: "" })],
             ["POST /listas-compras/:id/items", 403, () => world.addItem(world.lector, id, { name: "Pan" })],
-            ["POST /listas-compras/:id/items", 404, () => world.addItem(world.admin, ghost, { name: "Pan" })],
+            ["POST /listas-compras/:id/items", 403, () => world.addItem(world.admin, ghost, { name: "Pan" })],
             ["GET /listas-compras/:id/items", 200, () => world.items(world.beto, id)],
             [
                 "POST /listas-compras/:id/items/:itemId/comprar",
@@ -572,6 +601,16 @@ void test("la matriz de codigos de listas de compras e items se observa por ruta
                 405,
                 () => app.call("DELETE", `/api/v1/listas-compras/${id}/items`, world.ana),
             ],
+            [
+                "GET /listas-compras/:id",
+                404,
+                async () => {
+                    await app.repos.groupRepository.softDelete(world.group.id, new Date());
+                    return world.get(world.carla, id);
+                },
+            ],
+            ["POST /listas-compras", 422, () => world.create(world.ana)],
+            ["POST /listas-compras/:id/items", 404, () => world.addItem(world.beto, id, { name: "Pan" })],
         ];
         for (const [route, expected, run] of checks) {
             assert.equal(seen(route, (await run()).status), expected, route);

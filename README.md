@@ -90,7 +90,7 @@ flowchart LR
 | Calidad     | `node:test`, cobertura con c8, pruebas ofensivas de acceso entre usuarios, k6     |
 | Operación   | Docker multietapa con usuario sin privilegios, Compose con healthchecks, CI       |
 
-La privacidad es parte del diseño: un recurso ajeno responde igual que uno inexistente, el detalle de una deuda lo ven solo sus partes y los administradores, y una matriz automática recorre cada ruta con seis actores distintos para comprobarlo.
+La privacidad es parte del diseño: un recurso ajeno responde igual que uno inexistente, el detalle de una deuda lo ven solo sus partes y los administradores del hogar, el administrador del sistema no entra en hogares de los que no es miembro, y una matriz automática recorre cada ruta con seis actores distintos para comprobarlo.
 
 ## Calidad
 

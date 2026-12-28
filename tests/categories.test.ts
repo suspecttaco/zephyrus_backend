@@ -4,12 +4,12 @@ import { randomUUID } from "node:crypto";
 import { UserRole } from "../src/domain/enums.js";
 import { errorCode, rows, withEntities } from "./support/entities-support.js";
 
-const { HOUSEHOLD_ADMIN, MEMBER, READER } = UserRole;
+const { SYSTEM_ADMIN, MEMBER, READER } = UserRole;
 
 void test("los tres roles leen el catálogo y su detalle; sin token da 401", async () => {
     await withEntities(async (app) => {
         const id = await app.firstCategoryId();
-        for (const role of [HOUSEHOLD_ADMIN, MEMBER, READER]) {
+        for (const role of [SYSTEM_ADMIN, MEMBER, READER]) {
             const who = await app.actor(role);
             const list = await app.call("GET", "/api/v1/categoriagastos", who);
             assert.equal(list.status, 200, role);
@@ -42,7 +42,7 @@ void test("el detalle de una categoría inexistente o con id que no es UUID da 4
 
 void test("solo el administrador global crea, renombra y borra categorías; Miembro y Lector reciben 403", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const created = await app.call("POST", "/api/v1/categoriagastos", admin, { name: " Mascotas " });
         assert.equal(created.status, 201);
         assert.equal(created.body.name, "Mascotas");
@@ -65,7 +65,7 @@ void test("solo el administrador global crea, renombra y borra categorías; Miem
 
 void test("crear o renombrar a un nombre repetido, aunque cambie la capitalización, da 409", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const first = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Mascotas" });
         const second = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Viajes" });
         assert.equal((await app.call("POST", "/api/v1/categoriagastos", admin, { name: "MASCOTAS" })).status, 409);
@@ -83,7 +83,7 @@ void test("crear o renombrar a un nombre repetido, aunque cambie la capitalizaci
 
 void test("el cuerpo de una categoría se valida con 400", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         for (const body of [{}, { name: "" }, { name: "x".repeat(201) }, { name: "A", extra: true }, { name: 3 }]) {
             const reply = await app.call("POST", "/api/v1/categoriagastos", admin, body);
             assert.equal(reply.status, 400, JSON.stringify(body));
@@ -97,7 +97,7 @@ void test("el cuerpo de una categoría se valida con 400", async () => {
 
 void test("borrar una categoría usada por gastos activos o eliminados da 409 y sin dependientes da 204", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const ana = await app.actor();
         const group = await app.seedGroup(ana.user);
         const category = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Gimnasio" });

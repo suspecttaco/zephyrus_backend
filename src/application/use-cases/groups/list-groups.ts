@@ -1,4 +1,3 @@
-import { UserRole } from "../../../domain/enums.js";
 import { Permission, assertPermission } from "../../../domain/permissions.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { GroupSortField, IGroupRepository } from "../../../domain/repositories/group-repository.js";
@@ -18,10 +17,7 @@ export class ListGroups {
     }): Promise<Page<GroupView>> {
         const { context, query } = input;
         assertPermission(context.role, Permission.RESOURCE_READ);
-        const page =
-            context.role === UserRole.HOUSEHOLD_ADMIN
-                ? await this.groups.list(query)
-                : await this.groups.listByMember(context.ownerUserId, query);
+        const page = await this.groups.listByMember(context.ownerUserId, query);
         return { ...page, items: await viewGroups(this.memberships, page.items, context.ownerUserId) };
     }
 }

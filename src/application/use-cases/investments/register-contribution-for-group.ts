@@ -5,11 +5,10 @@ import { InvestmentContributionRecord } from "../../../domain/entities/investmen
 import { Movement } from "../../../domain/entities/movement.js";
 import { MovementCategory, MovementType } from "../../../domain/enums.js";
 import { ForbiddenError, UnprocessableEntityError } from "../../../domain/errors.js";
-import { Permission, can } from "../../../domain/permissions.js";
+import { Permission, canInGroup } from "../../../domain/permissions.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IInvestmentContributionRepository } from "../../../domain/repositories/investment-contribution-repository.js";
 import type { IMovementRepository } from "../../../domain/repositories/movement-repository.js";
-import { groupRoleToUserRole } from "../../../domain/user-roles.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { investmentSnapshot } from "../../event-snapshots.js";
@@ -49,10 +48,9 @@ export class RegisterContributionForGroup {
             // Orden fijo de bloqueos: hogar, luego cuentas (ningún camino toma cuentas y después el hogar).
             const investment = await reloadInvestmentLocked(this.access, resource.investment);
 
-            // El aporte descuenta de una cuenta personal del actor: el administrador global que no es miembro
-            // (o es lector) no puede aportar aunque authorizeResource lo deje pasar.
+            // La autorización anterior no bloquea: quien salió del hogar o pasó a lector entretanto no debe aportar.
             const membership = await this.access.memberships.find(investment.groupId, actor);
-            if (!membership || !can(groupRoleToUserRole(membership.role), Permission.RESOURCE_WRITE_OWN)) {
+            if (!membership || !canInGroup(membership.role, Permission.RESOURCE_WRITE_OWN)) {
                 throw new ForbiddenError("forbidden", "not_owner_or_member");
             }
 

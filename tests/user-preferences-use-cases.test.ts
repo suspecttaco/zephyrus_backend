@@ -104,9 +104,9 @@ void test("R4: ajeno, inexistente y mal formado dan 404 sin consultar el reposit
     const { spy, calls } = spyOn(repos.userPreferencesRepository);
     const get = new GetUserPreferences(spy);
     const update = new UpdateUserPreferences(spy, repos.unitOfWork);
-    const other = makeUser({ role: UserRole.HOUSEHOLD_ADMIN });
+    const other = makeUser({ role: UserRole.SYSTEM_ADMIN });
     await repos.userRepository.save(other);
-    for (const role of [UserRole.MEMBER, UserRole.READER, UserRole.HOUSEHOLD_ADMIN]) {
+    for (const role of [UserRole.MEMBER, UserRole.READER, UserRole.SYSTEM_ADMIN]) {
         const context = { ownerUserId: other.id, role };
         for (const target of [user.id, randomUUID(), "no-es-uuid", ""]) {
             await assert.rejects(() => get.execute({ context, userId: target }), NotFoundError, target);

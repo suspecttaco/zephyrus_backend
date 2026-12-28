@@ -15,7 +15,7 @@ import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, OTHER_USER_ID } from 
 import type { ContractBackend, ContractRepositories } from "./repository-contract.js";
 
 const cents = (value: number): Money => Money.fromCents(value);
-const ADMIN: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.HOUSEHOLD_ADMIN };
+const ADMIN: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.SYSTEM_ADMIN };
 
 async function amounts(repos: ContractRepositories, groupId = DEMO_GROUP_ID): Promise<[string, string, number][]> {
     const rows = await repos.crossBalanceRepository.findByGroup(groupId);

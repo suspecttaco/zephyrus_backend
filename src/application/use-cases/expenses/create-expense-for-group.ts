@@ -7,7 +7,7 @@ import {
     NotFoundError,
     UniqueConstraintViolationError,
 } from "../../../domain/errors.js";
-import { Permission, can } from "../../../domain/permissions.js";
+import { Permission, canInGroup } from "../../../domain/permissions.js";
 import type { IExpenseCategoryRepository } from "../../../domain/repositories/expense-category-repository.js";
 import type { IExpenseParticipationRepository } from "../../../domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../../../domain/repositories/expense-repository.js";
@@ -97,7 +97,7 @@ export class CreateExpenseForGroup {
 
     private async create(input: CreateExpenseForGroupInput): Promise<CreatedExpenseForGroup> {
         const { group, role } = await this.authorize(input);
-        if (input.paidBy !== undefined && !can(role, Permission.RESOURCE_MANAGE)) {
+        if (input.paidBy !== undefined && !canInGroup(role, Permission.RESOURCE_MANAGE)) {
             throw new ForbiddenError("forbidden");
         }
         const { idempotency } = input;

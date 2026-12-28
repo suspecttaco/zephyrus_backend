@@ -9,7 +9,6 @@ import {
     ComputeTimeoutError,
     ComputeUnavailableError,
     ForbiddenError,
-    NotFoundError,
     UnprocessableEntityError,
 } from "../src/domain/errors.js";
 import { InlineComputePool } from "../src/infrastructure/compute/inline-compute-pool.js";
@@ -148,7 +147,7 @@ void test("R1: un solicitante sin cuentas recibe lista vacia y totales 0", async
     assert.equal(personal.creditUtilizationPercent, null);
 });
 
-void test("R6: personal contiene solo cuentas del solicitante, tambien para el administrador global y de hogar", async () => {
+void test("R6: personal contiene solo cuentas del solicitante, y el administrador del sistema ajeno no ve nada global y de hogar", async () => {
     const w = await reportsWorld();
     await addAccount(w.repos, { userId: OTHER_USER_ID, name: "Privada de beto", balanceInCents: 9999 });
     await addAccount(w.repos, { userId: DEMO_USER_ID, name: "Privada de ana", balanceInCents: 1357 });
@@ -157,13 +156,13 @@ void test("R6: personal contiene solo cuentas del solicitante, tambien para el a
         asGroupAdmin.personal.accounts.map((account) => account.name),
         ["Privada de ana"],
     );
-    const asGlobalAdmin = await w.balance.execute({ context: w.people.globalAdmin, groupId: DEMO_GROUP_ID, period });
-    assert.deepEqual(asGlobalAdmin.personal.accounts, []);
-    assert.equal(asGlobalAdmin.personal.assetsInCents, 0);
-    assert.doesNotMatch(JSON.stringify(asGlobalAdmin), /Privada|9999|1357/);
+    await assert.rejects(
+        w.balance.execute({ context: w.people.globalAdmin, groupId: DEMO_GROUP_ID, period }),
+        ForbiddenError,
+    );
 });
 
-void test("R6: un no miembro recibe Forbidden exista o no el hogar y sin tocar datos; el admin global recibe NotFound", async () => {
+void test("R6: un no miembro recibe Forbidden exista o no el hogar y sin tocar datos; el admin del sistema tambien", async () => {
     const w = await reportsWorld();
     const touched: string[] = [];
     const spy = new Proxy(w.repos.reportDataRepository, {
@@ -184,10 +183,9 @@ void test("R6: un no miembro recibe Forbidden exista o no el hogar y sin tocar d
     for (const groupId of [DEMO_GROUP_ID, randomUUID(), "no-es-uuid"]) {
         await assert.rejects(() => guarded.execute({ context: w.people.outsider, groupId, period }), ForbiddenError);
     }
-    await assert.rejects(
-        () => guarded.execute({ context: w.people.globalAdmin, groupId: randomUUID(), period }),
-        NotFoundError,
-    );
+    for (const groupId of [DEMO_GROUP_ID, randomUUID()]) {
+        await assert.rejects(() => guarded.execute({ context: w.people.globalAdmin, groupId, period }), ForbiddenError);
+    }
     assert.deepEqual(touched, []);
 });
 
@@ -278,13 +276,12 @@ void test("R4: un exceso de hechos personales no hace fallar a executeHousehold 
             ForbiddenError,
         );
     }
-    await assert.rejects(
-        () => counted.useCase.executeHousehold({ context: w.people.globalAdmin, groupId: randomUUID(), period }),
-        NotFoundError,
-    );
-    assert.ok(
-        await counted.useCase.executeHousehold({ context: w.people.globalAdmin, groupId: DEMO_GROUP_ID, period }),
-    );
+    for (const groupId of [DEMO_GROUP_ID, randomUUID()]) {
+        await assert.rejects(
+            () => counted.useCase.executeHousehold({ context: w.people.globalAdmin, groupId, period }),
+            ForbiddenError,
+        );
+    }
     await addExpense(w.repos, { amountInCents: 2 });
     await assert.rejects(
         () => counted.useCase.executeHousehold({ context: w.people.member, groupId: DEMO_GROUP_ID, period }),

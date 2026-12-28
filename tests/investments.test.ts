@@ -109,15 +109,13 @@ void test("R2: 401 sin token, 403 al lector global, al miembro sin rol de admini
     });
 });
 
-void test("R2: el administrador del hogar y el global crean; el hogar inexistente es 422 para el global", async () => {
+void test("R2: el administrador del hogar crea; el del sistema ajeno recibe 403 para el global", async () => {
     await withInvestmentWorld(async (world) => {
         assert.equal((await world.create(world.ana)).status, 201);
-        const global = await world.create(world.admin);
-        assert.equal(global.status, 201);
-        assert.equal(global.body.createdBy, world.admin.user.id);
+        assert.equal((await world.create(world.admin)).status, 403);
         const missing = await world.create(world.admin, { groupId: randomUUID() });
-        assert.equal(missing.status, 422);
-        assert.equal(errorCode(missing), "unprocessable_entity");
+        assert.equal(missing.status, 403);
+        assert.equal(errorCode(missing), "forbidden");
     });
 });
 
@@ -251,7 +249,7 @@ void test("R7: aporte 401 sin token y 403 al lector global, al lector, al ajeno 
         assert.equal((await world.contribute(world.admin, id, await body(world.admin))).status, 403);
         for (const fake of [randomUUID(), "no-es-uuid"]) {
             assert.equal((await world.contribute(world.beto, fake, await body(world.beto))).status, 403);
-            assert.equal((await world.contribute(world.admin, fake, await body(world.admin))).status, 404);
+            assert.equal((await world.contribute(world.admin, fake, await body(world.admin))).status, 403);
         }
         assert.equal((await world.get(world.beto, id)).body.investedInCents, 0);
     });
@@ -276,7 +274,7 @@ void test("R9: el rendimiento positivo y negativo devuelve 201 con la forma exac
         assert.equal(gain.body.description, "intereses");
         assert.equal(gain.body.registeredBy, world.ana.user.id);
         assert.equal(gain.body.totalReturnInCents, 1000);
-        const loss = await world.registerReturn(world.admin, id, { amountInCents: -1800 });
+        const loss = await world.registerReturn(world.ana, id, { amountInCents: -1800 });
         assert.equal(loss.status, 201);
         assert.equal(loss.body.description, null);
         assert.equal(loss.body.totalReturnInCents, -800);
@@ -321,13 +319,13 @@ void test("R10: solo el gestor registra rendimientos: 403 al miembro, al lector,
         }
         for (const fake of [randomUUID(), "no-es-uuid"]) {
             assert.equal((await world.registerReturn(world.ana, fake, { amountInCents: 1 })).status, 403);
-            assert.equal((await world.registerReturn(world.admin, fake, { amountInCents: 1 })).status, 404);
+            assert.equal((await world.registerReturn(world.admin, fake, { amountInCents: 1 })).status, 403);
         }
         assert.equal((await world.get(world.ana, id)).body.totalReturnInCents, 0);
     });
 });
 
-void test("R12: listado de inversiones por estado, orden y paginacion; hogar ajeno 403, grupo ausente 400, hogar inexistente 403/404", async () => {
+void test("R12: listado de inversiones por estado, orden y paginacion; hogar ajeno 403, grupo ausente 400, hogar inexistente 403", async () => {
     await withInvestmentWorld(async (world, app) => {
         const first = await world.investment({ name: "b" });
         await world.investment({ name: "a" });
@@ -348,14 +346,14 @@ void test("R12: listado de inversiones por estado, orden y paginacion; hogar aje
         );
         assert.equal((await world.list(world.ajeno)).status, 403);
         assert.equal((await world.list(world.lector)).status, 200);
-        assert.equal((await world.list(world.admin)).status, 200);
+        assert.equal((await world.list(world.admin)).status, 403);
         assert.equal((await world.list(world.beto, "estado=OPEN")).status, 400);
         assert.equal((await world.list(world.beto, "sortBy=expectedReturn")).status, 400);
         assert.equal((await world.list(world.beto, "otro=1")).status, 400);
         assert.equal((await app.call("GET", INVESTMENTS, world.beto)).status, 400);
         const missing = `${INVESTMENTS}?grupo=${randomUUID()}`;
         assert.equal((await app.call("GET", missing, world.beto)).status, 403);
-        assert.equal((await app.call("GET", missing, world.admin)).status, 404);
+        assert.equal((await app.call("GET", missing, world.admin)).status, 403);
     });
 });
 

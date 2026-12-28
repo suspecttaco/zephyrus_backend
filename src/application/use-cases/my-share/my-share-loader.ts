@@ -1,6 +1,5 @@
 import type { CrossBalance } from "../../../domain/entities/cross-balance.js";
 import type { ExpenseParticipation } from "../../../domain/entities/expense-participation.js";
-import { ForbiddenError } from "../../../domain/errors.js";
 import { netsByCounterparty } from "../../../domain/my-share.js";
 import type { MyShareLine } from "../../../domain/my-share.js";
 import { Permission } from "../../../domain/permissions.js";
@@ -55,20 +54,18 @@ export interface LoadedMyShare {
 // Una escritura concurrente puede cambiar las fuentes entre la lectura de los saldos y la de las fuentes.
 export const MAX_RECONCILE_ATTEMPTS = 3;
 
-// La vista es personal: un administrador global que no pertenece al hogar no tiene parte que mostrar.
 export async function authorizeMember(
     deps: Pick<MyShareDependencies, "groups" | "memberships">,
     context: AuthenticatedContext,
     groupId: string,
 ): Promise<{ groupId: string; userId: string }> {
-    const { group, membership } = await authorizeInGroup({
+    const { group } = await authorizeInGroup({
         context,
         groupId,
         permission: Permission.RESOURCE_READ,
         groups: deps.groups,
         memberships: deps.memberships,
     });
-    if (membership === null) throw new ForbiddenError("forbidden", "not_owner_or_member");
     return { groupId: group.id, userId: context.ownerUserId.toLowerCase() };
 }
 

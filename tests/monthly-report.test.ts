@@ -289,17 +289,14 @@ void test("R6/R12: con grupo agrega byPerson del hogar sin alterar las cifras pe
 
         assert.equal((await monthly(app, w.beto, `grupo=${w.group.id}`)).status, 200);
         assert.equal((await monthly(app, w.lector, `grupo=${w.group.id}`)).status, 200);
-        assert.equal((await monthly(app, w.adminGlobal, `grupo=${w.group.id}`)).status, 200);
+        assert.equal((await monthly(app, w.adminGlobal, `grupo=${w.group.id}`)).status, 403);
         const foreign = await monthly(app, w.ajeno, `grupo=${w.group.id}`);
         assert.equal(foreign.status, 403);
         const missing = await monthly(app, w.adminGlobal, "grupo=cccccccc-cccc-4ccc-8ccc-cccccccccccc");
-        assert.equal(missing.status, 404);
+        assert.equal(missing.status, 403);
         const other = await monthly(app, w.ajeno, "grupo=cccccccc-cccc-4ccc-8ccc-cccccccccccc");
         assert.equal(other.status, 403);
-        assert.deepEqual((await monthly(app, w.adminGlobal, `mes=2026-11&grupo=${w.group.id}`)).body.data, {
-            ...data(await monthly(app, w.adminGlobal, "mes=2026-11")),
-            byPerson: withGroup.byPerson,
-        });
+        assert.equal((await monthly(app, w.adminGlobal, `mes=2026-11&grupo=${w.group.id}`)).status, 403);
     }, CLOCK);
 });
 

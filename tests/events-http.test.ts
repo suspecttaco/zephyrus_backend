@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
-import { UserRole } from "../src/domain/enums.js";
+import { GroupRole, UserRole } from "../src/domain/enums.js";
 import { errorCode, rows, withEntities } from "./support/entities-support.js";
 import type { EntitiesApp, Reply } from "./support/entities-support.js";
 import { makeEvent } from "./support/domain-events.js";
@@ -10,14 +11,23 @@ import { makeEvent } from "./support/domain-events.js";
 const BASE = "/api/v1/eventos";
 const DTO_KEYS = ["actorId", "aggregate", "aggregateId", "groupId", "id", "occurredAt", "payload", "sequence", "type"];
 
+// El administrador ve lo de sus hogares: las entradas sembradas por defecto pertenecen a uno suyo.
+const HOME = randomUUID();
+
+const homeEvent = (overrides: Parameters<typeof makeEvent>[0] = {}) => makeEvent({ groupId: HOME, ...overrides });
+
 async function admin(app: EntitiesApp) {
-    return app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const who = await app.actor(UserRole.SYSTEM_ADMIN);
+    await app.repos.groupMembershipRepository.save(
+        new GroupMembership({ groupId: HOME, userId: who.user.id, role: GroupRole.READER }),
+    );
+    return who;
 }
 
 async function seed(app: EntitiesApp, count: number, overrides: Parameters<typeof makeEvent>[0] = {}) {
     const events = [];
     for (let index = 0; index < count; index += 1) {
-        const event = makeEvent({ occurredAt: new Date(Date.UTC(2026, 10, 1 + index)), ...overrides });
+        const event = homeEvent({ occurredAt: new Date(Date.UTC(2026, 10, 1 + index)), ...overrides });
         await app.repos.eventRepository.append(event);
         events.push(event);
     }
@@ -71,8 +81,8 @@ void test("R19: pagina con limit, page, total y totalPages, y orden por sequence
 void test("R19: sortBy occurredAt ordena por instante en ambas direcciones", async () => {
     await withEntities(async (app) => {
         const who = await admin(app);
-        const late = makeEvent({ occurredAt: new Date("2026-12-01T00:00:00.000Z") });
-        const early = makeEvent({ occurredAt: new Date("2026-01-01T00:00:00.000Z") });
+        const late = homeEvent({ occurredAt: new Date("2026-12-01T00:00:00.000Z") });
+        const early = homeEvent({ occurredAt: new Date("2026-01-01T00:00:00.000Z") });
         await app.repos.eventRepository.append(late);
         await app.repos.eventRepository.append(early);
         assert.deepEqual(idsOf(await app.call("GET", `${BASE}?sortBy=occurredAt&order=asc`, who)), [early.id, late.id]);
@@ -87,9 +97,9 @@ void test("R19: sortBy occurredAt ordena por instante en ambas direcciones", asy
 void test("R20: filtra por tipo, agregado y agregadoId", async () => {
     await withEntities(async (app) => {
         const who = await admin(app);
-        const created = makeEvent({ type: DomainEventType.EXPENSE_CREATED });
-        const deleted = makeEvent({ type: DomainEventType.EXPENSE_DELETED, aggregateId: created.aggregateId });
-        const account = makeEvent({ type: DomainEventType.ACCOUNT_CREATED, groupId: null, actorId: who.user.id });
+        const created = homeEvent({ type: DomainEventType.EXPENSE_CREATED });
+        const deleted = homeEvent({ type: DomainEventType.EXPENSE_DELETED, aggregateId: created.aggregateId });
+        const account = homeEvent({ type: DomainEventType.ACCOUNT_CREATED, groupId: null, actorId: who.user.id });
         for (const event of [created, deleted, account]) await app.repos.eventRepository.append(event);
         const byType = await app.call("GET", `${BASE}?tipo=expense.deleted`, who);
         assert.deepEqual(idsOf(byType), [deleted.id]);
@@ -118,15 +128,15 @@ void test("R20: filtra por grupo, y con grupo + tipo + fechas combina todo", asy
     await withEntities(async (app) => {
         const who = await admin(app);
         const owner = await app.actor();
-        const group = await app.seedGroup(owner.user);
-        const inRange = makeEvent({ groupId: group.id, occurredAt: new Date("2026-06-15T00:00:00.000Z") });
-        const outRange = makeEvent({ groupId: group.id, occurredAt: new Date("2026-08-15T00:00:00.000Z") });
-        const otherType = makeEvent({
+        const group = await app.seedGroup(owner.user, [[who.user, GroupRole.READER]]);
+        const inRange = homeEvent({ groupId: group.id, occurredAt: new Date("2026-06-15T00:00:00.000Z") });
+        const outRange = homeEvent({ groupId: group.id, occurredAt: new Date("2026-08-15T00:00:00.000Z") });
+        const otherType = homeEvent({
             type: DomainEventType.SETTLEMENT_CREATED,
             groupId: group.id,
             occurredAt: new Date("2026-06-16T00:00:00.000Z"),
         });
-        const elsewhere = makeEvent({ occurredAt: new Date("2026-06-15T00:00:00.000Z") });
+        const elsewhere = homeEvent({ groupId: randomUUID(), occurredAt: new Date("2026-06-15T00:00:00.000Z") });
         for (const event of [inRange, outRange, otherType, elsewhere]) await app.repos.eventRepository.append(event);
         const byGroup = await app.call("GET", `${BASE}?grupo=${group.id}`, who);
         assert.equal(byGroup.status, 200);
@@ -219,7 +229,7 @@ void test("R19: otros metodos dan 405 con Allow: GET, HEAD, y HEAD responde 200 
     });
 });
 
-void test("R21: el orden de validacion es 401, 400, 403 y 404", async () => {
+void test("R21: el orden de validacion es 401, 400 y 403, tambien para el administrador del sistema", async () => {
     await withEntities(async (app) => {
         const member = await app.actor();
         const global = await admin(app);
@@ -227,7 +237,7 @@ void test("R21: el orden de validacion es 401, 400, 403 y 404", async () => {
         const invalidAndForeign = await app.call("GET", `${BASE}?grupo=${stranger}&limit=0`, member);
         assert.equal(invalidAndForeign.status, 400);
         assert.equal((await app.call("GET", `${BASE}?grupo=${stranger}`, member)).status, 403);
-        assert.equal((await app.call("GET", `${BASE}?grupo=${stranger}`, global)).status, 404);
+        assert.equal((await app.call("GET", `${BASE}?grupo=${stranger}`, global)).status, 403);
         assert.equal((await app.call("GET", `${BASE}?grupo=${stranger}&limit=0`, global)).status, 400);
     });
 });

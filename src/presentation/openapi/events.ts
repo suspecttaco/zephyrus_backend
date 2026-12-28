@@ -21,7 +21,7 @@ export function eventOperations(): DocumentedOperation[] {
             tag: "Eventos",
             summary: "Listar los eventos de dominio visibles para el usuario, del más reciente al más antiguo",
             description:
-                "Un miembro o lector ve los eventos de sus hogares y los personales propios; el administrador global ve todos salvo los eventos personales de otros usuarios (cuentas, movimientos, compras a plazos y contactos: agregados account, movement, installment_purchase y contact), que nunca le llegan, con ningún filtro; sus propios eventos personales sí. No expone IP ni estados previo y posterior.",
+                "Cada usuario, sea cual sea su rol global (también el administrador del sistema), ve los eventos compartidos de sus hogares, sus eventos sin hogar y sus eventos personales; `grupo` de un hogar ajeno responde 403. No expone IP ni estados previo y posterior.",
             public: false,
             success: {
                 status: 200,

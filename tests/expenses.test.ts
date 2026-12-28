@@ -87,10 +87,10 @@ void test("crear un gasto rechaza con 422 hogar o categoría inexistentes o elim
     await withEntities(async (app) => {
         const { ana, ajeno, expenseBody, group } = await household(app);
         const post = (who: Actor, overrides: Body) => app.call("POST", "/api/v1/gastos", who, expenseBody(overrides));
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
 
         assert.equal((await post(ana, { categoryId: randomUUID() })).status, 422);
-        assert.equal((await post(admin, { groupId: randomUUID() })).status, 422);
+        assert.equal((await post(admin, { groupId: randomUUID() })).status, 403);
         assert.equal(
             (await post(ana, { split: [{ userId: ajeno.user.id, amountInCents: 1000 }] })).status,
             422,
@@ -101,10 +101,11 @@ void test("crear un gasto rechaza con 422 hogar o categoría inexistentes o elim
             422,
             "el reparto no suma el monto",
         );
-        assert.equal((await post(admin, { paidBy: ajeno.user.id })).status, 422, "pagador que no pertenece al hogar");
+        assert.equal((await post(ana, { paidBy: ajeno.user.id })).status, 422, "pagador que no pertenece al hogar");
         await app.repos.groupRepository.softDelete(group.id, new Date());
         assert.equal((await post(ana, {})).status, 422, "hogar eliminado");
-        const reply = await post(admin, {});
+        assert.equal((await post(admin, {})).status, 403);
+        const reply = await post(ana, {});
         assert.equal(errorCode(reply), "unprocessable_entity");
         assert.deepEqual((reply.body.error as Body).details, [
             { field: "groupId", reason: "group_deleted", message: "The household does not exist or was deleted." },
@@ -201,12 +202,12 @@ void test("el listado exige groupId, filtra por categoría y rango y pagina con 
         }
         assert.equal((await app.call("GET", base, ajeno)).status, 403);
         assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${randomUUID()}`, ajeno)).status, 403);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${randomUUID()}`, admin)).status, 404);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
+        assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${randomUUID()}`, admin)).status, 403);
     });
 });
 
-void test("el detalle muestra el gasto con participaciones; ajeno, inexistente y no UUID dan 403 y el administrador global 404", async () => {
+void test("el detalle muestra el gasto con participaciones; ajeno, inexistente y no UUID dan 403, también al administrador del sistema", async () => {
     await withEntities(async (app) => {
         const { ana, lector, ajeno, group } = await household(app);
         const expense = await app.seedExpense({ group, paidBy: ana.user, split: [[ana.user, 1000]] });
@@ -216,10 +217,10 @@ void test("el detalle muestra el gasto con participaciones; ajeno, inexistente y
         assert.equal((await app.call("GET", `/api/v1/gastos/${expense.id}`, ajeno)).status, 403);
         assert.equal((await app.call("GET", `/api/v1/gastos/${randomUUID()}`, ajeno)).status, 403);
         assert.equal((await app.call("GET", "/api/v1/gastos/1", ajeno)).status, 403);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
-        assert.equal((await app.call("GET", `/api/v1/gastos/${expense.id}`, admin)).status, 200);
-        assert.equal((await app.call("GET", `/api/v1/gastos/${randomUUID()}`, admin)).status, 404);
-        assert.equal((await app.call("GET", "/api/v1/gastos/1", admin)).status, 404);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
+        assert.equal((await app.call("GET", `/api/v1/gastos/${expense.id}`, admin)).status, 403);
+        assert.equal((await app.call("GET", `/api/v1/gastos/${randomUUID()}`, admin)).status, 403);
+        assert.equal((await app.call("GET", "/api/v1/gastos/1", admin)).status, 403);
         assert.equal((await app.call("GET", `/api/v1/gastos/${expense.id}`)).status, 401);
     });
 });

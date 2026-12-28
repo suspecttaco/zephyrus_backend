@@ -22,7 +22,7 @@ export async function installmentHttpWorld(app: EntitiesApp) {
     const ana = await app.actor();
     const beto = await app.actor();
     const lector = await app.actor(UserRole.READER);
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
 
     async function card(
         owner: Actor = ana,

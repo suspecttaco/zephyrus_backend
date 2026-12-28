@@ -22,7 +22,7 @@ const ALL = Object.values(SettlementStatus);
 
 function mayAct(who: keyof SettlementHousehold["people"], from: SettlementStatus, to: SettlementStatus): boolean {
     const actors = actorsFor(from, to);
-    if (who === "admin" || who === "globalAdmin") return true;
+    if (who === "admin") return true;
     if (who === "debtor") return actors?.includes("debtor") ?? true;
     if (who === "creditor") return actors?.includes("creditor") ?? true;
     return false;
@@ -44,7 +44,13 @@ void test("R4/R6: matriz actor x par (de, a): 403 antes de 409 y el exito solo p
                     target: to,
                 });
                 const valid = actorsFor(from, to) !== null;
-                if (name === "third" || name === "reader" || name === "outsider" || name === "globalReader") {
+                if (
+                    name === "third" ||
+                    name === "reader" ||
+                    name === "outsider" ||
+                    name === "globalReader" ||
+                    name === "globalAdmin"
+                ) {
                     await assert.rejects(run, ForbiddenError, label);
                 } else if (!mayAct(name, from, to)) {
                     await assert.rejects(run, ForbiddenError, label);
@@ -78,7 +84,7 @@ void test("R4: el acreedor no marca PAID_UNDER_REVIEW ni el deudor VERIFIED_SETT
     assert.deepEqual(await house.history(paid.id), []);
 });
 
-void test("R4: el administrador del hogar y HOUSEHOLD_ADMIN global pueden cualquier transicion valida", async () => {
+void test("R4: el administrador del hogar puede cualquier transicion valida y el del sistema ajeno ninguna", async () => {
     const house = await settlementHousehold();
     await house.owe(1000);
     const first = await house.seed(PAID_UNDER_REVIEW);
@@ -93,19 +99,17 @@ void test("R4: el administrador del hogar y HOUSEHOLD_ADMIN global pueden cualqu
         VERIFIED_SETTLED,
     );
     const second = await house.seed(NOTIFIED);
-    assert.equal(
-        (
-            await house.transition.execute({
-                context: house.people.globalAdmin.context,
-                settlementId: second.id,
-                target: PAID_UNDER_REVIEW,
-            })
-        ).status,
-        PAID_UNDER_REVIEW,
+    await assert.rejects(
+        house.transition.execute({
+            context: house.people.globalAdmin.context,
+            settlementId: second.id,
+            target: PAID_UNDER_REVIEW,
+        }),
+        ForbiddenError,
     );
 });
 
-void test("R5: una liquidacion eliminada da 404 a un miembro; un id inexistente da 403 y 404 al administrador global", async () => {
+void test("R5: una liquidacion eliminada da 404 a un miembro; un id inexistente da 403, tambien al administrador del sistema", async () => {
     const house = await settlementHousehold();
     const settlement = await house.seed();
     await house.repos.settlementRepository.softDelete(settlement.id, new Date());
@@ -124,7 +128,7 @@ void test("R5: una liquidacion eliminada da 404 a un miembro; un id inexistente 
     );
     await assert.rejects(
         house.transition.execute({ context: house.people.globalAdmin.context, settlementId: "1", target: NOTIFIED }),
-        NotFoundError,
+        ForbiddenError,
     );
 });
 
@@ -357,7 +361,7 @@ void test("R11: GetSettlementHistory permite leer a cualquier miembro, incluido 
         settlementId: settlement.id,
         target: NOTIFIED,
     });
-    for (const who of ["reader", "third", "debtor", "globalAdmin"] as const) {
+    for (const who of ["reader", "third", "debtor"] as const) {
         const read = await house.historyReader.execute({
             context: house.people[who].context,
             settlementId: settlement.id,
@@ -368,7 +372,7 @@ void test("R11: GetSettlementHistory permite leer a cualquier miembro, incluido 
             who,
         );
     }
-    for (const who of ["outsider", "globalReader"] as const) {
+    for (const who of ["outsider", "globalReader", "globalAdmin"] as const) {
         await assert.rejects(
             house.historyReader.execute({ context: house.people[who].context, settlementId: settlement.id }),
             ForbiddenError,

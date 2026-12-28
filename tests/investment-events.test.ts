@@ -1,3 +1,5 @@
+import { GroupRole } from "../src/domain/enums.js";
+import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DomainEventType, aggregateOf } from "../src/domain/domain-event-types.js";
@@ -85,6 +87,9 @@ void test("R14: GET /eventos?agregado=investment y GET /bitacora?accion=... list
             ["investment.created", "investment.return_registered"],
         );
         assert.equal((await app.call("GET", path, world.ajeno)).status, 403);
+        await app.repos.groupMembershipRepository.save(
+            new GroupMembership({ groupId: world.group.id, userId: world.admin.user.id, role: GroupRole.READER }),
+        );
         const audit = await app.call("GET", "/api/v1/bitacora?accion=investment.return_registered", world.admin);
         assert.deepEqual(
             rows(audit.body).map((row) => row.action),

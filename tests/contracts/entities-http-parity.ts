@@ -65,7 +65,7 @@ export async function openParityApi(
 ): Promise<ParityApi> {
     const tokenService = createJwtTokenService(testJwtConfig({ expiresInSeconds: 3600 }), { now: fakeClock().now });
     const roles: [keyof Actors, UserRole][] = [
-        ["admin", UserRole.HOUSEHOLD_ADMIN],
+        ["admin", UserRole.SYSTEM_ADMIN],
         ["ana", UserRole.MEMBER],
         ["beto", UserRole.MEMBER],
         ["lector", UserRole.READER],
@@ -169,7 +169,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("GET", groupPath, "lector"), 200);
     await expectStatus(call("GET", groupPath, "carla"), 403);
     await expectStatus(call("GET", `/api/v1/grupohogares/${MISSING}`, "carla"), 403);
-    await expectStatus(call("GET", `/api/v1/grupohogares/${MISSING}`, "admin"), 404);
+    await expectStatus(call("GET", `/api/v1/grupohogares/${MISSING}`, "admin"), 403);
     await expectStatus(call("PATCH", groupPath, "ana", { description: null }), 200);
     await expectStatus(call("PATCH", groupPath, "beto", { name: "x" }), 403);
     await expectStatus(call("PATCH", groupPath, "ana", {}), 400);
@@ -212,7 +212,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("POST", "/api/v1/gastos", "beto", expenseBody({ amountInCents: 0 })), 400);
     await expectStatus(call("POST", "/api/v1/gastos", "beto", expenseBody({ paidBy: IDS.ana })), 403);
     await expectStatus(call("POST", "/api/v1/gastos", "lector", expenseBody()), 403);
-    await expectStatus(call("POST", "/api/v1/gastos", "admin", expenseBody({ groupId: MISSING })), 422);
+    await expectStatus(call("POST", "/api/v1/gastos", "admin", expenseBody({ groupId: MISSING })), 403);
     const second = await expectStatus(
         call(
             "POST",
@@ -290,7 +290,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     assert.deepEqual(await balanceOf(), [{ debtorId: IDS.ana, creditorId: IDS.beto, amountInCents: 1150 }]);
     await expectStatus(call("GET", balancePath, "carla"), 403);
     await expectStatus(call("GET", balancePath, undefined), 401);
-    await expectStatus(call("GET", `/api/v1/grupos/${MISSING}/balance`, "admin"), 404);
+    await expectStatus(call("GET", `/api/v1/grupos/${MISSING}/balance`, "admin"), 403);
 
     const settlement = await expectStatus(
         call("POST", "/api/v1/liquidaciones", "beto", {
@@ -342,7 +342,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("PATCH", settlementPath, "ana", { estado: "CONFIRMADO" }), 400);
     await step(settlementPath, "verificada_liquidada", "beto", 409);
     await step(`/api/v1/liquidaciones/${MISSING}`, "anulada", "beto", 403);
-    await step(`/api/v1/liquidaciones/${MISSING}`, "anulada", "admin", 404);
+    await step(`/api/v1/liquidaciones/${MISSING}`, "anulada", "admin", 403);
     await expectStatus(call("GET", `${settlementPath}/historial`, "lector"), 200);
     await expectStatus(call("GET", `${settlementPath}/historial`, "carla"), 403);
     await step(settlementPath, "estado", undefined, 401, { estado: "CONFIRMADO" });
@@ -352,7 +352,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await step(settlementPath, "estado", "ana", 400);
     await step(settlementPath, "estado", "ana", 400, { estado: "NOTIFIED", amountInCents: 1 });
     await step(`/api/v1/liquidaciones/${MISSING}`, "estado", "beto", 403, { estado: "NOTIFIED" });
-    await step(`/api/v1/liquidaciones/${MISSING}`, "estado", "admin", 404, { estado: "NOTIFIED" });
+    await step(`/api/v1/liquidaciones/${MISSING}`, "estado", "admin", 403, { estado: "NOTIFIED" });
     await expectStatus(call("GET", `${settlementPath}/estado`, "ana"), 405);
     await step(settlementPath, "estado", "ana", 409, { estado: "PAID_UNDER_REVIEW" });
     await step(settlementPath, "estado", "ana", 200, { estado: "NOTIFIED", notes: "reaviso" });
@@ -401,7 +401,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(listing("liquidaciones", `grupo=${gid}&sortBy=notes`), 400);
     await expectStatus(listing("liquidaciones", `grupo=${MISSING}`, "carla"), 403);
     await expectStatus(listing("liquidaciones", "grupo=1", "carla"), 400);
-    await expectStatus(listing("liquidaciones", `grupo=${MISSING}`, "admin"), 404);
+    await expectStatus(listing("liquidaciones", `grupo=${MISSING}`, "admin"), 403);
     await expectStatus(call("GET", aliasPath, "lector"), 200);
     await expectStatus(call("PATCH", aliasPath, "beto", { notes: "alias" }), 200);
     await expectStatus(
@@ -474,7 +474,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("POST", "/api/v1/presupuestos", "beto", budgetBody()), 403);
     await expectStatus(call("POST", "/api/v1/presupuestos", "lector", budgetBody()), 403);
     await expectStatus(call("POST", "/api/v1/presupuestos", "carla", budgetBody()), 403);
-    await expectStatus(call("POST", "/api/v1/presupuestos", "admin", budgetBody({ groupId: MISSING })), 404);
+    await expectStatus(call("POST", "/api/v1/presupuestos", "admin", budgetBody({ groupId: MISSING })), 403);
     await expectStatus(call("POST", "/api/v1/presupuestos", undefined, budgetBody()), 401);
     await expectStatus(listing("presupuestos", `grupo=${gid}`), 200);
     await expectStatus(listing("presupuestos", `grupo=${gid}&mes=2026-11`), 200);
@@ -489,7 +489,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(listing("presupuestos", ""), 400);
     await expectStatus(listing("presupuestos", `grupo=${MISSING}`, "carla"), 403);
     await expectStatus(listing("presupuestos", `grupo=${gid}`, "carla"), 403);
-    await expectStatus(listing("presupuestos", `grupo=${MISSING}`, "admin"), 404);
+    await expectStatus(listing("presupuestos", `grupo=${MISSING}`, "admin"), 403);
     await expectStatus(call("GET", `/api/v1/presupuestos?grupo=${gid}`), 401);
     await expectStatus(call("PUT", "/api/v1/presupuestos", "ana", {}), 405);
     const budgetOnly = await expectStatus(
@@ -535,7 +535,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(saldar("beto", 10, { fromUserId: IDS.beto, toUserId: IDS.ana }), 409);
     await expectStatus(saldar("ana", 10, { toUserId: IDS.ana }), 422);
     await expectStatus(saldar("ana", 10, { toUserId: IDS.carla }), 422);
-    await expectStatus(saldar("admin", 10, { groupId: MISSING }), 422);
+    await expectStatus(saldar("admin", 10, { groupId: MISSING }), 403);
     await expectStatus(call("POST", "/api/v1/liquidaciones/saldar", "ana", {}), 400);
     await expectStatus(saldar("lector", 10), 403);
     await expectStatus(saldar("carla", 10), 403);
@@ -566,8 +566,8 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await step(crudPath, "anulada", "ana", 409);
     await expectStatus(call("GET", `${crudPath}/historial`, "lector"), 200);
     await expectStatus(call("GET", `/api/v1/liquidaciones/${field(partial, "id")}/historial`, "lector"), 200);
-    await step(`/api/v1/liquidaciones/${field(partial, "id")}`, "anulada", "admin", 409);
-    const total = await expectStatus(saldar("admin", 250), 201);
+    await step(`/api/v1/liquidaciones/${field(partial, "id")}`, "anulada", "ana", 409);
+    const total = await expectStatus(saldar("ana", 250), 201);
     assert.equal(total.remainingInCents, 0);
     assert.deepEqual(await balanceOf("ana"), []);
     await expectStatus(saldar("ana", 1), 409);
@@ -670,7 +670,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
             splitType: "equal",
             participants: [{ userId: IDS.ana }],
         }),
-        422,
+        403,
     );
     await expectStatus(repartir("ana", {}), 400);
     await expectStatus(
@@ -702,8 +702,8 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("GET", "/api/v1/gastos/repartir", "ana"), 405);
     await expectStatus(call("GET", `/api/v1/grupos/${gid}/balances`, "carla"), 403);
     await expectStatus(call("GET", `/api/v1/grupos/${gid}/deudas`, undefined), 401);
-    await expectStatus(call("GET", `/api/v1/grupos/${MISSING}/balances`, "admin"), 404);
-    await expectStatus(call("GET", `/api/v1/grupos/${MISSING}/deudas`, "admin"), 404);
+    await expectStatus(call("GET", `/api/v1/grupos/${MISSING}/balances`, "admin"), 403);
+    await expectStatus(call("GET", `/api/v1/grupos/${MISSING}/deudas`, "admin"), 403);
     await expectStatus(call("POST", `/api/v1/grupos/${gid}/deudas`, "ana", {}), 405);
     await expectStatus(call("DELETE", `/api/v1/gastos/${field(equalSplit, "id")}`, "ana"), 204);
     assert.deepEqual(await plan(), [{ debtorId: IDS.beto, creditorId: IDS.ana, amountInCents: 132 }]);

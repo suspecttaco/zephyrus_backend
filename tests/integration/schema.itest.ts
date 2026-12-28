@@ -127,7 +127,7 @@ void test("users.role es text NOT NULL DEFAULT 'MEMBER' con ck_users_role que ad
     const [check] = await dataSource.query<{ definition: string }[]>(
         `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = 'ck_users_role'`,
     );
-    assert.match(check.definition, /role = ANY \(ARRAY\['HOUSEHOLD_ADMIN'::text, 'MEMBER'::text, 'READER'::text\]\)/);
+    assert.match(check.definition, /role = ANY \(ARRAY\['SYSTEM_ADMIN'::text, 'MEMBER'::text, 'READER'::text\]\)/);
 });
 
 void test("el esquema migrado contiene exactamente las treinta y seis tablas esperadas y ninguna de metadatos", async () => {

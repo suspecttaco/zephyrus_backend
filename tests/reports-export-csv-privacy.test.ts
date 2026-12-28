@@ -38,7 +38,8 @@ void test("R10: cuentas, saldos y movimientos personales no aparecen en el CSV d
     withWorld(async (w) => {
         await seedRichHousehold(w);
         await seedPersonalData(w);
-        for (const who of [w.ana, w.beto, w.lector, w.adminGlobal]) {
+        assert.equal((await w.download("csv", w.adminGlobal)).status, 403);
+        for (const who of [w.ana, w.beto, w.lector]) {
             const reply = await w.download("csv", who);
             assert.equal(reply.status, 200);
             const text = Buffer.from(reply.bytes).toString("utf8");
@@ -61,7 +62,7 @@ void test("R10: el CSV no cambia por los datos personales; sin correos ni id del
         await seedPersonalData(w);
         const after = await w.download("csv", w.beto);
         assert.equal(strip(after.bytes), strip(before.bytes));
-        assert.equal(strip((await w.download("csv", w.adminGlobal)).bytes), strip(before.bytes));
+        assert.equal((await w.download("csv", w.adminGlobal)).status, 403);
         const disposition = after.headers.get("content-disposition") ?? "";
         assert.ok(!disposition.includes(w.group.id));
         const text = Buffer.from(after.bytes).toString("utf8");

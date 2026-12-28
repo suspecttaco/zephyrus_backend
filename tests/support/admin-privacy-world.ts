@@ -54,7 +54,10 @@ export async function seedPrivacyWorld(app: EntitiesApp): Promise<PrivacyWorld> 
     const betoCard = await world.card(beto);
     const anaPurchase = await world.purchase(anaCard.id, { description: SECRETS.anaPurchase }, ana);
     const betoPurchase = await world.purchase(betoCard.id, { description: SECRETS.betoPurchase }, beto);
-    const group = await app.seedGroup(ana.user, [[beto.user, GroupRole.MEMBER]]);
+    const group = await app.seedGroup(ana.user, [
+        [beto.user, GroupRole.MEMBER],
+        [admin.user, GroupRole.READER],
+    ]);
     await post(app, "/api/v1/gastos", ana, {
         groupId: group.id,
         categoryId: await app.firstCategoryId(),

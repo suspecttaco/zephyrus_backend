@@ -16,7 +16,7 @@ export async function timeZoneHttpWorld(app: EntitiesApp, clock: ZoneClock) {
     const ana = await app.actor();
     const beto = await app.actor();
     const lector = await app.actor(UserRole.READER);
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const preferences = (who: Actor): string => `/api/v1/usuarios/${who.user.id}/preferencias`;
     const setZone = async (who: Actor, timeZone: string | null): Promise<Body> => {
         const reply = await app.call("PATCH", preferences(who), who, { timeZone });

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
 import { LoanStatus, UserRole } from "../src/domain/enums.js";
-import { ForbiddenError, InvalidLoanError, LoanAlreadySettledError, NotFoundError } from "../src/domain/errors.js";
+import { ForbiddenError, InvalidLoanError, LoanAlreadySettledError } from "../src/domain/errors.js";
 import {
     ADMIN_ID,
     BORROWER_ID,
@@ -97,28 +97,29 @@ void test("R7: la segunda liquidacion es LoanAlreadySettledError sin segundo del
     assert.equal((await world.repos.loanPaymentRepository.findByLoan(loan.id)).length, 1);
 });
 
-void test("R8: el administrador del hogar y el global pueden liquidar; el prestatario, otro miembro, el lector y ajenos no", async () => {
-    for (const actor of [ADMIN_ID, OUTSIDER_ID]) {
-        const { world, loan } = await withLoan();
-        const role = actor === OUTSIDER_ID ? UserRole.HOUSEHOLD_ADMIN : UserRole.MEMBER;
-        const done = await world.liquidate.execute({ context: ctx(actor, role), loanId: loan.id });
-        assert.equal(done.currentStatus, LoanStatus.PAID);
-    }
+void test("R8: el administrador del hogar puede liquidar; el prestatario, el lector y ajenos, incluido el administrador del sistema, no", async () => {
+    const managed = await withLoan();
+    const done = await managed.world.liquidate.execute({ context: ctx(ADMIN_ID), loanId: managed.loan.id });
+    assert.equal(done.currentStatus, LoanStatus.PAID);
     for (const actor of [BORROWER_ID, READER_ID, OUTSIDER_ID]) {
         const { world, loan } = await withLoan();
-        await assert.rejects(world.liquidate.execute({ context: ctx(actor), loanId: loan.id }), ForbiddenError, actor);
+        await assert.rejects(
+            world.liquidate.execute({ context: ctx(actor, UserRole.SYSTEM_ADMIN), loanId: loan.id }),
+            ForbiddenError,
+            actor,
+        );
         assert.equal(await world.net(LENDER_ID), 10000);
         assert.equal((await world.repos.loanRepository.findById(loan.id))?.currentStatus, LoanStatus.ACTIVE);
     }
 });
 
-void test("R8: un id inexistente o mal formado es 403 y para el administrador global 404", async () => {
+void test("R8: un id inexistente o mal formado es 403, también para el administrador del sistema", async () => {
     const { world } = await withLoan();
     for (const loanId of [randomUUID(), "no-es-uuid"]) {
         await assert.rejects(world.liquidate.execute({ context: ctx(LENDER_ID), loanId }), ForbiddenError);
         await assert.rejects(
-            world.liquidate.execute({ context: ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), loanId }),
-            NotFoundError,
+            world.liquidate.execute({ context: ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), loanId }),
+            ForbiddenError,
         );
     }
 });

@@ -2,11 +2,7 @@ import type { DomainAggregate, DomainEventType } from "../domain-event-types.js"
 import type { DomainEvent, StoredDomainEvent } from "../entities/domain-event.js";
 import type { Page, PageQuery, SortQuery } from "./pagination.js";
 
-// `admin`: sin restricción salvo los agregados personales cuyo actor no es `userId`.
-export type EventVisibility =
-    | { kind: "all" }
-    | { kind: "scoped"; userId: string; groupIds: readonly string[] }
-    | { kind: "admin"; userId: string };
+export type EventVisibility = { kind: "all" } | { kind: "scoped"; userId: string; groupIds: readonly string[] };
 
 export interface EventSearchQuery extends PageQuery, SortQuery<"sequence" | "occurredAt"> {
     type?: DomainEventType;

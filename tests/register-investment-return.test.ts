@@ -3,12 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
 import { UserRole } from "../src/domain/enums.js";
-import {
-    DomainValidationError,
-    ForbiddenError,
-    InvestmentNotActiveError,
-    NotFoundError,
-} from "../src/domain/errors.js";
+import { DomainValidationError, ForbiddenError, InvestmentNotActiveError } from "../src/domain/errors.js";
 import {
     ADMIN_ID,
     MEMBER2_ID,
@@ -93,27 +88,22 @@ void test("R9, R11, R14: el rendimiento se acumula con signo, guarda inversion y
     assert.equal(last.after?.totalReturnInCents, -1500);
 });
 
-void test("R10: registran el administrador del hogar y el global; no el miembro, el lector ni ajenos", async () => {
-    for (const [actor, role] of [
-        [ADMIN_ID, UserRole.MEMBER],
-        [OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN],
-    ] as const) {
-        const { world, investment } = await withInvestment();
-        const { investment: after } = await returnAs(world, actor, investment.id, 100, role);
-        assert.equal(after.totalReturn, 100);
-    }
+void test("R10: registran el administrador del hogar; no el miembro, el lector ni ajenos, incluido el del sistema", async () => {
+    const managed = await withInvestment();
+    const { investment: after } = await returnAs(managed.world, ADMIN_ID, managed.investment.id, 100, UserRole.MEMBER);
+    assert.equal(after.totalReturn, 100);
     const { world, investment } = await withInvestment();
     for (const actor of [MEMBER_ID, MEMBER2_ID, READER_ID, OUTSIDER_ID]) {
-        await assert.rejects(returnAs(world, actor, investment.id, 100), ForbiddenError, actor);
+        await assert.rejects(returnAs(world, actor, investment.id, 100, UserRole.SYSTEM_ADMIN), ForbiddenError, actor);
     }
     assert.deepEqual(await stored(world, investment.id), { total: 0, rows: 0 });
 });
 
-void test("R10: un id inexistente o mal formado es 403 y para el administrador global 404", async () => {
+void test("R10: un id inexistente o mal formado es 403, también para el administrador del sistema", async () => {
     const { world } = await withInvestment();
     for (const investmentId of [randomUUID(), "no-es-uuid"]) {
         await assert.rejects(returnAs(world, ADMIN_ID, investmentId, 1), ForbiddenError);
-        await assert.rejects(returnAs(world, OUTSIDER_ID, investmentId, 1, UserRole.HOUSEHOLD_ADMIN), NotFoundError);
+        await assert.rejects(returnAs(world, OUTSIDER_ID, investmentId, 1, UserRole.SYSTEM_ADMIN), ForbiddenError);
     }
 });
 

@@ -6,7 +6,7 @@ import { rows, withEntities } from "./support/entities-support.js";
 const AUDIT = "/api/v1/bitacora";
 void test("R22: tras un login fallido y un 403 reales el administrador los lee por ?accion= y por ?resultado=", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const reader = await app.actor(UserRole.READER);
         const unknown = await app.call("POST", "/api/v1/auth/login", undefined, {
             email: "fantasma@example.test",

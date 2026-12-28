@@ -449,9 +449,9 @@ void test("me devuelve el DTO exacto para Miembro y Administrador de Hogar e ign
         assert.equal(withQuery.status, 400);
 
         const stored = await storedUser(app);
-        await app.repos.userRepository.save(promote(stored, UserRole.HOUSEHOLD_ADMIN));
+        await app.repos.userRepository.save(promote(stored, UserRole.SYSTEM_ADMIN));
         const admin = await app.me(token);
-        assert.equal(((await readJson(admin)) as { role: string }).role, "HOUSEHOLD_ADMIN");
+        assert.equal(((await readJson(admin)) as { role: string }).role, "SYSTEM_ADMIN");
     });
 });
 

@@ -12,7 +12,7 @@ const CREDIT_MESSAGE = "The amount exceeds the available credit.";
 export async function movementErrorWorld(app: EntitiesApp) {
     const ana = await app.actor();
     const beto = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const movementsPath = (accountId: string, movementId = ""): string =>
         `/api/v1/cuentas/${accountId}/movimientos${movementId === "" ? "" : `/${movementId}`}`;
     const post = (who: Actor, accountId: string, body: Body): Promise<Reply> =>

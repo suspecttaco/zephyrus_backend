@@ -9,7 +9,7 @@ import { simplifyDebts } from "../src/application/use-cases/simplify-debts.js";
 import { pairOf } from "../src/domain/cross-balance-deltas.js";
 import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { GroupRole, UserRole } from "../src/domain/enums.js";
-import { ForbiddenError, NotFoundError } from "../src/domain/errors.js";
+import { ForbiddenError } from "../src/domain/errors.js";
 import { Money } from "../src/domain/value-objects/money.js";
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, OTHER_USER_ID, seedFixtures } from "./contracts/fixtures.js";
@@ -189,7 +189,7 @@ void test("R9: la estabilidad depende de los ids y no del orden de lectura de lo
     assert.deepEqual(await debts.execute({ context: ctx(DEMO_USER_ID), groupId: DEMO_GROUP_ID }), first);
 });
 
-void test("R10: el lector del hogar lee; un no miembro recibe Forbidden; hogar inexistente es 404 para miembro y admin global", async () => {
+void test("R10: el lector del hogar lee; un no miembro recibe Forbidden; el administrador del sistema ajeno también", async () => {
     const { repos, balances, debts } = await setup();
     const reader = randomUUID();
     await repos.groupMembershipRepository.save(
@@ -197,12 +197,15 @@ void test("R10: el lector del hogar lee; un no miembro recibe Forbidden; hogar i
     );
     for (const useCase of [balances, debts]) {
         await useCase.execute({ context: ctx(reader, UserRole.READER), groupId: DEMO_GROUP_ID });
-        await useCase.execute({ context: ctx(randomUUID(), UserRole.HOUSEHOLD_ADMIN), groupId: DEMO_GROUP_ID });
+        await assert.rejects(
+            useCase.execute({ context: ctx(randomUUID(), UserRole.SYSTEM_ADMIN), groupId: DEMO_GROUP_ID }),
+            ForbiddenError,
+        );
         await assert.rejects(useCase.execute({ context: ctx(randomUUID()), groupId: DEMO_GROUP_ID }), ForbiddenError);
         await assert.rejects(useCase.execute({ context: ctx(randomUUID()), groupId: randomUUID() }), ForbiddenError);
         await assert.rejects(
-            useCase.execute({ context: ctx(randomUUID(), UserRole.HOUSEHOLD_ADMIN), groupId: randomUUID() }),
-            NotFoundError,
+            useCase.execute({ context: ctx(randomUUID(), UserRole.SYSTEM_ADMIN), groupId: randomUUID() }),
+            ForbiddenError,
         );
         await assert.rejects(useCase.execute({ context: ctx(DEMO_USER_ID), groupId: "no-es-uuid" }), ForbiddenError);
     }

@@ -216,7 +216,7 @@ void test("R6: liquidaciones created, updated, deleted, status_changed y settled
 
 void test("R2/R6: user.role_changed guarda solo {id, role} y ningun correo, hash ni token", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const target = await app.actor(UserRole.MEMBER, "objetivo@example.test");
         const entries = await audited(app, "user.role_changed", async () => {
             const reply = await app.call("PATCH", `/api/v1/usuarios/${target.user.id}/rol`, admin, { role: "READER" });
@@ -369,7 +369,7 @@ void test("R5/R6: los intentos denegados, invalidos o de lectura no dejan evento
             assert.equal((await app.call("POST", "/api/v1/gastos", undefined, bad)).status, 401);
             assert.equal((await app.call("POST", "/api/v1/gastos", h.carla, { groupId: "x" })).status, 400);
             assert.equal((await app.call("PATCH", `/api/v1/gastos/${id}`, h.dani, { description: "x" })).status, 403);
-            assert.equal((await app.call("DELETE", `/api/v1/gastos/${randomUUID()}`, h.adminGlobal)).status, 404);
+            assert.equal((await app.call("DELETE", `/api/v1/gastos/${randomUUID()}`, h.adminGlobal)).status, 403);
             assert.equal((await app.call("GET", `/api/v1/gastos/${id}`, h.carla)).status, 200);
             assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${h.group.id}`, h.carla)).status, 200);
             assert.equal((await app.call("GET", "/api/v1/bitacora", h.adminGlobal)).status, 200);

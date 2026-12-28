@@ -88,6 +88,7 @@ const ALL_NAMES = [
     "InstallmentsCycleStart1793788680000",
     "InstallmentPostingDate1793788740000",
     "GoogleSignIn1793788800000",
+    "SystemAdminRole1793788860000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -349,7 +350,7 @@ void test("control negativo — un CHECK alterado con el mismo nombre lo ve (b) 
     open.push(reference);
     const expected = await schemaSnapshot(reference);
     await dataSource.query(`ALTER TABLE "users" DROP CONSTRAINT "ck_users_role"`);
-    await dataSource.query(`ALTER TABLE "users" ADD CONSTRAINT "ck_users_role" CHECK ("role" IN ('HOUSEHOLD_ADMIN'))`);
+    await dataSource.query(`ALTER TABLE "users" ADD CONSTRAINT "ck_users_role" CHECK ("role" IN ('SYSTEM_ADMIN'))`);
     try {
         const plan = await dataSource.driver.createSchemaBuilder().log();
         assert.deepEqual(unexpectedChanges(plan), []);
@@ -357,7 +358,7 @@ void test("control negativo — un CHECK alterado con el mismo nombre lo ve (b) 
     } finally {
         await dataSource.query(`ALTER TABLE "users" DROP CONSTRAINT "ck_users_role"`);
         await dataSource.query(
-            `ALTER TABLE "users" ADD CONSTRAINT "ck_users_role" CHECK ("role" IN ('HOUSEHOLD_ADMIN', 'MEMBER', 'READER'))`,
+            `ALTER TABLE "users" ADD CONSTRAINT "ck_users_role" CHECK ("role" IN ('SYSTEM_ADMIN', 'MEMBER', 'READER'))`,
         );
     }
     assert.deepEqual(await schemaSnapshot(dataSource), expected);

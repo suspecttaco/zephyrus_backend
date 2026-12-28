@@ -3,7 +3,7 @@ import { SettlementPayment } from "../../../domain/entities/settlement-payment.j
 import { SettlementTransition } from "../../../domain/entities/settlement-transition.js";
 import { SettlementStatus } from "../../../domain/enums.js";
 import { ForbiddenError, UnprocessableEntityError } from "../../../domain/errors.js";
-import { Permission, can } from "../../../domain/permissions.js";
+import { Permission, canInGroup } from "../../../domain/permissions.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { ISettlementHistoryRepository } from "../../../domain/repositories/settlement-history-repository.js";
@@ -51,7 +51,7 @@ export class CreateSettlement {
                     memberships: this.memberships,
                 }),
             );
-            if (input.fromUserId !== input.context.ownerUserId && !can(role, Permission.RESOURCE_MANAGE)) {
+            if (input.fromUserId !== input.context.ownerUserId && !canInGroup(role, Permission.RESOURCE_MANAGE)) {
                 throw new ForbiddenError("forbidden");
             }
             if (input.fromUserId === input.toUserId) {

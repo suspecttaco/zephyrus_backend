@@ -228,6 +228,8 @@ void test("R8, R9: la migración recoloca las fechas, el barrido carga una sola 
     assert.deepEqual(await closedTotals(), expected);
     assert.equal((await nextDates(order))[0], "2026-12-15");
 
+    assert.equal(await revertLastMigration(current), "SystemAdminRole1793788860000");
+
     assert.equal(await revertLastMigration(current), "GoogleSignIn1793788800000");
     assert.equal(await revertLastMigration(current), "InstallmentPostingDate1793788740000");
     assert.equal(await revertLastMigration(current), NAME);

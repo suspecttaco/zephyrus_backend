@@ -219,7 +219,7 @@ async function serve(repos: Repos, overrides: Partial<AppDependencies> & { compu
         email: `admin-${randomUUID().slice(0, 8)}@example.test`,
         passwordHash: "opaque-hash",
         name: "Admin global",
-        role: UserRole.HOUSEHOLD_ADMIN,
+        role: UserRole.SYSTEM_ADMIN,
     });
     await repos.userRepository.save(outsider);
     await repos.userRepository.save(admin);
@@ -305,7 +305,7 @@ void test("R2/R4: el contenido del archivo con datos de Postgres es el mismo que
     assert.equal(facts.get("Hogar")?.value, "Casa demo");
 });
 
-void test("R3: sobre Postgres 401 sin token, 403 al ajeno exista o no el hogar y 404 solo al administrador global", async () => {
+void test("R3: sobre Postgres 401 sin token, 403 al ajeno y al administrador del sistema, exista o no el hogar", async () => {
     const { repos } = await createPostgresBackend(dataSource);
     const api = await serve(repos, { computePool: new InlineComputePool() });
     try {
@@ -320,8 +320,8 @@ void test("R3: sobre Postgres 401 sin token, 403 al ajeno exista o no el hogar y
                     })
                 ).status;
             assert.equal(await missing(api.outsiderId), 403);
-            assert.equal(await missing(api.adminId), 404);
-            assert.equal((await api.download(format, api.adminId)).status, 200);
+            assert.equal(await missing(api.adminId), 403);
+            assert.equal((await api.download(format, api.adminId)).status, 403);
         }
     } finally {
         await api.close();
@@ -557,7 +557,7 @@ void test("CSV R2/R5/R10: el contenido con datos de Postgres es el mismo que con
     assert.equal(facts.get("Hogar"), "Casa demo");
 });
 
-void test("CSV R3/R4: sobre Postgres 401 sin token, 403 al ajeno exista o no el hogar y 404 solo al administrador global", async () => {
+void test("CSV R3/R4: sobre Postgres 401 sin token, 403 al ajeno y al administrador del sistema, exista o no el hogar", async () => {
     const { repos } = await createPostgresBackend(dataSource);
     const api = await serve(repos, { computePool: new InlineComputePool() });
     try {
@@ -571,8 +571,8 @@ void test("CSV R3/R4: sobre Postgres 401 sin token, 403 al ajeno exista o no el 
                 })
             ).status;
         assert.equal(await missing(api.outsiderId), 403);
-        assert.equal(await missing(api.adminId), 404);
-        assert.equal((await api.download("csv", api.adminId)).status, 200);
+        assert.equal(await missing(api.adminId), 403);
+        assert.equal((await api.download("csv", api.adminId)).status, 403);
     } finally {
         await api.close();
     }

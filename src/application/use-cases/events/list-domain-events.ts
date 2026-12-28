@@ -1,6 +1,5 @@
 import type { DomainAggregate, DomainEventType } from "../../../domain/domain-event-types.js";
 import type { StoredDomainEvent } from "../../../domain/entities/domain-event.js";
-import { UserRole } from "../../../domain/enums.js";
 import { Permission, assertPermission } from "../../../domain/permissions.js";
 import type { EventVisibility, IEventRepository } from "../../../domain/repositories/event-repository.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
@@ -45,7 +44,6 @@ export class ListDomainEvents {
     }
 
     private async visibilityFor(context: AuthenticatedContext): Promise<EventVisibility> {
-        if (context.role === UserRole.HOUSEHOLD_ADMIN) return { kind: "admin", userId: context.ownerUserId };
         const memberships = await this.memberships.findByUser(context.ownerUserId);
         return {
             kind: "scoped",

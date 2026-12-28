@@ -1,7 +1,7 @@
 import { DomainEventType } from "../../../domain/domain-event-types.js";
 import type { Loan } from "../../../domain/entities/loan.js";
 import { ForbiddenError, UnprocessableEntityError } from "../../../domain/errors.js";
-import { Permission, can } from "../../../domain/permissions.js";
+import { Permission, canInGroup } from "../../../domain/permissions.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { CrossBalanceLedger } from "../../cross-balance-ledger.js";
@@ -47,7 +47,7 @@ export class RegisterLoanForGroup {
 
             const actor = input.context.ownerUserId.toLowerCase();
             const isParty = actor === input.lenderId.toLowerCase() || actor === input.borrowerId.toLowerCase();
-            if (!isParty && !can(role, Permission.RESOURCE_MANAGE)) throw new ForbiddenError("forbidden");
+            if (!isParty && !canInGroup(role, Permission.RESOURCE_MANAGE)) throw new ForbiddenError("forbidden");
             if (input.lenderId.toLowerCase() === input.borrowerId.toLowerCase()) {
                 throw new UnprocessableEntityError("a loan needs two different users");
             }

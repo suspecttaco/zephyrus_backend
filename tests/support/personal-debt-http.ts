@@ -12,7 +12,7 @@ export async function debtHttpWorld(app: EntitiesApp) {
     const ana = await app.actor();
     const beto = await app.actor();
     const lectorGlobal = await app.actor(UserRole.READER);
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
 
     const call = (
         method: string,

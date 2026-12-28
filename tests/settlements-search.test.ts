@@ -23,7 +23,7 @@ async function scenario(app: EntitiesApp) {
     const beto = await app.actor();
     const lector = await app.actor(UserRole.READER);
     const ajeno = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const group = await app.seedGroup(ana.user, [
         [beto.user, GroupRole.MEMBER],
         [lector.user, GroupRole.READER],
@@ -199,11 +199,11 @@ void test("el orden de validación y los roles son los mismos en ambas rutas", a
             assert.equal((await app.call("GET", `/api/v1/${path}?grupo=1`)).status, 401, path);
             assert.equal((await list("", lector, path)).status, 200, path);
             assert.equal((await list("", ana, path)).status, 200, path);
-            assert.equal((await list("", admin, path)).status, 200, path);
+            assert.equal((await list("", admin, path)).status, 403, path);
             assert.equal((await list("", ajeno, path)).status, 403, path);
             assert.equal((await app.call("GET", `/api/v1/${path}?grupo=${randomUUID()}`, ajeno)).status, 403, path);
             assert.equal((await app.call("GET", `/api/v1/${path}?grupo=${other.id}&limit=0`, ana)).status, 400, path);
-            assert.equal((await app.call("GET", `/api/v1/${path}?grupo=${randomUUID()}`, admin)).status, 404, path);
+            assert.equal((await app.call("GET", `/api/v1/${path}?grupo=${randomUUID()}`, admin)).status, 403, path);
             assert.equal((await app.call("GET", `/api/v1/${path}?grupo=1`, admin)).status, 400, path);
         }
     });

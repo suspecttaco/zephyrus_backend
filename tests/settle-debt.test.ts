@@ -171,8 +171,8 @@ void test("R4: mismo usuario, hogar inexistente y no miembros responden Unproces
         UnprocessableEntityError,
     );
     await assert.rejects(
-        pay(10, { context: ctx(DEMO_USER_ID, UserRole.HOUSEHOLD_ADMIN), groupId: randomUUID() }),
-        UnprocessableEntityError,
+        pay(10, { context: ctx(DEMO_USER_ID, UserRole.SYSTEM_ADMIN), groupId: randomUUID() }),
+        ForbiddenError,
     );
     await assert.rejects(pay(10, { context: ctx(DEMO_USER_ID), toUserId: randomUUID() }), UnprocessableEntityError);
     assert.deepEqual(await balance(), [100]);

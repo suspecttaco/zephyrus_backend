@@ -6,11 +6,17 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Agregado
 
+- Consola `npm run admin` para conceder el primer administrador del sistema y reparar hogares sin administrador.
 - Acceso con Google: entrar y registrarse (`GET /api/v1/auth/providers`, `/auth/google/start` y `/auth/google/callback`), ver los métodos de acceso (`GET /api/v1/auth/methods`) y vincular o desvincular (`POST /api/v1/auth/google/link` y `/unlink`). Requiere `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET` y `APP_PUBLIC_URL`, y aplica una migración. Las cuentas creadas con Google no tienen contraseña hasta que la crean.
 - Preferencia `palette` en `GET` y `PATCH /api/v1/usuarios/{id}/preferencias`, con los valores `BOSQUE` (por defecto), `MARINO`, `ARCILLA` y `CIRUELA`; `null` la restablece y un valor distinto responde `400 invalid_request`. Es solo de presentación y no requiere migración.
 
 ### Cambiado
 
+- Cambio de compatibilidad: el rol global `HOUSEHOLD_ADMIN` pasa a llamarse `SYSTEM_ADMIN` («Administrador del sistema»), con una migración reversible. No se acepta el valor anterior. El rol dentro de un hogar (`GROUP_ADMIN`) no cambia.
+- Cambio de compatibilidad: el administrador del sistema solo accede a los hogares de los que es miembro, con su rol en cada uno; `GET /api/v1/grupohogares`, `/eventos` y `/bitacora` quedan limitados en consecuencia y los recursos ajenos responden `403`.
+- Cambio de compatibilidad: `PATCH /api/v1/usuarios/{id}` responde `403` si un administrador cambia el correo de otra cuenta.
+- `PATCH /api/v1/usuarios/{id}/rol` responde `409` al pasar a `READER` al único administrador de un hogar.
+- Salir de un hogar, quitar a un miembro, bajarle el rol de hogar y eliminar una cuenta responden `409` si el hogar quedaría sin ningún administrador activo (una cuenta `READER` no cuenta).
 - Cambio de compatibilidad: omitir `currentPassword` en `POST /api/v1/auth/change-code`, `/auth/password` y la eliminación de la cuenta responde `422 current_password_required` en lugar de `400`, porque el campo es opcional para las cuentas sin contraseña.
 
 ### Eliminado

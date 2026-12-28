@@ -8,12 +8,7 @@ import type { ReportCache } from "../src/application/report-cache.js";
 import { resolveAnalyticsPeriod } from "../src/application/report-period.js";
 import type { ReportPeriod } from "../src/application/report-period.js";
 import { MovementType } from "../src/domain/enums.js";
-import {
-    ComputeUnavailableError,
-    ForbiddenError,
-    NotFoundError,
-    UnprocessableEntityError,
-} from "../src/domain/errors.js";
+import { ComputeUnavailableError, ForbiddenError, UnprocessableEntityError } from "../src/domain/errors.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, OTHER_USER_ID } from "./contracts/fixtures.js";
 import { addAccount, addExpense, addMovement, addShare } from "./support/report-facts.js";
 import { NOW, reportsWorld } from "./support/reports-world.js";
@@ -100,9 +95,9 @@ void test("R2/R4: complete depende de la ventana y de now; el mes en curso nunca
     assert.equal(current.trend.direction, "insufficient_data");
 });
 
-void test("R9: miembro de cualquier rol y administrador global leen; el ajeno recibe Forbidden exista o no el hogar", async () => {
+void test("R9: miembro de cualquier rol lee; el ajeno y el administrador del sistema reciben Forbidden exista o no el hogar", async () => {
     const w = await reportsWorld();
-    for (const context of [w.people.groupAdmin, w.people.member, w.people.reader, w.people.globalAdmin]) {
+    for (const context of [w.people.groupAdmin, w.people.member, w.people.reader]) {
         assert.ok(await run(w, context));
     }
     for (const groupId of [DEMO_GROUP_ID, randomUUID()]) {
@@ -111,10 +106,12 @@ void test("R9: miembro de cualquier rol y administrador global leen; el ajeno re
             ForbiddenError,
         );
     }
-    await assert.rejects(
-        () => w.analytics.execute({ context: w.people.globalAdmin, groupId: randomUUID(), period }),
-        NotFoundError,
-    );
+    for (const groupId of [DEMO_GROUP_ID, randomUUID()]) {
+        await assert.rejects(
+            () => w.analytics.execute({ context: w.people.globalAdmin, groupId, period }),
+            ForbiddenError,
+        );
+    }
 });
 
 void test("R9: la autorizacion ocurre antes de leer la cache", async () => {

@@ -15,7 +15,7 @@ export async function investmentHttpWorld(app: EntitiesApp) {
     const carla = await app.actor();
     const lector = await app.actor();
     const ajeno = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const lectorGlobal = await app.actor(UserRole.READER);
     const group = await app.seedGroup(ana.user, [
         [beto.user, GroupRole.MEMBER],

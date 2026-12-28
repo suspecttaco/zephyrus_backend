@@ -4,12 +4,7 @@ import { investmentSnapshot } from "../src/application/event-snapshots.js";
 import { CreateInvestment } from "../src/application/use-cases/create-investment.js";
 import { DomainEventType } from "../src/domain/domain-event-types.js";
 import { InvestmentStatus, UserRole } from "../src/domain/enums.js";
-import {
-    DomainValidationError,
-    ForbiddenError,
-    UnauthorizedGroupActionError,
-    UnprocessableEntityError,
-} from "../src/domain/errors.js";
+import { DomainValidationError, ForbiddenError, UnauthorizedGroupActionError } from "../src/domain/errors.js";
 import {
     ADMIN_ID,
     GROUP_ID,
@@ -86,20 +81,17 @@ void test("R2: el miembro sin rol de administrador, el lector y el ajeno reciben
     assert.equal((await world.events()).length, 0);
 });
 
-void test("R2: un hogar inexistente es 403 para ajenos y 422 para el administrador global", async () => {
+void test("R2: un hogar inexistente es 403 para todos, también para el administrador del sistema", async () => {
     const world = await investmentWorld();
     const groupId = world.newId();
     await assert.rejects(world.create(ctx(OUTSIDER_ID), { groupId }), ForbiddenError);
-    await assert.rejects(
-        world.create(ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), { groupId }),
-        UnprocessableEntityError,
-    );
+    await assert.rejects(world.create(ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), { groupId }), ForbiddenError);
 });
 
-void test("R2: el administrador global no miembro puede crear", async () => {
+void test("R2: el administrador del sistema no miembro no puede crear", async () => {
     const world = await investmentWorld();
-    const investment = await world.create(ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN));
-    assert.equal(investment.createdBy, OUTSIDER_ID);
+    await assert.rejects(world.create(ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN)), ForbiddenError);
+    assert.deepEqual(await world.repos.investmentRepository.findByGroup(GROUP_ID), []);
 });
 
 void test("R3: un nombre o rendimiento esperado invalido es DomainValidationError sin escrituras", async () => {

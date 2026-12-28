@@ -1,7 +1,7 @@
 import type { SettlementPayment } from "../../../domain/entities/settlement-payment.js";
-import type { SettlementStatus, UserRole } from "../../../domain/enums.js";
+import type { GroupRole, SettlementStatus } from "../../../domain/enums.js";
 import { ForbiddenError } from "../../../domain/errors.js";
-import { Permission, can } from "../../../domain/permissions.js";
+import { Permission, canInGroup } from "../../../domain/permissions.js";
 import { actorsFor } from "../../../domain/settlement-state-machine.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 
@@ -12,9 +12,9 @@ export function authorizeTransitionActor(
     from: SettlementStatus,
     to: SettlementStatus,
     context: AuthenticatedContext,
-    role: UserRole,
+    role: GroupRole,
 ): void {
-    if (can(role, Permission.RESOURCE_MANAGE)) return;
+    if (canInGroup(role, Permission.RESOURCE_MANAGE)) return;
     const allowed = actorsFor(from, to);
     const isDebtor = settlement.fromUserId === context.ownerUserId;
     const isCreditor = settlement.toUserId === context.ownerUserId;

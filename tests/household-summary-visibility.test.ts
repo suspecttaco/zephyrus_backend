@@ -29,32 +29,25 @@ void test("R12: un miembro y un lector ven el resumen de su hogar y solo el de s
     });
 });
 
-void test("R12: el administrador global ve cualquier hogar existente y 404 si no existe", async () => {
+void test("R12: el administrador del sistema recibe 403 en cualquier hogar ajeno o inexistente", async () => {
     await withProjection(async (app, runner) => {
-        const first = await summaryWorld(app);
-        const second = await summaryWorld(app);
-        await first.spend(first.carla, 400);
-        await second.spend(second.carla, 800);
+        const w = await summaryWorld(app);
+        await w.spend(w.carla, 400);
         await runner.idle();
-        const totalOf = async (groupId: string): Promise<unknown> => {
-            const reply = await app.call("GET", path(groupId), first.adminGlobal);
-            assert.equal(reply.status, 200);
-            return ((reply.body.data as Body).expenses as Body).totalInCents;
-        };
-        assert.equal(await totalOf(first.group.id), 400);
-        assert.equal(await totalOf(second.group.id), 800);
-        const missing = await app.call("GET", path(randomUUID()), first.adminGlobal);
-        assert.equal(missing.status, 404);
-        assert.equal(errorCode(missing), "not_found");
+        for (const id of [w.group.id, randomUUID()]) {
+            const reply = await app.call("GET", path(id), w.adminGlobal);
+            assert.equal(reply.status, 403);
+            assert.equal(errorCode(reply), "forbidden");
+        }
     });
 });
 
-void test("R12: un id inexistente o mal formado es 403 para un miembro y 404 para el administrador", async () => {
+void test("R12: un id inexistente o mal formado es 403 para un miembro y para el administrador", async () => {
     await withProjection(async (app) => {
         const w = await summaryWorld(app);
         for (const id of [randomUUID(), "no-es-uuid", "123"]) {
             assert.equal((await app.call("GET", path(id), w.ana)).status, 403, id);
-            assert.equal((await app.call("GET", path(id), w.adminGlobal)).status, 404, id);
+            assert.equal((await app.call("GET", path(id), w.adminGlobal)).status, 403, id);
         }
     });
 });
@@ -89,12 +82,12 @@ void test("R12: el cuerpo del 403 es el mismo exista o no el hogar y no lleva da
     });
 });
 
-void test("R12: un administrador global sin ser miembro ve el resumen y un lector global solo el de su hogar", async () => {
+void test("R12: un lector global solo ve el resumen de su hogar y el administrador sin ser miembro no lo ve", async () => {
     await withProjection(async (app, runner) => {
         const w = await summaryWorld(app);
         await w.spend(w.carla, 400);
         await runner.idle();
-        assert.equal((await app.call("GET", path(w.group.id), w.adminGlobal)).status, 200);
+        assert.equal((await app.call("GET", path(w.group.id), w.adminGlobal)).status, 403);
         assert.equal(w.lectorGlobal.user.role, UserRole.READER);
         assert.equal((await app.call("GET", path(w.group.id), w.lectorGlobal)).status, 403);
     });

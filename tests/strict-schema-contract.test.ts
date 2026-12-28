@@ -175,7 +175,7 @@ let token: string;
 
 before(async () => {
     app = await startRbacApp();
-    const admin = await app.addUser(UserRole.HOUSEHOLD_ADMIN, "admin@example.com");
+    const admin = await app.addUser(UserRole.SYSTEM_ADMIN, "admin@example.com");
     token = await app.tokenOf(admin);
 });
 
@@ -320,8 +320,14 @@ void test("un cuerpo vacío o ausente da 400 salvo en las operaciones que lo ace
                 const expected = "body" in options ? 422 : 400;
                 assert.equal(outcome.status, expected, `${label(operation)}: ${outcome.text}`);
             } else if (accepts) {
+                // Un id de hogar inexistente es 403 para cualquiera, también para el administrador del sistema.
+                const missing = /^\/(liquidaciones|prestamos|inversiones|listas-compras|gastos|deudas-hogar)\/\{/.test(
+                    operation.path,
+                )
+                    ? 403
+                    : 404;
                 assert.ok(
-                    [200, 202, 204, 404, 429].includes(outcome.status),
+                    [200, 202, 204, missing, 429].includes(outcome.status),
                     `${label(operation)}: ${String(outcome.status)}`,
                 );
             } else {
@@ -424,7 +430,7 @@ void test("un identificador de ruta mal formado no da 400 ni error del servidor"
 void test("registrar con un rol asignado de forma masiva no crea el usuario", async () => {
     const register = OPENAPI_OPERATIONS.find((operation) => operation.operationId === "registerUser");
     assert.ok(register);
-    const body = { email: "mass@example.com", password: "abcdefg1", name: "Mass", role: UserRole.HOUSEHOLD_ADMIN };
+    const body = { email: "mass@example.com", password: "abcdefg1", name: "Mass", role: UserRole.SYSTEM_ADMIN };
     expectRejected(await call(register, { body }), "role", "register role");
     assert.equal(await app.repos.userRepository.findByEmail("mass@example.com"), null);
 });
@@ -435,7 +441,7 @@ void test("editar un usuario con un rol de forma masiva no cambia su rol", async
     assert.ok(patch);
     const outcome = await call(patch, {
         path: `/api/v1/usuarios/${member.id}`,
-        body: { name: "Nuevo", role: UserRole.HOUSEHOLD_ADMIN },
+        body: { name: "Nuevo", role: UserRole.SYSTEM_ADMIN },
         token: await app.tokenOf(member),
     });
     expectRejected(outcome, "role", "patch role");
@@ -448,7 +454,7 @@ void test("editar un usuario con un rol de forma masiva no cambia su rol", async
 void test("crear un hogar con un propietario asignado de forma masiva no crea el hogar", async () => {
     const create = OPENAPI_OPERATIONS.find((operation) => label(operation) === "POST /grupohogares");
     assert.ok(create);
-    const admin = await app.addUser(UserRole.HOUSEHOLD_ADMIN, "owner@example.com");
+    const admin = await app.addUser(UserRole.SYSTEM_ADMIN, "owner@example.com");
     const before = await app.repos.groupRepository.findByUser(admin.id);
     const outcome = await call(create, {
         body: { name: "Hogar", ownerId: randomUUID() },

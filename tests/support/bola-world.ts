@@ -388,7 +388,7 @@ export async function seedWorld(harness: BolaHarness): Promise<World> {
     const bMember = await person("bmember");
     const bSpare = await person("bspare");
     const bLoner = await person("bloner");
-    const admin = await person("admin", UserRole.HOUSEHOLD_ADMIN);
+    const admin = await person("admin", UserRole.SYSTEM_ADMIN);
 
     const category = text(
         (await ok(harness, 201, "POST", "/api/v1/categoriagastos", admin.token, { name: `Cat ${tag}` })).id,

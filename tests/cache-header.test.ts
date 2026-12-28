@@ -8,7 +8,7 @@ import { GroupRole } from "../src/domain/enums.js";
 async function fixture(app: CachedApp) {
     const ana = await app.actor();
     const group = await app.seedGroup(ana.user, [[(await app.actor()).user, GroupRole.MEMBER]]);
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     return { ana, admin, group };
 }
 
@@ -81,7 +81,7 @@ void test("R12: los DELETE con guardas transaccionales no llevan X-Cache y los l
 
 void test("R12: el DELETE de una categoría no lleva X-Cache", async () => {
     await withCachedApp({ withOutcomes: true }, async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const created = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Temporal" });
         assert.equal(created.status, 201);
         const id = (created.body as { id: string }).id;

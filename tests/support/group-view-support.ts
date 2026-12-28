@@ -21,7 +21,8 @@ export const viewPath = (groupId: string, view: ViewName): string =>
 // Calculo directo sobre los repositorios sin cache: el oraculo de frescura.
 export async function directViews(app: EntitiesApp, groupId: string): Promise<Record<ViewName, unknown>> {
     const { repos } = app;
-    const context = { ownerUserId: "00000000-0000-4000-8000-0000000000aa", role: UserRole.HOUSEHOLD_ADMIN };
+    const [membership] = await repos.groupMembershipRepository.findByGroup(groupId);
+    const context = { ownerUserId: membership.userId, role: UserRole.MEMBER };
     const input = { context, groupId };
     const sources = [repos.groupRepository, repos.groupMembershipRepository, repos.crossBalanceRepository] as const;
     const ledger = await new GetGroupLedger(

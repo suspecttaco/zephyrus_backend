@@ -24,7 +24,7 @@ const NO_STORE: Json = {
 };
 
 const NOT_FOUND_NOTE =
-    "Un contacto de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador global.";
+    "Un contacto de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador del sistema.";
 
 const BASE = "/contactos";
 

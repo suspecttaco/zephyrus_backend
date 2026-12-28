@@ -199,7 +199,7 @@ const revocations: [string, (rig: GoogleRig, session: Awaited<ReturnType<typeof 
     [
         "se eliminó la cuenta",
         async (rig, { user }) => {
-            const admin = await rig.addUser({ verified: true, role: UserRole.HOUSEHOLD_ADMIN });
+            const admin = await rig.addUser({ verified: true, role: UserRole.SYSTEM_ADMIN });
             const adminToken = String((await rig.login(admin.email.toString())).body.accessToken);
             assert.equal((await rig.call("DELETE", `/usuarios/${user.id}`, undefined, adminToken)).status, 204);
         },

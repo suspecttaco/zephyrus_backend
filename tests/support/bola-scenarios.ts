@@ -52,24 +52,12 @@ export function assertCellInvariants(results: readonly CellResult[]): void {
         if (row.family !== "public" && cell.actor === "anonymous" && cell.status !== 401) {
             problems.push(`${cell.operation}: anonimo ${String(cell.status)}`);
         }
-        if (OBJECT_FAMILIES.includes(row.family) && row.carriers.length > 0 && cell.actor === "stranger" && ok) {
+        const outsider = cell.actor === "stranger" || (cell.actor === "admin" && row.family === "household");
+        if (OBJECT_FAMILIES.includes(row.family) && row.carriers.length > 0 && outsider && ok) {
             problems.push(`${cell.operation}: el ajeno obtuvo ${String(cell.status)}`);
         }
         if (row.family === "household" && row.write && cell.actor === "reader" && ok) {
             problems.push(`${cell.operation}: el lector escribio`);
-        }
-        // El aporte sale de una cuenta personal del actor: el administrador global no miembro no puede aportar (R7).
-        // Disputar y retirar la disputa son solo del deudor: el gestor, aunque ve la deuda, recibe 403.
-        // Mi parte es la vista personal de un miembro: sin pertenencia no hay parte que mostrar.
-        const adminMayBeDenied = [
-            "GET /grupos/{id}/mi-parte",
-            "GET /grupos/{id}/mi-parte/detalle",
-            "POST /inversiones/{id}/aportes",
-            "POST /deudas-hogar/{id}/disputar",
-            "POST /deudas-hogar/{id}/retirar-disputa",
-        ].includes(cell.operation);
-        if (row.family === "household" && cell.actor === "admin" && cell.status === 403 && !adminMayBeDenied) {
-            problems.push(`${cell.operation}: el administrador global recibio 403`);
         }
     }
     assert.deepEqual(problems, []);
@@ -235,19 +223,19 @@ function expenseCases(operation: string, key: "split" | "participants"): BodyCas
             title: `${operation}: hogar ajeno existente`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.groupId = foreign.group)),
-            expect: [403, 403, 403, 422, 422],
+            expect: [403, 403, 403, 422, 403],
         },
         {
             title: `${operation}: hogar inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.groupId = ghost)),
-            expect: [403, 403, 403, 403, 422],
+            expect: [403, 403, 403, 403, 403],
         },
         {
             title: `${operation}: categoria inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.categoryId = ghost)),
-            expect: [422, 422, 403, 403, 422],
+            expect: [422, 422, 403, 403, 403],
         },
         {
             title: `${operation}: participante de otro hogar`,
@@ -255,7 +243,7 @@ function expenseCases(operation: string, key: "split" | "participants"): BodyCas
             request: edit(operation, (r, _i, foreign) => {
                 EXPENSE_BODY_USERS(r.body, foreign.owner, key);
             }),
-            expect: [422, 422, 403, 403, 422],
+            expect: [422, 422, 403, 403, 403],
         },
         {
             title: `${operation}: participante inexistente`,
@@ -263,25 +251,25 @@ function expenseCases(operation: string, key: "split" | "participants"): BodyCas
             request: edit(operation, (r, _i, _f, ghost) => {
                 EXPENSE_BODY_USERS(r.body, ghost, key);
             }),
-            expect: [422, 422, 403, 403, 422],
+            expect: [422, 422, 403, 403, 403],
         },
         {
             title: `${operation}: pagador distinto de si mismo`,
             method,
             request: edit(operation, (r, ids) => (r.body.paidBy = ids.member)),
-            expect: [201, 403, 403, 403, 201],
+            expect: [201, 403, 403, 403, 403],
         },
         {
             title: `${operation}: pagador de otro hogar`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.paidBy = foreign.owner)),
-            expect: [422, 403, 403, 403, 422],
+            expect: [422, 403, 403, 403, 403],
         },
         {
             title: `${operation}: pagador inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.paidBy = ghost)),
-            expect: [422, 403, 403, 403, 422],
+            expect: [422, 403, 403, 403, 403],
         },
     ];
 }
@@ -293,37 +281,37 @@ function settlementCases(operation: string): BodyCase[] {
             title: `${operation}: hogar ajeno existente`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.groupId = foreign.group)),
-            expect: [403, 403, 403, 422, 422],
+            expect: [403, 403, 403, 422, 403],
         },
         {
             title: `${operation}: hogar inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.groupId = ghost)),
-            expect: [403, 403, 403, 403, 422],
+            expect: [403, 403, 403, 403, 403],
         },
         {
             title: `${operation}: deudor de otro hogar`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.fromUserId = foreign.owner)),
-            expect: [422, 403, 403, 403, 422],
+            expect: [422, 403, 403, 403, 403],
         },
         {
             title: `${operation}: deudor inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.fromUserId = ghost)),
-            expect: [422, 403, 403, 403, 422],
+            expect: [422, 403, 403, 403, 403],
         },
         {
             title: `${operation}: acreedor de otro hogar`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.toUserId = foreign.owner)),
-            expect: [422, 422, 403, 403, 422],
+            expect: [422, 422, 403, 403, 403],
         },
         {
             title: `${operation}: acreedor inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.toUserId = ghost)),
-            expect: [422, 422, 403, 403, 422],
+            expect: [422, 422, 403, 403, 403],
         },
     ];
 }
@@ -335,19 +323,19 @@ function budgetCases(operation: string): BodyCase[] {
             title: `${operation}: hogar ajeno existente`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.groupId = foreign.group)),
-            expect: [403, 403, 403, 201, 201],
+            expect: [403, 403, 403, 201, 403],
         },
         {
             title: `${operation}: hogar inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.groupId = ghost)),
-            expect: [403, 403, 403, 403, 404],
+            expect: [403, 403, 403, 403, 403],
         },
         {
             title: `${operation}: categoria inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.categoryId = ghost)),
-            expect: [422, 403, 403, 403, 422],
+            expect: [422, 403, 403, 403, 403],
         },
     ];
 }
@@ -359,43 +347,43 @@ function loanCases(operation: string): BodyCase[] {
             title: `${operation}: hogar ajeno existente`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.groupId = foreign.group)),
-            expect: [403, 403, 403, 422, 422],
+            expect: [403, 403, 403, 422, 403],
         },
         {
             title: `${operation}: hogar inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.groupId = ghost)),
-            expect: [403, 403, 403, 403, 422],
+            expect: [403, 403, 403, 403, 403],
         },
         {
             title: `${operation}: prestamista de otro hogar`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.lenderId = foreign.owner)),
-            expect: [422, 422, 403, 403, 422],
+            expect: [422, 422, 403, 403, 403],
         },
         {
             title: `${operation}: prestamista inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.lenderId = ghost)),
-            expect: [422, 422, 403, 403, 422],
+            expect: [422, 422, 403, 403, 403],
         },
         {
             title: `${operation}: prestatario de otro hogar`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.borrowerId = foreign.owner)),
-            expect: [422, 403, 403, 403, 422],
+            expect: [422, 403, 403, 403, 403],
         },
         {
             title: `${operation}: prestatario inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.borrowerId = ghost)),
-            expect: [422, 403, 403, 403, 422],
+            expect: [422, 403, 403, 403, 403],
         },
         {
             title: `${operation}: la misma persona como prestamista y prestatario`,
             method,
             request: edit(operation, (r, ids) => (r.body.borrowerId = ids.owner)),
-            expect: [422, 403, 403, 403, 422],
+            expect: [422, 403, 403, 403, 403],
         },
         {
             title: `${operation}: entre dos miembros que no son quien registra`,
@@ -404,13 +392,13 @@ function loanCases(operation: string): BodyCase[] {
                 r.body.lenderId = ids.member;
                 r.body.borrowerId = ids.spare;
             }),
-            expect: [201, 201, 403, 403, 201],
+            expect: [201, 201, 403, 403, 403],
         },
         {
             title: `${operation}: un miembro ajeno a las partes no registra`,
             method,
             request: edit(operation, (r, ids) => (r.body.borrowerId = ids.spare)),
-            expect: [201, 403, 403, 403, 201],
+            expect: [201, 403, 403, 403, 403],
         },
     ];
 }
@@ -423,31 +411,31 @@ function householdDebtCases(): BodyCase[] {
             title: `${operation}: hogar ajeno existente`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.groupId = foreign.group)),
-            expect: [403, 403, 403, 422, 422],
+            expect: [403, 403, 403, 422, 403],
         },
         {
             title: `${operation}: hogar inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.groupId = ghost)),
-            expect: [403, 403, 403, 403, 422],
+            expect: [403, 403, 403, 403, 403],
         },
         {
             title: `${operation}: deudor de otro hogar`,
             method,
             request: edit(operation, (r, _i, foreign) => (r.body.debtorId = foreign.owner)),
-            expect: [422, 422, 403, 403, 422],
+            expect: [422, 422, 403, 403, 403],
         },
         {
             title: `${operation}: deudor inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => (r.body.debtorId = ghost)),
-            expect: [422, 422, 403, 403, 422],
+            expect: [422, 422, 403, 403, 403],
         },
         {
             title: `${operation}: la misma persona como acreedor y deudor`,
             method,
             request: edit(operation, (r, ids) => (r.body.debtorId = ids.owner)),
-            expect: [422, 201, 403, 403, 422],
+            expect: [422, 201, 403, 403, 403],
         },
         {
             title: `${operation}: pagador ajeno solo para un gestor`,
@@ -456,13 +444,13 @@ function householdDebtCases(): BodyCase[] {
                 r.body.debtorId = ids.member;
                 (r.body.source as Json).paidBy = ids.spare;
             }),
-            expect: [201, 403, 403, 403, 201],
+            expect: [201, 403, 403, 403, 403],
         },
         {
             title: `${operation}: categoria inexistente`,
             method,
             request: edit(operation, (r, _i, _f, ghost) => ((r.body.source as Json).categoryId = ghost)),
-            expect: [422, 422, 403, 403, 422],
+            expect: [422, 422, 403, 403, 403],
         },
     ];
 }
@@ -475,13 +463,13 @@ function investmentCases(): BodyCase[] {
             title: `${create}: hogar ajeno existente`,
             method: "POST",
             request: edit(create, (r, _i, foreign) => (r.body.groupId = foreign.group)),
-            expect: [403, 403, 403, 201, 201],
+            expect: [403, 403, 403, 201, 403],
         },
         {
             title: `${create}: hogar inexistente`,
             method: "POST",
             request: edit(create, (r, _i, _f, ghost) => (r.body.groupId = ghost)),
-            expect: [403, 403, 403, 403, 422],
+            expect: [403, 403, 403, 403, 403],
         },
         {
             title: `${contribute}: cuenta inexistente`,
@@ -513,25 +501,25 @@ function shoppingListCases(): BodyCase[] {
             title: `${create}: hogar ajeno existente`,
             method: "POST",
             request: edit(create, (r, _i, foreign) => (r.body.groupId = foreign.group)),
-            expect: [403, 403, 403, 201, 201],
+            expect: [403, 403, 403, 201, 403],
         },
         {
             title: `${create}: hogar inexistente`,
             method: "POST",
             request: edit(create, (r, _i, _f, ghost) => (r.body.groupId = ghost)),
-            expect: [403, 403, 403, 403, 422],
+            expect: [403, 403, 403, 403, 403],
         },
         {
             title: `${purchase}: item de otra lista`,
             method: "POST",
             request: (ids, foreign) => buy(ids, foreign.shoppingItem),
-            expect: [404, 404, 403, 403, 404],
+            expect: [404, 404, 403, 403, 403],
         },
         {
             title: `${purchase}: item inexistente`,
             method: "POST",
             request: (ids, _foreign, ghost) => buy(ids, ghost),
-            expect: [404, 404, 403, 403, 404],
+            expect: [404, 404, 403, 403, 403],
         },
         {
             title: `${purchase}: lista de otro hogar con un item propio`,
@@ -540,7 +528,7 @@ function shoppingListCases(): BodyCase[] {
                 path: `/listas-compras/${foreign.shoppingList}/items/${ids.shoppingItem}/comprar`,
                 body: { priceInCents: 250 },
             }),
-            expect: [403, 403, 403, 404, 404],
+            expect: [403, 403, 403, 404, 403],
         },
     ];
 }
@@ -630,25 +618,25 @@ export const BODY_CASES: readonly BodyCase[] = [
         title: "POST /participaciongastos: gasto de otro hogar",
         method: "POST",
         request: edit("POST /participaciongastos", (r, _i, foreign) => (r.body.expenseId = foreign.expense)),
-        expect: [403, 403, 403, 422, 422],
+        expect: [403, 403, 403, 422, 403],
     },
     {
         title: "POST /participaciongastos: gasto inexistente",
         method: "POST",
         request: edit("POST /participaciongastos", (r, _i, _f, ghost) => (r.body.expenseId = ghost)),
-        expect: [403, 403, 403, 403, 422],
+        expect: [403, 403, 403, 403, 403],
     },
     {
         title: "POST /participaciongastos: usuario de otro hogar",
         method: "POST",
         request: edit("POST /participaciongastos", (r, _i, foreign) => (r.body.userId = foreign.owner)),
-        expect: [422, 403, 403, 403, 422],
+        expect: [422, 403, 403, 403, 403],
     },
     {
         title: "POST /participaciongastos: usuario inexistente",
         method: "POST",
         request: edit("POST /participaciongastos", (r, _i, _f, ghost) => (r.body.userId = ghost)),
-        expect: [422, 403, 403, 403, 422],
+        expect: [422, 403, 403, 403, 403],
     },
     ...settlementCases("POST /liquidaciones"),
     ...settlementCases("POST /liquidaciones/saldar"),
@@ -665,7 +653,7 @@ export const BODY_CASES: readonly BodyCase[] = [
             "POST /grupohogares/{id}/miembros",
             (r, ids, foreign) => (r.path = `/grupohogares/${foreign.group}/miembros`),
         ),
-        expect: [403, 403, 403, 201, 201],
+        expect: [403, 403, 403, 201, 403],
         isolate: true,
     },
     {
@@ -675,26 +663,26 @@ export const BODY_CASES: readonly BodyCase[] = [
             "POST /grupohogares/{id}/miembros",
             (r, _i, _f, ghost) => (r.path = `/grupohogares/${ghost}/miembros`),
         ),
-        expect: [403, 403, 403, 403, 404],
+        expect: [403, 403, 403, 403, 403],
     },
     {
         title: "POST /grupohogares/{id}/miembros: usuario inexistente",
         method: "POST",
         request: edit("POST /grupohogares/{id}/miembros", (r, _i, _f, ghost) => (r.body.userId = ghost)),
-        expect: [422, 403, 403, 403, 422],
+        expect: [422, 403, 403, 403, 403],
     },
     {
         title: "POST /grupohogares/{id}/miembros: usuario existente de otro hogar",
         method: "POST",
         request: edit("POST /grupohogares/{id}/miembros", (r, _i, foreign) => (r.body.userId = foreign.owner)),
-        expect: [201, 403, 403, 403, 201],
+        expect: [201, 403, 403, 403, 403],
         isolate: true,
     },
     {
         title: "POST /grupohogares/{id}/miembros: usuario que ya es miembro",
         method: "POST",
         request: edit("POST /grupohogares/{id}/miembros", (r, ids) => (r.body.userId = ids.member)),
-        expect: [409, 403, 403, 403, 409],
+        expect: [409, 403, 403, 403, 403],
     },
     {
         title: "POST /grupohogares/{id}/miembros: por correo en hogar ajeno existente",
@@ -703,7 +691,7 @@ export const BODY_CASES: readonly BodyCase[] = [
             r.path = `/grupohogares/${foreign.group}/miembros`;
             r.body = { email: `${ghost}@example.test` };
         }),
-        expect: [403, 403, 403, 422, 422],
+        expect: [403, 403, 403, 422, 403],
     },
     {
         title: "POST /grupohogares/{id}/miembros: por correo en hogar inexistente",
@@ -712,7 +700,7 @@ export const BODY_CASES: readonly BodyCase[] = [
             r.path = `/grupohogares/${ghost}/miembros`;
             r.body = { email: `${ghost}@example.test` };
         }),
-        expect: [403, 403, 403, 403, 404],
+        expect: [403, 403, 403, 403, 403],
     },
     {
         title: "POST /grupohogares/{id}/miembros: correo sin cuenta",
@@ -720,7 +708,7 @@ export const BODY_CASES: readonly BodyCase[] = [
         request: edit("POST /grupohogares/{id}/miembros", (r, _i, _f, ghost) => {
             r.body = { email: `${ghost}@example.test` };
         }),
-        expect: [422, 403, 403, 403, 422],
+        expect: [422, 403, 403, 403, 403],
     },
     {
         title: "PATCH /gastos/{id}: reparto valido",
@@ -734,7 +722,7 @@ export const BODY_CASES: readonly BodyCase[] = [
                 ],
             },
         }),
-        expect: [200, 403, 403, 403, 200],
+        expect: [200, 403, 403, 403, 403],
     },
     {
         title: "PATCH /gastos/{id}: reparto con usuario de otro hogar",
@@ -748,7 +736,7 @@ export const BODY_CASES: readonly BodyCase[] = [
                 ],
             },
         }),
-        expect: [422, 403, 403, 403, 422],
+        expect: [422, 403, 403, 403, 403],
     },
     {
         title: "PATCH /gastos/{id}: reparto con usuario inexistente",
@@ -762,7 +750,7 @@ export const BODY_CASES: readonly BodyCase[] = [
                 ],
             },
         }),
-        expect: [422, 403, 403, 403, 422],
+        expect: [422, 403, 403, 403, 403],
     },
     {
         title: "PATCH /gastos/{id}: gasto de otro hogar con su reparto",
@@ -776,7 +764,7 @@ export const BODY_CASES: readonly BodyCase[] = [
                 ],
             },
         }),
-        expect: [403, 403, 403, 422, 422],
+        expect: [403, 403, 403, 422, 403],
     },
 ];
 
@@ -875,17 +863,17 @@ export const QUERY_CASES: readonly QueryCase[] = [
             {
                 title: `GET /${resource}: grupo propio`,
                 path: (ids) => `/${resource}?grupo=${ids.group}`,
-                expect: [200, 200, 200, 403, 200],
+                expect: [200, 200, 200, 403, 403],
             },
             {
                 title: `GET /${resource}: grupo ajeno`,
                 path: (_i, foreign) => `/${resource}?grupo=${foreign.group}`,
-                expect: [403, 403, 403, 200, 200],
+                expect: [403, 403, 403, 200, 403],
             },
             {
                 title: `GET /${resource}: grupo inexistente`,
                 path: (_i, _f, ghost) => `/${resource}?grupo=${ghost}`,
-                expect: [403, 403, 403, 403, 404],
+                expect: [403, 403, 403, 403, 403],
             },
         ],
     ),
@@ -960,13 +948,13 @@ export const QUERY_CASES: readonly QueryCase[] = [
     {
         title: "GET /gastos: la categoria no amplia el alcance",
         path: (ids) => `/gastos?grupo=${ids.group}&categoria=${ids.category}`,
-        expect: [200, 200, 200, 403, 200],
+        expect: [200, 200, 200, 403, 403],
         check: ownHouseholdOnly,
     },
     {
         title: "GET /gastos: categoria inexistente",
         path: (ids, _f, ghost) => `/gastos?grupo=${ids.group}&categoria=${ghost}`,
-        expect: [200, 200, 200, 403, 200],
+        expect: [200, 200, 200, 403, 403],
         check: (body) => {
             assert.equal(body.total, 0);
         },
@@ -974,7 +962,7 @@ export const QUERY_CASES: readonly QueryCase[] = [
     {
         title: "GET /presupuestos: categoria inexistente",
         path: (ids, _f, ghost) => `/presupuestos?grupo=${ids.group}&categoria=${ghost}`,
-        expect: [200, 200, 200, 403, 200],
+        expect: [200, 200, 200, 403, 403],
         check: (body) => {
             assert.equal(body.total, 0);
         },
@@ -982,7 +970,7 @@ export const QUERY_CASES: readonly QueryCase[] = [
     {
         title: "GET /liquidaciones: deudor de otro hogar",
         path: (ids, foreign) => `/liquidaciones?grupo=${ids.group}&fromUserId=${foreign.owner}`,
-        expect: [200, 200, 200, 403, 200],
+        expect: [200, 200, 200, 403, 403],
         check: (body) => {
             assert.equal(body.total, 0);
         },
@@ -990,7 +978,7 @@ export const QUERY_CASES: readonly QueryCase[] = [
     {
         title: "GET /liquidaciones: acreedor inexistente",
         path: (ids, _f, ghost) => `/liquidaciones?grupo=${ids.group}&toUserId=${ghost}`,
-        expect: [200, 200, 200, 403, 200],
+        expect: [200, 200, 200, 403, 403],
         check: (body) => {
             assert.equal(body.total, 0);
         },
@@ -998,7 +986,7 @@ export const QUERY_CASES: readonly QueryCase[] = [
     {
         title: "GET /liquidaciones: deudor del hogar",
         path: (ids) => `/liquidaciones?grupo=${ids.group}&fromUserId=${ids.member}`,
-        expect: [200, 200, 200, 403, 200],
+        expect: [200, 200, 200, 403, 403],
         check: (body, _a, ids) => {
             assert.deepEqual(
                 dataOf(body).map((item) => item.id),
@@ -1009,24 +997,24 @@ export const QUERY_CASES: readonly QueryCase[] = [
     {
         title: "GET /participaciongastos: gasto propio",
         path: (ids) => `/participaciongastos?expenseId=${ids.expense}`,
-        expect: [200, 200, 200, 403, 200],
+        expect: [200, 200, 200, 403, 403],
     },
     {
         title: "GET /participaciongastos: gasto ajeno",
         path: (_i, foreign) => `/participaciongastos?expenseId=${foreign.expense}`,
-        expect: [403, 403, 403, 200, 200],
+        expect: [403, 403, 403, 200, 403],
     },
     {
         title: "GET /participaciongastos: gasto inexistente",
         path: (_i, _f, ghost) => `/participaciongastos?expenseId=${ghost}`,
-        expect: [403, 403, 403, 403, 404],
+        expect: [403, 403, 403, 403, 403],
     },
     {
         title: "GET /eventos: agregadoId de un gasto del hogar",
         path: (ids) => `/eventos?agregadoId=${ids.expense}`,
         expect: [200, 200, 200, 200, 200],
         check: (body, actor) => {
-            assert.equal((body.total as number) > 0, actor !== "stranger", actor);
+            assert.equal((body.total as number) > 0, actor !== "stranger" && actor !== "admin", actor);
         },
     },
     {
@@ -1076,23 +1064,23 @@ export const QUERY_CASES: readonly QueryCase[] = [
     {
         title: "GET /reportes/mensual: grupo ajeno",
         path: (_i, foreign) => `/reportes/mensual?grupo=${foreign.group}&mes=2026-11`,
-        expect: [403, 403, 403, 200, 200],
+        expect: [403, 403, 403, 200, 403],
     },
     {
         title: "GET /reportes/mensual: grupo inexistente",
         path: (_i, _f, ghost) => `/reportes/mensual?grupo=${ghost}&mes=2026-11`,
-        expect: [403, 403, 403, 403, 404],
+        expect: [403, 403, 403, 403, 403],
     },
     ...["balance", "distribucion-gastos", "gasto-vs-presupuesto", "analitica"].flatMap((report): QueryCase[] => [
         {
             title: `GET /reportes/${report}: grupo ajeno`,
             path: (_i, foreign) => `/reportes/${report}?grupo=${foreign.group}&mes=2026-11`,
-            expect: [403, 403, 403, 200, 200],
+            expect: [403, 403, 403, 200, 403],
         },
         {
             title: `GET /reportes/${report}: grupo inexistente`,
             path: (_i, _f, ghost) => `/reportes/${report}?grupo=${ghost}&mes=2026-11`,
-            expect: [403, 403, 403, 403, 404],
+            expect: [403, 403, 403, 403, 403],
         },
     ]),
 ];
@@ -1135,8 +1123,7 @@ export async function assertListings(harness: BolaHarness): Promise<void> {
         [foreign.group, foreign.emptyGroup].sort(),
     );
     const adminGroups = await idsOf("/grupohogares?limit=100&order=desc", "admin");
-    for (const id of [ids.group, ids.emptyGroup, foreign.group, foreign.emptyGroup])
-        assert.ok(adminGroups.includes(id));
+    assert.deepEqual(adminGroups, []);
 
     const cutoffIds = async (actor: Authenticated): Promise<string[]> => {
         const seen = await send(world, "GET", "/cuentas/cortes", world.tokens[actor]);
@@ -1252,7 +1239,8 @@ export async function assertListings(harness: BolaHarness): Promise<void> {
     assert.ok(!strangerGroups.has(ids.group) && !strangerGroups.has(ids.emptyGroup));
     assert.ok(strangerGroups.has(foreign.group));
     const adminGroupsSeen = await eventGroups("admin");
-    assert.ok(adminGroupsSeen.has(ids.group) && adminGroupsSeen.has(foreign.group));
+    for (const id of [ids.group, ids.emptyGroup, foreign.group, foreign.emptyGroup])
+        assert.ok(!adminGroupsSeen.has(id));
 
     for (const path of ["/usuarios", "/bitacora"]) {
         for (const actor of ["owner", "member", "reader", "stranger"] as const) {
@@ -1262,7 +1250,7 @@ export async function assertListings(harness: BolaHarness): Promise<void> {
     }
 }
 
-// El administrador global conserva el acceso a todos los hogares y el poder de administrar uno no se traslada a otro.
+// El administrador del sistema no entra en hogares ajenos y el poder de administrar uno no se traslada a otro.
 export async function assertAdminAsymmetry(harness: BolaHarness): Promise<void> {
     const world = await seedWorld(harness);
     for (const path of [
@@ -1270,7 +1258,7 @@ export async function assertAdminAsymmetry(harness: BolaHarness): Promise<void> 
         `/grupohogares/${world.foreign.group}`,
         `/gastos/${world.foreign.expense}`,
     ]) {
-        assert.equal((await send(world, "GET", path, world.tokens.admin)).status, 200, path);
+        assert.equal((await send(world, "GET", path, world.tokens.admin)).status, 403, path);
     }
     for (const path of [
         `/grupohogares/${randomUUID()}`,
@@ -1285,7 +1273,8 @@ export async function assertAdminAsymmetry(harness: BolaHarness): Promise<void> 
         `/listas-compras/${randomUUID()}/items`,
         `/usuarios/${randomUUID()}`,
     ]) {
-        assert.equal((await send(world, "GET", path, world.tokens.admin)).status, 404, path);
+        const expected = path.startsWith("/usuarios/") ? 404 : 403;
+        assert.equal((await send(world, "GET", path, world.tokens.admin)).status, expected, path);
         assert.equal((await send(world, "GET", path, world.tokens.owner)).status, 403, path);
     }
     for (const path of [
@@ -1403,7 +1392,8 @@ export async function assertDeletedRows(harness: BolaHarness): Promise<void> {
         const deleted = await send(world, "GET", path, world.tokens.stranger);
         assert.deepEqual(sameResponse(deleted, ghost), [], path);
         assert.equal(deleted.status, 403, path);
-        for (const actor of ["owner", "member", "reader", "admin"] as const) {
+        assert.equal((await send(world, "GET", path, world.tokens.admin)).status, 403, `${path} admin`);
+        for (const actor of ["owner", "member", "reader"] as const) {
             assert.equal((await send(world, "GET", path, world.tokens[actor])).status, 404, `${path} ${actor}`);
         }
     }

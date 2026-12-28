@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { InvestmentStatus, UserRole } from "../src/domain/enums.js";
-import { ForbiddenError, NotFoundError } from "../src/domain/errors.js";
+import { ForbiddenError } from "../src/domain/errors.js";
 import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { Group } from "../src/domain/entities/group.js";
 import { GroupRole } from "../src/domain/enums.js";
@@ -19,7 +19,7 @@ import {
 
 const PAGE = { page: 1, limit: 50 } as const;
 
-void test("R7, R12: miembro, lector y administrador global leen detalle y listados; el ajeno recibe 403", async () => {
+void test("R7, R12: miembro, y lector leen detalle y listados; el ajeno recibe 403", async () => {
     const world = await investmentWorld();
     const investment = await world.create(ctx(ADMIN_ID));
     const account = await world.accountFor(MEMBER_ID, 5000);
@@ -30,7 +30,7 @@ void test("R7, R12: miembro, lector y administrador global leen detalle y listad
         amountInCents: 1000,
     });
     await world.registerReturn.execute({ context: ctx(ADMIN_ID), investmentId: investment.id, amountInCents: 50 });
-    for (const reader of [ctx(MEMBER_ID), ctx(READER_ID), ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN)]) {
+    for (const reader of [ctx(MEMBER_ID), ctx(READER_ID)]) {
         const found = await world.get.execute({ context: reader, investmentId: investment.id });
         assert.equal(found.investedAmount.amountInCents, 1000);
         assert.equal(found.totalReturn, 50);
@@ -45,7 +45,7 @@ void test("R7, R12: miembro, lector y administrador global leen detalle y listad
             1,
         );
     }
-    const outsider = ctx(OUTSIDER_ID);
+    const outsider = ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN);
     await assert.rejects(world.get.execute({ context: outsider, investmentId: investment.id }), ForbiddenError);
     await assert.rejects(world.list.execute({ context: outsider, groupId: GROUP_ID, query: PAGE }), ForbiddenError);
     await assert.rejects(
@@ -58,13 +58,13 @@ void test("R7, R12: miembro, lector y administrador global leen detalle y listad
     );
 });
 
-void test("R7: un id inexistente o mal formado es 403 y para el administrador global 404", async () => {
+void test("R7: un id inexistente o mal formado es 403, también para el administrador del sistema", async () => {
     const world = await investmentWorld();
     for (const investmentId of [randomUUID(), "no-es-uuid"]) {
         await assert.rejects(world.get.execute({ context: ctx(MEMBER_ID), investmentId }), ForbiddenError);
         await assert.rejects(
-            world.get.execute({ context: ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), investmentId }),
-            NotFoundError,
+            world.get.execute({ context: ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), investmentId }),
+            ForbiddenError,
         );
         await assert.rejects(
             world.listContributions.execute({ context: ctx(MEMBER_ID), investmentId, query: PAGE }),
@@ -72,11 +72,11 @@ void test("R7: un id inexistente o mal formado es 403 y para el administrador gl
         );
         await assert.rejects(
             world.listReturns.execute({
-                context: ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN),
+                context: ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN),
                 investmentId,
                 query: PAGE,
             }),
-            NotFoundError,
+            ForbiddenError,
         );
     }
 });

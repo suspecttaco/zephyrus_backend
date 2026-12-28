@@ -1,6 +1,6 @@
 import { AccountTokenPurpose } from "../../../domain/entities/account-token.js";
 import type { User } from "../../../domain/entities/user.js";
-import { AccountRejectedError, EmailAlreadyRegisteredError } from "../../../domain/errors.js";
+import { AccountRejectedError, EmailAlreadyRegisteredError, ForbiddenError } from "../../../domain/errors.js";
 import { NotFoundError, UniqueConstraintViolationError } from "../../../domain/errors.js";
 import { isUuid } from "../../../domain/identifiers.js";
 import { Permission, assertPermission } from "../../../domain/permissions.js";
@@ -60,7 +60,9 @@ export class UpdateUser {
 
             const next = user.withProfile(input.changes);
             const changesEmail = !next.email.equals(user.email);
-            if (changesEmail && isSelf && this.isProofStale(user, proof)) {
+            // Con el correo de otra cuenta se tomaría la cuenta mediante «olvidé mi contraseña».
+            if (changesEmail && !isSelf) throw new ForbiddenError("forbidden");
+            if (changesEmail && this.isProofStale(user, proof)) {
                 throw new AccountRejectedError("current_password_required");
             }
             const holder = await this.users.findByEmail(next.email.toString());

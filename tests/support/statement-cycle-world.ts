@@ -139,7 +139,7 @@ export async function cycleHttpWorld(app: EntitiesApp) {
         ana: await app.actor(),
         beto: await app.actor(),
         lector: await app.actor(UserRole.READER),
-        admin: await app.actor(UserRole.HOUSEHOLD_ADMIN),
+        admin: await app.actor(UserRole.SYSTEM_ADMIN),
     };
 }
 

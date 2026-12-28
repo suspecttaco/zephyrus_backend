@@ -1,9 +1,7 @@
 import type { Expense } from "../../../domain/entities/expense.js";
 import type { HouseholdDebt } from "../../../domain/entities/household-debt.js";
-import { UserRole } from "../../../domain/enums.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IHouseholdDebtRepository } from "../../../domain/repositories/household-debt-repository.js";
-import { groupRoleToUserRole } from "../../../domain/user-roles.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import { canSee, isManager } from "./household-debt-access.js";
 
@@ -34,8 +32,7 @@ export class ExpenseDebtViews {
     }
 
     private async isManagerIn(context: AuthenticatedContext, groupId: string): Promise<boolean> {
-        if (context.role === UserRole.HOUSEHOLD_ADMIN) return true;
         const membership = await this.memberships.find(groupId, context.ownerUserId);
-        return membership !== null && isManager(groupRoleToUserRole(membership.role));
+        return membership !== null && isManager(membership.role);
     }
 }

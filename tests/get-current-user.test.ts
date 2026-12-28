@@ -8,7 +8,7 @@ import { makeUser, StubUserRepository } from "./support/auth-support.js";
 
 void test("GetCurrentUser devuelve el usuario del contexto y lo busca por ownerUserId", async () => {
     const repo = new StubUserRepository();
-    const user = repo.add(makeUser({ role: UserRole.HOUSEHOLD_ADMIN }));
+    const user = repo.add(makeUser({ role: UserRole.SYSTEM_ADMIN }));
     const found = await new GetCurrentUser(repo).execute({ ownerUserId: user.id, role: UserRole.MEMBER });
     assert.equal(found, user);
     assert.deepEqual(repo.calls, [user.id]);

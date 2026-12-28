@@ -1,18 +1,13 @@
 import { GroupRole, UserRole } from "./enums.js";
 
 export const USER_ROLE_LABELS: Readonly<Record<UserRole, string>> = {
-    [UserRole.HOUSEHOLD_ADMIN]: "Administrador de Hogar",
+    [UserRole.SYSTEM_ADMIN]: "Administrador del sistema",
     [UserRole.MEMBER]: "Miembro / Roomie",
     [UserRole.READER]: "Lector",
 };
 
-export function groupRoleToUserRole(role: GroupRole): UserRole {
-    switch (role) {
-        case GroupRole.GROUP_ADMIN:
-            return UserRole.HOUSEHOLD_ADMIN;
-        case GroupRole.MEMBER:
-            return UserRole.MEMBER;
-        case GroupRole.READER:
-            return UserRole.READER;
-    }
-}
+export const GROUP_ROLE_LABELS: Readonly<Record<GroupRole, string>> = {
+    [GroupRole.GROUP_ADMIN]: "Administrador del hogar",
+    [GroupRole.MEMBER]: "Miembro / Roomie",
+    [GroupRole.READER]: "Lector",
+};

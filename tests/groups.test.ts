@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { GroupRole, UserRole } from "../src/domain/enums.js";
 import { errorCode, rows, withEntities } from "./support/entities-support.js";
 
-const { HOUSEHOLD_ADMIN, READER } = UserRole;
+const { SYSTEM_ADMIN, READER } = UserRole;
 
 void test("crear un hogar responde 201 con el DTO y deja al creador como administrador del hogar", async () => {
     await withEntities(async (app) => {
@@ -59,11 +59,11 @@ void test("crear un hogar valida el cuerpo con 400 y rechaza a Lector con 403 y 
     });
 });
 
-void test("el listado muestra al solicitante sus hogares y al administrador global todos, con paginación", async () => {
+void test("el listado muestra al solicitante solo sus hogares, también al administrador del sistema, con paginación", async () => {
     await withEntities(async (app) => {
         const ana = await app.actor();
         const beto = await app.actor();
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         for (let index = 0; index < 3; index += 1) await app.seedGroup(ana.user);
         await app.seedGroup(beto.user);
 
@@ -73,7 +73,7 @@ void test("el listado muestra al solicitante sus hogares y al administrador glob
         assert.equal(rows(mine.body).length, 3);
         assert.equal(mine.headers.get("cache-control"), "no-store");
 
-        assert.equal((await app.call("GET", "/api/v1/grupohogares", admin)).body.total, 4);
+        assert.equal((await app.call("GET", "/api/v1/grupohogares", admin)).body.total, 0);
 
         const paged = await app.call("GET", "/api/v1/grupohogares?limit=2&page=2", ana);
         assert.deepEqual([rows(paged.body).length, paged.body.totalPages, paged.body.total], [1, 2, 3]);
@@ -98,7 +98,7 @@ void test("leer un hogar exige pertenecer: Lector del hogar 200, ajeno 403, inex
         const ana = await app.actor();
         const lector = await app.actor();
         const ajeno = await app.actor();
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const group = await app.seedGroup(ana.user, [[lector.user, GroupRole.READER]]);
         const path = `/api/v1/grupohogares/${group.id}`;
 
@@ -106,9 +106,9 @@ void test("leer un hogar exige pertenecer: Lector del hogar 200, ajeno 403, inex
         assert.equal((await app.call("GET", path, ajeno)).status, 403);
         assert.equal((await app.call("GET", `/api/v1/grupohogares/${randomUUID()}`, ajeno)).status, 403);
         assert.equal((await app.call("GET", "/api/v1/grupohogares/1", ajeno)).status, 403);
-        assert.equal((await app.call("GET", path, admin)).status, 200);
-        assert.equal((await app.call("GET", `/api/v1/grupohogares/${randomUUID()}`, admin)).status, 404);
-        assert.equal((await app.call("GET", "/api/v1/grupohogares/1", admin)).status, 404);
+        assert.equal((await app.call("GET", path, admin)).status, 403);
+        assert.equal((await app.call("GET", `/api/v1/grupohogares/${randomUUID()}`, admin)).status, 403);
+        assert.equal((await app.call("GET", "/api/v1/grupohogares/1", admin)).status, 403);
         assert.equal((await app.call("GET", path)).status, 401);
     });
 });
@@ -204,13 +204,13 @@ void test("los métodos no admitidos autorizan primero y responden 405 con Allow
     });
 });
 
-void test("cada hogar lleva el rol de quien consulta, null para el administrador no miembro, y el conteo actual", async () => {
+void test("cada hogar lleva el rol de quien consulta, y el conteo actual; el administrador no miembro no lo ve", async () => {
     await withEntities(async (app) => {
         const ana = await app.actor();
         const beto = await app.actor();
         const lector = await app.actor();
         const carla = await app.actor();
-        const admin = await app.actor(HOUSEHOLD_ADMIN);
+        const admin = await app.actor(SYSTEM_ADMIN);
         const group = await app.seedGroup(ana.user, [
             [beto.user, GroupRole.MEMBER],
             [lector.user, GroupRole.READER],
@@ -224,7 +224,7 @@ void test("cada hogar lleva el rol de quien consulta, null para el administrador
         assert.deepEqual(await summary(ana), [GroupRole.GROUP_ADMIN, 3]);
         assert.deepEqual(await summary(beto), [GroupRole.MEMBER, 3]);
         assert.deepEqual(await summary(lector), [GroupRole.READER, 3]);
-        assert.deepEqual(await summary(admin), [null, 3]);
+        assert.equal((await app.call("GET", path, admin)).status, 403);
 
         await app.call("POST", `${path}/miembros`, ana, { userId: carla.user.id });
         assert.deepEqual(await summary(ana), [GroupRole.GROUP_ADMIN, 4]);

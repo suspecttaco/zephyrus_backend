@@ -71,7 +71,7 @@ before(async () => {
     });
     const repos = createPostgresRepositories(observed);
     const tokenService = createJwtTokenService(testJwtConfig({ expiresInSeconds: 3600 }), { now: fakeClock().now });
-    await migrated.query(`UPDATE users SET role = 'HOUSEHOLD_ADMIN' WHERE id = $1`, [DEMO_USER_ID]);
+    await migrated.query(`UPDATE users SET role = 'SYSTEM_ADMIN' WHERE id = $1`, [DEMO_USER_ID]);
     token = (await tokenService.sign(DEMO_USER_ID)).accessToken;
     const app = createApp({
         computePool: new InlineComputePool(),
@@ -138,6 +138,11 @@ async function seedSynthetic(): Promise<void> {
         [heavyGroup],
     );
     averageGroup = average.grupo_id;
+    await migrated.query(
+        `INSERT INTO miembros_grupo (grupo_id, usuario_id, rol, unido_en)
+         SELECT unnest($1::uuid[]), $2, 'MEMBER', now()`,
+        [[heavyGroup, averageGroup], DEMO_USER_ID],
+    );
     const [category] = await migrated.query<{ categoria_id: string }[]>(
         `SELECT categoria_id FROM presupuestos WHERE grupo_id = $1 GROUP BY categoria_id ORDER BY count(*) DESC, categoria_id LIMIT 1`,
         [heavyGroup],

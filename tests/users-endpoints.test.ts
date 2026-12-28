@@ -8,7 +8,7 @@ import { readJson } from "./helpers.js";
 import { startRbacApp } from "./support/rbac-support.js";
 import type { RbacApp } from "./support/rbac-support.js";
 
-const { HOUSEHOLD_ADMIN, MEMBER, READER } = UserRole;
+const { SYSTEM_ADMIN, MEMBER, READER } = UserRole;
 const ROLES = Object.values(UserRole);
 
 async function withApp(run: (app: RbacApp) => Promise<void>): Promise<void> {
@@ -21,7 +21,7 @@ async function withApp(run: (app: RbacApp) => Promise<void>): Promise<void> {
 }
 
 async function actors(app: RbacApp) {
-    const admin = await app.addUser(HOUSEHOLD_ADMIN, "admin@example.test");
+    const admin = await app.addUser(SYSTEM_ADMIN, "admin@example.test");
     const member = await app.addUser(MEMBER, "member@example.test");
     const reader = await app.addUser(READER, "reader@example.test");
     return {
@@ -318,7 +318,7 @@ void test("un administrador no puede cambiar su propio rol: 409, también con el
     await withApp(async (app) => {
         const { admin, adminToken } = await actors(app);
         for (const id of [admin.id, admin.id.toUpperCase()]) {
-            for (const role of [MEMBER, READER, HOUSEHOLD_ADMIN]) {
+            for (const role of [MEMBER, READER, SYSTEM_ADMIN]) {
                 const response = await app.send("PATCH", `/api/v1/usuarios/${id}/rol`, {
                     token: adminToken,
                     body: { role },
@@ -327,14 +327,14 @@ void test("un administrador no puede cambiar su propio rol: 409, también con el
                 assert.equal(((await response.json()) as { error: { code: string } }).error.code, "conflict");
             }
         }
-        assert.equal((await app.repos.userRepository.findById(admin.id))?.role, HOUSEHOLD_ADMIN);
+        assert.equal((await app.repos.userRepository.findById(admin.id))?.role, SYSTEM_ADMIN);
     });
 });
 
 void test("el único administrador no puede degradarse y, con dos, uno degrada al otro y el sobreviviente queda protegido", async () => {
     await withApp(async (app) => {
         const { admin, adminToken } = await actors(app);
-        const second = await app.addUser(HOUSEHOLD_ADMIN, "second@example.test");
+        const second = await app.addUser(SYSTEM_ADMIN, "second@example.test");
         const secondToken = await app.tokenOf(second);
         const demote = (token: string, id: string) =>
             app.send("PATCH", `/api/v1/usuarios/${id}/rol`, { token, body: { role: MEMBER } });
@@ -342,7 +342,7 @@ void test("el único administrador no puede degradarse y, con dos, uno degrada a
         assert.equal((await demote(adminToken, second.id)).status, 200);
         assert.equal((await demote(adminToken, admin.id)).status, 409);
         assert.equal((await demote(secondToken, admin.id)).status, 403);
-        assert.deepEqual(await app.repos.userRepository.lockIdsByRole(HOUSEHOLD_ADMIN), [admin.id]);
+        assert.deepEqual(await app.repos.userRepository.lockIdsByRole(SYSTEM_ADMIN), [admin.id]);
     });
 });
 
@@ -355,7 +355,7 @@ void test("un cambio de rol rige en la siguiente petición con el mismo token, a
 
         await app.send("PATCH", `/api/v1/usuarios/${user.id}/rol`, {
             token: adminToken,
-            body: { role: HOUSEHOLD_ADMIN },
+            body: { role: SYSTEM_ADMIN },
         });
         assert.equal((await app.send("GET", "/api/v1/usuarios", { token })).status, 200);
 
@@ -368,11 +368,11 @@ void test("un cambio de rol rige en la siguiente petición con el mismo token, a
 void test("un claim role forjado en el token de un Lector no le concede acceso de administrador", async () => {
     await withApp(async (app) => {
         const { reader } = await actors(app);
-        const forged = forgeToken(VALID_HEADER, validClaims(fakeClock(), { sub: reader.id, role: HOUSEHOLD_ADMIN }));
+        const forged = forgeToken(VALID_HEADER, validClaims(fakeClock(), { sub: reader.id, role: SYSTEM_ADMIN }));
         assert.equal((await app.send("GET", "/api/v1/usuarios", { token: forged })).status, 403);
         const change = await app.send("PATCH", `/api/v1/usuarios/${reader.id}/rol`, {
             token: forged,
-            body: { role: HOUSEHOLD_ADMIN },
+            body: { role: SYSTEM_ADMIN },
         });
         assert.equal(change.status, 403);
     });
@@ -384,7 +384,7 @@ void test("register crea usuarios MEMBER y rechaza con 400 cualquier campo role 
         const created = await post({ email: "nuevo@example.test", password: "abcdefg1", name: "Nuevo" });
         assert.equal(created.status, 201);
         assert.equal(((await created.json()) as { user: { role: string } }).user.role, MEMBER);
-        for (const role of [HOUSEHOLD_ADMIN, READER, "ADMIN"]) {
+        for (const role of [SYSTEM_ADMIN, READER, "ADMIN"]) {
             const rejected = await post({
                 email: `${role.toLowerCase()}@example.test`,
                 password: "abcdefg1",
@@ -498,7 +498,7 @@ void test("un 403 por rol escribe una línea access_denied con la plantilla de l
         try {
             const response = await app.send("PATCH", `/api/v1/usuarios/${target}/rol`, {
                 token: memberToken,
-                body: { role: HOUSEHOLD_ADMIN },
+                body: { role: SYSTEM_ADMIN },
             });
             assert.equal(response.status, 403);
             output = capture.output();
@@ -522,7 +522,7 @@ void test("un 403 por rol escribe una línea access_denied con la plantilla de l
             [entry.event, entry.userId, entry.role, entry.method, entry.route],
             ["access_denied", member.id, MEMBER, "PATCH", "/api/v1/usuarios/:id/rol"],
         );
-        for (const secret of [memberToken, target, "member@example.test", HOUSEHOLD_ADMIN]) {
+        for (const secret of [memberToken, target, "member@example.test", SYSTEM_ADMIN]) {
             assert.ok(!output.includes(secret), secret);
         }
     });

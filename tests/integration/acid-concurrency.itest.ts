@@ -18,7 +18,7 @@ import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, OTHER_USER_ID } from 
 import { createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
 import { testFolio } from "../support/folio.js";
 
-const ADMIN: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.HOUSEHOLD_ADMIN };
+const ADMIN: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.SYSTEM_ADMIN };
 const BLOCK_TIMEOUT_MS = 5000;
 
 let dataSource: DataSource;

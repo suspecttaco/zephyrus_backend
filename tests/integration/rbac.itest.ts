@@ -14,7 +14,7 @@ import { openTestDataSource, resetTables } from "./postgres-test-support.js";
 import { dormantProjection } from "../support/dormant-projection.js";
 import { InlineComputePool } from "../../src/infrastructure/compute/inline-compute-pool.js";
 
-const { HOUSEHOLD_ADMIN, MEMBER, READER } = UserRole;
+const { SYSTEM_ADMIN, MEMBER, READER } = UserRole;
 const clock = fakeClock();
 const tokenService = createJwtTokenService(testJwtConfig({ expiresInSeconds: 3600 }), { now: clock.now });
 
@@ -63,16 +63,14 @@ const changeRole = (token: string, id: string, role: string) =>
     send("PATCH", `/api/v1/usuarios/${id}/rol`, token, { role });
 
 async function adminCount(): Promise<number> {
-    const [row] = await dataSource.query<{ count: string }[]>(
-        `SELECT count(*) FROM users WHERE role = 'HOUSEHOLD_ADMIN'`,
-    );
+    const [row] = await dataSource.query<{ count: string }[]>(`SELECT count(*) FROM users WHERE role = 'SYSTEM_ADMIN'`);
     return Number(row.count);
 }
 
 void test("el administrador cambia un rol sobre Postgres y la lectura posterior lo confirma", async () => {
-    const admin = await addUser(HOUSEHOLD_ADMIN, "admin@example.test");
+    const admin = await addUser(SYSTEM_ADMIN, "admin@example.test");
     const target = await addUser(MEMBER, "target@example.test");
-    for (const role of [READER, HOUSEHOLD_ADMIN, MEMBER]) {
+    for (const role of [READER, SYSTEM_ADMIN, MEMBER]) {
         const response = await changeRole(admin.token, target.user.id, role);
         assert.equal(response.status, 200);
         const reread = await send("GET", `/api/v1/usuarios/${target.user.id}`, admin.token);
@@ -85,11 +83,11 @@ void test("el administrador cambia un rol sobre Postgres y la lectura posterior 
 });
 
 void test("el rol se lee de la base en cada petición: un UPDATE directo y un cambio por la API rigen con el mismo token", async () => {
-    const admin = await addUser(HOUSEHOLD_ADMIN, "admin@example.test");
+    const admin = await addUser(SYSTEM_ADMIN, "admin@example.test");
     const user = await addUser(MEMBER, "user@example.test");
     assert.equal((await send("GET", "/api/v1/usuarios", user.token)).status, 403);
 
-    await dataSource.query(`UPDATE users SET role = 'HOUSEHOLD_ADMIN' WHERE id = $1`, [user.user.id]);
+    await dataSource.query(`UPDATE users SET role = 'SYSTEM_ADMIN' WHERE id = $1`, [user.user.id]);
     assert.equal((await send("GET", "/api/v1/usuarios", user.token)).status, 200);
 
     assert.equal((await changeRole(admin.token, user.user.id, READER)).status, 200);
@@ -98,13 +96,13 @@ void test("el rol se lee de la base en cada petición: un UPDATE directo y un ca
 
 void test("un claim role forjado en el token no concede privilegios sobre Postgres", async () => {
     const reader = await addUser(READER, "reader@example.test");
-    const forged = forgeToken(VALID_HEADER, validClaims(clock, { sub: reader.user.id, role: HOUSEHOLD_ADMIN }));
+    const forged = forgeToken(VALID_HEADER, validClaims(clock, { sub: reader.user.id, role: SYSTEM_ADMIN }));
     assert.equal((await send("GET", "/api/v1/usuarios", forged)).status, 403);
 });
 
 void test("el id propio en mayúsculas da el mismo 409 de auto-cambio que en memoria", async () => {
-    const admin = await addUser(HOUSEHOLD_ADMIN, "admin@example.test");
-    await addUser(HOUSEHOLD_ADMIN, "other@example.test");
+    const admin = await addUser(SYSTEM_ADMIN, "admin@example.test");
+    await addUser(SYSTEM_ADMIN, "other@example.test");
     assert.equal((await changeRole(admin.token, admin.user.id.toUpperCase(), MEMBER)).status, 409);
     assert.equal(
         (
@@ -118,7 +116,7 @@ void test("el id propio en mayúsculas da el mismo 409 de auto-cambio que en mem
 });
 
 void test("el listado pagina y ordena con datos reales de Postgres", async () => {
-    const admin = await addUser(HOUSEHOLD_ADMIN, "a-admin@example.test");
+    const admin = await addUser(SYSTEM_ADMIN, "a-admin@example.test");
     for (let index = 0; index < 6; index += 1) await addUser(MEMBER, `m${String(index)}@example.test`);
     const read = async (query: string) =>
         (await (await send("GET", `/api/v1/usuarios${query}`, admin.token)).json()) as {
@@ -143,8 +141,8 @@ void test("el listado pagina y ordena con datos reales de Postgres", async () =>
 
 for (let attempt = 1; attempt <= 3; attempt += 1) {
     void test(`dos administradores que se degradan a la vez dejan siempre uno (repetición ${String(attempt)})`, async () => {
-        const first = await addUser(HOUSEHOLD_ADMIN, "first@example.test");
-        const second = await addUser(HOUSEHOLD_ADMIN, "second@example.test");
+        const first = await addUser(SYSTEM_ADMIN, "first@example.test");
+        const second = await addUser(SYSTEM_ADMIN, "second@example.test");
         const responses = await Promise.all([
             changeRole(first.token, second.user.id, MEMBER),
             changeRole(second.token, first.user.id, MEMBER),
@@ -157,8 +155,8 @@ for (let attempt = 1; attempt <= 3; attempt += 1) {
 }
 
 void test("varios cambios simultáneos sobre usuarios distintos terminan todos bien sin interbloqueo", async () => {
-    const admin = await addUser(HOUSEHOLD_ADMIN, "admin@example.test");
-    await addUser(HOUSEHOLD_ADMIN, "spare@example.test");
+    const admin = await addUser(SYSTEM_ADMIN, "admin@example.test");
+    await addUser(SYSTEM_ADMIN, "spare@example.test");
     const targets = await Promise.all([1, 2, 3, 4].map((index) => addUser(MEMBER, `t${String(index)}@example.test`)));
     const responses = await Promise.all(targets.map((target) => changeRole(admin.token, target.user.id, READER)));
     assert.deepEqual(

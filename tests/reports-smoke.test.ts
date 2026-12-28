@@ -118,16 +118,16 @@ void test("R14: registro, login, hogar y gasto por HTTP real dan los reportes es
     }
 });
 
-void test("R14: el administrador global recibe 404 con un hogar inexistente y 200 con uno existente", async () => {
+void test("R14: el administrador del sistema recibe 403 con un hogar ajeno o inexistente", async () => {
     await withEntities(async (app) => {
         const w = await reportsHttpWorld(app);
         for (const report of ["balance", "distribucion-gastos", "gasto-vs-presupuesto", "analitica"]) {
-            assert.equal((await w.get(report, w.adminGlobal, undefined, randomUUID())).status, 404);
-            assert.equal((await w.get(report, w.adminGlobal)).status, 200);
+            assert.equal((await w.get(report, w.adminGlobal, undefined, randomUUID())).status, 403);
+            assert.equal((await w.get(report, w.adminGlobal)).status, 403);
         }
         for (const format of ["excel", "pdf"] as const) {
-            assert.equal((await w.download(format, w.adminGlobal, undefined, randomUUID())).status, 404);
-            assert.equal((await w.download(format, w.adminGlobal)).status, 200);
+            assert.equal((await w.download(format, w.adminGlobal, undefined, randomUUID())).status, 403);
+            assert.equal((await w.download(format, w.adminGlobal)).status, 403);
         }
     });
 });

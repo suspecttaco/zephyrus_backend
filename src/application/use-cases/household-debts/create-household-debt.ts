@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { DomainEventType } from "../../../domain/domain-event-types.js";
 import { HouseholdDebt } from "../../../domain/entities/household-debt.js";
 import { HouseholdDebtStatus } from "../../../domain/enums.js";
-import type { UserRole } from "../../../domain/enums.js";
+import type { GroupRole } from "../../../domain/enums.js";
 import {
     BusinessConflictError,
     ForbiddenError,
@@ -114,7 +114,7 @@ export class CreateHouseholdDebt {
         existing: HouseholdDebt,
         fingerprint: string | null,
         actor: string,
-        groupRole: UserRole,
+        groupRole: GroupRole,
     ): CreateHouseholdDebtResult {
         if (existing.fingerprint !== fingerprint) {
             throw new IdempotencyConflictError("the idempotency key was used with a different request");

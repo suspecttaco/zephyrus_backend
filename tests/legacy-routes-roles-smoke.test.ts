@@ -18,7 +18,7 @@ void test("las 30 rutas heredadas devuelven un código esperado y ningún 5xx si
     });
 });
 
-for (const role of [UserRole.HOUSEHOLD_ADMIN, UserRole.MEMBER, UserRole.READER]) {
+for (const role of [UserRole.SYSTEM_ADMIN, UserRole.MEMBER, UserRole.READER]) {
     void test(`las 30 rutas heredadas devuelven un código esperado y ningún 5xx con rol ${role}`, async () => {
         const lines = E12_LINES;
         await withEntities(async (app) => {
@@ -35,7 +35,7 @@ for (const role of [UserRole.HOUSEHOLD_ADMIN, UserRole.MEMBER, UserRole.READER])
             }
             assert.ok(!seen.has(401), "con token válido ninguna línea responde 401");
             if (role === UserRole.READER) assert.ok(seen.has(403), "el Lector recibe 403 al escribir");
-            if (role === UserRole.HOUSEHOLD_ADMIN) assert.ok(seen.has(400) || seen.has(404));
+            if (role === UserRole.SYSTEM_ADMIN) assert.ok(seen.has(400) || seen.has(404));
         });
     });
 }

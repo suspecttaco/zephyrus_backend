@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { Group } from "../src/domain/entities/group.js";
 import { GroupRole, ShoppingListStatus, UserRole } from "../src/domain/enums.js";
-import { ForbiddenError, NotFoundError } from "../src/domain/errors.js";
+import { ForbiddenError } from "../src/domain/errors.js";
 import {
     ADMIN_ID,
     GROUP_ID,
@@ -18,13 +18,13 @@ import {
 
 const PAGE = { page: 1, limit: 50 } as const;
 
-void test("R7, R11: miembro, lector y administrador global leen detalle, listado e items; el ajeno recibe 403", async () => {
+void test("R7, R11: miembro, y lector leen detalle, listado e items; el ajeno recibe 403", async () => {
     const world = await shoppingListWorld();
     const list = await world.create(ctx(MEMBER_ID));
     const item = await world.addItem(ctx(MEMBER_ID), list.id);
     await world.addItem(ctx(MEMBER_ID), list.id, { name: "Pan" });
     await world.purchase(ctx(MEMBER2_ID), list.id, item.id, 2500);
-    for (const reader of [ctx(MEMBER_ID), ctx(READER_ID), ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN)]) {
+    for (const reader of [ctx(MEMBER_ID), ctx(READER_ID)]) {
         const found = await world.get.execute({ context: reader, listId: list.id });
         assert.deepEqual(found.summary, { itemCount: 2, purchasedCount: 1, spentInCents: 2500 });
         const page = await world.list.execute({ context: reader, groupId: GROUP_ID, query: PAGE });
@@ -32,24 +32,24 @@ void test("R7, R11: miembro, lector y administrador global leen detalle, listado
         assert.deepEqual(page.items[0].summary, { itemCount: 2, purchasedCount: 1, spentInCents: 2500 });
         assert.equal((await world.listItems.execute({ context: reader, listId: list.id, query: PAGE })).total, 2);
     }
-    const outsider = ctx(OUTSIDER_ID);
+    const outsider = ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN);
     await assert.rejects(world.get.execute({ context: outsider, listId: list.id }), ForbiddenError);
     await assert.rejects(world.list.execute({ context: outsider, groupId: GROUP_ID, query: PAGE }), ForbiddenError);
     await assert.rejects(world.listItems.execute({ context: outsider, listId: list.id, query: PAGE }), ForbiddenError);
 });
 
-void test("R7: en listas, un id inexistente o mal formado es 403 y para el administrador global 404", async () => {
+void test("R7: en listas, un id inexistente o mal formado es 403, también para el administrador del sistema", async () => {
     const world = await shoppingListWorld();
     for (const listId of [randomUUID(), "no-es-uuid"]) {
         await assert.rejects(world.get.execute({ context: ctx(MEMBER_ID), listId }), ForbiddenError);
         await assert.rejects(
-            world.get.execute({ context: ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), listId }),
-            NotFoundError,
+            world.get.execute({ context: ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), listId }),
+            ForbiddenError,
         );
         await assert.rejects(world.listItems.execute({ context: ctx(MEMBER_ID), listId, query: PAGE }), ForbiddenError);
         await assert.rejects(
-            world.listItems.execute({ context: ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), listId, query: PAGE }),
-            NotFoundError,
+            world.listItems.execute({ context: ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), listId, query: PAGE }),
+            ForbiddenError,
         );
     }
 });

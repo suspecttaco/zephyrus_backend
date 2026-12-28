@@ -65,7 +65,7 @@ async function memoryBackend() {
 async function identityFlow(): Promise<void> {
     const app = await startRbacApp();
     try {
-        const admin = await app.addUser(UserRole.HOUSEHOLD_ADMIN, "admin@example.com");
+        const admin = await app.addUser(UserRole.SYSTEM_ADMIN, "admin@example.com");
         const adminToken = await app.tokenOf(admin);
         await app.send("GET", "/api/v1/health");
         await app.send("GET", "/api/v1/items");
@@ -166,7 +166,7 @@ async function settlementFlow(): Promise<void> {
 
 async function eventsAndAuditFlow(): Promise<void> {
     await withEntities(async (app) => {
-        const who = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const who = await app.actor(UserRole.SYSTEM_ADMIN);
         const reader = await app.actor(UserRole.READER);
         await app.repos.eventRepository.append(makeEvent({ type: DomainEventType.EXPENSE_CREATED }));
         await app.repos.auditLogRepository.append(makeAuditEntry());
@@ -232,7 +232,7 @@ async function exportsFlow(): Promise<void> {
 
 async function aliasesFlow(): Promise<void> {
     await withEntities(async (app) => {
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const member = await app.actor();
         const group = await app.seedGroup(admin.user, [[member.user, GroupRole.MEMBER]]);
         for (const base of ["/api/v1/categoriagastos"]) {

@@ -63,7 +63,7 @@ export function shoppingListOperations(): DocumentedOperation[] {
             operationId: "createShoppingList",
             summary: "Crear una lista de compras del hogar",
             description:
-                "Cualquier miembro del hogar con permiso de escritura (administrador, miembro) o el administrador global; el lector recibe 403. Un hogar citado que no existe responde 422.",
+                "Cualquier miembro del hogar con permiso de escritura (administrador del hogar o miembro); el lector y quien no pertenece al hogar reciben 403. Un hogar citado que no existe responde 422.",
             success: { status: 201, schema: "ShoppingList", description: "Lista abierta", headers: NO_STORE },
             errors: [400, 401, 403, 405, 413, 415, 422],
             body: { $ref: "#/components/schemas/CreateShoppingListRequest" },

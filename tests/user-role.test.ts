@@ -14,21 +14,21 @@ import { registerSchema } from "../src/presentation/schemas/auth-schemas.js";
 const baseProps = { id: "u1", passwordHash: "hash", name: "Nombre" };
 
 void test("UserRole tiene exactamente los tres roles del plan y en orden", () => {
-    assert.deepEqual(Object.values(UserRole), ["HOUSEHOLD_ADMIN", "MEMBER", "READER"]);
+    assert.deepEqual(Object.values(UserRole), ["SYSTEM_ADMIN", "MEMBER", "READER"]);
 });
 
 void test("User.create sin rol es MEMBER y con un rol explícito lo conserva", () => {
     assert.equal(User.create({ ...baseProps, email: "a@b.co" }).role, UserRole.MEMBER);
     assert.equal(
-        User.create({ ...baseProps, email: "a@b.co", role: UserRole.HOUSEHOLD_ADMIN }).role,
-        UserRole.HOUSEHOLD_ADMIN,
+        User.create({ ...baseProps, email: "a@b.co", role: UserRole.SYSTEM_ADMIN }).role,
+        UserRole.SYSTEM_ADMIN,
     );
 });
 
 void test("User.restore sin rol es MEMBER y con un rol explícito lo conserva", () => {
     const restoreProps = { ...baseProps, email: Email.create("a@b.co"), createdAt: new Date(0) };
     assert.equal(User.restore(restoreProps).role, UserRole.MEMBER);
-    assert.equal(User.restore({ ...restoreProps, role: UserRole.HOUSEHOLD_ADMIN }).role, UserRole.HOUSEHOLD_ADMIN);
+    assert.equal(User.restore({ ...restoreProps, role: UserRole.SYSTEM_ADMIN }).role, UserRole.SYSTEM_ADMIN);
 });
 
 void test("RegisterUser siempre crea un usuario MEMBER", async () => {
@@ -47,7 +47,7 @@ void test("registerSchema rechaza una clave role", () => {
                 email: "a@example.test",
                 password: "abcdefg1",
                 name: "A",
-                role: "HOUSEHOLD_ADMIN",
+                role: "SYSTEM_ADMIN",
             }),
         RequestValidationError,
     );
@@ -55,8 +55,8 @@ void test("registerSchema rechaza una clave role", () => {
 
 void test("el repositorio en memoria conserva el rol guardado", async () => {
     const repository = new InMemoryUserRepository();
-    await repository.save(User.create({ ...baseProps, email: "admin@example.test", role: UserRole.HOUSEHOLD_ADMIN }));
-    assert.equal((await repository.findById("u1"))?.role, UserRole.HOUSEHOLD_ADMIN);
+    await repository.save(User.create({ ...baseProps, email: "admin@example.test", role: UserRole.SYSTEM_ADMIN }));
+    assert.equal((await repository.findById("u1"))?.role, UserRole.SYSTEM_ADMIN);
 });
 
 void test("userSchema declara role con default MEMBER y ck_users_role derivado del enum", () => {
@@ -66,5 +66,5 @@ void test("userSchema declara role con default MEMBER y ck_users_role derivado d
     assert.equal(column.default, "MEMBER");
     assert.equal(column.nullable ?? false, false);
     const check = options.checks?.find((candidate) => candidate.name === "ck_users_role");
-    assert.equal(check?.expression, `"role" IN ('HOUSEHOLD_ADMIN', 'MEMBER', 'READER')`);
+    assert.equal(check?.expression, `"role" IN ('SYSTEM_ADMIN', 'MEMBER', 'READER')`);
 });

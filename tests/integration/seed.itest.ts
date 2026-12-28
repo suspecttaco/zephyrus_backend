@@ -52,10 +52,7 @@ void test("el seed crea el usuario demo y el administrador con rol y hash bcrypt
     const demo = rows.find((row) => row.id === DEMO_FIXTURE_USER_ID);
     const admin = rows.find((row) => row.id === DEMO_ADMIN_USER_ID);
     assert.deepEqual([demo?.email, demo?.name, demo?.role], ["demo@zephyrus.test", "Demo User", "MEMBER"]);
-    assert.deepEqual(
-        [admin?.email, admin?.name, admin?.role],
-        ["admin@zephyrus.test", "Demo Admin", "HOUSEHOLD_ADMIN"],
-    );
+    assert.deepEqual([admin?.email, admin?.name, admin?.role], ["admin@zephyrus.test", "Demo Admin", "SYSTEM_ADMIN"]);
     assert.match(demo?.password_hash ?? "", /^\$2b\$/);
     assert.match(admin?.password_hash ?? "", /^\$2b\$/);
     assert.notEqual(demo?.password_hash, admin?.password_hash);
@@ -71,7 +68,7 @@ void test("sembrar dos veces conserva el conteo, el seq y el createdAt", async (
 void test("volver a sembrar restaura un nombre y un rol alterados", async () => {
     await seedDevelopmentData({ ...repos, ...seedInputs() });
     const first = await usersTable();
-    await dataSource.query(`UPDATE users SET name = 'Changed', role = 'HOUSEHOLD_ADMIN' WHERE id = $1`, [
+    await dataSource.query(`UPDATE users SET name = 'Changed', role = 'SYSTEM_ADMIN' WHERE id = $1`, [
         DEMO_FIXTURE_USER_ID,
     ]);
     await seedDevelopmentData({ ...repos, ...seedInputs() });
@@ -111,7 +108,7 @@ void test("el usuario sembrado satisface la FK y permite guardar una cuenta del 
     });
     await repos.accountRepository.save(account);
     assert.equal((await repos.accountRepository.findByUser(DEMO_FIXTURE_USER_ID)).length, 1);
-    assert.equal((await repos.userRepository.findById(DEMO_ADMIN_USER_ID))?.role, UserRole.HOUSEHOLD_ADMIN);
+    assert.equal((await repos.userRepository.findById(DEMO_ADMIN_USER_ID))?.role, UserRole.SYSTEM_ADMIN);
 });
 
 void test("sembrar dos veces conserva los hashes y no calcula ninguno nuevo", async () => {

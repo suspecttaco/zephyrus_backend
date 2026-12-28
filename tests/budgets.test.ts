@@ -27,7 +27,7 @@ async function withWorld(run: (world: World) => Promise<void>): Promise<void> {
         const beto = await app.actor();
         const lector = await app.actor(UserRole.READER);
         const carla = await app.actor();
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const group = await app.seedGroup(ana.user, [
             [beto.user, GroupRole.MEMBER],
             [lector.user, GroupRole.READER],
@@ -131,7 +131,7 @@ void test("R3: cuerpos inválidos dan 400 invalid_request sin eco del valor", as
     });
 });
 
-void test("R3: autorización 401, 403 y 404", async () => {
+void test("R3: autorización 401 y 403, también al administrador del sistema ajeno", async () => {
     await withWorld(async ({ app, ana, beto, lector, carla, admin, body }) => {
         assert.equal((await app.call("POST", PATHS[0], undefined, body())).status, 401);
         for (const who of [beto, lector, carla]) {
@@ -139,8 +139,8 @@ void test("R3: autorización 401, 403 y 404", async () => {
         }
         const unknown = body({ groupId: randomUUID() });
         assert.equal((await app.call("POST", PATHS[0], ana, unknown)).status, 403);
-        assert.equal((await app.call("POST", PATHS[0], admin, unknown)).status, 404);
-        assert.equal((await app.call("POST", PATHS[0], admin, body())).status, 201);
+        assert.equal((await app.call("POST", PATHS[0], admin, unknown)).status, 403);
+        assert.equal((await app.call("POST", PATHS[0], admin, body())).status, 403);
     });
 });
 
@@ -323,18 +323,19 @@ void test("R7: cualquier violación de la consulta da 400 invalid_request sin ec
     });
 });
 
-void test("R4: los tres roles del hogar y el administrador global leen; ajenos 403, inexistente 404 y anónimo 401", async () => {
+void test("R4: los tres roles del hogar leen; ajenos e inexistentes 403, también el administrador del sistema, y anónimo 401", async () => {
     await withWorld(async (world) => {
         const { app, ana, beto, lector, carla, admin, groupId } = world;
         await seedBudgets(world);
-        for (const who of [ana, beto, lector, admin]) {
+        for (const who of [ana, beto, lector]) {
             const reply = await app.call("GET", `${PATHS[0]}?grupo=${groupId}`, who);
             assert.equal(reply.status, 200);
             assert.equal(reply.body.total, 4);
         }
         assert.equal((await app.call("GET", `${PATHS[0]}?grupo=${groupId}`, carla)).status, 403);
         assert.equal((await app.call("GET", `${PATHS[0]}?grupo=${randomUUID()}`, carla)).status, 403);
-        assert.equal((await app.call("GET", `${PATHS[0]}?grupo=${randomUUID()}`, admin)).status, 404);
+        assert.equal((await app.call("GET", `${PATHS[0]}?grupo=${groupId}`, admin)).status, 403);
+        assert.equal((await app.call("GET", `${PATHS[0]}?grupo=${randomUUID()}`, admin)).status, 403);
         assert.equal((await app.call("GET", `${PATHS[0]}?grupo=${groupId}`)).status, 401);
     });
 });

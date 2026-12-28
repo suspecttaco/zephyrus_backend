@@ -67,10 +67,16 @@ export class PostgresAuditLogRepository extends PostgresRepository implements IA
             const builder = this.manager.getRepository(auditLogSchema).createQueryBuilder("a");
             if (query.visibility.kind === "admin") {
                 // Las filas de seguridad usan entidad auth|access|security: nunca coinciden con un agregado personal.
-                builder.andWhere("NOT (a.entidad = ANY(:personal::text[]) AND a.actor_id IS DISTINCT FROM :userId)", {
-                    personal: [...PERSONAL_AGGREGATES],
-                    userId: query.visibility.userId,
-                });
+                builder.andWhere(
+                    `((a.entidad = ANY(:personal::text[]) AND a.actor_id = :userId)
+                        OR (a.entidad <> ALL(:personal::text[])
+                            AND (a.grupo_id IS NULL OR a.grupo_id = ANY(:groupIds::uuid[]))))`,
+                    {
+                        personal: [...PERSONAL_AGGREGATES],
+                        groupIds: query.visibility.groupIds.filter(isUuid),
+                        userId: query.visibility.userId,
+                    },
+                );
             }
             if (query.actorId !== undefined) builder.andWhere("a.actor_id = :actorId", { actorId: query.actorId });
             if (query.entity !== undefined) builder.andWhere("a.entidad = :entity", { entity: query.entity });

@@ -25,7 +25,7 @@ export async function settlementWorld(app: EntitiesApp, debt = 100) {
         await app.actor(),
         await app.actor(),
         await app.actor(UserRole.READER),
-        await app.actor(UserRole.HOUSEHOLD_ADMIN),
+        await app.actor(UserRole.SYSTEM_ADMIN),
     ];
     const group = await app.seedGroup(ana.user, [
         [beto.user, GroupRole.MEMBER],

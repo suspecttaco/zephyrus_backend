@@ -35,7 +35,7 @@ async function runScenario(path: string): Promise<Observation[]> {
         const beto = await app.actor();
         const lector = await app.actor(UserRole.READER);
         const ajeno = await app.actor();
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const group = await app.seedGroup(ana.user, [
             [beto.user, GroupRole.MEMBER],
             [lector.user, GroupRole.READER],
@@ -106,7 +106,7 @@ void test("/liquidaciones: alta, listado, detalle, edición, borrado y errores c
     assert.deepEqual(
         original.map((step) => step.status),
         [
-            201, 403, 422, 400, 403, 401, 200, 200, 200, 400, 400, 401, 403, 404, 200, 404, 403, 200, 400, 403, 405,
+            201, 403, 422, 400, 403, 401, 200, 200, 200, 400, 400, 401, 403, 403, 200, 403, 403, 200, 400, 403, 405,
             405, 401, 204, 404,
         ],
     );

@@ -33,7 +33,8 @@ void test("R9: la respuesta no contiene cuentas, saldos ni movimientos de nadie,
                 }),
             );
             await w.account(w.ana, { name: "Cuenta de ana", balanceInCents: 987_654 });
-            for (const who of [w.ana, w.adminGlobal, w.lector, w.beto]) {
+            assert.equal((await w.get("analitica", w.adminGlobal, "")).status, 403);
+            for (const who of [w.ana, w.lector, w.beto]) {
                 const reply = await w.get("analitica", who, "");
                 assert.equal(reply.status, 200);
                 const text = JSON.stringify(reply.body);

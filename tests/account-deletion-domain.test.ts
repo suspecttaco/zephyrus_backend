@@ -15,7 +15,7 @@ void test("R8: anonimizar deja el nombre fijo, un correo inutilizable, rol MEMBE
         email: "ana@example.test",
         passwordHash: "hash",
         name: "Ana",
-        role: UserRole.HOUSEHOLD_ADMIN,
+        role: UserRole.SYSTEM_ADMIN,
     }).verifyEmail(AT);
     assert.equal(user.isDeleted(), false);
     const gone = user.anonymize(AT, "!deleted");

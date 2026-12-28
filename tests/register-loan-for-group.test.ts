@@ -76,13 +76,12 @@ void test("R1, R5, R14: registrar guarda el prestamo, aplica el delta y emite el
     });
 });
 
-void test("R4: el prestatario, el prestamista, el administrador del hogar y el global pueden registrar", async () => {
+void test("R4: el prestatario, el prestamista, el administrador del hogar pueden registrar; el del sistema ajeno no", async () => {
     const world = await loanWorld();
     assert.ok(await world.create(ctx(BORROWER_ID)));
     assert.ok(await world.create(ctx(LENDER_ID)));
     assert.ok(await world.create(ctx(ADMIN_ID), { lenderId: LENDER_ID, borrowerId: READER_ID }));
-    const loan = await world.create(ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN));
-    assert.equal(loan.createdBy, OUTSIDER_ID);
+    await assert.rejects(world.create(ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN)), ForbiddenError);
 });
 
 void test("R4: un lector y un ajeno reciben ForbiddenError sin escrituras, exista o no el hogar", async () => {
@@ -113,8 +112,8 @@ void test("R2: la misma persona en mayusculas y minusculas es 422 con cero escri
 void test("R4: hogar inexistente y prestamista o prestatario no miembros son 422", async () => {
     const world = await loanWorld();
     await assert.rejects(
-        world.create(ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), { groupId: randomUUID() }),
-        UnprocessableEntityError,
+        world.create(ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), { groupId: randomUUID() }),
+        ForbiddenError,
     );
     await assert.rejects(
         world.create(ctx(ADMIN_ID), { lenderId: OUTSIDER_ID, borrowerId: BORROWER_ID }),

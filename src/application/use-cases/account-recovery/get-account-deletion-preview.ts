@@ -42,7 +42,7 @@ export class GetAccountDeletionPreview {
         const user = await users.findById(input.userId);
         if (!user) throw new UnauthenticatedError("unauthenticated");
         // Sin unidad de trabajo el bloqueo dura una sentencia: aquí solo se cuenta.
-        const adminIds = await users.lockIdsByRole(UserRole.HOUSEHOLD_ADMIN);
+        const adminIds = await users.lockIdsByRole(UserRole.SYSTEM_ADMIN);
         const standings = await groupStandings(this.deps, user.id);
         const names = new Map(standings.map(({ group }) => [group.id, group.name]));
         const blockers = blockReasons(user, adminIds, standings).map(([reason, groupIds]) => ({

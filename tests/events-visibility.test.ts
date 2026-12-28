@@ -15,7 +15,7 @@ async function world(app: EntitiesApp) {
     const carla = await app.actor();
     const lector = await app.actor();
     const solo = await app.actor();
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const casaA = await app.seedGroup(ana.user, [
         [carla.user, GroupRole.MEMBER],
         [lector.user, GroupRole.READER],
@@ -102,17 +102,12 @@ void test("R22: un usuario sin hogar solo ve sus eventos personales (ninguno si 
     });
 });
 
-void test("R22: el administrador global ve todos los eventos", async () => {
+void test("R9: el administrador del sistema ve los eventos como cualquier usuario", async () => {
     await withEntities(async (app) => {
         const w = await world(app);
         const reply = await w.list(w.admin);
-        assert.equal(reply.body.total, 5);
-        assert.deepEqual(
-            new Set(aggregateIds(reply)),
-            new Set([w.expenseA1, w.expenseA2, w.expenseB, w.personalAna.aggregateId, w.personalBeto.aggregateId]),
-        );
-        const filtered = await w.list(w.admin, `?grupo=${w.casaB.id}`);
-        assert.deepEqual(aggregateIds(filtered), [w.expenseB]);
+        assert.equal(reply.body.total, 0);
+        assert.equal((await w.list(w.admin, `?grupo=${w.casaB.id}`)).status, 403);
     });
 });
 
@@ -124,7 +119,7 @@ void test("R22: total y totalPages se calculan sobre el conjunto ya filtrado", a
         const second = await w.list(w.ana, "?limit=2&page=2");
         assert.equal(rows(second.body).length, 1);
         const all = await w.list(w.admin, "?limit=2");
-        assert.deepEqual([all.body.total, all.body.totalPages], [5, 3]);
+        assert.deepEqual([all.body.total, all.body.totalPages], [0, 0]);
     });
 });
 
@@ -147,11 +142,11 @@ void test("R20/R22: un grupo ajeno da 403 y un agregadoId ajeno no revela nada",
     });
 });
 
-void test("R20: el administrador recibe 404 si el hogar no existe y 200 si existe", async () => {
+void test("R20: el administrador del sistema recibe 403 en hogares ajenos o inexistentes", async () => {
     await withEntities(async (app) => {
         const w = await world(app);
-        assert.equal((await w.list(w.admin, `?grupo=${randomUUID()}`)).status, 404);
-        assert.equal((await w.list(w.admin, `?grupo=${w.casaA.id}`)).status, 200);
+        assert.equal((await w.list(w.admin, `?grupo=${randomUUID()}`)).status, 403);
+        assert.equal((await w.list(w.admin, `?grupo=${w.casaA.id}`)).status, 403);
     });
 });
 

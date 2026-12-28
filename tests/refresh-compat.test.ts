@@ -93,7 +93,7 @@ void test("R16: POST /usuarios sigue rechazando refreshTransport (el campo solo 
         const { body } = await app.signUp();
         const user = await app.repos.userRepository.findByEmail("ana@example.com");
         assert.ok(user);
-        await app.repos.userRepository.save(user.withRole(UserRole.HOUSEHOLD_ADMIN));
+        await app.repos.userRepository.save(user.withRole(UserRole.SYSTEM_ADMIN));
         const response = await fetch(`${app.baseURL}/api/v1/usuarios`, {
             method: "POST",
             headers: { authorization: `Bearer ${String(body.accessToken)}`, "content-type": "application/json" },

@@ -3,7 +3,7 @@ import { SettlementStatus } from "../../../domain/enums.js";
 import { SettlementPayment } from "../../../domain/entities/settlement-payment.js";
 import { SettlementTransition } from "../../../domain/entities/settlement-transition.js";
 import { ForbiddenError, UnprocessableEntityError } from "../../../domain/errors.js";
-import { Permission, can } from "../../../domain/permissions.js";
+import { Permission, canInGroup } from "../../../domain/permissions.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { ISettlementHistoryRepository } from "../../../domain/repositories/settlement-history-repository.js";
@@ -53,7 +53,7 @@ export class SettleDebt {
             );
             // Misma fila que authorizeInGroupLocked ya tomó: el libro exige su propio lock previo a leer el par.
             await this.ledger.lock(group.id);
-            if (input.fromUserId !== input.context.ownerUserId && !can(role, Permission.RESOURCE_MANAGE)) {
+            if (input.fromUserId !== input.context.ownerUserId && !canInGroup(role, Permission.RESOURCE_MANAGE)) {
                 throw new ForbiddenError("forbidden");
             }
             if (input.fromUserId === input.toUserId) {

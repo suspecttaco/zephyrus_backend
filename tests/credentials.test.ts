@@ -66,7 +66,7 @@ void test("withPasswordHash cambia solo el hash y no muta el original", () => {
         email: EMAIL,
         passwordHash: "old",
         name: "Ana",
-        role: UserRole.HOUSEHOLD_ADMIN,
+        role: UserRole.SYSTEM_ADMIN,
     });
     const updated = original.withPasswordHash("new");
     assert.equal(updated.passwordHash, "new");
@@ -74,7 +74,7 @@ void test("withPasswordHash cambia solo el hash y no muta el original", () => {
     assert.equal(updated.id, original.id);
     assert.equal(updated.email.toString(), original.email.toString());
     assert.equal(updated.name, original.name);
-    assert.equal(updated.role, UserRole.HOUSEHOLD_ADMIN);
+    assert.equal(updated.role, UserRole.SYSTEM_ADMIN);
     assert.equal(updated.createdAt, original.createdAt);
 });
 
@@ -232,7 +232,7 @@ async function legacyUser(repository: InMemoryUserRepository) {
         email: "legacy@example.test",
         passwordHash: await older.hash(PASSWORD),
         name: "Legacy",
-        role: UserRole.HOUSEHOLD_ADMIN,
+        role: UserRole.SYSTEM_ADMIN,
     });
     await repository.save(user);
     return user;
@@ -252,7 +252,7 @@ void test("un hash de otra configuración se reescribe en el login correcto cons
     assert.notEqual(stored.passwordHash, legacy.passwordHash);
     assert.equal(await hasher.verify(PASSWORD, stored.passwordHash ?? ""), true);
     assert.equal(stored.id, legacy.id);
-    assert.equal(stored.role, UserRole.HOUSEHOLD_ADMIN);
+    assert.equal(stored.role, UserRole.SYSTEM_ADMIN);
     assert.equal(stored.createdAt.getTime(), legacy.createdAt.getTime());
     assert.equal(result.passwordHash, stored.passwordHash);
 });

@@ -3,8 +3,9 @@ import type { SecurityAuditEntry } from "../entities/security-audit-entry.js";
 import type { AuditAction, AuditEntity, AuditOutcome } from "../security-audit-types.js";
 import type { Page, PageQuery, SortQuery } from "./pagination.js";
 
-// `admin`: las entradas de seguridad siempre se ven; las de dominio de agregados personales solo si el actor es `userId`.
-export type AuditVisibility = { kind: "all" } | { kind: "admin"; userId: string };
+// `admin`: las entradas de seguridad siempre se ven; las de agregados personales solo si el actor es `userId`; las
+// compartidas, solo si no tienen hogar o es uno de `groupIds`.
+export type AuditVisibility = { kind: "all" } | { kind: "admin"; userId: string; groupIds: readonly string[] };
 
 export interface AuditSearchQuery extends PageQuery, SortQuery<"sequence" | "occurredAt"> {
     actorId?: string;

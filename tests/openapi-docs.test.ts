@@ -190,7 +190,7 @@ void test("derives request schemas from the validation rules", () => {
 });
 
 void test("matches real response bodies and documents every observed status", async () => {
-    const admin = await app.addUser(UserRole.HOUSEHOLD_ADMIN, "admin@example.com");
+    const admin = await app.addUser(UserRole.SYSTEM_ADMIN, "admin@example.com");
     const reader = await app.addUser(UserRole.READER, "reader@example.com");
     const adminToken = await app.tokenOf(admin);
     const readerToken = await app.tokenOf(reader);

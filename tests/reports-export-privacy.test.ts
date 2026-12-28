@@ -65,7 +65,6 @@ void test("R4: cuentas, saldos y movimientos personales no aparecen en el xlsx n
             [w.ana, "administrador del hogar"],
             [w.beto, "miembro"],
             [w.lector, "lector"],
-            [w.adminGlobal, "administrador global"],
         ] as [Actor, string][]) {
             const xlsx = await w.download("excel", who);
             const pdf = await w.download("pdf", who);
@@ -73,6 +72,9 @@ void test("R4: cuentas, saldos y movimientos personales no aparecen en el xlsx n
             assert.equal(pdf.status, 200, label);
             assertPrivate(everything(xlsx.bytes, "xlsx"), `xlsx ${label}`);
             assertPrivate(everything(pdf.bytes, "pdf"), `pdf ${label}`);
+        }
+        for (const format of ["excel", "pdf"] as const) {
+            assert.equal((await w.download(format, w.adminGlobal)).status, 403, format);
         }
     }));
 
@@ -83,8 +85,7 @@ void test("R4: el archivo no cambia por los datos personales del solicitante", (
         await seedPersonalData(w);
         const after = await w.download("pdf", w.beto);
         assert.deepEqual(after.bytes, before.bytes);
-        const asAdmin = await w.download("pdf", w.adminGlobal);
-        assert.deepEqual(asAdmin.bytes, before.bytes);
+        assert.equal((await w.download("pdf", w.adminGlobal)).status, 403);
     }));
 
 void test("R6/R7: nombres de miembros sí, correos no; metadatos sin autor ni ids", () =>

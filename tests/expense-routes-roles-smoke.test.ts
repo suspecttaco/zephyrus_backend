@@ -16,7 +16,7 @@ void test("las 4 rutas de gastos responden 401 sin token", async () => {
     });
 });
 
-for (const role of [UserRole.HOUSEHOLD_ADMIN, UserRole.MEMBER, UserRole.READER]) {
+for (const role of [UserRole.SYSTEM_ADMIN, UserRole.MEMBER, UserRole.READER]) {
     void test(`las 4 rutas de gastos devuelven un código esperado y ningún 5xx con rol ${role}`, async () => {
         await withEntities(async (app) => {
             const actor: Actor = await app.actor(role);

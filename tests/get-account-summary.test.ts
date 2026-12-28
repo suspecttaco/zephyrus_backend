@@ -106,7 +106,7 @@ void test("R6: cuenta ajena, de admin global, inexistente o mal formada es NotFo
     await world.seedPurchase(card.id);
     const attempts: [string, string, UserRole][] = [
         [card.id, STRANGER_ID, UserRole.MEMBER],
-        [card.id, GLOBAL_ADMIN_ID, UserRole.HOUSEHOLD_ADMIN],
+        [card.id, GLOBAL_ADMIN_ID, UserRole.SYSTEM_ADMIN],
         [world.newId(), OWNER_ID, UserRole.MEMBER],
         ["no-es-uuid", OWNER_ID, UserRole.MEMBER],
     ];

@@ -6,6 +6,7 @@ import type { IGroupMembershipRepository } from "../../../domain/repositories/gr
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
 import { authorizeInGroupLocked } from "../../guards/authorize-in-group.js";
+import { isLastHouseholdAdmin } from "../../household-admins.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 import { viewMembers, type MemberView } from "./member-view.js";
@@ -50,9 +51,9 @@ export class UpdateMemberRole {
             throw new BusinessConflictError("the account was deleted");
         }
 
-        if (target.isAdmin()) {
-            const admins = (await this.memberships.findByGroup(group.id)).filter((member) => member.isAdmin());
-            if (admins.length <= 1) throw new BusinessConflictError("the last group admin cannot be demoted");
+        const sources = { memberships: this.memberships, users: this.users };
+        if (await isLastHouseholdAdmin(sources, group.id, target.userId)) {
+            throw new BusinessConflictError("the last group admin cannot be demoted");
         }
         const updated = GroupMembership.restore({
             groupId: target.groupId,

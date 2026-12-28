@@ -54,7 +54,7 @@ void test("un rol sin permiso recibe 403 y no 400 aunque la consulta sea inváli
 });
 
 void test("una consulta desconocida autenticada recibe 400 y la repetida o anidada también", async () => {
-    const admin = await app.addUser(UserRole.HOUSEHOLD_ADMIN, "admin@example.com");
+    const admin = await app.addUser(UserRole.SYSTEM_ADMIN, "admin@example.com");
     const token = await app.tokenOf(admin);
     for (const query of ["zzExtra=1", "a=1&a=2", "a[b]=1"]) {
         const response = await app.send("GET", `/api/v1/auth/me?${query}`, { token });

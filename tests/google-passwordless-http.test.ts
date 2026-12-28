@@ -231,7 +231,7 @@ void test("N95 R10: cambiado el correo de la cuenta, el mismo Google sigue entra
 void test("N95 R22: cuando un administrador elimina la cuenta, ese Google puede registrarse de nuevo", () =>
     withGoogleRig(async (rig) => {
         const { user } = await rig.signUp();
-        const admin = await rig.addUser({ verified: true, role: UserRole.HOUSEHOLD_ADMIN });
+        const admin = await rig.addUser({ verified: true, role: UserRole.SYSTEM_ADMIN });
         const token = String((await rig.login(admin.email.toString())).body.accessToken);
         assert.equal((await rig.call("DELETE", `/usuarios/${user.id}`, undefined, token)).status, 204);
         assert.equal((await rig.repos.userRepository.findById(user.id))?.google, null);

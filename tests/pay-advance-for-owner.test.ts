@@ -51,7 +51,7 @@ void test("R9: ajeno, administrador global, inexistente y mal formado reciben No
     const card = await world.account(OWNER_ID);
     const purchase = await world.seedPurchase(card.id, { due: true });
     const before = await world.state(card.id);
-    const actors = [ctx(STRANGER_ID), ctx(GLOBAL_ADMIN_ID, UserRole.HOUSEHOLD_ADMIN)];
+    const actors = [ctx(STRANGER_ID), ctx(GLOBAL_ADMIN_ID, UserRole.SYSTEM_ADMIN)];
     for (const actor of actors) {
         await assert.rejects(world.advance(actor, purchase.id, 1), NotFoundError);
     }

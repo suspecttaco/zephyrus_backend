@@ -88,6 +88,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "InstallmentsCycleStart1793788680000",
             "InstallmentPostingDate1793788740000",
             "GoogleSignIn1793788800000",
+            "SystemAdminRole1793788860000",
         ],
     );
 });

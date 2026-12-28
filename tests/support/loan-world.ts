@@ -110,6 +110,7 @@ export async function loanWorldOn(repos: ContractRepositories, wraps: LoanWorldW
     const removeMember = new RemoveMember(
         repos.groupRepository,
         repos.groupMembershipRepository,
+        repos.userRepository,
         {
             expenses: repos.expenseRepository,
             participations: repos.expenseParticipationRepository,

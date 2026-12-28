@@ -260,10 +260,10 @@ void test("R9: el código solo vale para su usuario, su propósito, su correo y 
         await rejected(ana.token, second);
     }));
 
-void test("R10: restablecer la contraseña o que un administrador cambie el correo anula los códigos", () =>
+void test("R10: restablecer la contraseña anula los códigos; un administrador no puede cambiar el correo ajeno", () =>
     withRig(async (rig) => {
         const ana = await signedIn(rig);
-        const admin = await signedIn(rig, { email: "admin@example.test", role: UserRole.HOUSEHOLD_ADMIN });
+        const admin = await signedIn(rig, { email: "admin@example.test", role: UserRole.SYSTEM_ADMIN });
         const pending = async (purpose: "change_password" | "change_email") =>
             rig.repos.accountTokenRepository.registerAttempt(ana.user.id, purpose, rig.clock.now(), 100);
         await newCode(rig, ana.token, "password");
@@ -282,8 +282,8 @@ void test("R10: restablecer la contraseña o que un administrador cambie el corr
         await rig.flush();
         assert.ok(await pending("change_password"));
         const edited = await patchUser(rig, admin.token, ana.user.id, { email: NEXT_EMAIL });
-        assert.equal(edited.status, 200);
-        assert.equal(await pending("change_password"), null);
+        assert.equal(edited.status, 403);
+        assert.ok(await pending("change_password"));
     }));
 
 void test("R10: cambiar la contraseña o el correo propios anula el código del otro propósito", () =>
@@ -329,10 +329,10 @@ void test("R13, R14: el correo propio exige contraseña y código; nombre, mismo
         assert.deepEqual(rig.mailer.sent.map((mail) => mail.to).sort(), [EMAIL, NEXT_EMAIL]);
         assert.ok(rig.mailer.sent.some((mail) => mail.to === NEXT_EMAIL && mail.text.includes("#token=")));
 
-        const admin = await signedIn(rig, { email: "admin@example.test", role: UserRole.HOUSEHOLD_ADMIN });
+        const admin = await signedIn(rig, { email: "admin@example.test", role: UserRole.SYSTEM_ADMIN });
         const other = await rig.addUser({ verified: false });
         const byAdmin = await patchUser(rig, admin.token, other.id, { email: "ajeno@example.test" });
-        assert.equal(byAdmin.status, 200);
+        assert.equal(byAdmin.status, 403);
         const own = await patchUser(rig, admin.token, admin.user.id, {
             email: "admin2@example.test",
             currentPassword: RIG_PASSWORD,

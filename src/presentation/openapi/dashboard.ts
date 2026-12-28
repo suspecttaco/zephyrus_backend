@@ -58,7 +58,7 @@ function withBounds(query: Json): Json {
 }
 
 const DESCRIPTION =
-    "Resumen del solicitante en una sola llamada y en centavos enteros (objeto simple, sin `{ data }`). Solo lo suyo: cuentas, hogares de los que es miembro y contactos propios; ni el administrador global ve datos ajenos y no se acepta ningún id. " +
+    "Resumen del solicitante en una sola llamada y en centavos enteros (objeto simple, sin `{ data }`). Solo lo suyo: cuentas, hogares de los que es miembro y contactos propios; ni el administrador del sistema ve datos ajenos y no se acepta ningún id. " +
     "`accounts` usa la misma fórmula que el bloque `personal` de GET /reportes/balance. " +
     "`owes.month.totalInCents` es lo que debes este mes: cada tarjeta aporta toda su deuda cargada `max(saldo, 0)` (`usedCreditInCents`), es decir, lo que falta por pagar de su último estado cerrado (`payableInCents`, venza en el mes que venza) más lo gastado después del corte (`unbilledInCents`); una tarjeta sin día de corte, o con ambos campos en null, aporta la misma deuda cargada sin desglose. La reserva de mensualidades aún no cargadas no entra. Se suman `iOweInCents` de los hogares (sin fecha límite, exigible ya). Cambio de compatibilidad: antes solo entraba el estado cerrado que vencía en el mes en curso o antes. " +
     "Cada tarjeta trae además el último estado cerrado (`statementCutOffDate`, `statementDueDate`, `daysUntilStatementDue`, `statementBalanceInCents`, `statementPaidInCents`, `payableInCents`, `unbilledInCents`; como GET /cuentas/cortes), todos null sin día de corte o si la franja de movimientos desborda el tope. " +

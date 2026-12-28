@@ -108,7 +108,7 @@ void test("R9: precio invalido es DomainValidationError", async () => {
     assert.equal((await world.repos.shoppingListRepository.findItem(item.id))?.isPurchased, false);
 });
 
-void test("R9: el lector y el ajeno reciben 403, tambien con item inexistente; el administrador global con lista fantasma 404", async () => {
+void test("R9: el lector y el ajeno reciben 403, tambien con item inexistente; el administrador del sistema ajeno también", async () => {
     const world = await shoppingListWorld();
     const { list, item } = await listWithItem(world);
     for (const actor of [READER_ID, OUTSIDER_ID]) {
@@ -117,11 +117,10 @@ void test("R9: el lector y el ajeno reciben 403, tambien con item inexistente; e
     }
     await assert.rejects(world.purchase(ctx(MEMBER_ID), world.newId(), item.id), ForbiddenError);
     await assert.rejects(
-        world.purchase(ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), world.newId(), item.id),
-        NotFoundError,
+        world.purchase(ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), world.newId(), item.id),
+        ForbiddenError,
     );
-    const byAdmin = await world.purchase(ctx(OUTSIDER_ID, UserRole.HOUSEHOLD_ADMIN), list.id, item.id, 50);
-    assert.equal(byAdmin.purchasedByUserId, OUTSIDER_ID);
+    await assert.rejects(world.purchase(ctx(OUTSIDER_ID, UserRole.SYSTEM_ADMIN), list.id, item.id, 50), ForbiddenError);
 });
 
 void test("R10: el hogar se bloquea y la lista se relee antes de buscar el item", async () => {

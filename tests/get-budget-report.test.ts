@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ComputePool } from "../src/application/compute-pool.js";
 import { ExpenseCategory } from "../src/domain/entities/expense-category.js";
-import { ComputeTimeoutError, ForbiddenError, NotFoundError, UnprocessableEntityError } from "../src/domain/errors.js";
+import { ComputeTimeoutError, ForbiddenError, UnprocessableEntityError } from "../src/domain/errors.js";
 import { DEMO_GROUP_ID, FIXTURE_CATEGORY_ID } from "./contracts/fixtures.js";
 import { addBudget, addExpense, REPORT_RANGE } from "./support/report-facts.js";
 import { reportsWorld } from "./support/reports-world.js";
@@ -125,14 +125,16 @@ void test("R4: pagina internamente mas de 200 presupuestos", async () => {
     assert.equal((await run(w)).rows.length, 205);
 });
 
-void test("R6: no miembro Forbidden, admin global NotFound sin hogar, y los demas roles leen", async () => {
+void test("R6: no miembro Forbidden, tambien el admin del sistema, y los demas roles leen", async () => {
     const w = await reportsWorld();
     await assert.rejects(() => run(w, w.people.outsider), ForbiddenError);
-    await assert.rejects(
-        () => w.budget.execute({ context: w.people.globalAdmin, groupId: randomUUID(), period }),
-        NotFoundError,
-    );
-    for (const context of [w.people.groupAdmin, w.people.member, w.people.reader, w.people.globalAdmin]) {
+    for (const groupId of [DEMO_GROUP_ID, randomUUID()]) {
+        await assert.rejects(
+            () => w.budget.execute({ context: w.people.globalAdmin, groupId, period }),
+            ForbiddenError,
+        );
+    }
+    for (const context of [w.people.groupAdmin, w.people.member, w.people.reader]) {
         assert.ok(await run(w, context));
     }
 });

@@ -134,10 +134,10 @@ void test("errorHandler añade WWW-Authenticate: Bearer solo a los 401", async (
 });
 
 void test("un token válido de un usuario existente da 200 con el contexto de la base", async () => {
-    const user = users.add(makeUser({ role: UserRole.HOUSEHOLD_ADMIN }));
+    const user = users.add(makeUser({ role: UserRole.SYSTEM_ADMIN }));
     const response = await get(ME, bearer(await tokenFor(user.id)));
     assert.equal(response.status, 200);
-    assert.deepEqual(json(response), { ownerUserId: user.id, role: "HOUSEHOLD_ADMIN", ipAddress: "127.0.0.1" });
+    assert.deepEqual(json(response), { ownerUserId: user.id, role: "SYSTEM_ADMIN", ipAddress: "127.0.0.1" });
     assert.deepEqual(users.calls, [user.id]);
 });
 
@@ -251,10 +251,10 @@ void test("el rol sale de la base en cada petición, no del token", async () => 
         role: "MEMBER",
         ipAddress: "127.0.0.1",
     });
-    users.add(makeUser({ id: user.id, email: user.email.toString(), role: UserRole.HOUSEHOLD_ADMIN }));
+    users.add(makeUser({ id: user.id, email: user.email.toString(), role: UserRole.SYSTEM_ADMIN }));
     assert.deepEqual(json(await get(ME, bearer(token))), {
         ownerUserId: user.id,
-        role: "HOUSEHOLD_ADMIN",
+        role: "SYSTEM_ADMIN",
         ipAddress: "127.0.0.1",
     });
     users.add(makeUser({ id: user.id, email: user.email.toString(), role: UserRole.MEMBER }));
@@ -265,9 +265,9 @@ void test("el rol sale de la base en cada petición, no del token", async () => 
     });
 });
 
-void test("un claim role HOUSEHOLD_ADMIN forjado para un Miembro sigue viendo MEMBER", async () => {
+void test("un claim role SYSTEM_ADMIN forjado para un Miembro sigue viendo MEMBER", async () => {
     const user = users.add(makeUser({ role: UserRole.MEMBER }));
-    const token = forgeToken(VALID_HEADER, validClaims(clock, { sub: user.id, role: "HOUSEHOLD_ADMIN" }));
+    const token = forgeToken(VALID_HEADER, validClaims(clock, { sub: user.id, role: "SYSTEM_ADMIN" }));
     assert.deepEqual(json(await get(ME, bearer(token))), {
         ownerUserId: user.id,
         role: "MEMBER",
@@ -276,7 +276,7 @@ void test("un claim role HOUSEHOLD_ADMIN forjado para un Miembro sigue viendo ME
 });
 
 void test("el token de un usuario no da acceso al contexto de otro", async () => {
-    const alice = users.add(makeUser({ role: UserRole.HOUSEHOLD_ADMIN }));
+    const alice = users.add(makeUser({ role: UserRole.SYSTEM_ADMIN }));
     const bob = users.add(makeUser({ role: UserRole.MEMBER }));
     assert.deepEqual(json(await get(ME, bearer(await tokenFor(bob.id)))), {
         ownerUserId: bob.id,
@@ -285,7 +285,7 @@ void test("el token de un usuario no da acceso al contexto de otro", async () =>
     });
     assert.deepEqual(json(await get(ME, bearer(await tokenFor(alice.id)))), {
         ownerUserId: alice.id,
-        role: "HOUSEHOLD_ADMIN",
+        role: "SYSTEM_ADMIN",
         ipAddress: "127.0.0.1",
     });
 });
@@ -328,7 +328,7 @@ void test("getAuthenticatedContext sin pasar por authenticate falla cerrada con 
 });
 
 void test("el contexto es inmutable y solo lo entrega getAuthenticatedContext", async () => {
-    const user = users.add(makeUser({ role: UserRole.HOUSEHOLD_ADMIN }));
+    const user = users.add(makeUser({ role: UserRole.SYSTEM_ADMIN }));
     const token = await tokenFor(user.id);
     const request = { headersDistinct: { authorization: [`Bearer ${token}`] } } as unknown as Request;
     const authenticate = createAuthenticate({
@@ -344,7 +344,7 @@ void test("el contexto es inmutable y solo lo entrega getAuthenticatedContext", 
     });
     const context: AuthenticatedContext = getAuthenticatedContext(request);
     assert.equal(Object.isFrozen(context), true);
-    assert.deepEqual(context, { ownerUserId: user.id, role: UserRole.HOUSEHOLD_ADMIN, ipAddress: null });
+    assert.deepEqual(context, { ownerUserId: user.id, role: UserRole.SYSTEM_ADMIN, ipAddress: null });
     assert.deepEqual(
         Object.keys(request).filter((key) => key.toLowerCase().includes("context")),
         [],

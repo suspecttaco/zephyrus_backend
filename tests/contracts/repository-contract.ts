@@ -266,10 +266,10 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                         email: "admin-role@example.test",
                         passwordHash: "x",
                         name: "Admin",
-                        role: UserRole.HOUSEHOLD_ADMIN,
+                        role: UserRole.SYSTEM_ADMIN,
                     });
                     await userRepository.save(admin);
-                    assert.equal((await userRepository.findById(admin.id))?.role, UserRole.HOUSEHOLD_ADMIN);
+                    assert.equal((await userRepository.findById(admin.id))?.role, UserRole.SYSTEM_ADMIN);
                     assert.equal((await userRepository.findById(DEMO_USER_ID))?.role, UserRole.MEMBER);
                 }));
 
@@ -285,13 +285,10 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                             passwordHash: demo.passwordHash,
                             name: demo.name,
                             createdAt: demo.createdAt,
-                            role: UserRole.HOUSEHOLD_ADMIN,
+                            role: UserRole.SYSTEM_ADMIN,
                         }),
                     );
-                    assert.equal(
-                        (await userRepository.findByEmail("demo@example.test"))?.role,
-                        UserRole.HOUSEHOLD_ADMIN,
-                    );
+                    assert.equal((await userRepository.findByEmail("demo@example.test"))?.role, UserRole.SYSTEM_ADMIN);
                 }));
 
             void test("save conserva y relee cada uno de los tres roles", () =>
@@ -410,11 +407,11 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
                                 email: `boss${String(index)}@example.test`,
                                 passwordHash: "x",
                                 name: "Boss",
-                                role: UserRole.HOUSEHOLD_ADMIN,
+                                role: UserRole.SYSTEM_ADMIN,
                             }),
                         );
                     }
-                    const locked = await unitOfWork.run(() => userRepository.lockIdsByRole(UserRole.HOUSEHOLD_ADMIN));
+                    const locked = await unitOfWork.run(() => userRepository.lockIdsByRole(UserRole.SYSTEM_ADMIN));
                     assert.deepEqual(locked, [...adminIds].sort());
                     const members = await unitOfWork.run(() => userRepository.lockIdsByRole(UserRole.MEMBER));
                     assert.deepEqual(members, [DEMO_USER_ID, OTHER_USER_ID].sort());

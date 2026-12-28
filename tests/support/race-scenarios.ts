@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { AdvanceInstallments } from "../../src/application/use-cases/advance-installments.js";
 import type { UnitOfWork } from "../../src/application/unit-of-work.js";
+import { effectiveHouseholdAdminIds } from "../../src/application/household-admins.js";
 import { addDays } from "../../src/domain/civil-date.js";
 import { todayIn } from "../../src/application/business-date.js";
 import { ScheduleInstallmentCharges } from "../../src/application/use-cases/installment-purchases/schedule-installment-charges.js";
@@ -18,6 +19,7 @@ import type { IExpenseRepository } from "../../src/domain/repositories/expense-r
 import type { IGroupMembershipRepository } from "../../src/domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../src/domain/repositories/group-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../src/domain/repositories/installment-purchase-repository.js";
+import type { IUserRepository } from "../../src/domain/repositories/user-repository.js";
 import type { IMovementRepository } from "../../src/domain/repositories/movement-repository.js";
 import type { ISettlementHistoryRepository } from "../../src/domain/repositories/settlement-history-repository.js";
 import type { ISettlementRepository } from "../../src/domain/repositories/settlement-repository.js";
@@ -34,6 +36,7 @@ export interface RaceRepositories {
     accountRepository: IAccountRepository;
     movementRepository: IMovementRepository;
     installmentPurchaseRepository: IInstallmentPurchaseRepository;
+    userRepository: IUserRepository;
     groupRepository: IGroupRepository;
     groupMembershipRepository: IGroupMembershipRepository;
     expenseRepository: IExpenseRepository;
@@ -716,7 +719,7 @@ const SCENARIOS: Scenario[] = [
         title: "las claves unicas dejan un solo ganador y un 409 al resto",
         rounds: 2,
         run: async (h) => {
-            const admin = await h.addUser(UserRole.HOUSEHOLD_ADMIN);
+            const admin = await h.addUser(UserRole.SYSTEM_ADMIN);
             const email = `unico-${randomUUID().slice(0, 8)}@example.test`;
 
             const registered = await many(8, () =>
@@ -739,7 +742,10 @@ const SCENARIOS: Scenario[] = [
             const shared = `b-${email}`;
             const patches = await Promise.all(
                 [left, right].map((user) =>
-                    h.send("PATCH", `${API}/usuarios/${user.id}`, { token: admin.token, body: { email: shared } }),
+                    h.send("PATCH", `${API}/usuarios/${user.id}`, {
+                        token: user.token,
+                        body: { email: shared, currentPassword: PASSWORD },
+                    }),
                 ),
             );
             assert.deepEqual(statuses(patches), [200, 409]);
@@ -1266,6 +1272,46 @@ const SCENARIOS: Scenario[] = [
             assert.ok([200, 401].includes(renewed.status), String(renewed.status));
             assert.equal((await renew(contested)).status, 401);
             if (renewed.status === 200) assert.equal((await renew(renewed.body.refreshToken as string)).status, 401);
+        },
+    },
+    {
+        id: "S36",
+        title: "pasar a Lector al otro administrador mientras uno sale, se degrada o borra su cuenta deja siempre un administrador efectivo",
+        rounds: 5,
+        run: async (h) => {
+            const root = await h.addUser(UserRole.SYSTEM_ADMIN);
+            const departures: ((group: string, owner: RaceActor) => Promise<Reply>)[] = [
+                (group, owner) =>
+                    h.send("DELETE", `${API}/grupohogares/${group}/miembros/${owner.id}`, { token: owner.token }),
+                (group, owner) =>
+                    h.send("PATCH", `${API}/grupohogares/${group}/miembros/${owner.id}`, {
+                        token: owner.token,
+                        body: { role: "MEMBER" },
+                    }),
+                (_, owner) => h.send("DELETE", `${API}/usuarios/${owner.id}`, { token: root.token }),
+            ];
+            for (const depart of departures) {
+                const second = await h.addUser();
+                const { owner, group } = await household(h, [[second, "GROUP_ADMIN"]]);
+                const [demoted, departed] = await Promise.all([
+                    h.send("PATCH", `${API}/usuarios/${second.id}/rol`, {
+                        token: root.token,
+                        body: { role: "READER" },
+                    }),
+                    depart(group, owner),
+                ]);
+                const outcome = [demoted.status, departed.status];
+                assert.equal(outcome.filter((status) => status === 409).length, 1, outcome.join());
+                assert.ok(
+                    outcome.every((status) => [200, 204, 409].includes(status)),
+                    outcome.join(),
+                );
+                const effective = await effectiveHouseholdAdminIds(
+                    { memberships: h.repos.groupMembershipRepository, users: h.repos.userRepository },
+                    group,
+                );
+                assert.equal(effective.length, 1, outcome.join());
+            }
         },
     },
 ];

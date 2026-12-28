@@ -68,7 +68,7 @@ export function investmentOperations(): DocumentedOperation[] {
             operationId: "createInvestment",
             summary: "Crear una inversión del hogar (solo el administrador)",
             description:
-                "Solo el administrador del hogar o el global; el miembro sin rol de administrador y el lector reciben 403. `expectedReturn` es un porcentaje anual entre 0 y 1000 con a lo sumo 2 decimales. Un hogar citado que no existe responde 422.",
+                "Solo el administrador del hogar; el miembro sin rol de administrador y el lector reciben 403. `expectedReturn` es un porcentaje anual entre 0 y 1000 con a lo sumo 2 decimales. Un hogar citado que no existe responde 422.",
             success: { status: 201, schema: "Investment", description: "Inversión activa", headers: NO_STORE },
             errors: [400, 401, 403, 405, 413, 415, 422],
             body: { $ref: "#/components/schemas/CreateInvestmentRequest" },
@@ -124,7 +124,7 @@ export function investmentOperations(): DocumentedOperation[] {
             operationId: "registerInvestmentReturn",
             summary: "Registrar el rendimiento de una inversión (solo el administrador)",
             description:
-                "Registro informativo con signo (ganancia o pérdida, distinto de cero): se acumula en `totalReturnInCents` y no mueve cuentas ni saldos cruzados. Solo el administrador del hogar o el global; una inversión no activa responde 409.",
+                "Registro informativo con signo (ganancia o pérdida, distinto de cero): se acumula en `totalReturnInCents` y no mueve cuentas ni saldos cruzados. Solo el administrador del hogar; una inversión no activa responde 409.",
             success: {
                 status: 201,
                 schema: "InvestmentReturnResult",

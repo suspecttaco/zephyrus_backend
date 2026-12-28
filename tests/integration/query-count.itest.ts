@@ -48,7 +48,7 @@ function listings(): Listing[] {
             name: "grupohogares",
             path: (limit) => `/api/v1/grupohogares?limit=${String(limit)}`,
             small: 1,
-            large: 40,
+            large: 4,
         },
         {
             name: "categoriagastos",
@@ -59,9 +59,9 @@ function listings(): Listing[] {
     ];
 }
 
-// Usuario autenticado, autorización (membresía y hogar o el recurso), datos y conteo; gastos suma la del total del periodo y una por lote de participaciones, de categorías y de deudas del hogar.
+// Usuario autenticado, autorización (membresía y hogar o el recurso), datos y conteo; gastos suma la del total del periodo y una por lote de participaciones, de categorías y de deudas del hogar, con la membresía que decide cuáles ve.
 const EXPECTED_STATEMENTS: Record<string, number> = {
-    gastos: 9,
+    gastos: 10,
     liquidaciones: 5,
     participaciongastos: 6,
     grupohogares: 4,

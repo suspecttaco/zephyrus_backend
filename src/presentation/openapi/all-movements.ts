@@ -44,7 +44,7 @@ const NO_STORE: Json = {
 };
 
 const NOT_FOUND_NOTE =
-    "Una cuenta de otro usuario, inexistente o con id mal formado responde igual (404 `account not found`), también al administrador global y aunque el resto de los ids sean propios.";
+    "Una cuenta de otro usuario, inexistente o con id mal formado responde igual (404 `account not found`), también al administrador del sistema y aunque el resto de los ids sean propios.";
 
 const TRANSFER_NOTE =
     "Una transferencia aparece en la lista de ambas cuentas (origen y destino) de `GET /cuentas/{accountId}/movimientos` y una sola vez en este listado global.";

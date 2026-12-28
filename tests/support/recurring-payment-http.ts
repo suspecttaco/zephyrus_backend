@@ -22,7 +22,7 @@ export async function recurringHttpWorld(app: EntitiesApp) {
     const ana = await app.actor();
     const beto = await app.actor();
     const lectorGlobal = await app.actor(UserRole.READER);
-    const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
 
     const account = async (who: Actor, body: Body = { name: "Debito", type: "DEBIT" }): Promise<string> => {
         const reply = await app.call("POST", ACCOUNTS, who, body);

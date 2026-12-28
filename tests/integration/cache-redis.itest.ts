@@ -264,7 +264,7 @@ void test("Redis real: API completa con createApp, invalidación por HTTP y X-Ca
     try {
         const ana = await app.actor();
         const group = await app.seedGroup(ana.user);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const path = `/api/v1/gastos?grupo=${group.id}`;
         const first = await app.call("GET", path, ana);
         const second = await app.call("GET", path, ana);
@@ -283,7 +283,7 @@ void test("Redis real: API completa con createApp, invalidación por HTTP y X-Ca
         assert.equal(after.headers.get("x-cache"), "MISS");
         assert.equal(after.body.total, 1);
         assert.equal((await app.call("GET", path)).status, 401);
-        assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${randomUUID()}`, admin)).status, 404);
+        assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${randomUUID()}`, admin)).status, 403);
         const health = await app.call("GET", "/api/v1/health");
         assert.equal((health.body.services as { cache: string }).cache, "up");
     } finally {

@@ -341,7 +341,7 @@ void test("cada usuario solo ve y cuenta los movimientos de su propia cuenta al 
 
         const crossed = await app.api(`/cuentas/${theirs}/movimientos${query}`);
         assert.equal(crossed.status, 404);
-        const admin = await app.session(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.session(UserRole.SYSTEM_ADMIN);
         assert.equal((await app.api(`/cuentas/${theirs}/movimientos`, { token: admin.token })).status, 404);
         assert.equal((await app.api(`/cuentas/${randomUUID()}/movimientos`)).status, 404);
         assert.equal((await app.api(`/cuentas/no-es-uuid/movimientos`)).status, 404);

@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ListAuditLogs } from "../src/application/use-cases/audit/list-audit-logs.js";
-import { UserRole } from "../src/domain/enums.js";
+import { GroupMembership } from "../src/domain/entities/group-membership.js";
+import { GroupRole, UserRole } from "../src/domain/enums.js";
 import { ForbiddenError } from "../src/domain/errors.js";
 import type { AuditSearchQuery, IAuditLogRepository } from "../src/domain/repositories/audit-log-repository.js";
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
@@ -21,6 +22,8 @@ function spyRepository(): { repository: IAuditLogRepository; calls: AuditSearchQ
     return { repository, calls };
 }
 
+const noMemberships = { findByUser: () => Promise.resolve([]) };
+
 const input = (role: UserRole) => ({
     context: { ownerUserId: randomUUID(), role },
     filters: {},
@@ -29,7 +32,7 @@ const input = (role: UserRole) => ({
 
 void test("R13: el caso de uso niega a MEMBER y READER con ForbiddenError sin tocar el repositorio", async () => {
     const { repository, calls } = spyRepository();
-    const useCase = new ListAuditLogs(repository);
+    const useCase = new ListAuditLogs(repository, noMemberships);
     for (const role of [UserRole.MEMBER, UserRole.READER]) {
         await assert.rejects(() => useCase.execute(input(role)), ForbiddenError, role);
     }
@@ -38,12 +41,12 @@ void test("R13: el caso de uso niega a MEMBER y READER con ForbiddenError sin to
 
 void test("R13: el administrador lista, y filtros y paginacion llegan al repositorio", async () => {
     const { repository, calls } = spyRepository();
-    const useCase = new ListAuditLogs(repository);
+    const useCase = new ListAuditLogs(repository, noMemberships);
     const actorId = randomUUID();
     const ownerUserId = randomUUID();
     const from = new Date("2026-01-01T00:00:00Z");
     await useCase.execute({
-        context: { ownerUserId, role: UserRole.HOUSEHOLD_ADMIN },
+        context: { ownerUserId, role: UserRole.SYSTEM_ADMIN },
         filters: { actorId, entity: "expense", action: "expense.created", from },
         query: { page: 2, limit: 5, sortBy: "occurredAt", order: "asc" },
     });
@@ -57,16 +60,27 @@ void test("R13: el administrador lista, y filtros y paginacion llegan al reposit
             limit: 5,
             sortBy: "occurredAt",
             order: "asc",
-            visibility: { kind: "admin", userId: ownerUserId },
+            visibility: { kind: "admin", userId: ownerUserId, groupIds: [] },
         },
     ]);
 });
 
-void test("R14: el administrador global ve las entradas de todos los hogares, sin filtro por hogar", async () => {
+void test("R10: el administrador ve las entradas sin hogar y las de sus hogares, nunca las de hogares ajenos", async () => {
     const repos = createMemoryRepositories({ seedCatalog: false });
-    await repos.auditLogRepository.append(makeAuditEntry({ groupId: randomUUID() }));
-    await repos.auditLogRepository.append(makeAuditEntry({ groupId: randomUUID() }));
-    await repos.auditLogRepository.append(makeAuditEntry({ groupId: null }));
-    const page = await new ListAuditLogs(repos.auditLogRepository).execute(input(UserRole.HOUSEHOLD_ADMIN));
-    assert.equal(page.total, 3);
+    const request = input(UserRole.SYSTEM_ADMIN);
+    const mine = randomUUID();
+    await repos.groupMembershipRepository.save(
+        new GroupMembership({ groupId: mine, userId: request.context.ownerUserId, role: GroupRole.READER }),
+    );
+    const own = makeAuditEntry({ groupId: mine });
+    const global = makeAuditEntry({ action: "user.role_changed", groupId: null });
+    for (const entry of [own, makeAuditEntry({ groupId: randomUUID() }), global]) {
+        await repos.auditLogRepository.append(entry);
+    }
+    const page = await new ListAuditLogs(repos.auditLogRepository, repos.groupMembershipRepository).execute(request);
+    assert.deepEqual(
+        page.items.map(({ entry }) => entry.id),
+        [global.id, own.id],
+    );
+    assert.equal(page.total, 2);
 });

@@ -187,7 +187,7 @@ void test("R12: un prestamo, cada abono y la liquidacion invalidan el reporte ca
 void test("R9: un hogar inexistente no crea saldos", async () => {
     await withLoanWorld(async (world, app) => {
         const reply = await app.call("POST", LOANS, world.admin, { ...world.loanBody(), groupId: randomUUID() });
-        assert.equal(reply.status, 422);
+        assert.equal(reply.status, 403);
         assert.deepEqual(await world.balance(), []);
     });
 });

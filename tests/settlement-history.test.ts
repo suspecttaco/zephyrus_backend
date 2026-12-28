@@ -57,14 +57,14 @@ void test("R11: la cadena completa se lee en orden con autor, estados, nota e in
     });
 });
 
-void test("R11: cualquier miembro, incluido el lector del hogar, y el administrador global leen; el resto no", async () => {
+void test("R11: cualquier miembro, incluido el lector del hogar; el administrador del sistema ajeno no, y leen; el resto no", async () => {
     await withEntities(async (app) => {
         const world = await settlementWorld(app);
         const id = await world.create();
-        for (const who of [world.ana, world.beto, world.carla, world.dani, world.lector, world.adminGlobal]) {
+        for (const who of [world.ana, world.beto, world.carla, world.dani, world.lector]) {
             assert.equal((await app.call("GET", `${PREFIXES[0]}/${id}/historial`, who)).status, 200, who.user.id);
         }
-        for (const who of [world.ajeno, world.lectorGlobal]) {
+        for (const who of [world.ajeno, world.lectorGlobal, world.adminGlobal]) {
             const reply = await app.call("GET", `${PREFIXES[0]}/${id}/historial`, who);
             assert.equal(reply.status, 403);
         }
@@ -72,12 +72,12 @@ void test("R11: cualquier miembro, incluido el lector del hogar, y el administra
     });
 });
 
-void test("R11: id inexistente o mal formado da 403 al miembro y 404 al administrador global; eliminada da 404", async () => {
+void test("R11: id inexistente o mal formado da 403 al miembro y al administrador del sistema; eliminada da 404", async () => {
     await withEntities(async (app) => {
         const world = await settlementWorld(app);
         for (const id of [randomUUID(), "1"]) {
             assert.equal((await app.call("GET", `${PREFIXES[0]}/${id}/historial`, world.carla)).status, 403);
-            assert.equal((await app.call("GET", `${PREFIXES[0]}/${id}/historial`, world.adminGlobal)).status, 404);
+            assert.equal((await app.call("GET", `${PREFIXES[0]}/${id}/historial`, world.adminGlobal)).status, 403);
         }
         const id = await world.create();
         await app.call("DELETE", `${PREFIXES[0]}/${id}`, world.beto);

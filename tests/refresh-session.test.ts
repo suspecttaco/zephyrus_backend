@@ -62,9 +62,9 @@ void test("R2: un cambio de rol entre dos renovaciones se refleja sin nuevo logi
         const user = await app.repos.userRepository.findByEmail(EMAIL);
         assert.ok(user);
         assert.equal((first.user as { role: string }).role, UserRole.MEMBER);
-        await app.repos.userRepository.save(user.withRole(UserRole.HOUSEHOLD_ADMIN));
+        await app.repos.userRepository.save(user.withRole(UserRole.SYSTEM_ADMIN));
         const second = await readJson(await app.refresh({ refreshToken: first.refreshToken }));
-        assert.equal((second.user as { role: string }).role, UserRole.HOUSEHOLD_ADMIN);
+        assert.equal((second.user as { role: string }).role, UserRole.SYSTEM_ADMIN);
     } finally {
         await app.close();
     }

@@ -25,7 +25,7 @@ import type { RunningApp } from "./support/auth-support.js";
 const clock = fakeClock();
 const users = new StubUserRepository();
 const service = createJwtTokenService(testJwtConfig(), { now: clock.now });
-const admin = users.add(makeUser({ role: UserRole.HOUSEHOLD_ADMIN, email: "boss@example.test" }));
+const admin = users.add(makeUser({ role: UserRole.SYSTEM_ADMIN, email: "boss@example.test" }));
 const member = users.add(makeUser({ role: UserRole.MEMBER, email: "member@example.test" }));
 const reader = users.add(makeUser({ role: UserRole.READER, email: "reader@example.test" }));
 const calls = { count: 0 };
@@ -42,15 +42,15 @@ before(async () => {
             tokenService: service,
             userRepository: users,
             configureProtected: (router) => {
-                router.get("/api/v1/test/admins", requireRole(UserRole.HOUSEHOLD_ADMIN), handler);
-                router.get("/api/v1/test/writers", requireRole(UserRole.HOUSEHOLD_ADMIN, UserRole.MEMBER), handler);
+                router.get("/api/v1/test/admins", requireRole(UserRole.SYSTEM_ADMIN), handler);
+                router.get("/api/v1/test/writers", requireRole(UserRole.SYSTEM_ADMIN, UserRole.MEMBER), handler);
                 router.get("/api/v1/test/own/:id", requirePermission(Permission.RESOURCE_WRITE_OWN), handler);
                 router.get("/api/v1/test/anyone", requirePermission(Permission.RESOURCE_READ), handler);
             },
         }),
     );
     const bareApp = express();
-    bareApp.get("/guarded", requireRole(UserRole.HOUSEHOLD_ADMIN), handler);
+    bareApp.get("/guarded", requireRole(UserRole.SYSTEM_ADMIN), handler);
     bareApp.use(errorHandler);
     bare = await serve(bareApp);
 });
@@ -119,7 +119,7 @@ void test("una guardia montada sin authenticate falla cerrada con 401 y no ejecu
 });
 
 void test("el rol efectivo sale de la base aunque el token lleve un claim role forjado", async () => {
-    const forged = forgeToken(VALID_HEADER, validClaims(clock, { sub: reader.id, role: "HOUSEHOLD_ADMIN" }));
+    const forged = forgeToken(VALID_HEADER, validClaims(clock, { sub: reader.id, role: "SYSTEM_ADMIN" }));
     const response = await rawRequest(running.baseURL, {
         path: "/api/v1/test/admins",
         headers: { authorization: `Bearer ${forged}` },

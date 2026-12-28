@@ -38,6 +38,7 @@ import { SpanishMovementDescriptions1793788620000 } from "./1793788620000-spanis
 import { InstallmentsCycleStart1793788680000 } from "./1793788680000-installments-cycle-start.js";
 import { InstallmentPostingDate1793788740000 } from "./1793788740000-installment-posting-date.js";
 import { GoogleSignIn1793788800000 } from "./1793788800000-google-sign-in.js";
+import { SystemAdminRole1793788860000 } from "./1793788860000-system-admin-role.js";
 
 export const migrations = [
     CreateUsers1793786400000,
@@ -80,4 +81,5 @@ export const migrations = [
     InstallmentsCycleStart1793788680000,
     InstallmentPostingDate1793788740000,
     GoogleSignIn1793788800000,
+    SystemAdminRole1793788860000,
 ];

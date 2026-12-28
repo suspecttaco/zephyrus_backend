@@ -51,7 +51,7 @@ for (const [groupRole, permission, allowed] of MATRIX) {
         const userId = await join(groupRole);
         const outcome = authorize(ctx(userId, UserRole.MEMBER), permission);
         if (allowed) {
-            assert.equal((await outcome).membership?.role, groupRole);
+            assert.equal((await outcome).membership.role, groupRole);
         } else {
             await assert.rejects(outcome, ForbiddenError);
         }
@@ -67,15 +67,19 @@ void test("quien no pertenece al hogar recibe 403 exista o no el hogar, sea o no
     assert.ok(group.id);
 });
 
-void test("el administrador global actúa como administrador del hogar y recibe 404 si no existe", async () => {
+void test("el administrador del sistema sin pertenencia recibe 403 como cualquiera, exista o no el hogar", async () => {
     const { ctx, authorize, group } = await setup();
-    const admin = ctx(randomUUID(), UserRole.HOUSEHOLD_ADMIN);
-    const access = await authorize(admin, RESOURCE_MANAGE);
-    assert.equal(access.role, UserRole.HOUSEHOLD_ADMIN);
-    assert.equal(access.membership, null);
-    assert.equal(access.group.id, group.id);
-    await assert.rejects(authorize(admin, RESOURCE_READ, randomUUID()), NotFoundError);
-    await assert.rejects(authorize(admin, RESOURCE_READ, "1"), NotFoundError);
+    const admin = ctx(randomUUID(), UserRole.SYSTEM_ADMIN);
+    for (const groupId of [group.id, randomUUID(), "1"]) {
+        await assert.rejects(authorize(admin, RESOURCE_READ, groupId), ForbiddenError);
+    }
+});
+
+void test("el administrador del sistema miembro tiene solo lo de su rol de hogar", async () => {
+    const { join, ctx, authorize } = await setup();
+    const admin = ctx(await join(GroupRole.MEMBER), UserRole.SYSTEM_ADMIN);
+    assert.equal((await authorize(admin, RESOURCE_WRITE_OWN)).role, GroupRole.MEMBER);
+    await assert.rejects(authorize(admin, RESOURCE_MANAGE), ForbiddenError);
 });
 
 void test("un hogar eliminado da 404 a sus miembros", async () => {
@@ -91,7 +95,7 @@ void test("un Lector global con membresía de administrador no puede escribir: g
     const reader = ctx(userId, UserRole.READER);
     await assert.rejects(authorize(reader, RESOURCE_WRITE_OWN), ForbiddenError);
     await assert.rejects(authorize(reader, RESOURCE_MANAGE), ForbiddenError);
-    assert.equal((await authorize(reader, RESOURCE_READ)).role, UserRole.HOUSEHOLD_ADMIN);
+    assert.equal((await authorize(reader, RESOURCE_READ)).role, GroupRole.GROUP_ADMIN);
 });
 
 void test("la degradación de rol en el hogar surte efecto en la siguiente lectura", async () => {
@@ -108,13 +112,13 @@ void test("la degradación de rol en el hogar surte efecto en la siguiente lectu
 });
 
 void test("canManageOwn exige gestión para lo ajeno y escritura para lo propio", () => {
-    assert.equal(canManageOwn(UserRole.MEMBER, true), true);
-    assert.equal(canManageOwn(UserRole.MEMBER, false), false);
-    assert.equal(canManageOwn(UserRole.HOUSEHOLD_ADMIN, false), true);
-    assert.equal(canManageOwn(UserRole.READER, true), false);
+    assert.equal(canManageOwn(GroupRole.MEMBER, true), true);
+    assert.equal(canManageOwn(GroupRole.MEMBER, false), false);
+    assert.equal(canManageOwn(GroupRole.GROUP_ADMIN, false), true);
+    assert.equal(canManageOwn(GroupRole.READER, true), false);
 });
 
-void test("un recurso eliminado da 404 a miembros y 403 a ajenos; uno inexistente, 403 a ajenos y 404 al administrador", async () => {
+void test("un recurso eliminado da 404 a miembros y 403 a ajenos; uno inexistente, 403 a todos, también al administrador del sistema", async () => {
     const { repos, join, ctx, group } = await setup();
     const memberId = await join(GroupRole.MEMBER);
     const deletedId = randomUUID();
@@ -134,5 +138,5 @@ void test("un recurso eliminado da 404 a miembros y 403 a ajenos; uno inexistent
     await assert.rejects(check(ctx(randomUUID(), UserRole.MEMBER), deletedId), ForbiddenError);
     await assert.rejects(check(ctx(memberId, UserRole.MEMBER), randomUUID()), ForbiddenError);
     await assert.rejects(check(ctx(memberId, UserRole.MEMBER), "1"), ForbiddenError);
-    await assert.rejects(check(ctx(randomUUID(), UserRole.HOUSEHOLD_ADMIN), randomUUID()), NotFoundError);
+    await assert.rejects(check(ctx(randomUUID(), UserRole.SYSTEM_ADMIN), randomUUID()), ForbiddenError);
 });

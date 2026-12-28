@@ -60,7 +60,7 @@ void test("R2/R9: Lector, Miembro y Administrador del hogar reciben cuerpos idé
 void test("R2/R9: con la caché caliente, 401, 403, 404 y 400 salen igual que en frío y sin tocar el repositorio", async () => {
     await withCachedApp({ redis: true }, async (app) => {
         const { ana, ajeno, group, other } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const path = `/api/v1/gastos?grupo=${group.id}`;
         await text(app, path, ana);
         await text(app, path, ana);
@@ -69,7 +69,7 @@ void test("R2/R9: con la caché caliente, 401, 403, 404 y 400 salen igual que en
         assert.equal((await text(app, path)).status, 401);
         assert.equal((await text(app, path, ajeno)).status, 403);
         assert.equal((await text(app, `/api/v1/gastos?grupo=${other.id}`, ana)).status, 403);
-        assert.equal((await text(app, `/api/v1/gastos?grupo=${randomUUID()}`, admin)).status, 404);
+        assert.equal((await text(app, `/api/v1/gastos?grupo=${randomUUID()}`, admin)).status, 403);
         assert.equal((await text(app, `${path}&limit=0`, ana)).status, 400);
         assert.equal((await text(app, `${path}&x=1`, ana)).status, 400);
         assert.equal(app.expenses.calls.search, 1);
@@ -132,7 +132,7 @@ void test("R6/R7: crear, actualizar y borrar un gasto se reflejan en el siguient
 void test("R6: liquidaciones (ambas rutas) y categorías reflejan crear, editar y borrar", async () => {
     await withCachedApp({}, async (app) => {
         const { ana, beto, group } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         for (const base of ["/api/v1/liquidaciones"]) {
             const list = () => app.call("GET", `${base}?grupo=${group.id}`, ana);
             const before = Number((await list()).body.total);

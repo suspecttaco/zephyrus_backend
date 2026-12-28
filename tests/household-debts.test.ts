@@ -173,7 +173,7 @@ void test("R6/R7: privacidad, listado con filtros, orden y paginacion, y resumen
 
         assert.equal((await w.get(w.carla, String(first.id))).body.role, "debtor");
         assert.equal((await w.get(w.ana, String(first.id))).body.role, "manager");
-        assert.equal((await w.get(w.admin, String(first.id))).body.role, "manager");
+        assert.equal((await w.get(w.admin, String(first.id))).status, 403);
         for (const who of [w.dora, w.lector]) {
             const reply = await w.get(who, String(first.id));
             assert.equal(reply.status, 404);

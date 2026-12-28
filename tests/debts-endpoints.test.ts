@@ -268,34 +268,35 @@ void test("R8: secuencia aleatoria de semilla fija mantiene balances igual a /ba
     });
 });
 
-void test("R10: los tres roles del hogar, el administrador global y un lector global miembro leen (200)", async () => {
+void test("R10: los tres roles del hogar y un lector global miembro leen (200); el administrador del sistema ajeno no", async () => {
     await withEntities(async (app) => {
-        const { ana, beto, lector, nets, plan, group } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const { ana, beto, lector, nets, plan, group, path } = await household(app);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const globalReader = await app.actor(UserRole.READER);
         await app.repos.groupMembershipRepository.save(
             new GroupMembership({ groupId: group.id, userId: globalReader.user.id, role: GroupRole.READER }),
         );
-        for (const who of [ana, beto, lector, admin, globalReader]) {
+        for (const who of [ana, beto, lector, globalReader]) {
             assert.ok((await nets(who)).length >= 4);
             assert.deepEqual(await plan(who), []);
         }
+        assert.equal((await app.call("GET", path("deudas"), admin)).status, 403);
     });
 });
 
-void test("R10: sin token 401, no miembro 403 (exista o no el hogar), inexistente 404 para el administrador global", async () => {
+void test("R10: sin token 401, no miembro 403 (exista o no el hogar), también al administrador del sistema", async () => {
     await withEntities(async (app) => {
         const { ajeno, path } = await household(app);
-        const admin = await app.actor(UserRole.HOUSEHOLD_ADMIN);
+        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         for (const suffix of ["balances", "deudas"]) {
             assert.equal((await app.call("GET", path(suffix), undefined)).status, 401, suffix);
             assert.equal((await app.call("GET", path(suffix), ajeno)).status, 403, suffix);
             assert.equal((await app.call("GET", path(suffix, randomUUID()), ajeno)).status, 403, suffix);
             assert.equal((await app.call("GET", path(suffix, "no-es-uuid"), ajeno)).status, 403, suffix);
             const missing = await app.call("GET", path(suffix, randomUUID()), admin);
-            assert.equal(missing.status, 404, suffix);
-            assert.equal(errorCode(missing), "not_found", suffix);
-            assert.equal((await app.call("GET", path(suffix, "no-es-uuid"), admin)).status, 404, suffix);
+            assert.equal(missing.status, 403, suffix);
+            assert.equal(errorCode(missing), "forbidden", suffix);
+            assert.equal((await app.call("GET", path(suffix, "no-es-uuid"), admin)).status, 403, suffix);
         }
     });
 });

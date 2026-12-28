@@ -105,7 +105,9 @@ export class InMemoryAuditLogRepository implements IAuditLogRepository, ISecurit
 
 function isVisible(record: StoredAuditRecord, visibility: AuditSearchQuery["visibility"]): boolean {
     if (visibility.kind === "all" || record.kind === "security") return true;
-    return !(isPersonalAggregate(record.entry.entity) && record.entry.actorId !== visibility.userId);
+    const { entity, actorId, groupId } = record.entry;
+    if (isPersonalAggregate(entity)) return actorId === visibility.userId;
+    return groupId === null || visibility.groupIds.includes(groupId);
 }
 
 function outcomeOf(record: StoredAuditRecord): string {
