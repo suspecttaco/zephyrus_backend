@@ -197,6 +197,10 @@ async function summaryFlow(): Promise<void> {
         await app.call("GET", ledger, world.ajeno);
         await app.call("GET", ledger);
         await app.call("POST", ledger, world.ana, {});
+        await app.call("GET", "/api/v1/limites", world.ana);
+        const limits = `/api/v1/grupos/${world.group.id}/limites`;
+        await app.call("GET", limits, world.ana);
+        await app.call("GET", limits, world.ajeno);
     });
 }
 

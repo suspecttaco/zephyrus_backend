@@ -186,6 +186,9 @@ import { DEFAULT_RESOURCE_LIMITS } from "../application/resource-limits.js";
 import type { ResourceLimits } from "../application/resource-limits.js";
 import type { RegisterThrottle } from "../application/register-throttle.js";
 import type { WriteQuota } from "../application/write-quota.js";
+import { GetHouseholdLimits } from "../application/use-cases/limits/get-household-limits.js";
+import { GetUserLimits } from "../application/use-cases/limits/get-user-limits.js";
+import { addLimitsRoutes } from "./routes/limits-routes.js";
 import { createWriteQuotaGuard } from "./write-quota.js";
 import { SendFeedback } from "../application/use-cases/feedback/send-feedback.js";
 import { ListFeedback } from "../application/use-cases/feedback/list-feedback.js";
@@ -1441,6 +1444,30 @@ export function createApp(deps: AppDependencies): Express {
         }),
         now: deps.now,
         zones,
+    });
+    addLimitsRoutes(protectedRouter, {
+        getUserLimits: new GetUserLimits({
+            accounts: deps.accountRepository,
+            groups,
+            purchases: deps.installmentPurchaseRepository,
+            contacts: deps.contactRepository,
+            recurringPayments: deps.recurringPaymentRepository,
+            personalDebts: deps.personalDebtRepository,
+            writeQuota: deps.writeQuota,
+            limits,
+        }),
+        getHouseholdLimits: new GetHouseholdLimits({
+            groups,
+            memberships,
+            users: userRepository,
+            budgets,
+            shoppingLists,
+            loans,
+            investments,
+            householdDebts,
+            limits,
+            now: deps.now,
+        }),
     });
     app.use(protectedRouter);
 

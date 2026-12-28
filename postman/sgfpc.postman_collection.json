@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "d7887506-ccec-4416-8ad4-56ff8ddccc6d",
     "name": "Zaldeo API",
-    "description": "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones). Roles: el rol global (SYSTEM_ADMIN, MEMBER, READER) es independiente del rol dentro de cada hogar (GROUP_ADMIN, MEMBER, READER). El administrador del sistema gestiona cuentas, categorías y bitácora, y accede a un hogar solo si es miembro, con el rol que tenga en él. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). Cuentas, movimientos y compras a meses (/cuentas, /cuentas/cortes, /cuentas/{id}/resumen, /cuentas/{accountId}/movimientos, /compras-plazos) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador del sistema. Fuera de /api/v1 solo existe esta documentación (/api/docs y /api/docs-json). Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
+    "description": "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones). Roles: el rol global (SYSTEM_ADMIN, MEMBER, READER) es independiente del rol dentro de cada hogar (GROUP_ADMIN, MEMBER, READER). El administrador del sistema gestiona cuentas, categorías y bitácora, y accede a un hogar solo si es miembro, con el rol que tenga en él. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). Cuentas, movimientos y compras a meses (/cuentas, /cuentas/cortes, /cuentas/{id}/resumen, /cuentas/{accountId}/movimientos, /compras-plazos) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador del sistema. Fuera de /api/v1 solo existe esta documentación (/api/docs y /api/docs-json). Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Límites: cada recurso tiene un tope (GET /limites y GET /grupos/{id}/limites) y rebasarlo responde 409 limit_reached; cada usuario admite 500 escrituras (POST, PUT, PATCH, DELETE fuera de /auth) cada 24 horas y después responde 429 write_quota_exceeded con Retry-After; POST /auth/register admite 10 altas por IP y hora y 30 cada 24 horas (429 too_many_requests). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -6313,6 +6313,84 @@
                 }
               }
             }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "59c63825-2c36-4d74-88c0-4c1f060f67fe",
+      "name": "Límites",
+      "description": {
+        "content": "Uso y topes por usuario y por hogar",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "978493e0-6d3a-4f3f-8166-5933b4153b15",
+          "name": "Consultar el uso y los topes propios",
+          "request": {
+            "description": "Cualquier rol. `writes` es el cupo de escrituras de las últimas 24 horas (`null` si está desactivado); `resources` lleva los recursos de ámbito usuario. La consulta no consume cupo. Topes: `accounts` 30, `households` 10, `installment_purchases` 100, `household_members` 20, `budgets` 100, `shopping_lists` 100, `shopping_list_items` 200, `loans` 100, `investments` 50, `contacts_active` 200, `contacts_total` 1000, `recurring_payments` 100, `personal_debts` 500, `household_debts` 200, `household_debts_per_creditor` 100, `personal_debt_collections` 200, `household_debt_collections` 100. Al rebasar un tope, el alta responde 409 `limit_reached` con `resource` y `limit` en `details`; al agotar el cupo, cualquier POST, PUT, PATCH o DELETE (salvo `/auth/*`, el borrado de usuarios, las vistas previas de compras a plazos y el marcado de notificaciones leídas) responde 429 `write_quota_exceeded` con `Retry-After`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/limites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "limites"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "a3011a81-7c4f-4890-87dc-d191f5a2d39a",
+          "name": "Consultar el uso y los topes de un hogar",
+          "request": {
+            "description": "Cualquier miembro del hogar, con los mismos permisos y errores que leerlo. La consulta no consume cupo.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/grupos/:id/limites",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grupos",
+                ":id",
+                "limites"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
           },
           "protocolProfileBehavior": {
             "disableBodyPruning": true

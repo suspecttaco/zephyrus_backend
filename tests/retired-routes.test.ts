@@ -88,6 +88,7 @@ const SPANISH_SEGMENTS = [
     "leida",
     "leidas",
     "libreta",
+    "limites",
     "liquidaciones",
     "liquidar",
     "listas-compras",

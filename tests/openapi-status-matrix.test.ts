@@ -191,7 +191,16 @@ async function deletedHouseholdFlow(observed: Observed): Promise<void> {
         await app.repos.groupRepository.softDelete(gid, new Date());
 
         const home = `/api/v1/grupohogares/${gid}`;
-        const views = ["balance", "balances", "deudas", "libreta", "resumen", "mi-parte", "mi-parte/detalle"];
+        const views = [
+            "balance",
+            "balances",
+            "deudas",
+            "libreta",
+            "limites",
+            "resumen",
+            "mi-parte",
+            "mi-parte/detalle",
+        ];
         const reports = ["balance", "distribucion-gastos", "gasto-vs-presupuesto", "analitica", "mensual"];
         const exports = ["excel", "pdf", "csv"].map((format) => `exportar/${format}`);
         const transitions = [
@@ -944,6 +953,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
             await record("GET", `/api/v1/grupos/${group.id}/libreta`, beto);
             await record("GET", `/api/v1/grupos/${home.id}/libreta?limit=0`, ana);
             await record("POST", `/api/v1/grupos/${home.id}/libreta`, ana, {});
+            await record("GET", `/api/v1/grupos/${home.id}/limites`, ana);
             await record("GET", `/api/v1/grupos/${home.id}/resumen`, ana);
             await record("GET", `/api/v1/grupos/${group.id}/resumen`, ana);
             await record("GET", `/api/v1/grupos/${stranger}/resumen`, actors.admin);

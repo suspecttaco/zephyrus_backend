@@ -1562,6 +1562,14 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         write: false,
     },
     {
+        operation: "GET /limites",
+        family: "self",
+        carriers: [],
+        request: () => ({ path: "/limites" }),
+        expect: AUTHENTICATED_OK,
+        write: false,
+    },
+    {
         operation: "GET /auth/me",
         family: "self",
         carriers: [],
@@ -1700,6 +1708,7 @@ export const BOLA_ROWS: readonly BolaRow[] = [
     groupRead("GET /grupos/{id}/balances", (ids) => `/grupos/${ids.group}/balances`),
     groupRead("GET /grupos/{id}/deudas", (ids) => `/grupos/${ids.group}/deudas`),
     groupRead("GET /grupos/{id}/libreta", (ids) => `/grupos/${ids.group}/libreta`),
+    groupRead("GET /grupos/{id}/limites", (ids) => `/grupos/${ids.group}/limites`),
     {
         ...groupRead("GET /grupos/{id}/mi-parte", (ids) => `/grupos/${ids.group}/mi-parte`),
         expect: HOUSEHOLD_READ,
