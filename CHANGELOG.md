@@ -6,6 +6,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Agregado
 
+- Comentarios de usuarios: `POST /api/v1/comentarios` para cualquier rol, y `GET /api/v1/comentarios` y `PATCH /api/v1/comentarios/{id}` para que el administrador del sistema los lea y los marque como leídos o resueltos. Se guardan la pantalla, la versión, el navegador y el tamaño de la ventana (opcionales), nunca la IP, y se borran con la cuenta. Aplica una migración.
 - Consola `npm run admin` para conceder el primer administrador del sistema y reparar hogares sin administrador.
 - Acceso con Google: entrar y registrarse (`GET /api/v1/auth/providers`, `/auth/google/start` y `/auth/google/callback`), ver los métodos de acceso (`GET /api/v1/auth/methods`) y vincular o desvincular (`POST /api/v1/auth/google/link` y `/unlink`). Requiere `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET` y `APP_PUBLIC_URL`, y aplica una migración. Las cuentas creadas con Google no tienen contraseña hasta que la crean.
 - Preferencia `palette` en `GET` y `PATCH /api/v1/usuarios/{id}/preferencias`, con los valores `BOSQUE` (por defecto), `MARINO`, `ARCILLA` y `CIRUELA`; `null` la restablece y un valor distinto responde `400 invalid_request`. Es solo de presentación y no requiere migración.

@@ -1,4 +1,5 @@
 import { createApp } from "./presentation/app.js";
+import { FeedbackThrottle } from "./application/feedback-throttle.js";
 import { deriveAccountCodeKey } from "./domain/account-code.js";
 import { describeFailure } from "./infrastructure/describe-failure.js";
 import { createBcryptPasswordHasher } from "./infrastructure/security/bcrypt-password-hasher.js";
@@ -205,6 +206,8 @@ async function main(): Promise<void> {
         investmentReturnRepository: persistence.investmentReturnRepository,
         shoppingListRepository: persistence.shoppingListRepository,
         contactRepository: persistence.contactRepository,
+        feedbackRepository: persistence.feedbackRepository,
+        feedbackThrottle: new FeedbackThrottle(attemptStore),
         recurringPaymentRepository: persistence.recurringPaymentRepository,
         refreshSessionRepository: persistence.refreshSessionRepository,
         accountTokenRepository: persistence.accountTokenRepository,

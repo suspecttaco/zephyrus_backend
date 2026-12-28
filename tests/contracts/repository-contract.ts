@@ -26,6 +26,7 @@ import type { IEventRepository } from "../../src/domain/repositories/event-repos
 import type { IExpenseCategoryRepository } from "../../src/domain/repositories/expense-category-repository.js";
 import type { IExpenseParticipationRepository } from "../../src/domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../../src/domain/repositories/expense-repository.js";
+import type { IFeedbackRepository } from "../../src/domain/repositories/feedback-repository.js";
 import type { IExpenseRequestRepository } from "../../src/domain/repositories/expense-request-repository.js";
 import type { IHouseholdProjectionRepository } from "../../src/domain/repositories/household-projection-repository.js";
 import type { IGroupMembershipRepository } from "../../src/domain/repositories/group-membership-repository.js";
@@ -51,6 +52,7 @@ import { defineEntityContract } from "./entity-contract.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, OTHER_USER_ID } from "./fixtures.js";
 
 export interface ContractRepositories {
+    feedbackRepository: IFeedbackRepository;
     accountRepository: IAccountRepository;
     movementRepository: IMovementRepository;
     installmentPurchaseRepository: IInstallmentPurchaseRepository;

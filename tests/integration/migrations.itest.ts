@@ -89,6 +89,7 @@ const ALL_NAMES = [
     "InstallmentPostingDate1793788740000",
     "GoogleSignIn1793788800000",
     "SystemAdminRole1793788860000",
+    "CreateUserFeedback1793788920000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -98,6 +99,7 @@ const DOMAIN_TABLES = [
     "categorias_gasto",
     "cobros_deuda_hogar",
     "cobros_deuda_personal",
+    "comentarios_usuario",
     "contactos",
     "deudas_hogar",
     "deudas_personales",

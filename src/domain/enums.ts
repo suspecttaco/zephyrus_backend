@@ -114,6 +114,18 @@ export enum DisputeResolution {
     KEPT = "KEPT",
 }
 
+export enum FeedbackType {
+    BUG = "BUG",
+    IDEA = "IDEA",
+    OTHER = "OTHER",
+}
+
+export enum FeedbackStatus {
+    NEW = "NEW",
+    READ = "READ",
+    RESOLVED = "RESOLVED",
+}
+
 export enum RecurringFrequency {
     WEEKLY = "WEEKLY",
     MONTHLY = "MONTHLY",

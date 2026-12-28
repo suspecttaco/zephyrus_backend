@@ -431,3 +431,50 @@ void test("R3, R22: una fila que ya ocupe la dirección reservada no impide el b
         assert.notEqual(gone.email.toString(), reserved);
         assert.ok(gone.email.isReserved());
     }, false));
+
+const comment = { type: "BUG", message: "Se cierra la pantalla al guardar" };
+
+const commentsBy = async (rig: AccountRig, userId: string) =>
+    (await rig.repos.feedbackRepository.search({ page: 1, limit: 100 })).items.filter((item) => item.userId === userId)
+        .length;
+
+void test("N96 R12: al borrar la cuenta propia o por el administrador se van sus comentarios en cualquier estado", () =>
+    withRig(async ({ rig, api, code, verify }) => {
+        const root = await systemAdmin(api, rig);
+        const ana = await signUp(api, "Ana");
+        const beto = await signUp(api, "Beto");
+        await rig.flush();
+        await verify(ana);
+        for (const member of [ana, beto]) {
+            assert.equal((await api("POST", "/comentarios", member.token, comment)).status, 201);
+            assert.equal((await api("POST", "/comentarios", member.token, comment)).status, 201);
+        }
+        const [first] = (await rig.repos.feedbackRepository.search({ page: 1, limit: 100, order: "asc" })).items;
+        await api("PATCH", `/comentarios/${first.id}`, root.token, { status: "RESOLVED" });
+
+        assert.equal((await deleteAccount(api, ana, await code(ana))).status, 204);
+        assert.deepEqual([await commentsBy(rig, ana.id), await commentsBy(rig, beto.id)], [0, 2]);
+        assert.equal((await api("POST", "/comentarios", ana.token, comment)).status, 401);
+
+        assert.equal((await api("DELETE", `/usuarios/${beto.id}`, root.token)).status, 204);
+        assert.equal(await commentsBy(rig, beto.id), 0);
+    }));
+
+void test("N96 R12: un borrado rechazado o revertido conserva los comentarios", () =>
+    withRig(async ({ rig, api, code, verify }) => {
+        const root = await systemAdmin(api, rig);
+        await rig.flush();
+        await verify(root);
+        assert.equal((await api("POST", "/comentarios", root.token, comment)).status, 201);
+        const issued = await code(root);
+        assert.equal((await deleteAccount(api, root, issued)).status, 409);
+        assert.equal(await commentsBy(rig, root.id), 1);
+
+        await systemAdmin(api, rig);
+        const accounts = rig.repos.accountRepository;
+        const original = accounts.deleteByUser.bind(accounts);
+        accounts.deleteByUser = () => Promise.reject(new Error("fallo inyectado"));
+        assert.equal((await deleteAccount(api, root, issued)).status, 500);
+        accounts.deleteByUser = original;
+        assert.equal(await commentsBy(rig, root.id), 1);
+    }));

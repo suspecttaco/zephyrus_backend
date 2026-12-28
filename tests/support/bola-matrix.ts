@@ -641,6 +641,36 @@ function contactRows(): BolaRow[] {
     ];
 }
 
+function feedbackRows(): BolaRow[] {
+    return [
+        {
+            operation: "POST /comentarios",
+            family: "self",
+            carriers: [],
+            request: () => ({ path: "/comentarios", body: { type: "IDEA", message: "Una idea nueva" } }),
+            expect: EVERYONE_CREATES,
+            write: true,
+        },
+        {
+            operation: "GET /comentarios",
+            family: "user-admin",
+            carriers: [],
+            request: () => ({ path: "/comentarios?order=asc" }),
+            expect: ONLY_ADMIN_200,
+            write: false,
+        },
+        {
+            operation: "PATCH /comentarios/{id}",
+            family: "user-admin",
+            carriers: ["path"],
+            request: patch((ids) => `/comentarios/${ids.feedback}`, { status: "READ" }),
+            expect: ONLY_ADMIN_200,
+            write: true,
+            primary: "feedback",
+        },
+    ];
+}
+
 const expenseBody = (ids: HouseholdIds) => ({
     groupId: ids.group,
     categoryId: ids.category,
@@ -1663,6 +1693,7 @@ export const BOLA_ROWS: readonly BolaRow[] = [
     ...shoppingListRows(),
     ...personalFinanceRows(),
     ...contactRows(),
+    ...feedbackRows(),
     ...recurringPaymentRows(),
     ...userPreferencesRows(),
     ...personalDebtRows(),

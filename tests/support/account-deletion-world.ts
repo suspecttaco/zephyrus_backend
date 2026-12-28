@@ -80,6 +80,7 @@ export async function deletionWorld(api: DeletionApi) {
     const a = ana.token;
     const b = beto.token;
     const today = new Date().toISOString().slice(0, 10);
+    await ok(api, "POST", "/comentarios", a, { type: "IDEA", message: "Comentario de Ana" });
 
     const debit = await idOf(ok(api, "POST", "/cuentas", a, { name: "Débito", type: "DEBIT" }));
     const credit = await idOf(

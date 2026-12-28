@@ -51,6 +51,7 @@ const ALL_NAMES = [
     "InstallmentPostingDate1793788740000",
     "GoogleSignIn1793788800000",
     "SystemAdminRole1793788860000",
+    "CreateUserFeedback1793788920000",
 ];
 
 let dataSource: DataSource;

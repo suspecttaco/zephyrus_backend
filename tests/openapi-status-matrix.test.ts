@@ -32,6 +32,7 @@ import type { AccountRig } from "./support/account-rig.js";
 import { metricsFlow } from "./support/metrics-flow.js";
 import { refreshFlow } from "./support/refresh-flow.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
+import { FEEDBACK, withFeedbackWorld } from "./support/feedback-support.js";
 import { RECURRING, paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
 import { CURRENCIES, LOCALES, preferencesPath, withPreferencesWorld } from "./support/user-preferences-http.js";
 import { RecurringPayment } from "../src/domain/entities/recurring-payment.js";
@@ -324,6 +325,18 @@ async function probe(app: EntitiesApp, observed: Observed, actors: Record<string
     }
 }
 
+async function feedbackFlow(observed: Observed): Promise<void> {
+    await withFeedbackWorld(async ({ ana, admin, send, mark }) => {
+        const body = { type: "IDEA", message: "Un modo oscuro estaría bien" };
+        const first = await send(ana, body);
+        observed.record("POST", FEEDBACK, first.status);
+        for (const id of [String(first.body.id), randomUUID()]) {
+            observed.record("PATCH", `${FEEDBACK}/${id}`, (await mark(admin, id, { status: "READ" })).status);
+        }
+        for (let index = 0; index < 5; index += 1) observed.record("POST", FEEDBACK, (await send(ana, body)).status);
+    });
+}
+
 void test("cada código que declara una operación nueva se observa en las pruebas HTTP de su ruta", async () => {
     const observed = new Observed();
     const transcript = await recordEntitiesTranscript(async () => {
@@ -339,6 +352,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
     for (const step of await metricsFlow()) observed.record(step.method, step.path, step.status);
     for (const step of await refreshFlow()) observed.record(step.method, step.path, step.status);
     await googleFlow(observed);
+    await feedbackFlow(observed);
 
     let exhaustRetries = false;
     let exhaustTransactions = false;

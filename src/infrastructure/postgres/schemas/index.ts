@@ -15,6 +15,7 @@ import { expenseCategorySchema } from "./expense-category-schema.js";
 import { expenseParticipationSchema } from "./expense-participation-schema.js";
 import { expenseRequestSchema } from "./expense-request-schema.js";
 import { expenseSchema } from "./expense-schema.js";
+import { feedbackSchema } from "./feedback-schema.js";
 import { groupMembershipSchema } from "./group-membership-schema.js";
 import { groupSchema } from "./group-schema.js";
 import { installmentPurchaseSchema } from "./installment-purchase-schema.js";
@@ -51,6 +52,7 @@ export {
     expenseParticipationSchema,
     expenseRequestSchema,
     expenseSchema,
+    feedbackSchema,
     groupMembershipSchema,
     groupSchema,
     installmentPurchaseSchema,
@@ -87,6 +89,7 @@ export type { ExpenseCategoryRow } from "./expense-category-schema.js";
 export type { ExpenseParticipationRow } from "./expense-participation-schema.js";
 export type { ExpenseRequestRow } from "./expense-request-schema.js";
 export type { ExpenseRow } from "./expense-schema.js";
+export type { FeedbackRow } from "./feedback-schema.js";
 export type { GroupMembershipRow } from "./group-membership-schema.js";
 export type { GroupRow } from "./group-schema.js";
 export type { InstallmentPurchaseRow } from "./installment-purchase-schema.js";
@@ -128,6 +131,7 @@ export const entitySchemas = [
     shoppingListSchema,
     shoppingListItemSchema,
     contactSchema,
+    feedbackSchema,
     recurringPaymentSchema,
     refreshSessionSchema,
     accountTokenSchema,

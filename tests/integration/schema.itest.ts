@@ -130,7 +130,7 @@ void test("users.role es text NOT NULL DEFAULT 'MEMBER' con ck_users_role que ad
     assert.match(check.definition, /role = ANY \(ARRAY\['SYSTEM_ADMIN'::text, 'MEMBER'::text, 'READER'::text\]\)/);
 });
 
-void test("el esquema migrado contiene exactamente las treinta y seis tablas esperadas y ninguna de metadatos", async () => {
+void test("el esquema migrado contiene exactamente las treinta y siete tablas esperadas y ninguna de metadatos", async () => {
     const tables = await dataSource.query<{ table_name: string }[]>(
         `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name`,
     );
@@ -144,6 +144,7 @@ void test("el esquema migrado contiene exactamente las treinta y seis tablas esp
             "categorias_gasto",
             "cobros_deuda_hogar",
             "cobros_deuda_personal",
+            "comentarios_usuario",
             "contactos",
             "deudas_hogar",
             "deudas_personales",
@@ -235,6 +236,7 @@ void test("los índices secundarios de clave foránea existen como B-Tree sobre 
         ["items_lista_compras", "ix_items_lista_compras_grupo_id", "grupo_id"],
         ["items_lista_compras", "ix_items_lista_compras_agregado_por", "agregado_por"],
         ["contactos", "ix_contactos_usuario", "usuario_id"],
+        ["comentarios_usuario", "ix_comentarios_usuario_usuario", "usuario_id"],
         ["deudas_personales", "ix_deudas_personales_contacto", "contacto_id"],
         ["deudas_personales", "ix_deudas_personales_movimiento", "movimiento_id"],
         ["deudas_personales", "ix_deudas_personales_compra", "compra_plazos_id"],

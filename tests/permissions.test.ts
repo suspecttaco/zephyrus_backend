@@ -27,6 +27,8 @@ const EXPECTED: Record<Permission, UserRole[]> = {
     [Permission.RESOURCE_WRITE_OWN]: [SYSTEM_ADMIN, MEMBER],
     [Permission.RESOURCE_MANAGE]: [SYSTEM_ADMIN],
     [Permission.AUDIT_READ]: [SYSTEM_ADMIN],
+    [Permission.FEEDBACK_SEND]: [SYSTEM_ADMIN, MEMBER, READER],
+    [Permission.FEEDBACK_MANAGE]: [SYSTEM_ADMIN],
 };
 
 const WRITE_OR_MANAGE: Permission[] = [
@@ -36,6 +38,7 @@ const WRITE_OR_MANAGE: Permission[] = [
     Permission.RESOURCE_WRITE_OWN,
     Permission.RESOURCE_MANAGE,
     Permission.AUDIT_READ,
+    Permission.FEEDBACK_MANAGE,
 ];
 
 void test("la matriz concede cada permiso exactamente a los roles esperados", () => {
@@ -47,9 +50,9 @@ void test("la matriz concede cada permiso exactamente a los roles esperados", ()
     }
 });
 
-void test("el catálogo de permisos tiene nueve valores y todos están definidos en la matriz de pruebas", () => {
+void test("el catálogo de permisos tiene once valores y todos están definidos en la matriz de pruebas", () => {
     assert.deepEqual(Object.values(Permission).sort(), Object.keys(EXPECTED).sort());
-    assert.equal(Object.values(Permission).length, 9);
+    assert.equal(Object.values(Permission).length, 11);
 });
 
 void test("la jerarquía es acumulativa: el Lector está contenido en el Miembro y este en el Administrador de Hogar", () => {

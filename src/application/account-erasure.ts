@@ -16,6 +16,7 @@ import type { IContactRepository } from "../domain/repositories/contact-reposito
 import type { IDebtCollectionRepository } from "../domain/repositories/debt-collection-repository.js";
 import type { IEventRepository } from "../domain/repositories/event-repository.js";
 import type { IExpenseRequestRepository } from "../domain/repositories/expense-request-repository.js";
+import type { IFeedbackRepository } from "../domain/repositories/feedback-repository.js";
 import type { IGroupMembershipRepository } from "../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../domain/repositories/group-repository.js";
 import type { IHouseholdDebtRepository } from "../domain/repositories/household-debt-repository.js";
@@ -89,6 +90,7 @@ export interface AccountErasureRepositories extends MemberDependencyRepositories
     debts: IHouseholdDebtRepository;
     notifications: INotificationRepository;
     preferences: Pick<IUserPreferencesRepository, "deleteByUser">;
+    feedback: Pick<IFeedbackRepository, "deleteByUser">;
     sessions: Pick<IRefreshSessionRepository, "deleteByUser">;
     accountTokens: Pick<IAccountTokenRepository, "deleteByUser">;
     expenseRequests: Pick<IExpenseRequestRepository, "deleteByUser">;
@@ -228,6 +230,7 @@ export class AccountErasure {
         await repos.contacts.deleteByUser(userId);
         await repos.accounts.deleteByUser(userId);
         await repos.preferences.deleteByUser(userId);
+        await repos.feedback.deleteByUser(userId);
         await repos.expenseRequests.deleteByUser(userId);
         await repos.sessions.deleteByUser(userId);
         await repos.accountTokens.deleteByUser(userId);

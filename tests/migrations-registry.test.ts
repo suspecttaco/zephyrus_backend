@@ -89,6 +89,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "InstallmentPostingDate1793788740000",
             "GoogleSignIn1793788800000",
             "SystemAdminRole1793788860000",
+            "CreateUserFeedback1793788920000",
         ],
     );
 });
@@ -158,6 +159,8 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
         "ix_cobros_deuda_hogar_grupo",
         "ix_cobros_deuda_personal_cuenta",
         "ix_cobros_deuda_personal_deuda",
+        "ix_comentarios_usuario_estado",
+        "ix_comentarios_usuario_usuario",
         "ix_contactos_usuario",
         "ix_deudas_hogar_acreedor",
         "ix_deudas_hogar_creador",

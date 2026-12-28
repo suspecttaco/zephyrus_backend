@@ -214,6 +214,7 @@ export async function fingerprint(world: World): Promise<string> {
         [tokens.admin, `/categoriagastos/${ids.category}`],
         [tokens.admin, `/categoriagastos/${ids.spareCategory}`],
         [tokens.admin, `/categoriagastos?limit=1`],
+        [tokens.admin, `/comentarios?limit=100`],
     ];
     const parts: unknown[] = [];
     for (const [token, path] of reads) {

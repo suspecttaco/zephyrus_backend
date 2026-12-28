@@ -61,6 +61,7 @@ const SPANISH_SEGMENTS = [
     "categoriagastos",
     "ciclos",
     "cobros",
+    "comentarios",
     "comprar",
     "compras-plazos",
     "confirmaciones",

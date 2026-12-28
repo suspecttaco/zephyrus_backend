@@ -30,6 +30,7 @@ export function erasureFor(
             personalDebts: repos.personalDebtRepository,
             debtCollections: repos.debtCollectionRepository,
             notifications: repos.notificationRepository,
+            feedback: repos.feedbackRepository,
             preferences: repos.userPreferencesRepository,
             sessions: repos.refreshSessionRepository,
             accountTokens: repos.accountTokenRepository,

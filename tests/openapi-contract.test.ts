@@ -20,6 +20,7 @@ import { LOANS, withLoanWorld } from "./support/loan-http.js";
 import { seedCard, seedDebit } from "./support/card-payment-support.js";
 import { INSTALLMENT_PURCHASES, withInstallmentWorld } from "./support/installment-http.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
+import { withFeedbackWorld } from "./support/feedback-support.js";
 import { RECURRING, paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
 import {
     CURRENCIES,
@@ -569,6 +570,15 @@ async function contactsFlow(): Promise<void> {
     });
 }
 
+async function feedbackFlow(): Promise<void> {
+    await withFeedbackWorld(async ({ ana, admin, send, list, mark }) => {
+        const body = { type: "IDEA", message: "Un modo oscuro estaría bien" };
+        const id = String((await send(ana, body)).body.id);
+        await list(admin);
+        await mark(admin, id, { status: "READ" });
+    });
+}
+
 async function recurringPaymentsFlow(): Promise<void> {
     await withRecurringWorld(async (world, app) => {
         const accountId = await world.account(world.ana);
@@ -697,6 +707,7 @@ before(async () => {
     await investmentsFlow();
     await shoppingListsFlow();
     await contactsFlow();
+    await feedbackFlow();
     await recurringPaymentsFlow();
     await userPreferencesFlow();
     await personalDebtsFlow();

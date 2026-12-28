@@ -168,6 +168,12 @@ import { SyncDebtsForPurchase } from "../application/use-cases/personal-debts/sy
 import type { IDebtCollectionRepository } from "../domain/repositories/debt-collection-repository.js";
 import type { IPersonalDebtRepository } from "../domain/repositories/personal-debt-repository.js";
 import { addContactRoutes } from "./routes/contact-routes.js";
+import { addFeedbackRoutes } from "./routes/feedback-routes.js";
+import { FeedbackThrottle } from "../application/feedback-throttle.js";
+import { SendFeedback } from "../application/use-cases/feedback/send-feedback.js";
+import { ListFeedback } from "../application/use-cases/feedback/list-feedback.js";
+import { UpdateFeedbackStatus } from "../application/use-cases/feedback/update-feedback-status.js";
+import type { IFeedbackRepository } from "../domain/repositories/feedback-repository.js";
 import { addRecurringPaymentRoutes } from "./routes/recurring-payment-routes.js";
 import { ConfirmRecurringPayment } from "../application/use-cases/recurring-payments/confirm-recurring-payment.js";
 import { CreateRecurringPayment } from "../application/use-cases/recurring-payments/create-recurring-payment.js";
@@ -377,6 +383,8 @@ export interface AppDependencies {
     investmentReturnRepository: IInvestmentReturnRepository;
     shoppingListRepository: IShoppingListRepository;
     contactRepository: IContactRepository;
+    feedbackRepository: IFeedbackRepository;
+    feedbackThrottle?: FeedbackThrottle;
     recurringPaymentRepository: IRecurringPaymentRepository;
     refreshSessionRepository: IRefreshSessionRepository;
     accountTokenRepository: IAccountTokenRepository;
@@ -784,6 +792,7 @@ export function createApp(deps: AppDependencies): Express {
             debtCollections: deps.debtCollectionRepository,
             notifications: deps.notificationRepository,
             preferences: deps.userPreferencesRepository,
+            feedback: deps.feedbackRepository,
             sessions: refreshSessions,
             accountTokens,
             expenseRequests: deps.expenseRequestRepository,
@@ -1024,6 +1033,23 @@ export function createApp(deps: AppDependencies): Express {
             deps.now,
             zones,
         ),
+    });
+    const feedbackClock = deps.now ?? (() => new Date());
+    addFeedbackRoutes(protectedRouter, {
+        sendFeedback: new SendFeedback({
+            feedback: deps.feedbackRepository,
+            users: userRepository,
+            throttle: deps.feedbackThrottle ?? new FeedbackThrottle(new MemoryLoginAttemptStore(() => now().getTime())),
+            unitOfWork,
+            now: feedbackClock,
+        }),
+        listFeedback: new ListFeedback(deps.feedbackRepository, userRepository),
+        updateFeedbackStatus: new UpdateFeedbackStatus({
+            feedback: deps.feedbackRepository,
+            users: userRepository,
+            unitOfWork,
+            now: feedbackClock,
+        }),
     });
     addContactRoutes(protectedRouter, {
         listContacts: new ListContacts(deps.contactRepository),

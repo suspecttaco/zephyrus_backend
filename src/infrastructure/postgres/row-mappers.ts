@@ -1,5 +1,5 @@
 import { AccountTokenPurpose, type AccountToken } from "../../domain/entities/account-token.js";
-import type { AccountTokenRow } from "./schemas/index.js";
+import type { AccountTokenRow, FeedbackRow } from "./schemas/index.js";
 import { Account } from "../../domain/entities/account.js";
 import { AuditEntry } from "../../domain/entities/audit-entry.js";
 import { SecurityAuditEntry } from "../../domain/entities/security-audit-entry.js";
@@ -12,6 +12,7 @@ import {
 } from "../../domain/security-audit-types.js";
 import { Budget } from "../../domain/entities/budget.js";
 import { Contact } from "../../domain/entities/contact.js";
+import { Feedback } from "../../domain/entities/feedback.js";
 import { RecurringPayment } from "../../domain/entities/recurring-payment.js";
 import { UserPreferences } from "../../domain/entities/user-preferences.js";
 import { RefreshRevocationReason, RefreshSession } from "../../domain/entities/refresh-session.js";
@@ -57,6 +58,8 @@ import {
     RecurringFrequency,
     SettlementStatus,
     UserRole,
+    FeedbackStatus,
+    FeedbackType,
 } from "../../domain/enums.js";
 import { DomainAggregate, DomainEventType } from "../../domain/domain-event-types.js";
 import { civilToIso, parseCivilIso, type CivilDate } from "../../domain/civil-date.js";
@@ -1243,4 +1246,41 @@ export function toAccountToken(row: AccountTokenRow): AccountToken {
         usedAt: optionalDate(row.used_at),
         attempts: row.attempts,
     }));
+}
+
+export function toFeedbackRow(feedback: Feedback): FeedbackRow {
+    const props = feedback.toProps();
+    return {
+        id: props.id,
+        usuario_id: props.userId,
+        tipo: props.type,
+        mensaje: props.message,
+        pantalla: props.page,
+        version_app: props.appVersion,
+        navegador: props.userAgent,
+        pantalla_ancho: props.screenWidth,
+        pantalla_alto: props.screenHeight,
+        estado: props.status,
+        created_at: props.createdAt,
+        estado_cambiado_at: props.statusChangedAt,
+    };
+}
+
+export function toFeedback(row: FeedbackRow): Feedback {
+    return rehydrate("comentarios_usuario", () =>
+        Feedback.restore({
+            id: row.id,
+            userId: row.usuario_id,
+            type: enumValue(Object.values(FeedbackType), row.tipo),
+            message: row.mensaje,
+            page: row.pantalla,
+            appVersion: row.version_app,
+            userAgent: row.navegador,
+            screenWidth: row.pantalla_ancho,
+            screenHeight: row.pantalla_alto,
+            status: enumValue(Object.values(FeedbackStatus), row.estado),
+            createdAt: validDate(row.created_at),
+            statusChangedAt: optionalDate(row.estado_cambiado_at),
+        }),
+    );
 }

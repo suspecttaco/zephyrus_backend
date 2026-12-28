@@ -39,6 +39,8 @@ import { NO_MARKS } from "../application/use-cases/personal-debts/movement-marks
 import type { MovementMarks } from "../application/use-cases/personal-debts/movement-marks.js";
 import type { DebtCollection } from "../domain/entities/debt-collection.js";
 import type { PersonalDebtView } from "../application/use-cases/personal-debts/personal-debt-views.js";
+import type { FeedbackView } from "../application/use-cases/feedback/feedback-view.js";
+import type { Feedback } from "../domain/entities/feedback.js";
 import type { Contact } from "../domain/entities/contact.js";
 import type { ShoppingList, ShoppingListItem } from "../domain/entities/shopping-list.js";
 import type { ShoppingListSummary } from "../domain/repositories/shopping-list-repository.js";
@@ -1703,5 +1705,31 @@ export function serializeDashboardSummary(
             serializeGlobalMovement(movement, marks.get(movement.id), recentMovements.accountNames),
         ),
         monthMovements: serializeMovementTotals(monthMovements),
+    };
+}
+
+export function serializeFeedbackReceipt(feedback: Feedback) {
+    return {
+        id: feedback.id,
+        type: feedback.type,
+        status: feedback.status,
+        createdAt: feedback.createdAt.toISOString(),
+    };
+}
+
+export function serializeFeedback({ feedback, author }: FeedbackView) {
+    return {
+        id: feedback.id,
+        type: feedback.type,
+        message: feedback.message,
+        page: feedback.page,
+        appVersion: feedback.appVersion,
+        userAgent: feedback.userAgent,
+        screenWidth: feedback.screenWidth,
+        screenHeight: feedback.screenHeight,
+        status: feedback.status,
+        createdAt: feedback.createdAt.toISOString(),
+        statusChangedAt: feedback.statusChangedAt === null ? null : feedback.statusChangedAt.toISOString(),
+        author,
     };
 }

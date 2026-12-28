@@ -32,6 +32,7 @@ const COLUMNS: Record<string, "delete" | "keep" | "anonymize"> = {
     "users.id": "anonymize",
     "accounts.user_id": "delete",
     "contactos.usuario_id": "delete",
+    "comentarios_usuario.usuario_id": "delete",
     "deudas_personales.acreedor_id": "delete",
     "pagos_recurrentes.user_id": "delete",
     "preferencias_usuario.user_id": "delete",
@@ -76,6 +77,7 @@ const COLUMNS: Record<string, "delete" | "keep" | "anonymize"> = {
 const GUARDED = [
     ["accounts", "user_id"],
     ["contactos", "usuario_id"],
+    ["comentarios_usuario", "usuario_id"],
     ["pagos_recurrentes", "user_id"],
     ["preferencias_usuario", "user_id"],
     ["sesiones_refresco", "user_id"],

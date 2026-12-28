@@ -1,3 +1,5 @@
+import { Feedback } from "../../src/domain/entities/feedback.js";
+import { FeedbackType } from "../../src/domain/enums.js";
 import { randomUUID } from "node:crypto";
 import { Account } from "../../src/domain/entities/account.js";
 import { todayIn } from "../../src/application/business-date.js";
@@ -11,6 +13,7 @@ import type { IUserRepository } from "../../src/domain/repositories/user-reposit
 import type { IAccountRepository } from "../../src/domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../src/domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../src/domain/repositories/movement-repository.js";
+import type { IFeedbackRepository } from "../../src/domain/repositories/feedback-repository.js";
 import type { INotificationRepository } from "../../src/domain/repositories/notification-repository.js";
 import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 
@@ -28,6 +31,7 @@ export interface BolaHarness {
     repos: {
         userRepository: IUserRepository;
         notificationRepository: INotificationRepository;
+        feedbackRepository: IFeedbackRepository;
         accountRepository: IAccountRepository;
         movementRepository: IMovementRepository;
         installmentPurchaseRepository: IInstallmentPurchaseRepository;
@@ -58,6 +62,7 @@ export interface HouseholdIds {
     purchase: string;
     contact: string;
     archivedContact: string;
+    feedback: string;
     debt: string;
     householdDebt: string;
     recurringPayment: string;
@@ -87,6 +92,7 @@ export const HOUSEHOLD_ID_FIELDS = [
     "purchase",
     "contact",
     "archivedContact",
+    "feedback",
     "debt",
     "householdDebt",
     "recurringPayment",
@@ -341,6 +347,14 @@ async function seedHousehold(
             })
         ).id,
     );
+    const feedback = Feedback.create({
+        id: randomUUID(),
+        userId: owner.id,
+        type: FeedbackType.BUG,
+        message: "Comentario del propietario",
+        now: new Date("2026-01-15T12:00:00.000Z"),
+    });
+    await harness.repos.feedbackRepository.create(feedback);
     return {
         group,
         emptyGroup,
@@ -366,6 +380,7 @@ async function seedHousehold(
         purchase: purchase.id,
         contact,
         archivedContact,
+        feedback: feedback.id,
         debt,
         recurringPayment,
     };

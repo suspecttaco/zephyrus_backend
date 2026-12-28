@@ -6322,6 +6322,165 @@
       "event": []
     },
     {
+      "id": "be65d97e-8f6e-4992-822e-25f9c2118ecd",
+      "name": "Comentarios",
+      "description": {
+        "content": "Comentarios y reportes de los usuarios, que lee y marca el administrador del sistema",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "54f4f973-bb7e-4d28-8c51-fe82a14dcc03",
+          "name": "Enviar un comentario o reportar un problema",
+          "request": {
+            "description": "Cualquier rol. El autor sale del token; `page` es la ruta de la pantalla, sin query ni fragmento (máximo 200), `appVersion` tiene de 1 a 20 caracteres y `screenWidth`/`screenHeight` son el tamaño de la ventana en píxeles (1 a 10000), todos opcionales. El navegador se toma de la cabecera User-Agent (recortada a 300). No se guarda la IP. Máximo 5 envíos por hora y 20 por 24 horas por usuario, y 30 por hora por IP: al exceder, 429 con `Retry-After`. Los cuerpos rechazados no cuentan.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comentarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comentarios"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"BUG\",\n  \"message\": \"stringxxxx\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "d70cd00b-8fdf-41c7-82f6-0e873b3693b3",
+          "name": "Listar los comentarios recibidos (administrador del sistema)",
+          "request": {
+            "description": "Por fecha de creación, los más recientes primero (`order=asc` invierte), con desempate por id. `estado` y `tipo` filtran.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comentarios",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comentarios"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "order",
+                  "value": "ASC",
+                  "disabled": true
+                },
+                {
+                  "key": "estado",
+                  "value": "NEW",
+                  "disabled": true
+                },
+                {
+                  "key": "tipo",
+                  "value": "BUG",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "15cf4f90-0cb4-49ce-8c32-f0e270f96920",
+          "name": "Cambiar el estado de un comentario (administrador del sistema)",
+          "request": {
+            "description": "Cualquier cambio de estado es válido y fija `statusChangedAt`; repetir el actual responde 200 sin modificar nada. Un id inexistente o mal formado responde 404.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/comentarios/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "comentarios",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"NEW\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
       "id": "22af9b16-7d82-41bd-8955-67809ae75281",
       "name": "DeudasPersonales",
       "description": {

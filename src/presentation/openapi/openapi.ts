@@ -59,6 +59,7 @@ import { notificationOperations, notificationSchemas } from "./notifications.js"
 import { installmentPurchaseOperations, installmentPurchaseSchemas } from "./installment-purchases.js";
 import { personalFinanceOperations, personalFinanceSchemas } from "./personal-finance.js";
 import { contactOperations, contactSchemas } from "./contacts.js";
+import { feedbackOperations, feedbackSchemas } from "./feedback.js";
 import { recurringPaymentOperations, recurringPaymentSchemas } from "./recurring-payments.js";
 import { userPreferencesOperations, userPreferencesSchemas } from "./user-preferences.js";
 import { householdDebtOperations, householdDebtSchemas } from "./household-debts.js";
@@ -117,6 +118,7 @@ export type OperationTag =
     | "Inversiones"
     | "Listas de compras"
     | "Contactos"
+    | "Comentarios"
     | "DeudasPersonales"
     | "DeudasHogar"
     | "PagosRecurrentes"
@@ -1193,6 +1195,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     ...investmentOperations(),
     ...shoppingListOperations(),
     ...contactOperations(),
+    ...feedbackOperations(),
     ...recurringPaymentOperations(),
     ...userPreferencesOperations(),
     ...personalDebtOperations(),
@@ -1507,6 +1510,7 @@ function buildEntitySchemas(): Record<string, Json> {
         ...investmentSchemas(),
         ...shoppingListSchemas(),
         ...contactSchemas(),
+        ...feedbackSchemas(),
         ...recurringPaymentSchemas(),
         ...userPreferencesSchemas(),
         ...personalDebtSchemas(),
@@ -1829,7 +1833,7 @@ function buildComponents(): OpenApiDocument["components"] {
                 },
             ),
             TooManyRequests: errorResponse(
-                "Demasiados intentos fallidos de inicio de sesión o de renovación, o demasiadas solicitudes de correo o de altas de miembros por correo",
+                "Demasiados intentos fallidos de inicio de sesión o de renovación, demasiadas solicitudes de correo o de altas de miembros por correo, o demasiados comentarios enviados",
                 {
                     headers: {
                         "Retry-After": {
@@ -1904,6 +1908,10 @@ export function buildOpenApiDocument(): OpenApiDocument {
             },
             { name: "Listas de compras", description: "Listas de compras del hogar, sus ítems y el precio de compra" },
             { name: "Contactos", description: "Agenda privada de contactos del usuario autenticado" },
+            {
+                name: "Comentarios",
+                description: "Comentarios y reportes de los usuarios, que lee y marca el administrador del sistema",
+            },
             {
                 name: "DeudasPersonales",
                 description: "Deudas de contactos hacia el usuario autenticado (acreedor), conectadas a sus cuentas",
