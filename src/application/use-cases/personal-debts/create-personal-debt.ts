@@ -33,6 +33,8 @@ import {
     fingerprintOf,
     isCollectionAccount,
 } from "./debt-rules.js";
+import { DEFAULT_RESOURCE_LIMITS } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
 
 export type CreatePersonalDebtSource =
     | { type: "MOVEMENT"; movementId: string }
@@ -72,6 +74,7 @@ export class CreatePersonalDebt {
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     async execute(input: CreatePersonalDebtInput): Promise<CreatePersonalDebtResult> {
@@ -174,7 +177,7 @@ export class CreatePersonalDebt {
         await this.debts.lockCreditor(creditor);
         const movement = await this.movements.findById(movementId);
         if (movement?.accountId !== seen.accountId) throw new NotFoundError("movement not found");
-        await assertOpenCapacity(this.debts, creditor);
+        await assertOpenCapacity(this.debts, creditor, this.limits);
         const linked = await this.debts.sumOpenByMovement(movement.id);
         if (linked + input.amountInCents > movement.amount.amountInCents) {
             throw new BusinessConflictError("the debt exceeds the amount of the movement");
@@ -202,7 +205,7 @@ export class CreatePersonalDebt {
 
         await lockAccounts(this.accounts, [source.accountId]);
         await this.debts.lockCreditor(creditor);
-        await assertOpenCapacity(this.debts, creditor);
+        await assertOpenCapacity(this.debts, creditor, this.limits);
         const movement = await this.registerMovement.execute({
             accountId: source.accountId,
             type: MovementType.EXPENSE,
@@ -240,7 +243,7 @@ export class CreatePersonalDebt {
         if (!purchase.isActive || purchase.remainingInstallments === 0) {
             throw new BusinessConflictError("the installment purchase is not active");
         }
-        await assertOpenCapacity(this.debts, creditor);
+        await assertOpenCapacity(this.debts, creditor, this.limits);
         if (await this.debts.findOpenByPurchaseAndContact(purchase.id, common.contactId)) {
             throw new BusinessConflictError("the contact already has a debt on this purchase");
         }
@@ -274,7 +277,7 @@ export class CreatePersonalDebt {
 
         await lockAccounts(this.accounts, [account.id]);
         await this.debts.lockCreditor(creditor);
-        await assertOpenCapacity(this.debts, creditor);
+        await assertOpenCapacity(this.debts, creditor, this.limits);
         const movement = await this.registerMovement.execute({
             accountId: account.id,
             type: MovementType.EXPENSE,

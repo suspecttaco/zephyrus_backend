@@ -8,12 +8,17 @@ import type { IGroupRepository } from "../../../domain/repositories/group-reposi
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 import type { GroupView } from "./group-view.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
+import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
 
 export class CreateGroupForUser {
     constructor(
         private readonly groups: IGroupRepository,
         private readonly memberships: IGroupMembershipRepository,
         private readonly unitOfWork: UnitOfWork,
+        private readonly users?: Pick<IUserRepository, "findByIdForQuota">,
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     async execute(input: {
@@ -29,6 +34,9 @@ export class CreateGroupForUser {
             createdBy: input.context.ownerUserId,
         });
         await this.unitOfWork.run(async () => {
+            await this.users?.findByIdForQuota(input.context.ownerUserId);
+            const joined = await this.groups.findByUser(input.context.ownerUserId);
+            assertWithinLimit("households", joined.length, this.limits);
             await this.groups.save(group);
             await this.memberships.save(
                 new GroupMembership({

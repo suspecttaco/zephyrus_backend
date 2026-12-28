@@ -22,7 +22,8 @@ import type { UnitOfWork } from "../../unit-of-work.js";
 import { authorizeDebt, authorizeDebtLocked } from "./household-debt-access.js";
 import type { HouseholdDebtAccessRepositories, HouseholdDebtRole } from "./household-debt-access.js";
 import type { HouseholdDebtNotifier } from "./household-debt-notifier.js";
-import { MAX_COLLECTIONS_PER_DEBT } from "./household-debt-rules.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
 
 export interface RegisterHouseholdDebtCollectionInput {
     context: AuthenticatedContext;
@@ -47,6 +48,7 @@ export class RegisterHouseholdDebtCollection {
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     async execute(input: RegisterHouseholdDebtCollectionInput): Promise<RegisterHouseholdDebtCollectionResult> {
@@ -108,9 +110,7 @@ export class RegisterHouseholdDebtCollection {
             if (existing) return this.replay(existing, fingerprint, debt, debtRole);
         }
         if (!debt.isActive) throw new BusinessConflictError("the debt does not accept collections");
-        if ((await this.collections.countByDebt(debt.id)) >= MAX_COLLECTIONS_PER_DEBT) {
-            throw new BusinessConflictError("collection limit reached");
-        }
+        assertWithinLimit("household_debt_collections", await this.collections.countByDebt(debt.id), this.limits);
 
         const at = this.now();
         const updated = debt.applyCollection(input.amountInCents, at);

@@ -14,16 +14,22 @@ import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { lockAccounts } from "../../guards/lock-accounts.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
+import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
+import { countActivePurchases } from "../../resource-usage.js";
 
 export class CreateInstallmentPurchaseForOwner {
     constructor(
         private readonly purchases: IInstallmentPurchaseRepository,
-        private readonly accounts: Pick<IAccountRepository, "findById" | "findForUpdate" | "save">,
+        private readonly accounts: Pick<IAccountRepository, "findById" | "findByUser" | "findForUpdate" | "save">,
         private readonly movements: Pick<IMovementRepository, "save">,
         private readonly unitOfWork: UnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
         private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
+        private readonly users?: Pick<IUserRepository, "findByIdForQuota">,
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     async execute(input: {
@@ -39,6 +45,11 @@ export class CreateInstallmentPurchaseForOwner {
         const zone = await this.zones.forUser(context.ownerUserId);
         return this.unitOfWork.run(async () => {
             assertUsableCard(await this.accounts.findById(fields.accountId), context.ownerUserId);
+
+            // Usuario antes que cuentas, el mismo orden que el borrado de la cuenta.
+            await this.users?.findByIdForQuota(context.ownerUserId);
+            const active = await countActivePurchases(this.accounts, this.purchases, context.ownerUserId);
+            assertWithinLimit("installment_purchases", active, this.limits);
 
             // Misma fila que DeleteAccount bloquea antes de contar compras: o la alta o el borrado, nunca ambos.
             const account = await this.lockOwned(fields.accountId);

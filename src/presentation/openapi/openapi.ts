@@ -6,6 +6,7 @@ import {
     ACCOUNT_DELETION_BLOCK_REASONS,
     ACCOUNT_REJECTION_REASONS,
     EXPENSE_REJECTION_REASONS,
+    LIMITED_RESOURCES,
     MEMBER_REJECTION_REASONS,
 } from "../../domain/errors.js";
 import { IDEMPOTENCY_KEY_PATTERN } from "../schemas/personal-debt-schemas.js";
@@ -1785,6 +1786,16 @@ function buildComponents(): OpenApiDocument["components"] {
                                         message: { type: "string" },
                                         availableInCents: { type: "integer", minimum: 0 },
                                         groupId: { type: "string", format: "uuid" },
+                                        resource: {
+                                            type: "string",
+                                            enum: [...LIMITED_RESOURCES],
+                                            description: "Recurso cuyo tope se rebasó (409 limit_reached).",
+                                        },
+                                        limit: {
+                                            type: "integer",
+                                            minimum: 0,
+                                            description: "Tope del 409 limit_reached.",
+                                        },
                                         reason: {
                                             type: "string",
                                             enum: [
@@ -1792,6 +1803,7 @@ function buildComponents(): OpenApiDocument["components"] {
                                                 ...ACCOUNT_REJECTION_REASONS,
                                                 ...MEMBER_REJECTION_REASONS,
                                                 ...ACCOUNT_DELETION_BLOCK_REASONS,
+                                                "limit_reached",
                                             ],
                                             description:
                                                 "Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable); en el 409 del borrado de cuenta, qué lo impide.",

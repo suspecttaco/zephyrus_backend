@@ -18,6 +18,8 @@ import { directUnitOfWork } from "../../unit-of-work.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 import { assertCapacity, withNextDueDates } from "./recurring-payment-rules.js";
 import type { RecurringPaymentView } from "./recurring-payment-rules.js";
+import { DEFAULT_RESOURCE_LIMITS } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
 
 export interface RecurringPaymentInput {
     name: string;
@@ -39,6 +41,7 @@ export class CreateRecurringPayment {
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
         private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     async execute(input: { context: RequestContext; payment: RecurringPaymentInput }): Promise<RecurringPaymentView> {
@@ -47,7 +50,7 @@ export class CreateRecurringPayment {
         return this.unitOfWork.run(async () => {
             // El bloqueo va antes del conteo: así ninguna alta concurrente lo ve viejo.
             await this.payments.lockOwner(context.ownerUserId);
-            await assertCapacity(this.payments, context.ownerUserId);
+            await assertCapacity(this.payments, context.ownerUserId, this.limits);
             const now = this.now();
             const today = todayIn(now, zone);
             const account = await requireOwnedAccount(this.accounts, fields.accountId, context.ownerUserId);

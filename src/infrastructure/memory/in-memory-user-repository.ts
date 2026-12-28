@@ -70,6 +70,10 @@ export class InMemoryUserRepository implements IUserRepository, SnapshotCapable 
         return this.findById(id);
     }
 
+    findByIdForQuota(id: string): Promise<User | null> {
+        return this.findById(id);
+    }
+
     updatePasswordHash(userId: string, expectedHash: string, newHash: string): Promise<boolean> {
         const user = this.store.get(userId);
         if (user?.passwordHash !== expectedHash) return Promise.resolve(false);

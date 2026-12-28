@@ -21,8 +21,10 @@ import { requireOwnedDebt } from "../../personal-debt-access.js";
 import type { RequestContext } from "../../request-context.js";
 import { directUnitOfWork } from "../../unit-of-work.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
-import { MAX_COLLECTIONS_PER_DEBT, fingerprintOf, resolveCollectionAccount } from "./debt-rules.js";
+import { fingerprintOf, resolveCollectionAccount } from "./debt-rules.js";
 import type { RecordCollectionIncome } from "./record-collection-income.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
 
 export interface RegisterDebtCollectionInput {
     context: RequestContext;
@@ -51,6 +53,7 @@ export class RegisterDebtCollection {
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     async execute(input: RegisterDebtCollectionInput): Promise<RegisterDebtCollectionResult> {
@@ -99,9 +102,7 @@ export class RegisterDebtCollection {
         const debt = await this.debts.findByIdForUpdate(seen.id);
         if (!debt) throw new NotFoundError("debt not found");
         if (!debt.isActive) throw new BusinessConflictError("the debt does not accept collections");
-        if ((await this.collections.countByDebt(debt.id)) >= MAX_COLLECTIONS_PER_DEBT) {
-            throw new BusinessConflictError("collection limit reached");
-        }
+        assertWithinLimit("personal_debt_collections", await this.collections.countByDebt(debt.id), this.limits);
 
         const at = this.now();
         const updated = debt.applyCollection(input.amountInCents, at);

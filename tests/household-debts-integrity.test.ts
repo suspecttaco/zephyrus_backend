@@ -161,7 +161,7 @@ void test("R17: el hogar admite 200 deudas abiertas y 100 por acreedor; las cerr
         }
         const overHousehold = await w.create(w.carla, tiny(w.beto.user.id));
         assert.equal(overHousehold.status, 409);
-        assert.equal(errorCode(overHousehold), "conflict");
+        assert.equal(errorCode(overHousehold), "limit_reached");
         assert.equal((await w.cancel(w.beto, ids[1])).status, 200);
         assert.equal((await w.create(w.carla, tiny(w.beto.user.id))).status, 201);
     });

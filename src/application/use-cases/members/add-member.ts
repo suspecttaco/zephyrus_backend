@@ -19,6 +19,9 @@ import type { MemberEmailThrottle } from "../../member-email-throttle.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 import type { MemberView } from "./member-view.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
+import { countLivingMembers } from "../../resource-usage.js";
 
 export class AddMember {
     constructor(
@@ -27,6 +30,7 @@ export class AddMember {
         private readonly users: IUserRepository,
         private readonly unitOfWork: UnitOfWork,
         private readonly emailThrottle: MemberEmailThrottle,
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     async execute(input: {
@@ -48,6 +52,10 @@ export class AddMember {
             if (email !== undefined && user.emailVerifiedAt === null) {
                 throw new MemberNotAddableError("email_not_verified");
             }
+            const living = await countLivingMembers(this.memberships, this.users, group.id);
+            assertWithinLimit("household_members", living, this.limits);
+            await this.lockNewMember(user.id);
+            assertWithinLimit("households", (await this.groups.findByUser(user.id)).length, this.limits);
             const membership = new GroupMembership({
                 groupId: group.id,
                 userId: user.id,
@@ -63,6 +71,12 @@ export class AddMember {
             }
             return { membership, user };
         });
+    }
+
+    // Hogar antes que usuario, el mismo orden que el borrado de la cuenta; que se borrara entretanto se revisa aquí.
+    private async lockNewMember(userId: string): Promise<void> {
+        const current = await this.users.findByIdForQuota(userId);
+        if (!current || current.isDeleted()) throw new UnprocessableEntityError("the user does not exist");
     }
 
     // Fuera de la unidad de trabajo para no llamar al almacén con el hogar bloqueado; antes se autoriza para que

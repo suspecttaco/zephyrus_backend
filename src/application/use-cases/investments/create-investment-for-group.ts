@@ -12,6 +12,9 @@ import { authorizeInGroupLocked } from "../../guards/authorize-in-group.js";
 import { asReference } from "../../guards/group-references.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
+import { countActiveInvestments } from "../../resource-usage.js";
 
 export class CreateInvestmentForGroup {
     constructor(
@@ -20,6 +23,7 @@ export class CreateInvestmentForGroup {
         private readonly investments: IInvestmentRepository,
         private readonly unitOfWork: UnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     execute(input: {
@@ -39,6 +43,8 @@ export class CreateInvestmentForGroup {
                     memberships: this.memberships,
                 }),
             );
+            const active = await countActiveInvestments(this.investments, group.id);
+            assertWithinLimit("investments", active, this.limits);
             const investment = Investment.create({
                 id: randomUUID(),
                 groupId: group.id,

@@ -24,6 +24,8 @@ export interface IUserRepository {
     save(user: User): Promise<void>;
     // Bloquea la fila hasta cerrar la unidad de trabajo: evita que dos escrituras de la fila completa se pisen.
     findByIdForUpdate(id: string): Promise<User | null>;
+    // Serializa los conteos de tope sin frenar las filas ajenas que solo referencian al usuario.
+    findByIdForQuota(id: string): Promise<User | null>;
     // Solo escribe si el hash sigue siendo el esperado: un rehash no puede deshacer un cambio de contraseña.
     updatePasswordHash(userId: string, expectedHash: string, newHash: string): Promise<boolean>;
     list(query: UserListQuery): Promise<UserPage>;

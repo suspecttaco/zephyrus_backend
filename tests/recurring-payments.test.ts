@@ -149,7 +149,7 @@ void test("R1: con 99 pagos el 100 responde 201 y el 101 responde 409; otro usua
         assert.equal((await world.create(world.ana, paymentBody(accountId))).status, 201);
         const over = await world.create(world.ana, paymentBody(accountId));
         assert.equal(over.status, 409);
-        assert.equal(errorCode(over), "conflict");
+        assert.equal(errorCode(over), "limit_reached");
         assert.equal((await world.list(world.ana, "limit=1")).body.total, 100);
         assert.equal((await world.create(world.beto, paymentBody(other))).status, 201);
     });

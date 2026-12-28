@@ -1,9 +1,11 @@
 import type { Contact } from "../../../domain/entities/contact.js";
 import { BusinessConflictError } from "../../../domain/errors.js";
 import type { IContactRepository } from "../../../domain/repositories/contact-repository.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
 
-export const MAX_ACTIVE_CONTACTS = 200;
-export const MAX_TOTAL_CONTACTS = 1000;
+export const MAX_ACTIVE_CONTACTS = DEFAULT_RESOURCE_LIMITS.contacts_active;
+export const MAX_TOTAL_CONTACTS = DEFAULT_RESOURCE_LIMITS.contacts_total;
 
 // Mensajes sin datos de otros contactos: solo dicen qué regla se rompió.
 export async function assertUnique(contacts: IContactRepository, contact: Contact): Promise<void> {
@@ -23,13 +25,21 @@ export async function assertUnique(contacts: IContactRepository, contact: Contac
     }
 }
 
-export async function assertActiveCapacity(contacts: IContactRepository, ownerUserId: string): Promise<void> {
+export async function assertActiveCapacity(
+    contacts: IContactRepository,
+    ownerUserId: string,
+    limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
+): Promise<void> {
     const { active } = await contacts.countByOwner(ownerUserId);
-    if (active >= MAX_ACTIVE_CONTACTS) throw new BusinessConflictError("active contact limit reached");
+    assertWithinLimit("contacts_active", active, limits);
 }
 
-export async function assertTotalCapacity(contacts: IContactRepository, ownerUserId: string): Promise<void> {
+export async function assertTotalCapacity(
+    contacts: IContactRepository,
+    ownerUserId: string,
+    limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
+): Promise<void> {
     const { active, total } = await contacts.countByOwner(ownerUserId);
-    if (active >= MAX_ACTIVE_CONTACTS) throw new BusinessConflictError("active contact limit reached");
-    if (total >= MAX_TOTAL_CONTACTS) throw new BusinessConflictError("total contact limit reached");
+    assertWithinLimit("contacts_active", active, limits);
+    assertWithinLimit("contacts_total", total, limits);
 }

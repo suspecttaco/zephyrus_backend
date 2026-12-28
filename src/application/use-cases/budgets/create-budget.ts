@@ -10,6 +10,9 @@ import type { IGroupRepository } from "../../../domain/repositories/group-reposi
 import { authorizeInGroup } from "../../guards/authorize-in-group.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
+import { countCurrentBudgets } from "../../resource-usage.js";
 
 export const MAX_BUDGET_PERIOD_DAYS = 366;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -30,6 +33,8 @@ export class CreateBudget {
         private readonly categories: IExpenseCategoryRepository,
         private readonly budgets: IBudgetRepository,
         private readonly unitOfWork: UnitOfWork,
+        private readonly now: () => Date = () => new Date(),
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     execute(input: CreateBudgetInput): Promise<Budget> {
@@ -62,6 +67,14 @@ export class CreateBudget {
                 input.periodEnd,
             );
             if (overlapping.length > 0) throw new BusinessConflictError("a budget already covers that period");
+
+            const now = this.now();
+            // Un periodo ya terminado no cuenta para el tope, así que tampoco lo frena.
+            if (input.periodEnd > now) {
+                // El tope es del hogar: el bloqueo por categoría no frena altas de categorías distintas.
+                await this.groups.lockForUpdate(group.id);
+                assertWithinLimit("budgets", await countCurrentBudgets(this.budgets, group.id, now), this.limits);
+            }
 
             const budget = Budget.create({
                 id: randomUUID(),

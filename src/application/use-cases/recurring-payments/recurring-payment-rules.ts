@@ -1,10 +1,12 @@
 import { addDays, type CivilDate } from "../../../domain/civil-date.js";
 import type { RecurringPayment } from "../../../domain/entities/recurring-payment.js";
-import { BusinessConflictError, NotFoundError } from "../../../domain/errors.js";
+import { NotFoundError } from "../../../domain/errors.js";
 import type { IRecurringPaymentRepository } from "../../../domain/repositories/recurring-payment-repository.js";
 import { compareCivil, nextOccurrenceOnOrAfter } from "../../../domain/recurring-schedule.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
 
-export const MAX_RECURRING_PAYMENTS_PER_USER = 100;
+export const MAX_RECURRING_PAYMENTS_PER_USER = DEFAULT_RESOURCE_LIMITS.recurring_payments;
 
 // La próxima ocurrencia nunca queda a más de un año de hoy (el calendario anual es el más espaciado).
 const LOOKAHEAD_DAYS = 400;
@@ -28,10 +30,9 @@ export async function requireOwnedRecurringPayment(
 export async function assertCapacity(
     repository: Pick<IRecurringPaymentRepository, "countByUser">,
     userId: string,
+    limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
 ): Promise<void> {
-    if ((await repository.countByUser(userId)) >= MAX_RECURRING_PAYMENTS_PER_USER) {
-        throw new BusinessConflictError("the limit of 100 recurring payments was reached");
-    }
+    assertWithinLimit("recurring_payments", await repository.countByUser(userId), limits);
 }
 
 // Primera ocurrencia desde hoy que todavía no se confirmó: confirmar la próxima la deja atrás.

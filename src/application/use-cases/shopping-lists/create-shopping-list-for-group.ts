@@ -12,6 +12,9 @@ import { authorizeInGroupLocked } from "../../guards/authorize-in-group.js";
 import { asReference } from "../../guards/group-references.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
+import { countOpenShoppingLists } from "../../resource-usage.js";
 
 export class CreateShoppingListForGroup {
     constructor(
@@ -20,6 +23,7 @@ export class CreateShoppingListForGroup {
         private readonly shoppingLists: IShoppingListRepository,
         private readonly unitOfWork: UnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     execute(input: { context: AuthenticatedContext; groupId: string; name: string }): Promise<ShoppingList> {
@@ -33,6 +37,8 @@ export class CreateShoppingListForGroup {
                     memberships: this.memberships,
                 }),
             );
+            const open = await countOpenShoppingLists(this.shoppingLists, group.id);
+            assertWithinLimit("shopping_lists", open, this.limits);
             const list = ShoppingList.create({
                 id: randomUUID(),
                 groupId: group.id,

@@ -33,6 +33,8 @@ import { isManager, roleInDebt } from "./household-debt-access.js";
 import type { HouseholdDebtRole } from "./household-debt-access.js";
 import type { HouseholdDebtNotifier } from "./household-debt-notifier.js";
 import { assertOpenCapacity, assertSafeTotal } from "./household-debt-rules.js";
+import { DEFAULT_RESOURCE_LIMITS } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
 
 export type CreateHouseholdDebtSource =
     | {
@@ -76,6 +78,7 @@ export class CreateHouseholdDebt {
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     async execute(input: CreateHouseholdDebtInput): Promise<CreateHouseholdDebtResult> {
@@ -154,7 +157,7 @@ export class CreateHouseholdDebt {
         if (source.type === "NEW_EXPENSE" && input.amountInCents > source.spentInCents) {
             throw new UnprocessableEntityError("the debt cannot exceed the expense amount");
         }
-        await assertOpenCapacity(this.debts, group.id, creditorId);
+        await assertOpenCapacity(this.debts, group.id, creditorId, this.limits);
 
         const expenseId =
             source.type === "NEW_EXPENSE"

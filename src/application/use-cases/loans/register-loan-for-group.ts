@@ -13,6 +13,8 @@ import { asReference, requireMembers } from "../../guards/group-references.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 import type { RegisterLoan } from "../register-loan.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
 
 export class RegisterLoanForGroup {
     constructor(
@@ -22,6 +24,7 @@ export class RegisterLoanForGroup {
         private readonly ledger: CrossBalanceLedger,
         private readonly unitOfWork: UnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
+        private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
     ) {}
 
     execute(input: {
@@ -52,6 +55,8 @@ export class RegisterLoanForGroup {
                 throw new UnprocessableEntityError("a loan needs two different users");
             }
             await requireMembers(this.memberships, group.id, [input.lenderId, input.borrowerId]);
+
+            assertWithinLimit("loans", await this.registerLoan.countUnsettled(group.id), this.limits);
 
             const loan = await this.registerLoan.execute({
                 groupId: group.id,

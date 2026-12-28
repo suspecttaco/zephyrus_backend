@@ -456,7 +456,7 @@ void test("R10: con 199 activos el alta 200 responde 201 y el 201 responde 409; 
         assert.equal((await world.create(world.ana, { name: "Doscientos" })).status, 201);
         const over = await world.create(world.ana, { name: "Sobra" });
         assert.equal(over.status, 409);
-        assert.equal(errorCode(over), "conflict");
+        assert.equal(errorCode(over), "limit_reached");
         assert.equal((await world.list(world.ana, "limit=1")).body.total, 200);
         assert.equal((await world.create(world.beto, { name: "Sobra" })).status, 201);
     });

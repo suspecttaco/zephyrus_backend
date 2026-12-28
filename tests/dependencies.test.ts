@@ -63,6 +63,7 @@ void test("no hay .query( en src/infrastructure fuera de la lista permitida", ()
         ["postgres-event-repository.ts", 1],
         ["postgres-household-projection-repository.ts", 10],
         ["postgres-report-data-repository.ts", 4],
+        ["postgres-user-repository.ts", 1],
     ]);
     const offenders: string[] = [];
     for (const file of sourceFiles(join(root, "src/infrastructure"))) {

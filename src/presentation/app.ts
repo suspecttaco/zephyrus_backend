@@ -182,6 +182,8 @@ import { RequestEmailChange } from "../application/use-cases/support/request-ema
 import { SendSupportPasswordLink } from "../application/use-cases/support/send-support-password-link.js";
 import type { ISupportRequestRepository } from "../domain/repositories/support-request-repository.js";
 import { FeedbackThrottle } from "../application/feedback-throttle.js";
+import { DEFAULT_RESOURCE_LIMITS } from "../application/resource-limits.js";
+import type { ResourceLimits } from "../application/resource-limits.js";
 import { SendFeedback } from "../application/use-cases/feedback/send-feedback.js";
 import { ListFeedback } from "../application/use-cases/feedback/list-feedback.js";
 import { UpdateFeedbackStatus } from "../application/use-cases/feedback/update-feedback-status.js";
@@ -408,6 +410,7 @@ export interface AppDependencies {
     accountEmail?: { dispatcher: AccountEmailDispatcher; throttle?: AccountEmailThrottle; changeCodeKey?: Buffer };
     userPreferencesRepository: IUserPreferencesRepository;
     memberEmailThrottle?: MemberEmailThrottle;
+    limits?: Partial<ResourceLimits>;
     personalDebtRepository: IPersonalDebtRepository;
     debtCollectionRepository: IDebtCollectionRepository;
     householdDebtRepository: IHouseholdDebtRepository;
@@ -499,6 +502,7 @@ export function createApp(deps: AppDependencies): Express {
     if (deps.cacheOutcomes) app.use(cacheDiagnostics(deps.cacheOutcomes));
 
     const zones = new PreferencesTimeZoneResolver(deps.userPreferencesRepository);
+    const limits: ResourceLimits = { ...DEFAULT_RESOURCE_LIMITS, ...deps.limits };
     const accountUseCases = {
         listAccounts: new ListAccounts(deps.accountRepository),
         getAccount: new GetAccount(deps.accountRepository),
@@ -523,7 +527,13 @@ export function createApp(deps: AppDependencies): Express {
             domainEvents,
         ),
         listCardPayments: new ListCardPayments(deps.movementRepository, deps.accountRepository),
-        createAccount: new CreateAccount(deps.accountRepository, unitOfWork, domainEvents),
+        createAccount: new CreateAccount(
+            deps.accountRepository,
+            unitOfWork,
+            domainEvents,
+            deps.auth.userRepository,
+            limits,
+        ),
         updateAccount: new UpdateAccount(deps.accountRepository, unitOfWork, domainEvents),
         deleteAccount: new DeleteAccount(
             deps.accountRepository,
@@ -581,6 +591,8 @@ export function createApp(deps: AppDependencies): Express {
             domainEvents,
             deps.now,
             zones,
+            deps.auth.userRepository,
+            limits,
         ),
         previewInstallmentPurchase: new PreviewInstallmentPurchase(
             deps.accountRepository,
@@ -933,7 +945,7 @@ export function createApp(deps: AppDependencies): Express {
     addGroupRoutes(protectedRouter, {
         listGroups: new ListGroups(groups, memberships),
         getGroup: new GetGroup(groups, memberships),
-        createGroup: new CreateGroupForUser(groups, memberships, unitOfWork),
+        createGroup: new CreateGroupForUser(groups, memberships, unitOfWork, userRepository, limits),
         updateGroup: new UpdateGroupDetails(groups, memberships, unitOfWork),
         deleteGroup: new DeleteGroup(groups, memberships, expenses, settlements, loans, unitOfWork, householdDebts),
         listMembers: new ListMembers(groups, memberships, userRepository),
@@ -943,6 +955,7 @@ export function createApp(deps: AppDependencies): Express {
             userRepository,
             unitOfWork,
             deps.memberEmailThrottle ?? new MemberEmailThrottle(new MemoryLoginAttemptStore(() => now().getTime())),
+            limits,
         ),
         updateMemberRole: new UpdateMemberRole(groups, memberships, userRepository, unitOfWork),
         removeMember: new RemoveMember(
@@ -964,6 +977,7 @@ export function createApp(deps: AppDependencies): Express {
             ledger,
             unitOfWork,
             domainEvents,
+            limits,
         ),
         liquidateLoan: new LiquidateLoanForGroup(loanAccess, loanPayments, ledger, unitOfWork, domainEvents),
         registerLoanPayment: new RegisterLoanPaymentForGroup(
@@ -982,7 +996,14 @@ export function createApp(deps: AppDependencies): Express {
     addInvestmentRoutes(protectedRouter, {
         listInvestments: new ListInvestments(groups, memberships, investments),
         getInvestment: new GetInvestment(investmentAccess),
-        createInvestment: new CreateInvestmentForGroup(groups, memberships, investments, unitOfWork, domainEvents),
+        createInvestment: new CreateInvestmentForGroup(
+            groups,
+            memberships,
+            investments,
+            unitOfWork,
+            domainEvents,
+            limits,
+        ),
         registerContribution: new RegisterContributionForGroup(
             investmentAccess,
             investmentContributions,
@@ -1005,8 +1026,9 @@ export function createApp(deps: AppDependencies): Express {
             shoppingLists,
             unitOfWork,
             domainEvents,
+            limits,
         ),
-        addItem: new AddShoppingListItem(shoppingListAccess, unitOfWork, domainEvents),
+        addItem: new AddShoppingListItem(shoppingListAccess, unitOfWork, domainEvents, limits),
         listItems: new ListShoppingListItems(shoppingListAccess),
         purchaseItem: new PurchaseShoppingListItem(shoppingListAccess, unitOfWork, domainEvents),
     });
@@ -1026,6 +1048,7 @@ export function createApp(deps: AppDependencies): Express {
             domainEvents,
             deps.now,
             zones,
+            limits,
         ),
         updateRecurringPayment: new UpdateRecurringPayment(
             deps.recurringPaymentRepository,
@@ -1117,10 +1140,10 @@ export function createApp(deps: AppDependencies): Express {
     addContactRoutes(protectedRouter, {
         listContacts: new ListContacts(deps.contactRepository),
         getContact: new GetContact(deps.contactRepository),
-        createContact: new CreateContact(deps.contactRepository, unitOfWork, domainEvents),
+        createContact: new CreateContact(deps.contactRepository, unitOfWork, domainEvents, limits),
         updateContact: new UpdateContact(deps.contactRepository, unitOfWork, domainEvents, contactUsage),
         archiveContact: new ArchiveContact(deps.contactRepository, unitOfWork, domainEvents, contactUsage),
-        restoreContact: new RestoreContact(deps.contactRepository, unitOfWork, domainEvents),
+        restoreContact: new RestoreContact(deps.contactRepository, unitOfWork, domainEvents, limits),
         deleteContact: new DeleteContact(deps.contactRepository, unitOfWork, domainEvents, contactUsage),
     });
     addPersonalDebtRoutes(protectedRouter, {
@@ -1134,6 +1157,7 @@ export function createApp(deps: AppDependencies): Express {
             unitOfWork,
             domainEvents,
             deps.now,
+            limits,
         ),
         registerDebtCollection: new RegisterDebtCollection(
             deps.personalDebtRepository,
@@ -1145,6 +1169,7 @@ export function createApp(deps: AppDependencies): Express {
             unitOfWork,
             domainEvents,
             deps.now,
+            limits,
         ),
         cancelPersonalDebt: new CancelPersonalDebt(deps.personalDebtRepository, unitOfWork, domainEvents, deps.now),
         getPersonalDebt: new GetPersonalDebt(
@@ -1262,6 +1287,7 @@ export function createApp(deps: AppDependencies): Express {
             unitOfWork,
             domainEvents,
             deps.now,
+            limits,
         ),
         registerCollection: new RegisterHouseholdDebtCollection(
             debtAccess,
@@ -1271,6 +1297,7 @@ export function createApp(deps: AppDependencies): Express {
             unitOfWork,
             domainEvents,
             deps.now,
+            limits,
         ),
         disputeDebt: new DisputeHouseholdDebt(debtActions),
         withdrawDispute: new WithdrawHouseholdDebtDispute(debtActions),
@@ -1347,7 +1374,7 @@ export function createApp(deps: AppDependencies): Express {
     addAuditLogRoutes(protectedRouter, { listAuditLogs: new ListAuditLogs(deps.auditLogRepository, memberships) });
     addBudgetRoutes(protectedRouter, {
         listBudgets: new ListBudgets(groups, memberships, budgets, deps.now, zones),
-        createBudget: new CreateBudget(groups, memberships, categories, budgets, unitOfWork),
+        createBudget: new CreateBudget(groups, memberships, categories, budgets, unitOfWork, deps.now, limits),
     });
     const reportAccess = {
         groups,

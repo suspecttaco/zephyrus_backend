@@ -2,7 +2,6 @@ import type { Account } from "../../../domain/entities/account.js";
 import type { PersonalDebt } from "../../../domain/entities/personal-debt.js";
 import { AccountType } from "../../../domain/enums.js";
 import {
-    BusinessConflictError,
     CollectionAccountRequiredError,
     FieldValidationError,
     NotFoundError,
@@ -11,11 +10,13 @@ import {
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IPersonalDebtRepository } from "../../../domain/repositories/personal-debt-repository.js";
 import { fingerprintOf } from "../../fingerprint.js";
+import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
+import type { ResourceLimits } from "../../resource-limits.js";
 
 export { fingerprintOf };
 
-export const MAX_OPEN_DEBTS = 500;
-export const MAX_COLLECTIONS_PER_DEBT = 200;
+export const MAX_OPEN_DEBTS = DEFAULT_RESOURCE_LIMITS.personal_debts;
+export const MAX_COLLECTIONS_PER_DEBT = DEFAULT_RESOURCE_LIMITS.personal_debt_collections;
 
 const DESCRIPTION_MAX = 200;
 
@@ -27,10 +28,12 @@ export function isCollectionAccount(account: Account): boolean {
     return account.type === AccountType.DEBIT || account.type === AccountType.CASH;
 }
 
-export async function assertOpenCapacity(debts: IPersonalDebtRepository, creditorUserId: string): Promise<void> {
-    if ((await debts.countOpenByCreditor(creditorUserId)) >= MAX_OPEN_DEBTS) {
-        throw new BusinessConflictError("open debt limit reached");
-    }
+export async function assertOpenCapacity(
+    debts: IPersonalDebtRepository,
+    creditorUserId: string,
+    limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
+): Promise<void> {
+    assertWithinLimit("personal_debts", await debts.countOpenByCreditor(creditorUserId), limits);
 }
 
 export async function assertHasCollectionAccount(accounts: IAccountRepository, userId: string): Promise<void> {

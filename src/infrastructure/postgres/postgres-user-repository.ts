@@ -53,12 +53,28 @@ export class PostgresUserRepository extends PostgresRepository implements IUserR
     }
 
     findByIdForUpdate(id: string): Promise<User | null> {
+        return this.findLocked(id, "pessimistic_write");
+    }
+
+    // Candado propio y la fila solo en modo compartido: guardar una cuenta, una sesión o un miembro lee la fila del
+    // usuario con FOR SHARE (disparador de cuenta viva) y cualquier bloqueo exclusivo de la fila se interbloquearía.
+    findByIdForQuota(id: string): Promise<User | null> {
+        if (!isUuid(id)) return Promise.resolve(null);
+        return this.guard(async () => {
+            await this.manager.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [
+                `topes:${id.toLowerCase()}`,
+            ]);
+            return this.findLocked(id, "pessimistic_read");
+        });
+    }
+
+    private findLocked(id: string, mode: "pessimistic_write" | "pessimistic_read"): Promise<User | null> {
         if (!isUuid(id)) return Promise.resolve(null);
         return this.guard(async () => {
             const row = await this.manager
                 .getRepository(userSchema)
                 .createQueryBuilder("u")
-                .setLock("pessimistic_write")
+                .setLock(mode)
                 .where("u.id = :id", { id })
                 .getOne();
             return row ? toUser(row) : null;

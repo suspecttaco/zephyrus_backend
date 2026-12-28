@@ -230,6 +230,7 @@ void test("el catálogo de códigos es exactamente el especificado", () => {
         "insufficient_funds",
         "internal_server_error",
         "invalid_request",
+        "limit_reached",
         "member_not_addable",
         "method_not_allowed",
         "not_found",

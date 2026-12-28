@@ -35,12 +35,14 @@ import {
     NegativeBalanceError,
     NotFoundError,
     PersistenceUnavailableError,
+    ResourceLimitError,
     SerializationFailureError,
     TooManyAttemptsError,
     UnauthenticatedError,
     UnauthorizedGroupActionError,
     UnprocessableEntityError,
     UniqueConstraintViolationError,
+    type LimitedResource,
 } from "../domain/errors.js";
 
 export const ERROR_MESSAGES = {
@@ -60,6 +62,7 @@ export const ERROR_MESSAGES = {
     insufficient_funds: "The account balance is not enough for this operation.",
     credit_limit_exceeded: "The operation exceeds the available credit of the account.",
     member_not_addable: "The user cannot be added to the household.",
+    limit_reached: "The limit for this resource has been reached.",
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;
@@ -68,8 +71,16 @@ export interface ErrorDetail {
     field: string;
     message: string;
     availableInCents?: number;
-    reason?: ExpenseRejectionReason | AccountRejectionReason | MemberRejectionReason | AccountDeletionBlockReason;
+    reason?:
+        | ExpenseRejectionReason
+        | AccountRejectionReason
+        | MemberRejectionReason
+        | AccountDeletionBlockReason
+        | "limit_reached"
+;
     groupId?: string;
+    resource?: LimitedResource;
+    limit?: number;
 }
 
 export interface ErrorBody {
@@ -209,6 +220,11 @@ function deletionBlocked({ reason, groupIds }: AccountDeletionBlockedError): Err
     return build(409, "conflict", details);
 }
 
+function resourceLimit({ resource, limit }: ResourceLimitError): ErrorResponse {
+    const message = ERROR_MESSAGES.limit_reached;
+    return build(409, "limit_reached", [{ field: "limit", reason: "limit_reached", resource, limit, message }]);
+}
+
 function fundsDetails(
     error: NegativeBalanceError | CreditLimitExceededError,
     message: string,
@@ -280,6 +296,7 @@ export function errorToResponse(error: unknown): ErrorResponse {
         return build(422, "unprocessable_entity");
     }
 
+    if (error instanceof ResourceLimitError) return resourceLimit(error);
     if (error instanceof AccountDeletionBlockedError) return deletionBlocked(error);
     if (error instanceof InstallmentCycleChargedError || error instanceof InstallmentRescheduleError) {
         return build(409, "conflict", [{ field: "installmentPurchase", message: error.message }]);

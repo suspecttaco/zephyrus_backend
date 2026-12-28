@@ -74,6 +74,34 @@ export class AccountDeletionBlockedError extends BusinessConflictError {
         super(reason);
     }
 }
+export const LIMITED_RESOURCES = [
+    "accounts",
+    "households",
+    "installment_purchases",
+    "household_members",
+    "budgets",
+    "shopping_lists",
+    "shopping_list_items",
+    "loans",
+    "investments",
+    "contacts_active",
+    "contacts_total",
+    "recurring_payments",
+    "personal_debts",
+    "household_debts",
+    "household_debts_per_creditor",
+    "personal_debt_collections",
+    "household_debt_collections",
+] as const;
+export type LimitedResource = (typeof LIMITED_RESOURCES)[number];
+export class ResourceLimitError extends BusinessConflictError {
+    constructor(
+        readonly resource: LimitedResource,
+        readonly limit: number,
+    ) {
+        super("resource limit reached");
+    }
+}
 export class NoBalanceToSettleError extends BusinessConflictError {}
 export class DebtAlreadySettledError extends BusinessConflictError {}
 export class SettlementExceedsDebtError extends BusinessConflictError {}
