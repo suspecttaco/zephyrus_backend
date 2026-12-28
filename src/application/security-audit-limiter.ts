@@ -1,9 +1,16 @@
+import { NOISE_SECURITY_ACTIONS } from "../domain/security-audit-types.js";
+
+const DAY_MS = 86_400_000;
+const NOISE: ReadonlySet<string> = new Set(NOISE_SECURITY_ACTIONS);
+
 export interface SecurityAuditLimiterConfig {
     windowSeconds: number;
     perKey: number;
     perIp: number;
     global: number;
     maxKeys: number;
+    // Filas de ruido por día: lo que cualquiera puede provocar desde fuera no puede llenar la base.
+    noisePerDay: number;
 }
 
 export const DEFAULT_SECURITY_AUDIT_LIMITS: SecurityAuditLimiterConfig = {
@@ -12,6 +19,7 @@ export const DEFAULT_SECURITY_AUDIT_LIMITS: SecurityAuditLimiterConfig = {
     perIp: 30,
     global: 300,
     maxKeys: 10_000,
+    noisePerDay: 2000,
 };
 
 export type Admission =
@@ -34,6 +42,9 @@ export class SecurityAuditLimiter {
     private markers = new Set<string>();
     private total = 0;
     private dropAnnounced = false;
+    private day = Number.NaN;
+    private noise = 0;
+    private noiseAnnounced = false;
 
     constructor(
         private readonly config: SecurityAuditLimiterConfig = DEFAULT_SECURITY_AUDIT_LIMITS,
@@ -42,6 +53,12 @@ export class SecurityAuditLimiter {
 
     admit(scope: AdmissionScope): Admission {
         this.roll();
+        const noisy = NOISE.has(scope.action);
+        if (noisy && this.noise >= this.config.noisePerDay) {
+            const firstInWindow = !this.noiseAnnounced;
+            this.noiseAnnounced = true;
+            return { kind: "drop", firstInWindow };
+        }
         if (this.total >= this.config.global) {
             const firstInWindow = !this.dropAnnounced;
             this.dropAnnounced = true;
@@ -60,18 +77,29 @@ export class SecurityAuditLimiter {
         this.keys.set(key, (keyCount ?? 0) + 1);
         this.ips.set(ip, (ipCount ?? 0) + 1);
         this.total += 1;
+        if (noisy) this.noise += 1;
         return { kind: "admit" };
     }
 
     private suppress(marker: "burst_key" | "burst_ip", markerKey: string): Admission {
         // El marcador cuenta contra el tope global: con el tope agotado no se escribe nada más.
-        if (this.markers.has(markerKey) || this.total >= this.config.global) return { kind: "suppress", marker: null };
+        const exhausted = this.total >= this.config.global || this.noise >= this.config.noisePerDay;
+        if (this.markers.has(markerKey) || exhausted) {
+            return { kind: "suppress", marker: null };
+        }
         this.markers.add(markerKey);
         this.total += 1;
+        this.noise += 1;
         return { kind: "suppress", marker };
     }
 
     private roll(): void {
+        const today = Math.floor(this.clock().getTime() / DAY_MS);
+        if (today !== this.day) {
+            this.day = today;
+            this.noise = 0;
+            this.noiseAnnounced = false;
+        }
         const current = Math.floor(this.clock().getTime() / (this.config.windowSeconds * 1000));
         if (current === this.window) return;
         this.window = current;

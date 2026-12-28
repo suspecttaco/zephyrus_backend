@@ -112,7 +112,7 @@ void test("R10: una rafaga deja el tope por clave mas un unico marcador con la a
 
 void test("R10: con el tope global agotado no se escribe nada y sale una unica linea de consola", async () => {
     const limiter = new SecurityAuditLimiter(
-        { windowSeconds: 60, perKey: 5, perIp: 30, global: 2, maxKeys: 100 },
+        { windowSeconds: 60, perKey: 5, perIp: 30, global: 2, maxKeys: 100, noisePerDay: 2000 },
         () => NOW,
     );
     const { repository, recorder } = memoryRecorder({ limiter });

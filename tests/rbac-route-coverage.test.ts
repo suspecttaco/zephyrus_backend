@@ -7,7 +7,7 @@ import { Permission } from "../src/domain/permissions.js";
 import { rolesWith } from "../src/domain/permissions.js";
 import { createJwtTokenService } from "../src/infrastructure/security/jose-token-service.js";
 import { BestEffortSecurityAuditRecorder } from "../src/application/security-audit-recorder.js";
-import { SecurityAuditLimiter } from "../src/application/security-audit-limiter.js";
+import { DEFAULT_SECURITY_AUDIT_LIMITS, SecurityAuditLimiter } from "../src/application/security-audit-limiter.js";
 import { SubjectFingerprint } from "../src/application/security-subject-fingerprint.js";
 import { guardRoles, isAuthorizationGuard, requirePermission, requireRole } from "../src/presentation/authorization.js";
 import {
@@ -345,7 +345,7 @@ void test("R21: en cada ruta protegida un 403 real por rol deja exactamente una 
     const repos = createMemoryRepositories();
     const clock = fakeClock();
     const tokenService = createJwtTokenService(testJwtConfig({ expiresInSeconds: 3600 }), { now: clock.now });
-    const wide = { windowSeconds: 60, perKey: 1000, perIp: 100_000, global: 100_000, maxKeys: 100_000 };
+    const wide = { ...DEFAULT_SECURITY_AUDIT_LIMITS, perKey: 1000, perIp: 100_000, global: 100_000, maxKeys: 100_000 };
     const covered = await startTestAppWith(repos, {
         requestLogging: false,
         auth: { userRepository: repos.userRepository, passwordHasher: fastPasswordHasher(), tokenService },

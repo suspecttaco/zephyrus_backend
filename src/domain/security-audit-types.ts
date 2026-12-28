@@ -28,6 +28,18 @@ export const SecurityAuditAction = {
 
 export type SecurityAuditAction = (typeof SecurityAuditAction)[keyof typeof SecurityAuditAction];
 
+// Filas que cualquiera puede provocar desde fuera: tienen tope diario propio.
+export const NOISE_SECURITY_ACTIONS: readonly SecurityAuditAction[] = [
+    SecurityAuditAction.AUTH_LOGIN_FAILED,
+    SecurityAuditAction.AUTH_LOGIN_THROTTLED,
+    SecurityAuditAction.AUTH_REGISTER_FAILED,
+    SecurityAuditAction.AUTH_REFRESH_THROTTLED,
+    SecurityAuditAction.AUTH_ACCOUNT_EMAIL_THROTTLED,
+    SecurityAuditAction.AUTH_ACCOUNT_TOKEN_REJECTED,
+    SecurityAuditAction.ACCESS_DENIED,
+    SecurityAuditAction.SECURITY_AUDIT_SUPPRESSED,
+];
+
 export const SecurityAuditEntity = {
     AUTH: "auth",
     ACCESS: "access",

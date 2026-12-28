@@ -28,6 +28,7 @@ void test("R10: los topes por defecto son 5, 30 y 300 por ventana de 60 s", () =
         perIp: 30,
         global: 300,
         maxKeys: 10_000,
+        noisePerDay: 2000,
     });
 });
 
@@ -107,4 +108,30 @@ void test("R10: admit es sincrono y no hace E/S", () => {
     const limiter = new SecurityAuditLimiter(undefined, clock);
     const verdict = limiter.admit(scope());
     assert.ok(!(verdict instanceof Promise));
+});
+
+void test("N99 R10: el ruido se corta al agotar el cupo diario sin frenar las demás acciones", () => {
+    const { clock, advance } = clocked();
+    const limiter = new SecurityAuditLimiter({ ...DEFAULT_SECURITY_AUDIT_LIMITS, noisePerDay: 3 }, clock);
+    for (let i = 0; i < 3; i += 1) {
+        assert.deepEqual(limiter.admit(scope({ principal: `p${String(i)}` })), { kind: "admit" });
+        advance(60_000);
+    }
+    assert.deepEqual(limiter.admit(scope({ principal: "x" })), { kind: "drop", firstInWindow: true });
+    assert.deepEqual(limiter.admit(scope({ action: "access.denied" })), { kind: "drop", firstInWindow: false });
+    assert.deepEqual(limiter.admit(scope({ action: "auth.login_succeeded" })), { kind: "admit" });
+    advance(86_400_000);
+    assert.deepEqual(limiter.admit(scope()), { kind: "admit" });
+});
+
+void test("N99 R10: el marcador de supresión cuenta como ruido y no sale con el cupo agotado", () => {
+    const { clock } = clocked();
+    const config = { ...DEFAULT_SECURITY_AUDIT_LIMITS, perKey: 1, noisePerDay: 1 };
+    const limiter = new SecurityAuditLimiter(config, clock);
+    const attempt = scope({ action: "auth.password_reset_requested" });
+    assert.deepEqual(limiter.admit(attempt), { kind: "admit" });
+    assert.deepEqual(limiter.admit(attempt), { kind: "suppress", marker: "burst_key" });
+    const other = scope({ action: "auth.password_reset_requested", principal: "p2" });
+    assert.deepEqual(limiter.admit(other), { kind: "admit" });
+    assert.deepEqual(limiter.admit(other), { kind: "suppress", marker: null });
 });
