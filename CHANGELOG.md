@@ -6,6 +6,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Agregado
 
+- Limpieza automática de datos técnicos caducados (al arrancar y cada 6 horas): sesiones y códigos vencidos, claves de idempotencia de más de 30 días y cola muerta de más de 30 días. No borra datos de los usuarios ni filas de la bitácora. Comando `npm run data:purge` con `--dry-run` y variable `DATA_RETENTION_ENABLED`.
+- Límites por usuario: topes por recurso (cuentas, hogares, miembros, compras a plazos, presupuestos, listas y artículos, préstamos e inversiones), un cupo de 500 escrituras por usuario cada 24 horas (`429 write_quota_exceeded`), un freno de registro por IP y un tope diario para las filas de seguridad de ruido. `GET /api/v1/limites` y `GET /api/v1/grupos/{id}/limites` informan del uso. Variables `USER_WRITE_QUOTA_PER_DAY`, `REGISTER_RATE_LIMIT_IP_HOUR` y `REGISTER_RATE_LIMIT_IP_DAY`.
 - Soporte de cuentas para el administrador del sistema: `GET /api/v1/soporte/usuarios/{id}`, `POST .../enlace-contrasena`, `POST .../cambio-correo`, `GET` y `DELETE /api/v1/soporte/solicitudes`; la persona confirma o cancela con `POST /api/v1/auth/email-change/confirm` y `/cancel`, y consulta o cancela con `GET` y `DELETE /api/v1/auth/email-change`. El cambio de correo espera 24 horas tras avisar al correo anterior y cierra las sesiones. Requiere envío de correo y aplica una migración.
 - Comentarios de usuarios: `POST /api/v1/comentarios` para cualquier rol, y `GET /api/v1/comentarios` y `PATCH /api/v1/comentarios/{id}` para que el administrador del sistema los lea y los marque como leídos o resueltos. Se guardan la pantalla, la versión, el navegador y el tamaño de la ventana (opcionales), nunca la IP, y se borran con la cuenta. Aplica una migración.
 - Consola `npm run admin` para conceder el primer administrador del sistema y reparar hogares sin administrador.
@@ -14,6 +16,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Cambiado
 
+- Cambio de compatibilidad: rebasar un tope que ya existía (contactos, pagos recurrentes, deudas y cobros) responde `409 limit_reached`, con `resource` y `limit` en `details`, en lugar de `409 conflict`.
 - Cambio de compatibilidad: el rol global `HOUSEHOLD_ADMIN` pasa a llamarse `SYSTEM_ADMIN` («Administrador del sistema»), con una migración reversible. No se acepta el valor anterior. El rol dentro de un hogar (`GROUP_ADMIN`) no cambia.
 - Cambio de compatibilidad: el administrador del sistema solo accede a los hogares de los que es miembro, con su rol en cada uno; `GET /api/v1/grupohogares`, `/eventos` y `/bitacora` quedan limitados en consecuencia y los recursos ajenos responden `403`.
 - Cambio de compatibilidad: `PATCH /api/v1/usuarios/{id}` responde `403` si un administrador cambia el correo de otra cuenta.

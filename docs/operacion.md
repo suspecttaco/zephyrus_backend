@@ -148,6 +148,52 @@ Quita `GOOGLE_AUTH_CLIENT_ID` y `GOOGLE_AUTH_CLIENT_SECRET`: el botón desaparec
 
 Éxito: `GET /api/v1/auth/providers` responde `{"google":true}` y la comprobación manual termina en la aplicación con la sesión abierta.
 
+## Límites por usuario
+
+Topes de recursos vivos; rebasarlos responde `409 limit_reached` con `resource` y `limit`. Quien ya esté por encima conserva todo y solo se rechazan las altas nuevas; los administradores no tienen excepción.
+
+| Ámbito           | Topes                                                                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Usuario          | 30 cuentas, 10 hogares, 100 compras a plazos activas, 200 contactos activos y 1000 en total, 100 pagos recurrentes, 500 deudas personales abiertas                                                      |
+| Hogar            | 20 miembros, 100 presupuestos con periodo sin terminar, 100 listas de compras abiertas, 100 préstamos sin liquidar, 50 inversiones activas, 200 deudas abiertas y 100 por acreedor                       |
+| Lista o deuda    | 200 artículos por lista, 200 cobros por deuda personal y 100 por deuda del hogar                                                                                                                        |
+
+Movimientos, gastos, liquidaciones, cobros, aportes y rendimientos no tienen tope total. `GET /api/v1/limites` y `GET /api/v1/grupos/{id}/limites` informan del uso.
+
+Frenos, con `0` para desactivarlos (un valor inválido impide el arranque):
+
+| Variable                      | Defecto | Efecto                                                                                                                                                          |
+| ----------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `USER_WRITE_QUOTA_PER_DAY`    | 500     | `POST`, `PUT`, `PATCH` y `DELETE` por usuario en 24 horas; después, `429 write_quota_exceeded`. No cuentan `/auth/*`, borrar un usuario, las vistas previas de compras a plazos ni marcar notificaciones leídas |
+| `REGISTER_RATE_LIMIT_IP_HOUR` | 10      | Registros con contraseña por IP y hora (`429 too_many_requests`)                                                                                                |
+| `REGISTER_RATE_LIMIT_IP_DAY`  | 30      | Registros con contraseña por IP cada 24 horas                                                                                                                    |
+
+Los contadores viven en Redis (o en memoria) y, si fallan, la petición se permite. El freno por IP depende de `TRUST_PROXY`: mal ajustado, todos comparten IP. Las filas de seguridad de ruido (fallos de acceso, frenos y denegaciones) se limitan a 2000 al día por proceso. Las pruebas de carga y de extremo a extremo que registren muchos usuarios deben poner estas variables a `0`.
+
+## Limpieza de datos
+
+La API borra los datos técnicos caducados al arrancar y cada 6 horas, en segundo plano, por lotes de 500 y hasta 20 por categoría en cada pasada. `DATA_RETENTION_ENABLED=false` apaga la limpieza automática (el defecto es `true`).
+
+| Categoría          | Qué borra                              | Antigüedad             |
+| ------------------ | -------------------------------------- | ---------------------- |
+| `sessions`         | Sesiones de refresco vencidas          | desde el vencimiento   |
+| `account_tokens`   | Enlaces y códigos de correo vencidos   | desde el vencimiento   |
+| `expense_requests` | Claves de idempotencia de gastos       | 30 días                |
+| `dead_letters`     | Cola muerta y su trabajo fallido       | 30 días desde el fallo |
+
+No se borra nada más: ni datos de los usuarios (finanzas, hogares, notificaciones, comentarios, solicitudes de soporte) ni ninguna fila de la bitácora o de `eventos_dominio`. Borrar no encoge la base: PostgreSQL reutiliza el espacio tras el autovacuum.
+
+Cada pasada deja una línea `data_retention_swept` con los borrados por categoría y el tamaño de la base; una categoría que falle deja `data_retention_failed` y no detiene las demás. Si la API está suspendida no corre nada hasta que despierta.
+
+Pasada manual y simulacro opcional (usa `.env`; requiere PostgreSQL con las migraciones aplicadas y, para la cola muerta, `REDIS_URL`):
+
+```bash
+npm run data:purge -- --dry-run   # solo cuenta filas y mide tablas, no borra
+npm run data:purge                # borra
+```
+
+`sessions:purge` se conserva. Si se escribe `npm run data:purge --dry-run` sin `--`, npm se queda la opción; el comando lo detecta y también simula.
+
 ## Administrador del sistema y hogares
 
 El rol global `SYSTEM_ADMIN` gestiona cuentas, categorías y bitácora. No da acceso a ningún hogar: para eso hay que ser miembro, con el rol del hogar (`GROUP_ADMIN`, `MEMBER` o `READER`).
