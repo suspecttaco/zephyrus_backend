@@ -1,5 +1,8 @@
 import { createApp } from "./presentation/app.js";
 import { FeedbackThrottle } from "./application/feedback-throttle.js";
+import { RegisterThrottle } from "./application/register-throttle.js";
+import { WriteQuota } from "./application/write-quota.js";
+import { loadUsageLimitsConfig } from "./infrastructure/security/usage-limits-config.js";
 import { SUPPORT_SWEEP_INTERVAL_MS } from "./application/account-support-processor.js";
 import type { AccountSupportProcessor } from "./application/account-support-processor.js";
 import { NotificationReconciler } from "./application/use-cases/notifications/notification-reconciler.js";
@@ -104,6 +107,7 @@ async function main(): Promise<void> {
     const realtimeConfig = loadRealtimeConfig(process.env);
     const mailConfig = loadMailConfig(process.env);
     const googleConfig = loadGoogleConfig(process.env);
+    const usageLimits = loadUsageLimitsConfig(process.env);
     const passwordHasher = createBcryptPasswordHasher(hashingConfig);
     const tokenService = createJwtTokenService(jwtConfig);
     const persistence = await createPersistence(config);
@@ -212,6 +216,9 @@ async function main(): Promise<void> {
         contactRepository: persistence.contactRepository,
         feedbackRepository: persistence.feedbackRepository,
         feedbackThrottle: new FeedbackThrottle(attemptStore),
+        writeQuota:
+            usageLimits.writeQuotaPerDay > 0 ? new WriteQuota(attemptStore, usageLimits.writeQuotaPerDay) : undefined,
+        registerThrottle: new RegisterThrottle(attemptStore, usageLimits.register),
         supportRequestRepository: persistence.supportRequestRepository,
         accountSupport: {
             mail: accountEmail.support,

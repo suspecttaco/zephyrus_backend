@@ -1794,7 +1794,7 @@ function buildComponents(): OpenApiDocument["components"] {
                                         limit: {
                                             type: "integer",
                                             minimum: 0,
-                                            description: "Tope del 409 limit_reached.",
+                                            description: "Tope del 409 limit_reached o del 429 write_quota_exceeded.",
                                         },
                                         reason: {
                                             type: "string",
@@ -1804,6 +1804,7 @@ function buildComponents(): OpenApiDocument["components"] {
                                                 ...MEMBER_REJECTION_REASONS,
                                                 ...ACCOUNT_DELETION_BLOCK_REASONS,
                                                 "limit_reached",
+                                                "write_quota_exceeded",
                                             ],
                                             description:
                                                 "Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable); en el 409 del borrado de cuenta, qué lo impide.",

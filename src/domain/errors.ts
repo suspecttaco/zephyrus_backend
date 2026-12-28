@@ -210,6 +210,16 @@ export class TooManyAttemptsError extends DomainError {
     }
 }
 
+// No hereda de TooManyAttemptsError para no responder con su código.
+export class WriteQuotaExceededError extends DomainError {
+    constructor(
+        readonly retryAfterSeconds: number,
+        readonly limit: number,
+    ) {
+        super("write quota exceeded");
+    }
+}
+
 export class PersistenceError extends DomainError {}
 export class UniqueConstraintViolationError extends PersistenceError {}
 export class PersistenceUnavailableError extends PersistenceError {}

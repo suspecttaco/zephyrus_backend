@@ -42,6 +42,7 @@ import {
     UnauthorizedGroupActionError,
     UnprocessableEntityError,
     UniqueConstraintViolationError,
+    WriteQuotaExceededError,
     type LimitedResource,
 } from "../domain/errors.js";
 
@@ -63,6 +64,7 @@ export const ERROR_MESSAGES = {
     credit_limit_exceeded: "The operation exceeds the available credit of the account.",
     member_not_addable: "The user cannot be added to the household.",
     limit_reached: "The limit for this resource has been reached.",
+    write_quota_exceeded: "The daily write limit has been reached. Try again later.",
 } as const;
 
 export type ErrorCode = keyof typeof ERROR_MESSAGES;
@@ -77,7 +79,7 @@ export interface ErrorDetail {
         | MemberRejectionReason
         | AccountDeletionBlockReason
         | "limit_reached"
-;
+        | "write_quota_exceeded";
     groupId?: string;
     resource?: LimitedResource;
     limit?: number;
@@ -225,6 +227,14 @@ function resourceLimit({ resource, limit }: ResourceLimitError): ErrorResponse {
     return build(409, "limit_reached", [{ field: "limit", reason: "limit_reached", resource, limit, message }]);
 }
 
+function writeQuotaExceeded({ retryAfterSeconds, limit }: WriteQuotaExceededError): ErrorResponse {
+    const message = ERROR_MESSAGES.write_quota_exceeded;
+    return {
+        ...build(429, "write_quota_exceeded", [{ field: "limit", reason: "write_quota_exceeded", limit, message }]),
+        headers: { "Retry-After": String(retryAfterSeconds) },
+    };
+}
+
 function fundsDetails(
     error: NegativeBalanceError | CreditLimitExceededError,
     message: string,
@@ -254,6 +264,7 @@ export function errorToResponse(error: unknown): ErrorResponse {
             headers: { "Retry-After": String(error.retryAfterSeconds) },
         };
     }
+    if (error instanceof WriteQuotaExceededError) return writeQuotaExceeded(error);
     if (error instanceof PersistenceUnavailableError) return build(503, "service_unavailable");
     if (error instanceof ComputeError) return computeErrorToResponse(error);
     if (

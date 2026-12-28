@@ -2,9 +2,10 @@ import type { Request, Response } from "express";
 import type { AuditedLogin } from "../../application/audited-login.js";
 import type { AuditedRefresh } from "../../application/audited-refresh.js";
 import type { AuditedRegisterUser } from "../../application/audited-register-user.js";
+import type { RegisterThrottle } from "../../application/register-throttle.js";
 import type { SessionIssuer } from "../../application/session-issuer.js";
 import type { RevokeSession } from "../../application/use-cases/auth/revoke-session.js";
-import { BusinessConflictError, UnauthenticatedError } from "../../domain/errors.js";
+import { BusinessConflictError, TooManyAttemptsError, UnauthenticatedError } from "../../domain/errors.js";
 import { normalizeIp } from "../authenticate.js";
 import { asyncHandler } from "../http.js";
 import { requestOrigin } from "../client-origin.js";
@@ -21,6 +22,7 @@ export interface AuthControllerDependencies {
     refreshSession: AuditedRefresh;
     revokeSession: RevokeSession;
     cookieSecure: boolean;
+    registerThrottle?: RegisterThrottle;
 }
 
 export class AuthController {
@@ -28,11 +30,18 @@ export class AuthController {
 
     register = asyncHandler(async (req: Request, res: Response) => {
         const { refreshTransport, ...credentials } = parseBody(registerRequestSchema, req.body);
+        await this.consumeRegisterQuota(req);
         const origin = requestOrigin(req);
         const user = await this.deps.registerUser.execute({ ...credentials, origin, ipAddress: origin.ipAddress });
         const session = await this.deps.sessionIssuer.issue(user);
         sendSession(res.status(201), user, session, refreshTransport ?? "body", this.deps.cookieSecure);
     });
+
+    private async consumeRegisterQuota(req: Request): Promise<void> {
+        const ip = (req.ip ?? "unknown").replace(/^::ffff:/, "");
+        const retryAfter = (await this.deps.registerThrottle?.consume(ip)) ?? 0;
+        if (retryAfter > 0) throw new TooManyAttemptsError(retryAfter);
+    }
 
     login = asyncHandler(async (req: Request, res: Response) => {
         const { refreshTransport, ...credentials } = parseBody(loginRequestSchema, req.body);

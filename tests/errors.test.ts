@@ -240,6 +240,7 @@ void test("el catálogo de códigos es exactamente el especificado", () => {
         "unauthorized",
         "unprocessable_entity",
         "unsupported_media_type",
+        "write_quota_exceeded",
     ]);
     for (const message of Object.values(ERROR_MESSAGES)) {
         assert.ok(message.length > 0);

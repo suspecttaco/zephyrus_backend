@@ -35,6 +35,7 @@ void test("R15: OpenAPI documenta cabecera, repetición, reason, categoryName y 
         ...MEMBER_REJECTION_REASONS,
         ...ACCOUNT_DELETION_BLOCK_REASONS,
         "limit_reached",
+        "write_quota_exceeded",
     ]);
     for (const path of ["/gastos/repartir"]) {
         const operation = document.paths[path].post;

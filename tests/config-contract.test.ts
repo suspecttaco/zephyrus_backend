@@ -8,6 +8,7 @@ import {
     projectionCheckpointSchema,
 } from "../src/infrastructure/postgres/schemas/index.js";
 import { loadJwtConfig } from "../src/infrastructure/security/jwt-config.js";
+import { loadUsageLimitsConfig } from "../src/infrastructure/security/usage-limits-config.js";
 import { OPENAPI_OPERATIONS, buildOpenApiDocument } from "../src/presentation/openapi/openapi.js";
 
 // Cada prueba contrasta archivos de configuracion, package.json, OpenAPI o informes versionados con el codigo: ninguna lee documentacion.
@@ -63,6 +64,17 @@ void describe(".env.example", () => {
             assert.match(envExample, new RegExp(`^# ${name}=`, "m"), name);
         }
         assert.doesNotMatch(envExample, /^PERF_/m);
+    });
+
+    void test(".env.example documenta los límites por usuario con sus valores por defecto", () => {
+        const { writeQuotaPerDay, register } = loadUsageLimitsConfig({});
+        for (const [name, value] of [
+            ["USER_WRITE_QUOTA_PER_DAY", writeQuotaPerDay],
+            ["REGISTER_RATE_LIMIT_IP_HOUR", register.maxPerIpHour],
+            ["REGISTER_RATE_LIMIT_IP_DAY", register.maxPerIpDay],
+        ] as const) {
+            assert.match(envExample, new RegExp(`^# ${name}=${String(value)}$`, "m"), name);
+        }
     });
 
     void test("cada variable de caché aparece en .env.example", () => {

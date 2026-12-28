@@ -184,6 +184,9 @@ import type { ISupportRequestRepository } from "../domain/repositories/support-r
 import { FeedbackThrottle } from "../application/feedback-throttle.js";
 import { DEFAULT_RESOURCE_LIMITS } from "../application/resource-limits.js";
 import type { ResourceLimits } from "../application/resource-limits.js";
+import type { RegisterThrottle } from "../application/register-throttle.js";
+import type { WriteQuota } from "../application/write-quota.js";
+import { createWriteQuotaGuard } from "./write-quota.js";
 import { SendFeedback } from "../application/use-cases/feedback/send-feedback.js";
 import { ListFeedback } from "../application/use-cases/feedback/list-feedback.js";
 import { UpdateFeedbackStatus } from "../application/use-cases/feedback/update-feedback-status.js";
@@ -411,6 +414,9 @@ export interface AppDependencies {
     userPreferencesRepository: IUserPreferencesRepository;
     memberEmailThrottle?: MemberEmailThrottle;
     limits?: Partial<ResourceLimits>;
+    // Sin ellos no hay cupo de escritura ni freno de registro.
+    writeQuota?: WriteQuota;
+    registerThrottle?: RegisterThrottle;
     personalDebtRepository: IPersonalDebtRepository;
     debtCollectionRepository: IDebtCollectionRepository;
     householdDebtRepository: IHouseholdDebtRepository;
@@ -717,6 +723,7 @@ export function createApp(deps: AppDependencies): Express {
         ),
         revokeSession,
         cookieSecure,
+        registerThrottle: deps.registerThrottle,
     });
     const googleStart = deps.google && new StartGoogleFlow({ ...deps.google, now });
     addGoogleAuthRoutes(publicRouter, {
@@ -783,7 +790,10 @@ export function createApp(deps: AppDependencies): Express {
         resetPassword: new ResetPassword({ ...credentialChange, throttle: emailThrottle, loginThrottle }),
     });
 
-    const protectedRouter = createProtectedRouter(createAuthenticate({ tokenService, userRepository, revocations }));
+    const protectedRouter = createProtectedRouter(
+        createAuthenticate({ tokenService, userRepository, revocations }),
+        ...(deps.writeQuota ? [createWriteQuotaGuard(deps.writeQuota)] : []),
+    );
     addProfileRoutes(protectedRouter, { getCurrentUser: new GetCurrentUser(userRepository) });
     addAccountGoogleRoutes(protectedRouter, {
         getAuthMethods: new GetAuthMethods(userRepository, changeCodes),
