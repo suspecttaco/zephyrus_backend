@@ -2,12 +2,20 @@ import type { AccountToken, AccountTokenPurpose } from "../../domain/entities/ac
 import { UniqueConstraintViolationError } from "../../domain/errors.js";
 import type { IAccountTokenRepository } from "../../domain/repositories/account-token-repository.js";
 import { MemoryStore, type SnapshotCapable } from "./memory-store.js";
+import type { RetentionSource } from "./retention-source.js";
 
 export class InMemoryAccountTokenRepository implements IAccountTokenRepository, SnapshotCapable {
     private readonly store = new MemoryStore<AccountToken>();
 
     // Fuera del snapshot: un rollback no puede devolver intentos.
     private readonly attempts = new Map<string, number>();
+
+    readonly retention: RetentionSource<AccountToken> = {
+        rows: () => this.store.values(),
+        remove: (rows) => {
+            for (const row of rows) this.store.remove(row.id);
+        },
+    };
 
     insert(token: AccountToken): Promise<void> {
         if (this.store.values().some((row) => row.tokenHash === token.tokenHash)) {

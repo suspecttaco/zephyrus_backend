@@ -10,6 +10,7 @@ import {
     type Page,
     type QueueStats,
 } from "../../application/job-queue.js";
+import { purgeOldDeadLetters } from "../../application/dead-letter-purge.js";
 import { assertEnqueueable } from "../../application/job-validation.js";
 import { BullMqDeadLetters, type DeadLetterStore } from "./bullmq-dead-letters.js";
 import type { QueueConfig } from "./queue-config.js";
@@ -141,6 +142,10 @@ export class BullMqJobQueue implements JobQueue {
             await this.deadLetterStore.remove(id);
             return true;
         });
+    }
+
+    purgeDeadLetters(before: Date, limit: number): Promise<number> {
+        return purgeOldDeadLetters(this, before, limit);
     }
 
     private async removeFailedOriginal(id: string): Promise<boolean> {

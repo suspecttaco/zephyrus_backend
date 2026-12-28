@@ -13,6 +13,7 @@ import {
     type Page,
     type QueueStats,
 } from "../../application/job-queue.js";
+import { purgeOldDeadLetters } from "../../application/dead-letter-purge.js";
 import { assertEnqueueable } from "../../application/job-validation.js";
 import { retryDelayMs, type RetryPolicy } from "../../application/retry-policy.js";
 import { buildJobContext, noHandlerReason } from "./job-context.js";
@@ -177,6 +178,10 @@ export class InMemoryJobQueue implements JobQueue {
     discardDeadLetter(id: string): Promise<boolean> {
         this.state.failed.delete(id);
         return Promise.resolve(this.state.deadLetters.delete(id));
+    }
+
+    purgeDeadLetters(before: Date, limit: number): Promise<number> {
+        return purgeOldDeadLetters(this, before, limit);
     }
 
     close(): Promise<void> {

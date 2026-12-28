@@ -67,6 +67,8 @@ export interface JobQueue {
     deadLetters(page?: Page): Promise<DeadLetter[]>;
     retryDeadLetter(id: string): Promise<boolean>;
     discardDeadLetter(id: string): Promise<boolean>;
+    // Descarta las entradas más antiguas que fallaron antes de `before`, como mucho `limit`.
+    purgeDeadLetters(before: Date, limit: number): Promise<number>;
     close(): Promise<void>;
 }
 

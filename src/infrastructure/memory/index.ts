@@ -12,6 +12,7 @@ import { InMemoryDebtCollectionRepository } from "./in-memory-debt-collection-re
 import { InMemoryHouseholdDebtCollectionRepository } from "./in-memory-household-debt-collection-repository.js";
 import { InMemoryHouseholdDebtRepository } from "./in-memory-household-debt-repository.js";
 import { InMemoryPersonalDebtRepository } from "./in-memory-personal-debt-repository.js";
+import { InMemoryDataRetentionRepository } from "./in-memory-data-retention-repository.js";
 import { InMemoryCrossBalanceRepository } from "./in-memory-cross-balance-repository.js";
 import { InMemoryEventRepository } from "./in-memory-event-repository.js";
 import { InMemoryExpenseCategoryRepository } from "./in-memory-expense-category-repository.js";
@@ -110,6 +111,12 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         debtCollectionRepository,
     );
 
+    const dataRetentionRepository = new InMemoryDataRetentionRepository({
+        sessions: refreshSessionRepository.retention,
+        accountTokens: accountTokenRepository.retention,
+        expenseRequests: expenseRequestRepository.retention,
+    });
+
     const unitOfWork = new MemoryUnitOfWork([
         accountRepository,
         movementRepository,
@@ -186,6 +193,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         securityAuditRepository: auditLogRepository,
         householdProjectionRepository,
         reportDataRepository,
+        dataRetentionRepository,
         unitOfWork,
     };
 }

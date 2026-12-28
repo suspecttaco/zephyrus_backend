@@ -4,9 +4,17 @@ import type {
     IExpenseRequestRepository,
 } from "../../domain/repositories/expense-request-repository.js";
 import { MemoryStore, type SnapshotCapable } from "./memory-store.js";
+import type { RetentionSource } from "./retention-source.js";
 
 export class InMemoryExpenseRequestRepository implements IExpenseRequestRepository, SnapshotCapable {
     private readonly store = new MemoryStore<ExpenseRequest>();
+
+    readonly retention: RetentionSource<ExpenseRequest> = {
+        rows: () => this.store.values(),
+        remove: (rows) => {
+            for (const row of rows) this.store.remove(idOf(row.userId, row.key));
+        },
+    };
 
     find(userId: string, key: string): Promise<ExpenseRequest | null> {
         return Promise.resolve(this.store.get(idOf(userId, key)) ?? null);

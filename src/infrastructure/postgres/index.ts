@@ -11,6 +11,7 @@ import { PostgresDebtCollectionRepository } from "./postgres-debt-collection-rep
 import { PostgresHouseholdDebtCollectionRepository } from "./postgres-household-debt-collection-repository.js";
 import { PostgresHouseholdDebtRepository } from "./postgres-household-debt-repository.js";
 import { PostgresPersonalDebtRepository } from "./postgres-personal-debt-repository.js";
+import { PostgresDataRetentionRepository } from "./postgres-data-retention-repository.js";
 import { PostgresCrossBalanceRepository } from "./postgres-cross-balance-repository.js";
 import { PostgresEventRepository } from "./postgres-event-repository.js";
 import { PostgresExpenseCategoryRepository } from "./postgres-expense-category-repository.js";
@@ -57,6 +58,7 @@ export function createPostgresRepositories(
         expenseRepository: new PostgresExpenseRepository(context),
         expenseParticipationRepository: new PostgresExpenseParticipationRepository(context),
         expenseRequestRepository: new PostgresExpenseRequestRepository(context),
+        dataRetentionRepository: new PostgresDataRetentionRepository(context),
         settlementRepository: new PostgresSettlementRepository(context),
         settlementHistoryRepository: new PostgresSettlementHistoryRepository(context),
         notificationRepository: new PostgresNotificationRepository(context),

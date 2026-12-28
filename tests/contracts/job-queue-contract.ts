@@ -536,6 +536,26 @@ export function defineJobQueueContract(
         });
     });
 
+    contractTest(`${label} N99 R12: purgeDeadLetters descarta las más antiguas y respeta corte y lote`, async () => {
+        await scenario(async (harness) => {
+            const worker = await started(harness, { job: () => nack("no", { retry: false }) });
+            for (const [index, id] of ["a", "b", "c"].entries()) {
+                await harness.queue.enqueue("job", {}, { jobId: id });
+                await waitForStats(harness, { deadLettered: index + 1 });
+            }
+            const [first] = await harness.queue.deadLetters();
+            const later = new Date(first.failedAt.getTime() + 60 * 60 * 1000);
+            const left = async (): Promise<string[]> => (await harness.queue.deadLetters()).map((letter) => letter.id);
+            assert.equal(await harness.queue.purgeDeadLetters(first.failedAt, 10), 0);
+            assert.equal(await harness.queue.purgeDeadLetters(later, 2), 2);
+            assert.deepEqual(await left(), ["c"]);
+            assert.equal(await harness.queue.purgeDeadLetters(later, 10), 1);
+            assert.deepEqual(await left(), []);
+            await waitForStats(harness, { deadLettered: 0, failed: 0 });
+            await worker.stop();
+        });
+    });
+
     contractTest(`${label} R6: retryDeadLetter reencola con intentos nuevos y lo retira de la DLQ`, async () => {
         await scenario(async (harness) => {
             let healthy = false;

@@ -14,6 +14,7 @@ import type { IAccountTokenRepository } from "../domain/repositories/account-tok
 import type { IRefreshSessionRepository } from "../domain/repositories/refresh-session-repository.js";
 import type { IUserPreferencesRepository } from "../domain/repositories/user-preferences-repository.js";
 import type { IBudgetRepository } from "../domain/repositories/budget-repository.js";
+import type { IDataRetentionRepository } from "../domain/repositories/data-retention-repository.js";
 import type { ICrossBalanceRepository } from "../domain/repositories/cross-balance-repository.js";
 import type { IEventRepository } from "../domain/repositories/event-repository.js";
 import type { IExpenseCategoryRepository } from "../domain/repositories/expense-category-repository.js";
@@ -85,6 +86,7 @@ export interface Persistence {
     securityAuditRepository: ISecurityAuditRepository;
     householdProjectionRepository: IHouseholdProjectionRepository;
     reportDataRepository: IReportDataRepository;
+    dataRetentionRepository: IDataRetentionRepository;
     unitOfWork: UnitOfWork;
     ping(): Promise<void>;
     poolStats(): PoolStats | null;

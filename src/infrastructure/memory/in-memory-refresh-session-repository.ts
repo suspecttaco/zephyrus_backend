@@ -2,10 +2,18 @@ import type { RefreshRevocationReason, RefreshSession } from "../../domain/entit
 import { BusinessConflictError, NotFoundError, UniqueConstraintViolationError } from "../../domain/errors.js";
 import type { ActiveFamily, IRefreshSessionRepository } from "../../domain/repositories/refresh-session-repository.js";
 import { MemoryStore, type SnapshotCapable } from "./memory-store.js";
+import type { RetentionSource } from "./retention-source.js";
 
 export class InMemoryRefreshSessionRepository implements IRefreshSessionRepository, SnapshotCapable {
     // RefreshSession es inmutable: guardar y entregar la misma instancia no permite alterar lo almacenado.
     private readonly store = new MemoryStore<RefreshSession>();
+
+    readonly retention: RetentionSource<RefreshSession> = {
+        rows: () => this.store.values(),
+        remove: (rows) => {
+            for (const row of rows) this.store.remove(row.id);
+        },
+    };
 
     insert(session: RefreshSession): Promise<void> {
         const rows = this.store.values();
