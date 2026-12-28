@@ -6,7 +6,12 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Agregado
 
+- Acceso con Google: entrar y registrarse (`GET /api/v1/auth/providers`, `/auth/google/start` y `/auth/google/callback`), ver los métodos de acceso (`GET /api/v1/auth/methods`) y vincular o desvincular (`POST /api/v1/auth/google/link` y `/unlink`). Requiere `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET` y `APP_PUBLIC_URL`, y aplica una migración. Las cuentas creadas con Google no tienen contraseña hasta que la crean.
 - Preferencia `palette` en `GET` y `PATCH /api/v1/usuarios/{id}/preferencias`, con los valores `BOSQUE` (por defecto), `MARINO`, `ARCILLA` y `CIRUELA`; `null` la restablece y un valor distinto responde `400 invalid_request`. Es solo de presentación y no requiere migración.
+
+### Cambiado
+
+- Cambio de compatibilidad: omitir `currentPassword` en `POST /api/v1/auth/change-code`, `/auth/password` y la eliminación de la cuenta responde `422 current_password_required` en lugar de `400`, porque el campo es opcional para las cuentas sin contraseña.
 
 ### Eliminado
 

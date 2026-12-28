@@ -2,13 +2,16 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const GOOGLE_FLOW_TTL_SECONDS = 600;
 
-export interface GoogleFlowState {
-    state: string;
-    nonce: string;
-    codeVerifier: string;
-    intent: "login";
-    exp: number;
+// Quién pidió vincular: el retorno llega sin Authorization y tiene que comprobar que esa sesión sigue en pie.
+export interface GoogleLinkRequester {
+    userId: string;
+    tokenId: string;
+    credentialsChangedAt: number | null;
 }
+
+export type GoogleFlowState = { state: string; nonce: string; codeVerifier: string; exp: number } & (
+    { intent: "login" } | ({ intent: "link" } & GoogleLinkRequester)
+);
 
 export function deriveGoogleFlowKey(secret: Uint8Array): Buffer {
     return createHmac("sha256", secret).update("zephyrus:google-flow:v1").digest();

@@ -68,6 +68,12 @@ export class InMemoryRefreshSessionRepository implements IRefreshSessionReposito
         );
     }
 
+    findByAccessTokenId(userId: string, accessTokenId: string): Promise<RefreshSession | null> {
+        return Promise.resolve(
+            this.store.values().find((row) => row.userId === userId && row.accessTokenId === accessTokenId) ?? null,
+        );
+    }
+
     deleteByUser(userId: string): Promise<void> {
         for (const row of this.store.values()) {
             if (row.userId === userId) this.store.remove(row.id);

@@ -17,6 +17,8 @@ export interface IRefreshSessionRepository {
     // Devuelve la hoja de cada familia que estaba viva antes de la llamada.
     revokeAllForUser(userId: string, reason: RefreshRevocationReason, at: Date): Promise<RefreshSession[]>;
     activeFamilies(userId: string, now: Date): Promise<ActiveFamily[]>;
+    // La fila que emitió ese access token, para saber si su sesión sigue viva sin tener el refresh token.
+    findByAccessTokenId(userId: string, accessTokenId: string): Promise<RefreshSession | null>;
     deleteByUser(userId: string): Promise<void>;
     deleteExpired(before: Date, limit: number, userId?: string): Promise<number>;
 }

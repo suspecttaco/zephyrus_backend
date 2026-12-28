@@ -497,9 +497,9 @@
         },
         {
           "id": "5eead266-dc95-475a-8eb7-67701414eeef",
-          "name": "Retorno de Google: abre la sesión y vuelve a la aplicación",
+          "name": "Retorno de Google: abre la sesión o vincula la cuenta y vuelve a la aplicación",
           "request": {
-            "description": "Siempre redirige a APP_PUBLIC_URL/acceso/google: con resultado=ok (y nuevo=1 si creó la cuenta) fija zx_refresh; si no, error=cancelado, sesion_expirada, google_fallo, correo_no_verificado, cuenta_existente, cuenta_ya_vinculada o demasiados_intentos. Límite: GOOGLE_AUTH_RATE_LIMIT_IP_MAX retornos (30) por IP cada 15 minutos. 404 si Google no está configurado. Borra zx_google.",
+            "description": "Siempre redirige a la aplicación. Al entrar va a APP_PUBLIC_URL/acceso/google: con resultado=ok (y nuevo=1 si creó la cuenta) fija zx_refresh; si no, error=cancelado, sesion_expirada, google_fallo, correo_no_verificado, cuenta_existente, cuenta_ya_vinculada o demasiados_intentos. Si el flujo lo inició POST /auth/google/link va a APP_PUBLIC_URL/perfil?google= con los valores de esa ruta. Límite: GOOGLE_AUTH_RATE_LIMIT_IP_MAX retornos (30) por IP cada 15 minutos. 404 si Google no está configurado. Borra zx_google.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/auth/google/callback",
               "host": [
@@ -572,6 +572,96 @@
               }
             ],
             "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "76fcfc8b-6d05-4f0d-89e3-c7d566826fab",
+          "name": "Empezar a vincular Google a la cuenta propia",
+          "request": {
+            "description": "Exige el correo confirmado (422 email_not_verified) y la contraseña actual (422 current_password_incorrect, con el mismo freno que el inicio de sesión). 409 si la cuenta ya tiene Google, 404 si Google no está configurado. Responde la URL a la que la aplicación debe navegar y fija la cookie zx_google ligada a esta sesión. El retorno vuelve a APP_PUBLIC_URL/perfil?google=vinculada, google_en_uso, sesion_no_valida, cuenta_ya_vinculada, cancelado, google_fallo, correo_no_verificado o demasiados_intentos; no abre ni cambia sesiones.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/google/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "google",
+                "link"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "ec4d7e3f-5e9a-4eba-8081-c5000c70f2fb",
+          "name": "Desvincular Google de la cuenta propia",
+          "request": {
+            "description": "Exige la contraseña actual (422 current_password_required o current_password_incorrect). Una cuenta sin contraseña responde 422 password_required_to_unlink: primero tiene que crear una. Sin Google vinculado responde 204 sin efectos. No cierra sesiones.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/google/unlink",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "google",
+                "unlink"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "protocolProfileBehavior": {
             "disableBodyPruning": true

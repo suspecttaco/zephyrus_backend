@@ -85,11 +85,11 @@ export function returnFromGoogle(baseURL: string, callback: URL, flowCookie?: st
     });
 }
 
-export function outcomeOf(response: Response): string {
+export function outcomeOf(response: Response, pathname = "/acceso/google"): string {
     assert.equal(response.status, 303);
     const location = new URL(response.headers.get("location") ?? "");
     assert.equal(location.origin, APP_URL);
-    assert.equal(location.pathname, "/acceso/google");
+    assert.equal(location.pathname, pathname);
     return location.search.slice(1);
 }
 
@@ -133,11 +133,34 @@ export async function startGoogleRig(options: GoogleRigOptions = {}) {
         return ((await response.json()) as { accessToken: string }).accessToken;
     };
 
+    const startLink = async (token: string, currentPassword: string = RIG_PASSWORD) => {
+        const response = await fetch(`${baseURL}/api/v1/auth/google/link`, {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+            body: JSON.stringify({ currentPassword }),
+        });
+        assert.equal(response.status, 200);
+        const flowCookie = cookieNamed(response, "zx_google");
+        assert.ok(flowCookie);
+        const { authorizationUrl } = (await response.json()) as { authorizationUrl: string };
+        return { response, flowCookie, authorizationUrl };
+    };
+
+    const finishLink = async (flow: { authorizationUrl: string; flowCookie: string }, choice: Consent = {}) => {
+        const callback = await consent(flow.authorizationUrl, choice);
+        const response = await returnFromGoogle(baseURL, callback, flow.flowCookie);
+        await rig.flush();
+        assert.equal(cookieNamed(response, "zx_refresh"), undefined);
+        return { callback, response, outcome: outcomeOf(response, "/perfil") };
+    };
+
     return {
         ...rig,
         fake,
         enter,
         accessFrom,
+        startLink,
+        finishLink,
         // Cuenta creada por Google con un correo de Gmail (confirmado) y su sesión.
         signUp: async (choice: Consent = {}) => {
             const entry = await enter(choice);

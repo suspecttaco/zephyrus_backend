@@ -60,13 +60,18 @@ import { createErrorHandler, notFoundHandler } from "./error-handlers.js";
 import { REQUEST_ID_HEADER, rebindRequestScope, requestContext } from "./request-logging.js";
 import { addAccountRoutes } from "./routes/account-routes.js";
 import { addAuthRoutes } from "./routes/auth-routes.js";
-import { addAuthMethodsRoutes, addGoogleAuthRoutes } from "./routes/google-auth-routes.js";
+import { addAccountGoogleRoutes, addGoogleAuthRoutes } from "./routes/google-auth-routes.js";
 import type { GoogleIdentityProvider } from "../application/google-identity-provider.js";
 import { DEFAULT_GOOGLE_RETURN_LIMIT, GoogleReturnThrottle } from "../application/google-return-throttle.js";
 import type { LoginAttemptStore } from "../application/login-attempt-store.js";
 import { GetAuthMethods } from "../application/use-cases/google/get-auth-methods.js";
 import { SignInWithGoogle } from "../application/use-cases/google/sign-in-with-google.js";
 import { StartGoogleFlow } from "../application/use-cases/google/start-google-flow.js";
+import { GoogleReturnReader } from "../application/google-return.js";
+import { CompleteGoogleReturn } from "../application/use-cases/google/complete-google-return.js";
+import { LinkGoogle } from "../application/use-cases/google/link-google.js";
+import { RequestGoogleLink } from "../application/use-cases/google/request-google-link.js";
+import { UnlinkGoogle } from "../application/use-cases/google/unlink-google.js";
 import { addRealtimeRoutes } from "./routes/realtime-routes.js";
 import { addInstallmentPurchaseRoutes } from "./routes/installment-purchase-routes.js";
 import { addMovementRoutes } from "./routes/movement-routes.js";
@@ -678,26 +683,42 @@ export function createApp(deps: AppDependencies): Express {
         revokeSession,
         cookieSecure,
     });
+    const googleStart = deps.google && new StartGoogleFlow({ ...deps.google, now });
     addGoogleAuthRoutes(publicRouter, {
-        google: deps.google && {
-            start: new StartGoogleFlow({ ...deps.google, now }),
-            signIn: new SignInWithGoogle({
-                ...deps.google,
-                users: userRepository,
-                unitOfWork,
-                throttle: new GoogleReturnThrottle(
-                    deps.google.attempts ?? new MemoryLoginAttemptStore(() => now().getTime()),
-                    deps.google.rateLimitPerIp ?? DEFAULT_GOOGLE_RETURN_LIMIT,
+        google: deps.google &&
+            googleStart && {
+                start: googleStart,
+                complete: new CompleteGoogleReturn(
+                    new GoogleReturnReader({
+                        ...deps.google,
+                        throttle: new GoogleReturnThrottle(
+                            deps.google.attempts ?? new MemoryLoginAttemptStore(() => now().getTime()),
+                            deps.google.rateLimitPerIp ?? DEFAULT_GOOGLE_RETURN_LIMIT,
+                        ),
+                        now,
+                    }),
+                    new SignInWithGoogle({
+                        users: userRepository,
+                        unitOfWork,
+                        verification,
+                        dispatcher: emailDispatcher,
+                        audit: securityAudit,
+                        now,
+                    }),
+                    new LinkGoogle({
+                        users: userRepository,
+                        sessions: refreshSessions,
+                        revocations,
+                        unitOfWork,
+                        dispatcher: emailDispatcher,
+                        audit: securityAudit,
+                        now,
+                    }),
                 ),
-                verification,
-                dispatcher: emailDispatcher,
-                audit: securityAudit,
-                now,
-            }),
-            sessionIssuer,
-            publicUrl: deps.google.publicUrl,
-            cookieSecure,
-        },
+                sessionIssuer,
+                publicUrl: deps.google.publicUrl,
+                cookieSecure,
+            },
     });
     addPublicCatalogRoutes(publicRouter, {
         listPublicCatalog: new ListPublicCatalog(deps.expenseCategoryRepository),
@@ -729,7 +750,20 @@ export function createApp(deps: AppDependencies): Express {
 
     const protectedRouter = createProtectedRouter(createAuthenticate({ tokenService, userRepository, revocations }));
     addProfileRoutes(protectedRouter, { getCurrentUser: new GetCurrentUser(userRepository) });
-    addAuthMethodsRoutes(protectedRouter, new GetAuthMethods(userRepository, changeCodes));
+    addAccountGoogleRoutes(protectedRouter, {
+        getAuthMethods: new GetAuthMethods(userRepository, changeCodes),
+        unlinkGoogle: new UnlinkGoogle({
+            users: userRepository,
+            currentPassword,
+            unitOfWork,
+            dispatcher: emailDispatcher,
+            audit: securityAudit,
+        }),
+        google: googleStart && {
+            requestLink: new RequestGoogleLink({ users: userRepository, currentPassword, start: googleStart }),
+            cookieSecure,
+        },
+    });
     const erasure = new AccountErasure({
         repositories: {
             users: userRepository,

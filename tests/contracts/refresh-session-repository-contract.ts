@@ -94,6 +94,19 @@ export function defineRefreshSessionRepositoryContract(
                 assert.equal(await sessions.latestOfFamily("not-a-uuid"), null);
             }));
 
+        void test("N95 R25: findByAccessTokenId encuentra la fila que emitió el token solo para su dueño", () =>
+            withRepos(async (repos) => {
+                const sessions = repos.refreshSessionRepository;
+                const root = family(DEMO_USER_ID);
+                await sessions.insert(root);
+                await sessions.insert(root.rotate(nextTokens(), LIFETIMES, at(1)).child);
+                const found = await sessions.findByAccessTokenId(DEMO_USER_ID, root.accessTokenId);
+                assert.equal(found?.id, root.id);
+                assert.equal(await sessions.findByAccessTokenId(OTHER_USER_ID, root.accessTokenId), null);
+                assert.equal(await sessions.findByAccessTokenId(DEMO_USER_ID, randomUUID()), null);
+                assert.equal(await sessions.findByAccessTokenId(DEMO_USER_ID, "not-a-uuid"), null);
+            }));
+
         void test("R5: revokeFamily revoca todas las filas de la familia y respeta las ajenas y el primer motivo", () =>
             withRepos(async (repos) => {
                 const sessions = repos.refreshSessionRepository;

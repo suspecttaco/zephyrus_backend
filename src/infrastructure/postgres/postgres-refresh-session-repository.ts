@@ -115,6 +115,16 @@ export class PostgresRefreshSessionRepository extends PostgresRepository impleme
         });
     }
 
+    findByAccessTokenId(userId: string, accessTokenId: string): Promise<RefreshSession | null> {
+        if (!isUuid(userId) || !isUuid(accessTokenId)) return Promise.resolve(null);
+        return this.guard(async () => {
+            const row = await this.manager
+                .getRepository(refreshSessionSchema)
+                .findOneBy({ user_id: userId.toLowerCase(), access_token_id: accessTokenId.toLowerCase() });
+            return row ? toRefreshSession(row) : null;
+        });
+    }
+
     deleteByUser(userId: string): Promise<void> {
         if (!isUuid(userId)) return Promise.resolve();
         return this.guard(async () => {

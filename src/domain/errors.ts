@@ -117,6 +117,7 @@ export const ACCOUNT_REJECTION_REASONS = [
     "code_invalid_or_expired",
     "email_not_verified",
     "email_code_unavailable",
+    "password_required_to_unlink",
 ] as const;
 export type AccountRejectionReason = (typeof ACCOUNT_REJECTION_REASONS)[number];
 export class AccountRejectedError extends UnprocessableEntityError {

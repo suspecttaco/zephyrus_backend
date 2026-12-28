@@ -1431,6 +1431,23 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         expect: by(422, 422, 422, 422, 422, 401),
         write: false,
     },
+    // Sin Google configurado vincular no existe; desvincular sin vínculo no tiene efectos.
+    {
+        operation: "POST /auth/google/link",
+        family: "self",
+        carriers: [],
+        request: () => ({ path: "/auth/google/link", body: { currentPassword: "no-es-la-actual-1" } }),
+        expect: by(404, 404, 404, 404, 404, 401),
+        write: false,
+    },
+    {
+        operation: "POST /auth/google/unlink",
+        family: "self",
+        carriers: [],
+        request: () => ({ path: "/auth/google/unlink", body: {} }),
+        expect: by(204, 204, 204, 204, 204, 401),
+        write: false,
+    },
     {
         operation: "GET /auth/methods",
         family: "self",

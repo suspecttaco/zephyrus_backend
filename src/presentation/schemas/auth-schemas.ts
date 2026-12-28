@@ -62,6 +62,9 @@ export const passwordRecoverySchema = z.strictObject({ email: emailField });
 export const passwordResetSchema = z.strictObject({ token: accountTokenField, newPassword: registerPassword });
 export const accountCodeField = z.string().regex(ACCOUNT_CODE_PATTERN);
 
+export const googleLinkSchema = z.strictObject({ currentPassword: loginPassword });
+export const googleUnlinkSchema = z.strictObject({ currentPassword: loginPassword.optional() });
+
 export const changeCodeSchema = z.strictObject({
     purpose: z.enum(["password", "email", "delete_account"]),
     currentPassword: loginPassword.optional(),

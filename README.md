@@ -147,6 +147,21 @@ Eliminar la cuenta es irreversible: borra los datos privados, anonimiza el histo
 
 Variables: `MAIL_DRIVER`, `MAIL_OUTBOX_DIR`, `APP_PUBLIC_URL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_DAILY_CAP`, `ACCOUNT_EMAIL_RATE_LIMIT_MAX` y `ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX` (descritas en `.env.example`). La configuración de Gmail y el orden de despliegue están en la [guía de operación](docs/operacion.md#correos-de-cuenta).
 
+## Entrar con Google
+
+Con `GOOGLE_AUTH_CLIENT_ID` y `GOOGLE_AUTH_CLIENT_SECRET` (y `APP_PUBLIC_URL`) se puede entrar y registrarse con Google, con redirección por el backend: sin scripts de Google y sin que el secreto ni los tokens salgan del servidor. Las cuentas creadas así no tienen contraseña hasta que la crean; las acciones delicadas se confirman con el código del correo.
+
+| Ruta                               | Sesión | Respuesta                                                    |
+| ---------------------------------- | ------ | ------------------------------------------------------------ |
+| `GET /api/v1/auth/providers`       | no     | `200` con `{ google }`                                       |
+| `GET /api/v1/auth/google/start`    | no     | `303` a Google; `404` sin configurar                         |
+| `GET /api/v1/auth/google/callback` | no     | `303` a `/acceso/google` o `/perfil`; `404` sin configurar   |
+| `GET /api/v1/auth/methods`         | sí     | `200` con `{ hasPassword, codeRequired, google }`            |
+| `POST /api/v1/auth/google/link`    | sí     | `200` con `{ authorizationUrl }`; `404`, `409`, `422`, `429` |
+| `POST /api/v1/auth/google/unlink`  | sí     | `204`; `422`, `429`                                          |
+
+En local, `npm run google:fake` levanta un doble de Google y `GOOGLE_AUTH_ISSUER_URL` apunta la API hacia él. La configuración de Google Cloud, el despliegue, `TRUST_PROXY`, el cambio de dominio y la marcha atrás están en la [guía de operación](docs/operacion.md#entrar-con-google).
+
 ## Documentación
 
 - [Guía de operación](docs/operacion.md): instalar, levantar, operar y verificar, con el criterio de éxito de cada paso.

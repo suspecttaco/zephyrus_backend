@@ -154,6 +154,8 @@ const TECHNICAL_EXCEPTIONS = [
     "start",
     "callback",
     "methods",
+    "link",
+    "unlink",
 ];
 
 const unknownSegments = (paths: string[]): string[] => {

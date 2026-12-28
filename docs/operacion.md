@@ -96,6 +96,47 @@ El código de cambio exige publicar a la vez el backend y el frontend que tiene 
 
 Éxito: `mail:check` sale con 0 y el correo de prueba llega. Si el permiso se revoca aparece el log `mail_auth_failed` al arrancar o en la comprobación diaria; repite el paso 7 y actualiza `GMAIL_REFRESH_TOKEN`.
 
+## Entrar con Google
+
+Opcional: con `GOOGLE_AUTH_CLIENT_ID` y `GOOGLE_AUTH_CLIENT_SECRET` la API ofrece entrar, registrarse y vincular una cuenta de Google. Sin ninguna de las dos arranca igual y `GET /api/v1/auth/providers` responde `{"google":false}`; con una sola no arranca. No usa scripts de Google ni cambia la CSP. Las variables están en `.env.example`.
+
+Consola de Google Cloud (cliente distinto del de Gmail):
+
+1. Google Auth Platform, audiencia **External**, nombre visible **Zaldeo** y correo de soporte.
+2. Audience: **Publish app** (In production). En Testing solo entran los usuarios de prueba.
+3. Data Access: solo `openid`, `email` y `profile`; no requieren verificación de Google.
+4. Clients: cliente OAuth de tipo **Web application** con una URI de redirección por entorno, exactamente `APP_PUBLIC_URL` + `/api/v1/auth/google/callback`. Guarda el ID y el secreto fuera de git.
+
+Despliegue en Render:
+
+1. Publica el backend (aplica la migración; sin variables nada cambia para nadie).
+2. Define `APP_PUBLIC_URL` (origen `https` del frontend, no el del backend; obligatoria aunque `MAIL_DRIVER=none`), `GOOGLE_AUTH_CLIENT_ID` y `GOOGLE_AUTH_CLIENT_SECRET`.
+3. Comprueba `TRUST_PROXY` (abajo).
+4. Publica el frontend con el botón.
+5. Comprueba a mano, desde el dominio público y con una cuenta Gmail real: registrarse, salir, volver a entrar, vincular y desvincular desde el perfil.
+
+Con `MAIL_DRIVER=none` las cuentas creadas con Google pueden entrar, pero no crear contraseña, cambiar el correo ni eliminarse (`422` con razón `email_code_unavailable`).
+
+### `TRUST_PROXY` al desplegar
+
+Cada IP admite `GOOGLE_AUTH_RATE_LIMIT_IP_MAX` retornos de Google (30) cada 15 minutos, y los frenos del login y del correo también van por IP. Con `TRUST_PROXY` mal ajustado todas las personas comparten la IP de un proxy, y con ella esos 30 retornos. No supongas cuántos saltos hay: compruébalo.
+
+1. Fija un valor y entra con una cuenta desde una red cuya IP pública conozcas.
+2. Como administrador, mira en `GET /api/v1/bitacora` la IP de ese `auth.login_succeeded`. Debe ser tu IP pública; si es la de un proxy, falta al menos un salto.
+3. Repite el login enviando `X-Forwarded-For: 203.0.113.7`, por el dominio público y también contra la URL directa del backend. Si la bitácora registra `203.0.113.7`, hay saltos de más y cualquiera puede falsificar su IP.
+
+### Cambio de dominio
+
+1. Añade en el cliente OAuth la URI de retorno del dominio nuevo, sin quitar la anterior.
+2. Cambia `APP_PUBLIC_URL` y redespliega. Desde ese momento el retorno y los enlaces de correo usan el dominio nuevo, y quien entre por el anterior debe pasar al nuevo: la cookie del flujo no cruza de un dominio a otro.
+3. Cuando nadie use el dominio anterior, quita su URI.
+
+### Marcha atrás
+
+Quita `GOOGLE_AUTH_CLIENT_ID` y `GOOGLE_AUTH_CLIENT_SECRET`: el botón desaparece y los vínculos se conservan. Las cuentas sin contraseña entran con «olvidé mi contraseña», que necesita el correo activo. No reviertas la migración: borra los vínculos.
+
+Éxito: `GET /api/v1/auth/providers` responde `{"google":true}` y la comprobación manual termina en la aplicación con la sesión abierta.
+
 ## Eliminación de cuentas
 
 La cuenta se elimina desde `POST /api/v1/auth/account-deletion` (la propia) o `DELETE /api/v1/usuarios/{id}` (un administrador). Es irreversible: no hay papelera.

@@ -1,9 +1,11 @@
 import type { Router } from "express";
-import type { GetAuthMethods } from "../../application/use-cases/google/get-auth-methods.js";
 import { Permission } from "../../domain/permissions.js";
 import { requirePermission } from "../authorization.js";
-import { AuthMethodsController, GoogleAuthController } from "../controllers/google-auth-controller.js";
-import type { GoogleAuthControllerDependencies } from "../controllers/google-auth-controller.js";
+import { AccountGoogleController, GoogleAuthController } from "../controllers/google-auth-controller.js";
+import type {
+    AccountGoogleControllerDependencies,
+    GoogleAuthControllerDependencies,
+} from "../controllers/google-auth-controller.js";
 import { noStore } from "../http.js";
 import { methodNotAllowed } from "../method-not-allowed.js";
 import { rejectUnknownQuery } from "../query-guard.js";
@@ -25,11 +27,19 @@ export function addGoogleAuthRoutes(router: Router, deps: GoogleAuthControllerDe
         .all(methodNotAllowed("GET"));
 }
 
-export function addAuthMethodsRoutes(router: Router, getAuthMethods: GetAuthMethods): void {
-    const controller = new AuthMethodsController(getAuthMethods);
+export function addAccountGoogleRoutes(router: Router, deps: AccountGoogleControllerDependencies): void {
+    const controller = new AccountGoogleController(deps);
     const guard = requirePermission(Permission.PROFILE_READ);
     router
         .route("/api/v1/auth/methods")
         .get(guard, noStore, rejectUnknownQuery, controller.methods)
         .all(guard, methodNotAllowed("GET"));
+    router
+        .route("/api/v1/auth/google/link")
+        .post(guard, noStore, rejectUnknownQuery, controller.link)
+        .all(guard, methodNotAllowed("POST"));
+    router
+        .route("/api/v1/auth/google/unlink")
+        .post(guard, noStore, rejectUnknownQuery, controller.unlink)
+        .all(guard, methodNotAllowed("POST"));
 }

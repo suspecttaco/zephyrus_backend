@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { GOOGLE_FLOW_TTL_SECONDS, sealGoogleFlow } from "../../google-flow-state.js";
+import type { GoogleLinkRequester } from "../../google-flow-state.js";
 import { googleRedirectUri } from "../../google-identity-provider.js";
 import type { GoogleIdentityProvider } from "../../google-identity-provider.js";
 
@@ -15,7 +16,7 @@ const secret = (): string => randomBytes(32).toString("base64url");
 export class StartGoogleFlow {
     constructor(private readonly deps: StartGoogleFlowDependencies) {}
 
-    execute(): { authorizationUrl: string; sealedFlow: string } {
+    execute(requester?: GoogleLinkRequester): { authorizationUrl: string; sealedFlow: string } {
         const { provider, stateKey, publicUrl, now } = this.deps;
         const state = secret();
         const nonce = secret();
@@ -27,7 +28,11 @@ export class StartGoogleFlow {
             redirectUri: googleRedirectUri(publicUrl),
         });
         const exp = Math.floor(now().getTime() / 1000) + GOOGLE_FLOW_TTL_SECONDS;
-        const sealedFlow = sealGoogleFlow(stateKey, { state, nonce, codeVerifier, intent: "login", exp });
+        const base = { state, nonce, codeVerifier, exp };
+        const sealedFlow = sealGoogleFlow(
+            stateKey,
+            requester ? { ...base, ...requester, intent: "link" } : { ...base, intent: "login" },
+        );
         return { authorizationUrl, sealedFlow };
     }
 }

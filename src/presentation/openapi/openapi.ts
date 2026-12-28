@@ -75,6 +75,8 @@ import {
     changePasswordSchema,
     emailConfirmationSchema,
     emailVerificationRequestSchema,
+    googleLinkSchema,
+    googleUnlinkSchema,
     passwordRecoverySchema,
     passwordResetSchema,
 } from "../schemas/auth-schemas.js";
@@ -780,9 +782,9 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         path: "/auth/google/callback",
         operationId: "completeGoogleSignIn",
         tag: "Autenticación",
-        summary: "Retorno de Google: abre la sesión y vuelve a la aplicación",
+        summary: "Retorno de Google: abre la sesión o vincula la cuenta y vuelve a la aplicación",
         description:
-            "Siempre redirige a APP_PUBLIC_URL/acceso/google: con resultado=ok (y nuevo=1 si creó la cuenta) fija zx_refresh; si no, error=cancelado, sesion_expirada, google_fallo, correo_no_verificado, cuenta_existente, cuenta_ya_vinculada o demasiados_intentos. Límite: GOOGLE_AUTH_RATE_LIMIT_IP_MAX retornos (30) por IP cada 15 minutos. 404 si Google no está configurado. Borra zx_google.",
+            "Siempre redirige a la aplicación. Al entrar va a APP_PUBLIC_URL/acceso/google: con resultado=ok (y nuevo=1 si creó la cuenta) fija zx_refresh; si no, error=cancelado, sesion_expirada, google_fallo, correo_no_verificado, cuenta_existente, cuenta_ya_vinculada o demasiados_intentos. Si el flujo lo inició POST /auth/google/link va a APP_PUBLIC_URL/perfil?google= con los valores de esa ruta. Límite: GOOGLE_AUTH_RATE_LIMIT_IP_MAX retornos (30) por IP cada 15 minutos. 404 si Google no está configurado. Borra zx_google.",
         public: true,
         success: {
             status: 303,
@@ -801,6 +803,37 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         public: false,
         success: { status: 200, schema: "AuthMethods", description: "Métodos de acceso", headers: NO_STORE_HEADER },
         errors: [400, 401, 405],
+    },
+    {
+        method: "post",
+        path: "/auth/google/link",
+        operationId: "startGoogleLink",
+        tag: "Autenticación",
+        summary: "Empezar a vincular Google a la cuenta propia",
+        description:
+            "Exige el correo confirmado (422 email_not_verified) y la contraseña actual (422 current_password_incorrect, con el mismo freno que el inicio de sesión). 409 si la cuenta ya tiene Google, 404 si Google no está configurado. Responde la URL a la que la aplicación debe navegar y fija la cookie zx_google ligada a esta sesión. El retorno vuelve a APP_PUBLIC_URL/perfil?google=vinculada, google_en_uso, sesion_no_valida, cuenta_ya_vinculada, cancelado, google_fallo, correo_no_verificado o demasiados_intentos; no abre ni cambia sesiones.",
+        public: false,
+        success: {
+            status: 200,
+            schema: "GoogleAuthorization",
+            description: "Navegar a Google",
+            headers: NO_STORE_HEADER,
+        },
+        errors: [400, 401, 404, 405, 409, 413, 415, 422, 429],
+        body: toOpenApiSchema(googleLinkSchema),
+    },
+    {
+        method: "post",
+        path: "/auth/google/unlink",
+        operationId: "unlinkGoogle",
+        tag: "Autenticación",
+        summary: "Desvincular Google de la cuenta propia",
+        description:
+            "Exige la contraseña actual (422 current_password_required o current_password_incorrect). Una cuenta sin contraseña responde 422 password_required_to_unlink: primero tiene que crear una. Sin Google vinculado responde 204 sin efectos. No cierra sesiones.",
+        public: false,
+        success: { status: 204, description: "Google desvinculado", headers: NO_STORE_HEADER },
+        errors: [400, 401, 405, 413, 415, 422, 429],
+        body: toOpenApiSchema(googleUnlinkSchema),
     },
     {
         method: "post",
@@ -1533,6 +1566,11 @@ function buildComponents(): OpenApiDocument["components"] {
                 type: "object",
                 required: ["google"],
                 properties: { google: { type: "boolean" } },
+            },
+            GoogleAuthorization: {
+                type: "object",
+                required: ["authorizationUrl"],
+                properties: { authorizationUrl: { type: "string", format: "uri" } },
             },
             AuthMethods: {
                 type: "object",

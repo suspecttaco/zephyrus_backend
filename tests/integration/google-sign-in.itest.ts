@@ -1,55 +1,36 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { DataSource } from "typeorm";
-import { sealGoogleFlow } from "../../src/application/google-flow-state.js";
 import type { GoogleIdentity } from "../../src/application/google-identity-provider.js";
-import { GoogleReturnThrottle } from "../../src/application/google-return-throttle.js";
-import { MemoryLoginAttemptStore } from "../../src/application/memory-login-attempt-store.js";
+import { LinkGoogle } from "../../src/application/use-cases/google/link-google.js";
 import { SignInWithGoogle } from "../../src/application/use-cases/google/sign-in-with-google.js";
+import { RefreshSession } from "../../src/domain/entities/refresh-session.js";
 import { User } from "../../src/domain/entities/user.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
 import { migrations } from "../../src/infrastructure/postgres/migrations/index.js";
 import { migrateToLatest, revertLastMigration } from "../../src/infrastructure/postgres/migrator.js";
 import { createBcryptPasswordHasher } from "../../src/infrastructure/security/bcrypt-password-hasher.js";
-import { APP_URL, FLOW_KEY } from "../support/google-support.js";
 import { recordingRecorder } from "../support/security-audit.js";
 import { connectTestDataSource, openTestDataSource } from "./postgres-test-support.js";
 import { schemaSnapshot } from "./schema-snapshot.js";
 
 const NAME = "GoogleSignIn1793788800000";
 
+const now = () => new Date("2026-12-27T10:00:00.000Z");
+const ORIGIN = { ip: "10.0.0.1", ipAddress: "10.0.0.1" };
+
 function signInWith(dataSource: DataSource, identity: GoogleIdentity) {
     const repos = createPostgresRepositories(dataSource);
-    const now = () => new Date("2026-12-27T10:00:00.000Z");
-    const flow = {
-        state: "s",
-        nonce: "n",
-        codeVerifier: "v",
-        intent: "login",
-        exp: now().getTime() / 1000 + 600,
-    } as const;
     const signIn = new SignInWithGoogle({
-        provider: { authorizationUrl: () => "", exchange: () => Promise.resolve(identity) },
-        stateKey: FLOW_KEY,
-        publicUrl: APP_URL,
         users: repos.userRepository,
         unitOfWork: repos.unitOfWork,
-        throttle: new GoogleReturnThrottle(new MemoryLoginAttemptStore()),
         verification: { request: () => Promise.resolve() },
         dispatcher: { dispatch: () => Promise.resolve() },
         audit: recordingRecorder(),
         now,
     });
-    const input = {
-        sealedFlow: sealGoogleFlow(FLOW_KEY, flow),
-        state: "s",
-        code: "c",
-        error: undefined,
-        ip: "10.0.0.1",
-        ipAddress: "10.0.0.1",
-    };
-    return { repos, run: () => signIn.execute(input) };
+    return { repos, run: () => signIn.execute({ kind: "identity", identity }, ORIGIN) };
 }
 
 const identity = (email: string): GoogleIdentity => ({
@@ -82,6 +63,49 @@ void test("N95 R15: en PostgreSQL dos retornos simultáneos crean una sola cuent
         for (const outcome of linked) assert.equal(outcome.kind === "signed_in" && outcome.user.id, owner.id);
         const stored = await link.repos.userRepository.findByGoogleSubject("sub-previa@gmail.com");
         assert.equal(stored?.passwordHash, "h");
+    } finally {
+        await dataSource.destroy();
+    }
+});
+
+void test("N95 R25: en PostgreSQL dos cuentas que vinculan el mismo Google a la vez acaban con un solo vínculo", async () => {
+    const dataSource = await openTestDataSource();
+    try {
+        const repos = createPostgresRepositories(dataSource);
+        const link = new LinkGoogle({
+            users: repos.userRepository,
+            sessions: repos.refreshSessionRepository,
+            revocations: { isRevoked: () => Promise.resolve(false) },
+            unitOfWork: repos.unitOfWork,
+            dispatcher: { dispatch: () => Promise.resolve() },
+            audit: recordingRecorder(),
+            now,
+        });
+        const requester = async (email: string) => {
+            const user = User.create({ id: randomUUID(), email, passwordHash: "h", name: "P" });
+            await repos.userRepository.save(user.verifyEmail(now()));
+            const tokenId = randomUUID();
+            const session = RefreshSession.open(
+                {
+                    id: randomUUID(),
+                    familyId: randomUUID(),
+                    userId: user.id,
+                    tokenHash: createHash("sha256").update(email).digest("hex"),
+                    accessTokenId: tokenId,
+                    accessExpiresAt: new Date(now().getTime() + 3_600_000),
+                },
+                { idleTtlMs: 3_600_000, absoluteTtlMs: 7_200_000 },
+                now(),
+            );
+            await repos.refreshSessionRepository.insert(session);
+            return { userId: user.id, tokenId, credentialsChangedAt: null };
+        };
+        const requesters = [await requester("uno@gmail.com"), await requester("dos@gmail.com")];
+        const result = { kind: "identity", identity: identity("compartido@gmail.com") } as const;
+        const results = await Promise.all(requesters.map((who) => link.execute(who, result, ORIGIN)));
+        assert.deepEqual([...results].sort(), ["google_en_uso", "vinculada"]);
+        const holder = await repos.userRepository.findByGoogleSubject("sub-compartido@gmail.com");
+        assert.equal(holder?.id, requesters[results.indexOf("vinculada")].userId);
     } finally {
         await dataSource.destroy();
     }

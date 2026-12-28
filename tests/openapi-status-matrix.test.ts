@@ -131,6 +131,29 @@ async function googleFlow(observed: Observed): Promise<void> {
         const entry = await rig.enter();
         observed.record("GET", "/api/v1/auth/google/start", entry.flow.response.status);
         observed.record("GET", "/api/v1/auth/google/callback", entry.response.status);
+        const { token } = await rig.signUp({ email: "matriz@gmail.com", sub: "s-matriz" });
+        const linked = await rig.call("POST", "/auth/google/link", { currentPassword: "x" }, token);
+        observed.record("POST", "/api/v1/auth/google/link", linked.status);
+        const refused = await rig.call("POST", "/auth/google/unlink", {}, token);
+        observed.record("POST", "/api/v1/auth/google/unlink", refused.status);
+        await rig.addAccount("matriz-clave@gmail.com");
+        const member = String((await rig.login("matriz-clave@gmail.com")).body.accessToken);
+        const started = await rig.startLink(member);
+        observed.record("POST", "/api/v1/auth/google/link", started.response.status);
+        const unlinked = await rig.call("POST", "/auth/google/unlink", {}, member);
+        observed.record("POST", "/api/v1/auth/google/unlink", unlinked.status);
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+            const body = { currentPassword: "no-es-la-clave-1" };
+            const wrong = await rig.call("POST", "/auth/google/link", body, member);
+            observed.record("POST", "/api/v1/auth/google/link", wrong.status);
+        }
+        await rig.addAccount("matriz-freno@gmail.com", { google: "s-freno" });
+        const stubborn = String((await rig.login("matriz-freno@gmail.com")).body.accessToken);
+        for (let attempt = 0; attempt < 6; attempt += 1) {
+            const body = { currentPassword: "no-es-la-clave-1" };
+            const wrong = await rig.call("POST", "/auth/google/unlink", body, stubborn);
+            observed.record("POST", "/api/v1/auth/google/unlink", wrong.status);
+        }
     });
 }
 
@@ -162,6 +185,8 @@ async function probe(app: EntitiesApp, observed: Observed, actors: Record<string
         await response.arrayBuffer();
         observed.record(method, path, response.status);
     };
+    // La app de la sonda no tiene Google: con un cuerpo válido, vincular responde 404.
+    await send("POST", "/api/v1/auth/google/link", actors.member, { currentPassword: "x" });
     for (const operation of NEW_OPERATIONS) {
         const path = concretePath(operation);
         const method = operation.method.toUpperCase();

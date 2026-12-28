@@ -1,4 +1,5 @@
 import { accountFlow } from "./support/account-flow.js";
+import { RIG_PASSWORD } from "./support/account-rig.js";
 import { withGoogleRig } from "./support/google-support.js";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
@@ -664,6 +665,13 @@ async function googleFlow(): Promise<void> {
         await fetch(`${rig.app.baseURL}/api/v1/auth/providers`);
         const { token } = await rig.signUp();
         await rig.call("GET", "/auth/methods", undefined, token);
+        await rig.call("POST", "/auth/google/unlink", {}, token);
+        await rig.addAccount("contrato@gmail.com");
+        const member = String((await rig.login("contrato@gmail.com")).body.accessToken);
+        const started = await rig.startLink(member);
+        await rig.finishLink(started, { sub: "s-contrato" });
+        await rig.call("POST", "/auth/google/link", { currentPassword: "x" }, member);
+        await rig.call("POST", "/auth/google/unlink", { currentPassword: RIG_PASSWORD }, member);
     });
 }
 

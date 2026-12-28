@@ -5,27 +5,15 @@ import { isGoogleAuthoritative } from "../../../domain/google-identity.js";
 import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
 import type { AccountEmailDispatcher } from "../../account-email.js";
 import type { RequestOrigin } from "../../current-password-guard.js";
-import { openGoogleFlow, sameState } from "../../google-flow-state.js";
-import type { GoogleFlowState } from "../../google-flow-state.js";
-import { GoogleIdentityError, googleRedirectUri } from "../../google-identity-provider.js";
-import type { GoogleIdentity, GoogleIdentityProvider } from "../../google-identity-provider.js";
-import type { GoogleReturnThrottle } from "../../google-return-throttle.js";
-import { log } from "../../logging/logger.js";
+import type { GoogleIdentity } from "../../google-identity-provider.js";
+import type { GoogleReturnRejection, GoogleReturnResult } from "../../google-return.js";
 import type { SecurityAuditRecorder } from "../../security-audit-recorder.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 import type { VerificationSender } from "../../verification-sender.js";
 
 const NAME_MAX_LENGTH = 100;
-const CODE_MAX_LENGTH = 2048;
 
-export type GoogleRejection =
-    | "cancelado"
-    | "sesion_expirada"
-    | "google_fallo"
-    | "correo_no_verificado"
-    | "cuenta_existente"
-    | "cuenta_ya_vinculada"
-    | "demasiados_intentos";
+export type GoogleRejection = GoogleReturnRejection | "sesion_expirada" | "cuenta_existente" | "cuenta_ya_vinculada";
 
 export type GoogleSignInOutcome =
     { kind: "signed_in"; user: User; created: boolean } | { kind: "rejected"; code: GoogleRejection };
@@ -35,66 +23,29 @@ type Resolution =
     | { kind: "refused"; code: "cuenta_existente" | "cuenta_ya_vinculada"; userId: string };
 
 export interface SignInWithGoogleDependencies {
-    provider: GoogleIdentityProvider;
-    stateKey: Buffer;
-    publicUrl: string;
     users: IUserRepository;
     unitOfWork: UnitOfWork;
-    throttle: GoogleReturnThrottle;
     verification: Pick<VerificationSender, "request">;
     dispatcher: AccountEmailDispatcher;
     audit: SecurityAuditRecorder;
     now: () => Date;
 }
 
-export interface GoogleReturn extends RequestOrigin {
-    sealedFlow: string | undefined;
-    state: unknown;
-    code: unknown;
-    error: unknown;
-}
-
 export class SignInWithGoogle {
     constructor(private readonly deps: SignInWithGoogleDependencies) {}
 
-    async execute(input: GoogleReturn): Promise<GoogleSignInOutcome> {
-        const flow = this.validFlow(input);
-        // Sin estado válido no se sabe si la petición es nuestra: ni se audita ni se llama a Google.
-        if (!flow) return { kind: "rejected", code: "sesion_expirada" };
-        if (!(await this.deps.throttle.allow(input.ip))) return this.reject(input, "demasiados_intentos");
-        if (input.error === "access_denied") return { kind: "rejected", code: "cancelado" };
-        const { code } = input;
-        if (input.error !== undefined || typeof code !== "string" || !code || code.length > CODE_MAX_LENGTH) {
-            return this.reject(input, "google_fallo");
+    async execute(result: GoogleReturnResult, origin: RequestOrigin): Promise<GoogleSignInOutcome> {
+        if (result.kind === "rejected") {
+            if (result.code === "cancelado") return { kind: "rejected", code: result.code };
+            return this.reject(origin, result.code, result.identifier);
         }
-
-        let identity: GoogleIdentity;
-        try {
-            identity = await this.deps.provider.exchange({
-                code,
-                codeVerifier: flow.codeVerifier,
-                nonce: flow.nonce,
-                redirectUri: googleRedirectUri(this.deps.publicUrl),
-            });
-        } catch (error) {
-            if (!(error instanceof GoogleIdentityError)) throw error;
-            log.warn("google_sign_in_failed", { stage: error.stage });
-            return this.reject(input, "google_fallo");
-        }
-        if (!identity.emailVerified) return this.reject(input, "correo_no_verificado", identity.email);
-
+        const { identity } = result;
         const resolution = await this.resolveOnce(identity);
         if (resolution.kind === "refused") {
-            return this.reject(input, resolution.code, identity.email, resolution.userId);
+            return this.reject(origin, resolution.code, identity.email, resolution.userId);
         }
-        await this.announce(resolution, input);
+        await this.announce(resolution, origin);
         return { kind: "signed_in", user: resolution.user, created: resolution.kind === "created" };
-    }
-
-    private validFlow(input: GoogleReturn): GoogleFlowState | null {
-        if (input.sealedFlow === undefined || typeof input.state !== "string") return null;
-        const flow = openGoogleFlow(this.deps.stateKey, input.sealedFlow, this.deps.now());
-        return flow && sameState(flow.state, input.state) ? flow : null;
     }
 
     // Dos retornos a la vez de la misma identidad: quien pierde la unicidad resuelve de nuevo y entra en la cuenta creada.
