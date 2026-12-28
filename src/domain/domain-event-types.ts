@@ -73,6 +73,13 @@ export const DomainEventType = {
     RECURRING_PAYMENT_DELETED: "recurring_payment.deleted",
     USER_PREFERENCES_UPDATED: "user_preferences.updated",
     INSTALLMENT_PURCHASE_RESCHEDULED: "installment_purchase.rescheduled",
+    USER_SUPPORT_PASSWORD_LINK_REQUESTED: "user.support_password_link_requested",
+    USER_SUPPORT_PASSWORD_LINK_FAILED: "user.support_password_link_failed",
+    USER_SUPPORT_EMAIL_CHANGE_REQUESTED: "user.support_email_change_requested",
+    USER_SUPPORT_EMAIL_CHANGE_CONFIRMED: "user.support_email_change_confirmed",
+    USER_SUPPORT_EMAIL_CHANGE_CANCELLED: "user.support_email_change_cancelled",
+    USER_SUPPORT_EMAIL_CHANGE_APPLIED: "user.support_email_change_applied",
+    USER_SUPPORT_EMAIL_CHANGE_FAILED: "user.support_email_change_failed",
 } as const;
 
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];

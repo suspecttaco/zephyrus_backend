@@ -18,6 +18,7 @@ import { PostgresExpenseParticipationRepository } from "./postgres-expense-parti
 import { PostgresExpenseRepository } from "./postgres-expense-repository.js";
 import { PostgresExpenseRequestRepository } from "./postgres-expense-request-repository.js";
 import { PostgresFeedbackRepository } from "./postgres-feedback-repository.js";
+import { PostgresSupportRequestRepository } from "./postgres-support-request-repository.js";
 import { PostgresGroupMembershipRepository } from "./postgres-group-membership-repository.js";
 import { PostgresGroupRepository } from "./postgres-group-repository.js";
 import { PostgresHouseholdProjectionRepository } from "./postgres-household-projection-repository.js";
@@ -69,6 +70,7 @@ export function createPostgresRepositories(
         shoppingListRepository: new PostgresShoppingListRepository(context),
         contactRepository: new PostgresContactRepository(context),
         feedbackRepository: new PostgresFeedbackRepository(context),
+        supportRequestRepository: new PostgresSupportRequestRepository(context),
         recurringPaymentRepository: new PostgresRecurringPaymentRepository(context),
         refreshSessionRepository: new PostgresRefreshSessionRepository(context),
         accountTokenRepository: new PostgresAccountTokenRepository(context),

@@ -1,5 +1,12 @@
+import {
+    SupportCanceller,
+    SupportFailure,
+    SupportKind,
+    SupportRequest,
+    SupportStatus,
+} from "../../domain/entities/support-request.js";
 import { AccountTokenPurpose, type AccountToken } from "../../domain/entities/account-token.js";
-import type { AccountTokenRow, FeedbackRow } from "./schemas/index.js";
+import type { AccountTokenRow, FeedbackRow, SupportRequestRow } from "./schemas/index.js";
 import { Account } from "../../domain/entities/account.js";
 import { AuditEntry } from "../../domain/entities/audit-entry.js";
 import { SecurityAuditEntry } from "../../domain/entities/security-audit-entry.js";
@@ -1246,6 +1253,61 @@ export function toAccountToken(row: AccountTokenRow): AccountToken {
         usedAt: optionalDate(row.used_at),
         attempts: row.attempts,
     }));
+}
+
+export function toSupportRequestRow(request: SupportRequest): SupportRequestRow {
+    const props = request.toProps();
+    return {
+        id: props.id,
+        user_id: props.userId,
+        requested_by: props.requestedBy,
+        kind: props.kind,
+        status: props.status,
+        reason: props.reason,
+        previous_email: props.previousEmail,
+        new_email: props.newEmail,
+        created_at: props.createdAt,
+        expires_at: props.expiresAt,
+        confirmed_at: props.confirmedAt,
+        notice_sent_at: props.noticeSentAt,
+        applies_at: props.appliesAt,
+        closed_at: props.closedAt,
+        cancelled_by: props.cancelledBy,
+        failure_reason: props.failureReason,
+        delivery_attempts: props.deliveryAttempts,
+        next_attempt_at: props.nextAttemptAt,
+        delivered_at: props.deliveredAt,
+        previous_notice_pending: props.previousNoticePending,
+    };
+}
+
+export function toSupportRequest(row: SupportRequestRow): SupportRequest {
+    return rehydrate("solicitudes_soporte", () =>
+        SupportRequest.restore({
+            id: row.id,
+            userId: row.user_id,
+            requestedBy: row.requested_by,
+            kind: enumValue(Object.values(SupportKind), row.kind),
+            status: enumValue(Object.values(SupportStatus), row.status),
+            reason: row.reason,
+            previousEmail: row.previous_email,
+            newEmail: row.new_email,
+            createdAt: validDate(row.created_at),
+            expiresAt: optionalDate(row.expires_at),
+            confirmedAt: optionalDate(row.confirmed_at),
+            noticeSentAt: optionalDate(row.notice_sent_at),
+            appliesAt: optionalDate(row.applies_at),
+            closedAt: optionalDate(row.closed_at),
+            cancelledBy:
+                row.cancelled_by === null ? null : enumValue(Object.values(SupportCanceller), row.cancelled_by),
+            failureReason:
+                row.failure_reason === null ? null : enumValue(Object.values(SupportFailure), row.failure_reason),
+            deliveryAttempts: row.delivery_attempts,
+            nextAttemptAt: optionalDate(row.next_attempt_at),
+            deliveredAt: optionalDate(row.delivered_at),
+            previousNoticePending: row.previous_notice_pending,
+        }),
+    );
 }
 
 export function toFeedbackRow(feedback: Feedback): FeedbackRow {

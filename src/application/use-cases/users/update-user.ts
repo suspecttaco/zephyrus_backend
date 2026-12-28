@@ -1,3 +1,7 @@
+import { SupportCanceller } from "../../../domain/entities/support-request.js";
+import type { ISupportRequestRepository } from "../../../domain/repositories/support-request-repository.js";
+import type { DomainEventRecorder } from "../../domain-event-recorder.js";
+import { closeSupportRequest } from "../../support-requests.js";
 import { AccountTokenPurpose } from "../../../domain/entities/account-token.js";
 import type { User } from "../../../domain/entities/user.js";
 import { AccountRejectedError, EmailAlreadyRegisteredError, ForbiddenError } from "../../../domain/errors.js";
@@ -21,6 +25,7 @@ export interface EmailChangeDependencies {
     verification: Pick<VerificationSender, "request">;
     dispatcher: AccountEmailDispatcher;
     now: () => Date;
+    support: { requests: ISupportRequestRepository; events: DomainEventRecorder };
 }
 
 interface OwnershipProof {
@@ -79,7 +84,7 @@ export class UpdateUser {
                 }
                 throw error;
             }
-            if (changesEmail) await this.emailChange.accountTokens.invalidate(user.id, this.emailChange.now());
+            if (changesEmail) await this.retirePreviousEmail(user.id);
             return { updated: next, previous: changesEmail ? user : null };
         });
 
@@ -87,6 +92,21 @@ export class UpdateUser {
         const { updated, previous } = change;
         if (previous) await this.announceEmailChange(previous, updated, origin);
         return updated;
+    }
+
+    // Un cambio de soporte pendiente se pidió para el correo anterior: se cierra junto con sus enlaces.
+    private async retirePreviousEmail(userId: string): Promise<void> {
+        const { accountTokens, support, now } = this.emailChange;
+        const at = now();
+        const open = await support.requests.findOpenByUser(userId);
+        if (open) {
+            const deps = { requests: support.requests, accountTokens, events: support.events };
+            await closeSupportRequest(deps, open.cancel(SupportCanceller.USER, at), at, {
+                ownerUserId: userId,
+                ipAddress: null,
+            });
+        }
+        await accountTokens.invalidate(userId, at);
     }
 
     private async proveOwnership(

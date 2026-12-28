@@ -20,6 +20,7 @@ import {
     sharedFigures,
     signUp,
 } from "../support/account-deletion-world.js";
+import { supportChange } from "../contracts/support-request-repository-contract.js";
 import { serve, testJwtConfig } from "../support/auth-support.js";
 import { dormantProjection } from "../support/dormant-projection.js";
 import { fastPasswordHasher } from "../support/hasher-support.js";
@@ -33,6 +34,8 @@ const COLUMNS: Record<string, "delete" | "keep" | "anonymize"> = {
     "accounts.user_id": "delete",
     "contactos.usuario_id": "delete",
     "comentarios_usuario.usuario_id": "delete",
+    "solicitudes_soporte.user_id": "delete",
+    "solicitudes_soporte.requested_by": "keep",
     "deudas_personales.acreedor_id": "delete",
     "pagos_recurrentes.user_id": "delete",
     "preferencias_usuario.user_id": "delete",
@@ -78,6 +81,7 @@ const GUARDED = [
     ["accounts", "user_id"],
     ["contactos", "usuario_id"],
     ["comentarios_usuario", "usuario_id"],
+    ["solicitudes_soporte", "user_id"],
     ["pagos_recurrentes", "user_id"],
     ["preferencias_usuario", "user_id"],
     ["sesiones_refresco", "user_id"],
@@ -168,6 +172,7 @@ void test("R7, R9, R10, R14: en PostgreSQL se borra lo privado, lo compartido no
                 now: new Date(),
             }),
         );
+        await repos.supportRequestRepository.insert(supportChange(ana.id, 0, beto.id));
         const before = await sharedFigures(api, world);
         const owned = await rowsOwnedBy(ana.id);
         assert.deepEqual(

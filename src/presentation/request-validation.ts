@@ -17,6 +17,7 @@ const CUSTOM_MESSAGES: Record<string, string> = {
     month_excludes_range: "Cannot be combined with from or to.",
     range_order: "Must be earlier than to.",
     control_characters: "Must not contain control characters.",
+    reserved_domain: "This email domain is reserved.",
     range_pair: "from and to must be provided together.",
     range_too_long: "The range cannot exceed 366 days.",
     pending_excludes_status: "Cannot be combined with status.",

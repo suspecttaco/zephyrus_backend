@@ -61,9 +61,16 @@ const EXPECTED_TYPES = [
     "recurring_payment.deleted",
     "user_preferences.updated",
     "installment_purchase.rescheduled",
+    "user.support_password_link_requested",
+    "user.support_password_link_failed",
+    "user.support_email_change_requested",
+    "user.support_email_change_confirmed",
+    "user.support_email_change_cancelled",
+    "user.support_email_change_applied",
+    "user.support_email_change_failed",
 ];
 
-void test("R2: el catalogo contiene exactamente los 54 tipos y quince agregados", () => {
+void test("R2: el catalogo contiene exactamente los 61 tipos y quince agregados", () => {
     assert.deepEqual(Object.values(DomainEventType), EXPECTED_TYPES);
     assert.deepEqual(Object.values(DomainAggregate), [
         "expense",

@@ -6,6 +6,8 @@ export const AccountTokenPurpose = {
     CHANGE_PASSWORD: "change_password",
     CHANGE_EMAIL: "change_email",
     DELETE_ACCOUNT: "delete_account",
+    SUPPORT_CONFIRM_EMAIL: "support_confirm_email",
+    SUPPORT_CANCEL_EMAIL: "support_cancel_email",
 } as const;
 
 export type AccountTokenPurpose = (typeof AccountTokenPurpose)[keyof typeof AccountTokenPurpose];
@@ -19,6 +21,8 @@ export const ACCOUNT_TOKEN_TTL_MS: Readonly<Record<AccountTokenPurpose, number>>
     change_password: 10 * 60 * 1000,
     change_email: 10 * 60 * 1000,
     delete_account: 10 * 60 * 1000,
+    support_confirm_email: 48 * 60 * 60 * 1000,
+    support_cancel_email: 96 * 60 * 60 * 1000,
 };
 
 export interface AccountToken {

@@ -118,6 +118,8 @@ export const ACCOUNT_REJECTION_REASONS = [
     "email_not_verified",
     "email_code_unavailable",
     "password_required_to_unlink",
+    "mail_disabled",
+    "email_unchanged",
 ] as const;
 export type AccountRejectionReason = (typeof ACCOUNT_REJECTION_REASONS)[number];
 export class AccountRejectedError extends UnprocessableEntityError {
@@ -125,9 +127,10 @@ export class AccountRejectedError extends UnprocessableEntityError {
         super(reason);
     }
 
-    get field(): "token" | "currentPassword" | "code" | "email" {
+    get field(): "token" | "currentPassword" | "code" | "email" | "newEmail" {
         if (this.reason === "token_invalid_or_expired") return "token";
-        if (this.reason === "email_not_verified") return "email";
+        if (this.reason === "email_not_verified" || this.reason === "mail_disabled") return "email";
+        if (this.reason === "email_unchanged") return "newEmail";
         if (this.reason === "email_code_unavailable") return "code";
         return this.reason.startsWith("code_") ? "code" : "currentPassword";
     }

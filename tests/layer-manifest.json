@@ -117,6 +117,13 @@
       "files": ["tests/integration/feedback-postgres.itest.ts", "tests/feedback-repository-memory.test.ts"],
       "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
     },
+    "support-request-repository-contract": {
+      "files": [
+        "tests/integration/account-support-postgres.itest.ts",
+        "tests/support-request-repository-memory.test.ts"
+      ],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
     "refresh-session-repository-contract": {
       "files": ["tests/integration/refresh-sessions.itest.ts", "tests/refresh-session-repository-memory.test.ts"],
       "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"

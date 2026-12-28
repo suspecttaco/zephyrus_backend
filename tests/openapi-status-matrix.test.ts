@@ -27,6 +27,7 @@ import { recordEntitiesTranscript } from "./contracts/entities-http-parity.js";
 import { seedFixtures } from "./contracts/fixtures.js";
 import { seedInstallmentPurchase } from "./helpers.js";
 import { accountFlow } from "./support/account-flow.js";
+import { supportHttpFlow } from "./support/account-support-http-flow.js";
 import { RIG_PASSWORD, startAccountRig } from "./support/account-rig.js";
 import type { AccountRig } from "./support/account-rig.js";
 import { metricsFlow } from "./support/metrics-flow.js";
@@ -353,6 +354,9 @@ void test("cada código que declara una operación nueva se observa en las prueb
     for (const step of await refreshFlow()) observed.record(step.method, step.path, step.status);
     await googleFlow(observed);
     await feedbackFlow(observed);
+    await supportHttpFlow((method, path, status) => {
+        observed.record(method, path, status);
+    });
 
     let exhaustRetries = false;
     let exhaustTransactions = false;

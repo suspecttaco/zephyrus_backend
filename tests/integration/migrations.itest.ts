@@ -90,6 +90,7 @@ const ALL_NAMES = [
     "GoogleSignIn1793788800000",
     "SystemAdminRole1793788860000",
     "CreateUserFeedback1793788920000",
+    "AccountSupport1793788980000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -127,6 +128,7 @@ const DOMAIN_TABLES = [
     "saldos_cruzados",
     "sesiones_refresco",
     "solicitudes_gasto",
+    "solicitudes_soporte",
     "tokens_cuenta",
     "users",
 ];

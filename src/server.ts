@@ -1,5 +1,8 @@
 import { createApp } from "./presentation/app.js";
 import { FeedbackThrottle } from "./application/feedback-throttle.js";
+import { SUPPORT_SWEEP_INTERVAL_MS } from "./application/account-support-processor.js";
+import type { AccountSupportProcessor } from "./application/account-support-processor.js";
+import { NotificationReconciler } from "./application/use-cases/notifications/notification-reconciler.js";
 import { deriveAccountCodeKey } from "./domain/account-code.js";
 import { describeFailure } from "./infrastructure/describe-failure.js";
 import { createBcryptPasswordHasher } from "./infrastructure/security/bcrypt-password-hasher.js";
@@ -182,6 +185,7 @@ async function main(): Promise<void> {
         );
     }
 
+    let supportProcessor: AccountSupportProcessor | undefined;
     const app = createApp({
         bodyLimitBytes: httpLimits.bodyLimitBytes,
         accountRepository: persistence.accountRepository,
@@ -208,6 +212,13 @@ async function main(): Promise<void> {
         contactRepository: persistence.contactRepository,
         feedbackRepository: persistence.feedbackRepository,
         feedbackThrottle: new FeedbackThrottle(attemptStore),
+        supportRequestRepository: persistence.supportRequestRepository,
+        accountSupport: {
+            mail: accountEmail.support,
+            bind: (processor) => {
+                supportProcessor = processor;
+            },
+        },
         recurringPaymentRepository: persistence.recurringPaymentRepository,
         refreshSessionRepository: persistence.refreshSessionRepository,
         accountTokenRepository: persistence.accountTokenRepository,
@@ -306,6 +317,16 @@ async function main(): Promise<void> {
         rejectRealtimeUpgrades(server);
     }
 
+    // Va en el proceso de la API y no en la cola: el estado está en la base y un reinicio no pierde plazos.
+    const supportSweeper = new NotificationReconciler({
+        label: "account_support",
+        intervalMs: SUPPORT_SWEEP_INTERVAL_MS,
+        run: ({ stopping }) =>
+            supportProcessor?.run({ shouldStop: stopping }) ??
+            Promise.resolve({ found: 0, enqueued: 0, duplicates: 0, failed: 0 }),
+    });
+    supportSweeper.start();
+
     // La puesta al día inicial corre en segundo plano: un fallo se registra y el API sigue en pie.
     projectionRunner.start();
 
@@ -376,7 +397,12 @@ async function main(): Promise<void> {
                     });
                 }),
             projections: projectionRunner,
-            background,
+            background: composeBackground([
+                supportSweeper,
+                // Los barridos lanzados por una petición no pasan por el temporizador.
+                { start: () => undefined, stop: () => supportProcessor?.stop() ?? Promise.resolve() },
+                ...(background ? [background] : []),
+            ]),
             worker,
             compute,
             queue: queueRuntime,

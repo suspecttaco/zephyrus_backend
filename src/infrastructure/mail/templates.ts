@@ -1,4 +1,6 @@
 import type { AccountEmailKind } from "../../application/account-email.js";
+import type { MailMessage } from "../../application/mailer.js";
+import type { ComposeSupportEmail, SupportEmailKind } from "../../application/support-email.js";
 import type { ComposeAccountEmail } from "../../application/use-cases/account-recovery/send-account-email.js";
 
 interface Template {
@@ -67,12 +69,15 @@ const TEMPLATES: Readonly<Record<AccountEmailKind, Template>> = {
     email_changed: {
         subject: "El correo de tu cuenta de Zaldeo cambió",
         intro: "La cuenta que usaba este correo ahora usa otra dirección.",
-        closing: "Si no fuiste tú, contacta a quien administra tu hogar.",
+        closing: "Si no fuiste tú, contacta a soporte.",
     },
 };
 
-export const composeAccountEmail: ComposeAccountEmail = (kind, { link, code }) => {
-    const { subject, intro, action, codeLabel, closing } = TEMPLATES[kind];
+function compose(
+    { subject, intro, action, codeLabel, closing }: Template,
+    link: string | null,
+    code: string | null,
+): Omit<MailMessage, "to"> {
     const target = action && link ? { action, link: escapeHtml(link), raw: link } : null;
     const shown = codeLabel && code ? { label: codeLabel, code: escapeHtml(code) } : null;
     const text = [
@@ -83,9 +88,43 @@ export const composeAccountEmail: ComposeAccountEmail = (kind, { link, code }) =
     ].join("\n\n");
     const button = target ? `<p><a href="${target.link}">${target.action}</a></p>` : "";
     const digits = shown ? `<p>${shown.label}: <strong>${shown.code}</strong></p>` : "";
-    const html = `<!doctype html><html lang="es"><body><p>${intro}</p>${button}${digits}<p>${closing}</p></body></html>`;
+    const html = `<!doctype html><html lang="es"><body><p>${escapeHtml(intro)}</p>${button}${digits}<p>${escapeHtml(closing)}</p></body></html>`;
     return { subject, text, html };
+}
+
+export const composeAccountEmail: ComposeAccountEmail = (kind, { link, code }) => compose(TEMPLATES[kind], link, code);
+
+const SUPPORT_TEMPLATES: Readonly<Record<SupportEmailKind, (maskedEmail: string | null) => Template>> = {
+    support_password_link: () => ({
+        subject: "Soporte de Zaldeo: pon tu contraseña",
+        intro: "Soporte te envió este enlace para que pongas la contraseña de tu cuenta.",
+        action: "Elegir contraseña",
+        closing: "El enlace vale 30 minutos y solo sirve una vez. Si no pediste ayuda, ignora este mensaje.",
+    }),
+    support_confirm_email: () => ({
+        subject: "Soporte de Zaldeo: confirma tu correo nuevo",
+        intro: "Soporte inició un cambio para que tu cuenta use este correo. Confírmalo si lo pediste.",
+        action: "Confirmar correo nuevo",
+        closing: "El enlace vale 48 horas. Si no pediste este cambio, ignora este mensaje.",
+    }),
+    support_email_notice: (maskedEmail) => ({
+        subject: "Soporte de Zaldeo: tu correo va a cambiar",
+        intro: `Soporte inició un cambio para que tu cuenta use el correo ${maskedEmail ?? ""}. Se aplicará dentro de 24 horas.`,
+        action: "Cancelar el cambio",
+        closing: "Si no lo pediste, cancélalo con el enlace o desde tu perfil antes de que pasen las 24 horas.",
+    }),
+    support_email_applied: () => ({
+        subject: "Tu cuenta de Zaldeo ya usa este correo",
+        intro: "El cambio de correo se aplicó, se cerraron todas las sesiones y la contraseña anterior dejó de servir.",
+        action: "Poner contraseña",
+        closing:
+            "El enlace vale 30 minutos. Si caduca, usa «olvidé mi contraseña» con este correo desde la pantalla de acceso.",
+    }),
+    support_email_changed: () => TEMPLATES.email_changed,
 };
+
+export const composeSupportEmail: ComposeSupportEmail = (kind, { link, maskedEmail }) =>
+    compose(SUPPORT_TEMPLATES[kind](maskedEmail), link, null);
 
 function escapeHtml(value: string): string {
     return value.replace(/[&<>"']/g, (char) => `&#${String(char.charCodeAt(0))};`);

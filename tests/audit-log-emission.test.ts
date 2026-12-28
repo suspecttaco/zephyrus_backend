@@ -27,6 +27,7 @@ import { DEBT_LIFECYCLE_TYPES, debtLifecycle } from "./support/personal-debt-lif
 import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
 import { HOUSEHOLD_DEBT_LIFECYCLE_TYPES, householdDebtLifecycle } from "./support/household-debt-lifecycle.js";
 import { withShoppingListWorld } from "./support/shopping-list-http.js";
+import { supportLifecycle } from "./support/account-support-lifecycle.js";
 import { settlementWorld } from "./support/settlement-http.js";
 
 const SENSITIVE = /password|hash|token|secret|credential|authorization|email/i;
@@ -628,6 +629,21 @@ void test("N93 R14: cambiar la fecha de asiento deja su entrada de auditoria", a
         assert.deepEqual(actions(entries), ["installment_purchase.rescheduled"]);
         assert.equal(entries[0].actorId, world.ana.user.id);
     });
+});
+
+void test("N98 R24: cada paso de una solicitud de soporte deja su entrada de auditoria", async () => {
+    const entries = await supportLifecycle();
+    for (const entry of entries) observed.add(entry.action);
+    assert.deepEqual(
+        [...new Set(actions(entries))].sort(),
+        Object.values(DomainEventType)
+            .filter((type) => type.startsWith("user.support_"))
+            .sort(),
+    );
+    assert.deepEqual(
+        keysDeep(entries.map((entry) => [entry.before, entry.after])).filter((key) => SENSITIVE.test(key)),
+        [],
+    );
 });
 
 // Va al final: los tests de un archivo corren en orden y acumulan las acciones observadas.

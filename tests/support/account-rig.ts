@@ -4,6 +4,7 @@ import { ACCOUNT_EMAIL_JOB, QueueAccountEmailDispatcher } from "../../src/applic
 import type { Mailer } from "../../src/application/mailer.js";
 import { MemoryLoginAttemptStore } from "../../src/application/memory-login-attempt-store.js";
 import { deriveAccountCodeKey } from "../../src/domain/account-code.js";
+import type { AccountSupportProcessor } from "../../src/application/account-support-processor.js";
 import { createAccountEmailHandler } from "../../src/application/use-cases/account-recovery/send-account-email.js";
 import { User } from "../../src/domain/entities/user.js";
 import type { UserRole } from "../../src/domain/enums.js";
@@ -29,12 +30,13 @@ export interface AccountRigOptions {
     // Con clave se exige el código para cambiar contraseña y correo, como con cualquier driver distinto de none.
     changeCode?: boolean;
     overrides?: Partial<AppDependencies>;
+    repos?: ReturnType<typeof createMemoryRepositories>;
 }
 
 export const CODE_KEY = deriveAccountCodeKey(new TextEncoder().encode("account-code-test-secret-0123456789"));
 
 export async function startAccountRig(options: AccountRigOptions = {}) {
-    const repos = createMemoryRepositories();
+    const repos = options.repos ?? createMemoryRepositories();
     const clock = fakeClock();
     const mailer = new MemoryMailer();
     const config = loadMailConfig(options.env ?? {});
@@ -52,6 +54,7 @@ export async function startAccountRig(options: AccountRigOptions = {}) {
     worker.register(ACCOUNT_EMAIL_JOB, createAccountEmailHandler(handler));
     await worker.start();
     const dispatcher = new QueueAccountEmailDispatcher(queue, 500);
+    let processor: AccountSupportProcessor | undefined;
     const app: AuthTestApp = await startAuthTestApp({
         repos,
         clock,
@@ -62,6 +65,12 @@ export async function startAccountRig(options: AccountRigOptions = {}) {
                 changeCodeKey: options.changeCode ? CODE_KEY : undefined,
             },
             now: clock.now,
+            accountSupport: {
+                mail: runtime.support,
+                bind: (bound) => {
+                    processor = bound;
+                },
+            },
             ...(options.realtime ? { realtime: options.realtime } : {}),
             ...options.overrides,
         },
@@ -100,6 +109,10 @@ export async function startAccountRig(options: AccountRigOptions = {}) {
         dispatcher,
         handler,
         flush,
+        processor: (): AccountSupportProcessor => {
+            assert.ok(processor, "la app debe entregar el procesador de soporte");
+            return processor;
+        },
         call,
         tokenOf,
         lastCode: (): string => {
@@ -133,6 +146,7 @@ export async function startAccountRig(options: AccountRigOptions = {}) {
         },
         login: (email: string, password: string = RIG_PASSWORD) => call("POST", "/auth/login", { email, password }),
         close: async () => {
+            await processor?.drain();
             await app.close();
             await worker.stop();
             await queue.close();

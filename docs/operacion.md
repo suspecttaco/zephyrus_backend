@@ -72,7 +72,7 @@ curl http://localhost:3000/api/v1/health
 
 Verificación de correo, recuperación de contraseña y avisos de cambio. Con `MAIL_DRIVER=none` (defecto) no se envía ni se genera ningún enlace; `console` y `file` sirven para desarrollo y en producción abortan el arranque. Las variables están en `.env.example`. Sin Redis la cola vive en memoria: un reinicio pierde los envíos pendientes y la persona vuelve a pedirlos.
 
-Con envío activo (`MAIL_DRIVER` distinto de `none`), cambiar la contraseña o el correo exige la contraseña actual, el correo confirmado y un código de 6 dígitos enviado al correo actual: vale 10 minutos, admite 5 intentos, sirve una vez y se pide como mucho 1 vez cada 60 s, 3 por hora y 10 al día por cuenta y propósito. Quien escribió mal su correo no puede confirmarlo ni cambiarlo, y nadie puede hacerlo por él: se registra de nuevo y el administrador del sistema elimina la cuenta errónea. Los códigos se guardan como HMAC con una clave derivada de `JWT_SECRET`, así que el proceso `worker` necesita el mismo `JWT_SECRET` que la API (compose ya se lo pasa); rotarlo solo anula los códigos pendientes. Las cuentas de dominios reservados (la demo `@zephyrus.test`) no reciben correo con Gmail y no podrán hacer esos cambios.
+Con envío activo (`MAIL_DRIVER` distinto de `none`), cambiar la contraseña o el correo exige la contraseña actual, el correo confirmado y un código de 6 dígitos enviado al correo actual: vale 10 minutos, admite 5 intentos, sirve una vez y se pide como mucho 1 vez cada 60 s, 3 por hora y 10 al día por cuenta y propósito. Quien escribió mal su correo o perdió el acceso a él pide el cambio a soporte (ver «Soporte de cuentas»). Los códigos se guardan como HMAC con una clave derivada de `JWT_SECRET`, así que el proceso `worker` necesita el mismo `JWT_SECRET` que la API (compose ya se lo pasa); rotarlo solo anula los códigos pendientes. Las cuentas de dominios reservados (la demo `@zephyrus.test`) no reciben correo con Gmail y no podrán hacer esos cambios.
 
 Configuración de Gmail en Google Cloud:
 
@@ -95,6 +95,17 @@ Orden de despliegue:
 El código de cambio exige publicar a la vez el backend y el frontend que tiene su campo: con `MAIL_DRIVER=gmail`, un frontend anterior recibe `422` al cambiar contraseña o correo. Marcha atrás: `MAIL_DRIVER=none` (apaga todo el correo y con él esta protección) o la versión anterior.
 
 Éxito: `mail:check` sale con 0 y el correo de prueba llega. Si el permiso se revoca aparece el log `mail_auth_failed` al arrancar o en la comprobación diaria; repite el paso 7 y actualiza `GMAIL_REFRESH_TOKEN`.
+
+## Soporte de cuentas
+
+El administrador del sistema nunca ve ni fija contraseñas ni enlaces. Antes de actuar verifica la identidad de la persona fuera de la app (videollamada, en persona o un dato que solo ella conozca) y escribe en el motivo cómo lo hizo, sin datos sensibles. Las dos acciones exigen envío de correo (sin él, `422 mail_disabled`) y no se permiten sobre uno mismo ni sobre otro administrador.
+
+- `GET /api/v1/soporte/usuarios/{id}`: correo, estado y solicitud abierta.
+- `POST /api/v1/soporte/usuarios/{id}/enlace-contrasena`: envía al correo actual un enlace de 30 minutos (1 cada 10 minutos, 3 cada 24 horas).
+- `POST /api/v1/soporte/usuarios/{id}/cambio-correo`: la persona confirma desde el correo nuevo (48 horas); el correo anterior recibe un aviso para cancelar y el cambio se aplica 24 horas después de que ese aviso salga. Si no sale en 48 horas, la solicitud falla (`notice_undeliverable`). Máximo 3 por cuenta cada 30 días y 5 por administrador cada 24 horas.
+- `GET /api/v1/soporte/solicitudes` y `DELETE /api/v1/soporte/solicitudes/{id}`: seguimiento y cancelación. La persona también cancela desde `DELETE /api/v1/auth/email-change`.
+
+Al aplicarse, la cuenta queda con el correo nuevo confirmado, sin contraseña y sin vínculo de Google (salvo que sea esa dirección), con todas las sesiones cerradas; la persona crea su contraseña con el enlace que recibe. Tras desvincular Google, entrar con la cuenta Google anterior no abre esta cuenta: crea una nueva y vacía, así que conviene avisar a la persona de que entre con el correo nuevo. Cambiar el correo desde la propia cuenta cancela la solicitud pendiente. Los dos correos posteriores al cambio (el enlace al correo nuevo y el aviso al anterior) se reintentan durante 48 horas; si no salen, la persona usa «olvidé mi contraseña» con el correo nuevo. El proceso de la API atiende las solicitudes al arrancar y cada 60 segundos: tras un reinicio retoma lo pendiente. Los correos de soporte cuentan contra el tope diario. No hay marcha atrás automática: si el cambio fue un error, se pide otro. La bitácora guarda quién hizo cada paso, sin correos ni motivo.
 
 ## Entrar con Google
 

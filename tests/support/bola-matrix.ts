@@ -671,6 +671,92 @@ function feedbackRows(): BolaRow[] {
     ];
 }
 
+const SUPPORT_BODY = { reason: "Verificado por videollamada", identityVerified: true };
+const emailChangeToken = () => ({ token: randomBytes(32).toString("base64url") });
+
+function supportRows(): BolaRow[] {
+    const account = (ids: HouseholdIds): string => `/soporte/usuarios/${ids.loner}`;
+    // El arnés no envía correo: al administrador las dos acciones le responden mail_disabled.
+    const MAIL_DISABLED = by(403, 403, 403, 403, 422, 401);
+    const PUBLIC_REJECTS = by(422, 422, 422, 422, 422, 422);
+    return [
+        {
+            operation: "GET /soporte/usuarios/{id}",
+            family: "user-admin",
+            carriers: ["path"],
+            request: read(account),
+            expect: ONLY_ADMIN_200,
+            write: false,
+            primary: "loner",
+        },
+        {
+            operation: "POST /soporte/usuarios/{id}/enlace-contrasena",
+            family: "user-admin",
+            carriers: ["path"],
+            request: patch((ids) => `${account(ids)}/enlace-contrasena`, SUPPORT_BODY),
+            expect: MAIL_DISABLED,
+            write: false,
+            primary: "loner",
+        },
+        {
+            operation: "POST /soporte/usuarios/{id}/cambio-correo",
+            family: "user-admin",
+            carriers: ["path"],
+            request: patch((ids) => `${account(ids)}/cambio-correo`, {
+                ...SUPPORT_BODY,
+                newEmail: "destino@example.test",
+            }),
+            expect: MAIL_DISABLED,
+            write: false,
+            primary: "loner",
+        },
+        {
+            operation: "GET /soporte/solicitudes",
+            family: "user-admin",
+            carriers: ["query"],
+            request: (ids) => ({ path: `/soporte/solicitudes?usuarioId=${ids.loner}` }),
+            expect: ONLY_ADMIN_200,
+            write: false,
+            primary: "loner",
+            adminGhost: 200,
+        },
+        {
+            operation: "DELETE /soporte/solicitudes/{id}",
+            family: "user-admin",
+            carriers: ["path"],
+            request: read((ids) => `/soporte/solicitudes/${ids.supportRequest}`),
+            expect: ONLY_ADMIN_204,
+            write: true,
+            primary: "supportRequest",
+        },
+        ...["confirm", "cancel"].map((action): BolaRow => ({
+            operation: `POST /auth/email-change/${action}`,
+            family: "public",
+            carriers: [],
+            request: () => ({ path: `/auth/email-change/${action}`, body: emailChangeToken() }),
+            expect: PUBLIC_REJECTS,
+            write: false,
+            sharedWorld: true,
+        })),
+        {
+            operation: "GET /auth/email-change",
+            family: "self",
+            carriers: [],
+            request: () => ({ path: "/auth/email-change" }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
+            operation: "DELETE /auth/email-change",
+            family: "self",
+            carriers: [],
+            request: () => ({ path: "/auth/email-change" }),
+            expect: by(404, 404, 404, 404, 404, 401),
+            write: false,
+        },
+    ];
+}
+
 const expenseBody = (ids: HouseholdIds) => ({
     groupId: ids.group,
     categoryId: ids.category,
@@ -1694,6 +1780,7 @@ export const BOLA_ROWS: readonly BolaRow[] = [
     ...personalFinanceRows(),
     ...contactRows(),
     ...feedbackRows(),
+    ...supportRows(),
     ...recurringPaymentRows(),
     ...userPreferencesRows(),
     ...personalDebtRows(),

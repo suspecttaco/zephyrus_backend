@@ -60,6 +60,7 @@ import { installmentPurchaseOperations, installmentPurchaseSchemas } from "./ins
 import { personalFinanceOperations, personalFinanceSchemas } from "./personal-finance.js";
 import { contactOperations, contactSchemas } from "./contacts.js";
 import { feedbackOperations, feedbackSchemas } from "./feedback.js";
+import { supportOperations, supportSchemas } from "./support.js";
 import { recurringPaymentOperations, recurringPaymentSchemas } from "./recurring-payments.js";
 import { userPreferencesOperations, userPreferencesSchemas } from "./user-preferences.js";
 import { householdDebtOperations, householdDebtSchemas } from "./household-debts.js";
@@ -119,6 +120,7 @@ export type OperationTag =
     | "Listas de compras"
     | "Contactos"
     | "Comentarios"
+    | "Soporte"
     | "DeudasPersonales"
     | "DeudasHogar"
     | "PagosRecurrentes"
@@ -1196,6 +1198,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     ...shoppingListOperations(),
     ...contactOperations(),
     ...feedbackOperations(),
+    ...supportOperations(),
     ...recurringPaymentOperations(),
     ...userPreferencesOperations(),
     ...personalDebtOperations(),
@@ -1511,6 +1514,7 @@ function buildEntitySchemas(): Record<string, Json> {
         ...shoppingListSchemas(),
         ...contactSchemas(),
         ...feedbackSchemas(),
+        ...supportSchemas(),
         ...recurringPaymentSchemas(),
         ...userPreferencesSchemas(),
         ...personalDebtSchemas(),
@@ -1911,6 +1915,11 @@ export function buildOpenApiDocument(): OpenApiDocument {
             {
                 name: "Comentarios",
                 description: "Comentarios y reportes de los usuarios, que lee y marca el administrador del sistema",
+            },
+            {
+                name: "Soporte",
+                description:
+                    "Ayuda del administrador del sistema para recuperar una cuenta sin ver ni poner contraseñas, con aviso y plazo para cancelar",
             },
             {
                 name: "DeudasPersonales",

@@ -147,6 +147,20 @@ Eliminar la cuenta es irreversible: borra los datos privados, anonimiza el histo
 
 Variables: `MAIL_DRIVER`, `MAIL_OUTBOX_DIR`, `APP_PUBLIC_URL`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME`, `MAIL_DAILY_CAP`, `ACCOUNT_EMAIL_RATE_LIMIT_MAX` y `ACCOUNT_EMAIL_RATE_LIMIT_IP_MAX` (descritas en `.env.example`). La configuración de Gmail y el orden de despliegue están en la [guía de operación](docs/operacion.md#correos-de-cuenta).
 
+Si alguien pierde el acceso a su correo o a su contraseña, el administrador del sistema puede ayudarle sin ver ni fijar credenciales: le envía un enlace de contraseña o solicita un cambio de correo que la persona confirma desde la dirección nueva y que el correo anterior puede cancelar durante 24 horas.
+
+| Ruta                                                   | Sesión | Respuestas                               |
+| ------------------------------------------------------ | ------ | ---------------------------------------- |
+| `GET /api/v1/soporte/usuarios/{id}`                    | admin  | `200`; `404`                             |
+| `POST /api/v1/soporte/usuarios/{id}/enlace-contrasena` | admin  | `202`; `403`, `404`, `422`, `429`        |
+| `POST /api/v1/soporte/usuarios/{id}/cambio-correo`     | admin  | `201`; `403`, `404`, `409`, `422`, `429` |
+| `GET /api/v1/soporte/solicitudes`                      | admin  | `200`                                    |
+| `DELETE /api/v1/soporte/solicitudes/{id}`              | admin  | `204`; `404`, `409`                      |
+| `POST /api/v1/auth/email-change/confirm`               | no     | `200`; `409`, `422`, `429`               |
+| `POST /api/v1/auth/email-change/cancel`                | no     | `204`; `422`, `429`                      |
+| `GET /api/v1/auth/email-change`                        | sí     | `200` con la solicitud abierta o `null`  |
+| `DELETE /api/v1/auth/email-change`                     | sí     | `204`; `404`                             |
+
 ## Entrar con Google
 
 Con `GOOGLE_AUTH_CLIENT_ID` y `GOOGLE_AUTH_CLIENT_SECRET` (y `APP_PUBLIC_URL`) se puede entrar y registrarse con Google, con redirección por el backend: sin scripts de Google y sin que el secreto ni los tokens salgan del servidor. Las cuentas creadas así no tienen contraseña hasta que la crean; las acciones delicadas se confirman con el código del correo.

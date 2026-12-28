@@ -185,6 +185,8 @@ const ACCOUNT_REJECTION_MESSAGES: Record<AccountRejectionReason, string> = {
     email_not_verified: "Confirm the account email before changing it or the password.",
     email_code_unavailable: "This account has no password and verification codes cannot be sent right now.",
     password_required_to_unlink: "Create a password before unlinking Google.",
+    mail_disabled: "Email delivery is not available right now.",
+    email_unchanged: "The new email is the same as the current one.",
 };
 
 // En español: el texto lo fija el spec y el cliente lo muestra tal cual.

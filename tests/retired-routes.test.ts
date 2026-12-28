@@ -125,6 +125,10 @@ const SPANISH_SEGMENTS = [
     "detalle",
     "preferencias",
     "zonas-horarias",
+    "soporte",
+    "solicitudes",
+    "enlace-contrasena",
+    "cambio-correo",
 ];
 
 const TECHNICAL_EXCEPTIONS = [
@@ -133,6 +137,8 @@ const TECHNICAL_EXCEPTIONS = [
     "auth",
     "account-deletion",
     "change-code",
+    "email-change",
+    "cancel",
     "email-verification",
     "confirm",
     "login",

@@ -6,6 +6,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Agregado
 
+- Soporte de cuentas para el administrador del sistema: `GET /api/v1/soporte/usuarios/{id}`, `POST .../enlace-contrasena`, `POST .../cambio-correo`, `GET` y `DELETE /api/v1/soporte/solicitudes`; la persona confirma o cancela con `POST /api/v1/auth/email-change/confirm` y `/cancel`, y consulta o cancela con `GET` y `DELETE /api/v1/auth/email-change`. El cambio de correo espera 24 horas tras avisar al correo anterior y cierra las sesiones. Requiere envío de correo y aplica una migración.
 - Comentarios de usuarios: `POST /api/v1/comentarios` para cualquier rol, y `GET /api/v1/comentarios` y `PATCH /api/v1/comentarios/{id}` para que el administrador del sistema los lea y los marque como leídos o resueltos. Se guardan la pantalla, la versión, el navegador y el tamaño de la ventana (opcionales), nunca la IP, y se borran con la cuenta. Aplica una migración.
 - Consola `npm run admin` para conceder el primer administrador del sistema y reparar hogares sin administrador.
 - Acceso con Google: entrar y registrarse (`GET /api/v1/auth/providers`, `/auth/google/start` y `/auth/google/callback`), ver los métodos de acceso (`GET /api/v1/auth/methods`) y vincular o desvincular (`POST /api/v1/auth/google/link` y `/unlink`). Requiere `GOOGLE_AUTH_CLIENT_ID`, `GOOGLE_AUTH_CLIENT_SECRET` y `APP_PUBLIC_URL`, y aplica una migración. Las cuentas creadas con Google no tienen contraseña hasta que la crean.

@@ -1,3 +1,5 @@
+import { SupportRequest } from "../../src/domain/entities/support-request.js";
+import type { ISupportRequestRepository } from "../../src/domain/repositories/support-request-repository.js";
 import { Feedback } from "../../src/domain/entities/feedback.js";
 import { FeedbackType } from "../../src/domain/enums.js";
 import { randomUUID } from "node:crypto";
@@ -32,6 +34,7 @@ export interface BolaHarness {
         userRepository: IUserRepository;
         notificationRepository: INotificationRepository;
         feedbackRepository: IFeedbackRepository;
+        supportRequestRepository: ISupportRequestRepository;
         accountRepository: IAccountRepository;
         movementRepository: IMovementRepository;
         installmentPurchaseRepository: IInstallmentPurchaseRepository;
@@ -63,6 +66,7 @@ export interface HouseholdIds {
     contact: string;
     archivedContact: string;
     feedback: string;
+    supportRequest: string;
     debt: string;
     householdDebt: string;
     recurringPayment: string;
@@ -93,6 +97,7 @@ export const HOUSEHOLD_ID_FIELDS = [
     "contact",
     "archivedContact",
     "feedback",
+    "supportRequest",
     "debt",
     "householdDebt",
     "recurringPayment",
@@ -355,6 +360,16 @@ async function seedHousehold(
         now: new Date("2026-01-15T12:00:00.000Z"),
     });
     await harness.repos.feedbackRepository.create(feedback);
+    const supportRequest = SupportRequest.emailChange({
+        id: randomUUID(),
+        userId: loner.id,
+        requestedBy: owner.id,
+        reason: "Solicitud sembrada de soporte",
+        previousEmail: loner.email.toString(),
+        newEmail: `soporte-${randomUUID()}@example.test`,
+        now: new Date("2026-01-15T12:00:00.000Z"),
+    });
+    await harness.repos.supportRequestRepository.insert(supportRequest);
     return {
         group,
         emptyGroup,
@@ -381,6 +396,7 @@ async function seedHousehold(
         contact,
         archivedContact,
         feedback: feedback.id,
+        supportRequest: supportRequest.id,
         debt,
         recurringPayment,
     };

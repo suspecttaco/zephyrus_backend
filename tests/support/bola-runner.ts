@@ -127,6 +127,7 @@ export async function fingerprint(world: World): Promise<string> {
     const { ids, foreign, tokens } = world;
     const group = ids.group;
     const reads: [string | undefined, string][] = [
+        [tokens.admin, `/soporte/solicitudes?limit=100`],
         [tokens.owner, `/grupohogares/${group}`],
         [tokens.owner, `/grupohogares/${ids.emptyGroup}`],
         [tokens.owner, `/grupohogares/${group}/miembros`],

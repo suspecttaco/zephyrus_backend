@@ -128,6 +128,8 @@ void test("R10: bearer auth at collection level, noauth on public operations, to
         "GET /auth/providers",
         "GET /health",
         "GET /items",
+        "POST /auth/email-change/cancel",
+        "POST /auth/email-change/confirm",
         "POST /auth/email-verification/confirm",
         "POST /auth/login",
         "POST /auth/password-recovery",

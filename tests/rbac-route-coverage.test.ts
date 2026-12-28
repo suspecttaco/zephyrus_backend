@@ -52,6 +52,9 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
     assert.deepEqual(paths, [
         "/api/v1/auth/account-deletion",
         "/api/v1/auth/change-code",
+        "/api/v1/auth/email-change",
+        "/api/v1/auth/email-change/cancel",
+        "/api/v1/auth/email-change/confirm",
         "/api/v1/auth/email-verification",
         "/api/v1/auth/email-verification/confirm",
         "/api/v1/auth/google/callback",
@@ -169,6 +172,11 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/reportes/exportar/pdf",
         "/api/v1/reportes/gasto-vs-presupuesto",
         "/api/v1/reportes/mensual",
+        "/api/v1/soporte/solicitudes",
+        "/api/v1/soporte/solicitudes/:id",
+        "/api/v1/soporte/usuarios/:id",
+        "/api/v1/soporte/usuarios/:id/cambio-correo",
+        "/api/v1/soporte/usuarios/:id/enlace-contrasena",
         "/api/v1/tablero",
         "/api/v1/usuarios",
         "/api/v1/usuarios/:id",
@@ -224,6 +232,8 @@ void test("una ruta pública fuera de la lista permitida se detecta, y una públ
 
 void test("las rutas públicas permitidas son exactamente health, items, register, login, las dos rutas de renovación las tres de la cuenta por token y las tres de Google", () => {
     assert.deepEqual([...PUBLIC_V1_PATHS].sort(), [
+        "/api/v1/auth/email-change/cancel",
+        "/api/v1/auth/email-change/confirm",
         "/api/v1/auth/email-verification/confirm",
         "/api/v1/auth/google/callback",
         "/api/v1/auth/google/start",

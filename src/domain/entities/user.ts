@@ -151,6 +151,19 @@ export class User {
         return this.copy({ name, email, emailVerifiedAt: email.equals(this.email) ? this.emailVerifiedAt : null });
     }
 
+    // La contraseña se anula y Google se conserva solo si es la misma dirección: quien tenga las credenciales
+    // anteriores queda fuera.
+    withSupportEmail(address: string, at: Date): User {
+        const email = ownEmail(address);
+        return this.copy({
+            email,
+            emailVerifiedAt: at,
+            passwordHash: null,
+            credentialsChangedAt: at,
+            google: this.google?.email === email.toString() ? this.google : null,
+        });
+    }
+
     withRole(role: UserRole): User {
         return this.copy({ role });
     }

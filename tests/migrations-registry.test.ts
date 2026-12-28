@@ -90,6 +90,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "GoogleSignIn1793788800000",
             "SystemAdminRole1793788860000",
             "CreateUserFeedback1793788920000",
+            "AccountSupport1793788980000",
         ],
     );
 });
@@ -230,12 +231,16 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
         "ix_sesiones_refresco_family",
         "ix_sesiones_refresco_user",
         "ix_solicitudes_gasto_gasto_id",
+        "ix_solicitudes_soporte_creada",
+        "ix_solicitudes_soporte_pendientes",
+        "ix_solicitudes_soporte_solicitante",
+        "ix_solicitudes_soporte_usuario",
         "ix_tokens_cuenta_expires",
         "ix_tokens_cuenta_user",
     ]);
 });
 
-void test("los índices únicos de las migraciones son los dieciocho del contrato", () => {
+void test("los índices únicos de las migraciones son los diecinueve del contrato", () => {
     const created = files
         .flatMap((file) =>
             [
@@ -263,6 +268,7 @@ void test("los índices únicos de las migraciones son los dieciocho del contrat
         "uq_notificaciones_deuda_hogar_origen notificaciones",
         "uq_participaciones_gasto_gasto_usuario participaciones_gasto",
         "uq_sesiones_refresco_parent sesiones_refresco",
+        "uq_solicitudes_soporte_abierta solicitudes_soporte",
         "ux_gastos_grupo_folio gastos",
     ]);
 });

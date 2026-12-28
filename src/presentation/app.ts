@@ -169,6 +169,18 @@ import type { IDebtCollectionRepository } from "../domain/repositories/debt-coll
 import type { IPersonalDebtRepository } from "../domain/repositories/personal-debt-repository.js";
 import { addContactRoutes } from "./routes/contact-routes.js";
 import { addFeedbackRoutes } from "./routes/feedback-routes.js";
+import { addSupportRoutes } from "./routes/support-routes.js";
+import { addEmailChangeRoutes, addOwnEmailChangeRoutes } from "./routes/account-recovery-routes.js";
+import { AccountSupportProcessor } from "../application/account-support-processor.js";
+import type { SupportMail } from "../application/support-email.js";
+import { CancelEmailChange } from "../application/use-cases/support/cancel-email-change.js";
+import { ConfirmEmailChange } from "../application/use-cases/support/confirm-email-change.js";
+import { GetOwnEmailChange } from "../application/use-cases/support/get-own-email-change.js";
+import { GetSupportAccount } from "../application/use-cases/support/get-support-account.js";
+import { ListSupportRequests } from "../application/use-cases/support/list-support-requests.js";
+import { RequestEmailChange } from "../application/use-cases/support/request-email-change.js";
+import { SendSupportPasswordLink } from "../application/use-cases/support/send-support-password-link.js";
+import type { ISupportRequestRepository } from "../domain/repositories/support-request-repository.js";
 import { FeedbackThrottle } from "../application/feedback-throttle.js";
 import { SendFeedback } from "../application/use-cases/feedback/send-feedback.js";
 import { ListFeedback } from "../application/use-cases/feedback/list-feedback.js";
@@ -384,6 +396,9 @@ export interface AppDependencies {
     shoppingListRepository: IShoppingListRepository;
     contactRepository: IContactRepository;
     feedbackRepository: IFeedbackRepository;
+    supportRequestRepository: ISupportRequestRepository;
+    // Sin `mail` las acciones de soporte responden mail_disabled; `bind` entrega el procesador a quien lo programa.
+    accountSupport?: { mail?: SupportMail; bind?: (processor: AccountSupportProcessor) => void };
     feedbackThrottle?: FeedbackThrottle;
     recurringPaymentRepository: IRecurringPaymentRepository;
     refreshSessionRepository: IRefreshSessionRepository;
@@ -793,6 +808,7 @@ export function createApp(deps: AppDependencies): Express {
             notifications: deps.notificationRepository,
             preferences: deps.userPreferencesRepository,
             feedback: deps.feedbackRepository,
+            supportRequests: deps.supportRequestRepository,
             sessions: refreshSessions,
             accountTokens,
             expenseRequests: deps.expenseRequestRepository,
@@ -893,6 +909,7 @@ export function createApp(deps: AppDependencies): Express {
         createUser: new CreateUser(new RegisterUser(userRepository, passwordHasher, verification)),
         updateUser: new UpdateUser(userRepository, unitOfWork, {
             accountTokens,
+            support: { requests: deps.supportRequestRepository, events: domainEvents },
             currentPassword,
             codes: changeCodes,
             verification,
@@ -1033,6 +1050,52 @@ export function createApp(deps: AppDependencies): Express {
             deps.now,
             zones,
         ),
+    });
+    const support = {
+        requests: deps.supportRequestRepository,
+        users: userRepository,
+        accountTokens,
+        unitOfWork,
+        events: domainEvents,
+        now,
+    };
+    const supportProcessor = new AccountSupportProcessor({
+        ...support,
+        revoker: sessionRevoker,
+        mail: deps.accountSupport?.mail,
+        onApplied: (userId) => deps.realtime?.disconnectUser?.(userId),
+    });
+    deps.accountSupport?.bind?.(supportProcessor);
+    const supportActions = {
+        ...support,
+        mailEnabled: deps.accountSupport?.mail !== undefined,
+        onQueued: () => {
+            supportProcessor.kick();
+        },
+    };
+    const cancelEmailChange = new CancelEmailChange({ ...support, throttle: emailThrottle, audit: securityAudit });
+    addEmailChangeRoutes(publicRouter, {
+        confirmEmailChange: new ConfirmEmailChange({
+            ...supportActions,
+            throttle: emailThrottle,
+            audit: securityAudit,
+        }),
+        cancelEmailChange,
+    });
+    addOwnEmailChangeRoutes(protectedRouter, {
+        getOwnEmailChange: new GetOwnEmailChange(deps.supportRequestRepository),
+        cancelEmailChange,
+    });
+    addSupportRoutes(protectedRouter, {
+        getSupportAccount: new GetSupportAccount(
+            deps.supportRequestRepository,
+            userRepository,
+            supportActions.mailEnabled,
+        ),
+        listSupportRequests: new ListSupportRequests(deps.supportRequestRepository, userRepository),
+        sendPasswordLink: new SendSupportPasswordLink(supportActions),
+        requestEmailChange: new RequestEmailChange({ ...supportActions, currentPassword }),
+        cancelEmailChange,
     });
     const feedbackClock = deps.now ?? (() => new Date());
     addFeedbackRoutes(protectedRouter, {

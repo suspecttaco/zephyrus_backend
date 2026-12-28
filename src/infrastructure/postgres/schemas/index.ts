@@ -31,6 +31,7 @@ import { notificationSchema } from "./notification-schema.js";
 import { projectedExpenseSchema, projectedSettlementSchema, projectionCheckpointSchema } from "./projection-schemas.js";
 import { settlementHistorySchema } from "./settlement-history-schema.js";
 import { settlementSchema } from "./settlement-schema.js";
+import { supportRequestSchema } from "./support-request-schema.js";
 import { userPreferencesSchema } from "./user-preferences-schema.js";
 import { userSchema } from "./user-schema.js";
 
@@ -70,6 +71,7 @@ export {
     settlementSchema,
     shoppingListItemSchema,
     shoppingListSchema,
+    supportRequestSchema,
     userPreferencesSchema,
     userSchema,
 };
@@ -105,6 +107,7 @@ export type { SettlementHistoryRow } from "./settlement-history-schema.js";
 export type { SettlementRow } from "./settlement-schema.js";
 export type { ShoppingListItemRow } from "./shopping-list-item-schema.js";
 export type { ShoppingListRow } from "./shopping-list-schema.js";
+export type { SupportRequestRow } from "./support-request-schema.js";
 export type { RefreshSessionRow } from "./refresh-session-schema.js";
 export type { UserPreferencesRow } from "./user-preferences-schema.js";
 export type { UserRow } from "./user-schema.js";
@@ -147,4 +150,5 @@ export const entitySchemas = [
     projectedExpenseSchema,
     projectedSettlementSchema,
     projectionCheckpointSchema,
+    supportRequestSchema,
 ];

@@ -27,6 +27,7 @@ import { HOUSEHOLD_DEBT_LIFECYCLE_TYPES, householdDebtLifecycle } from "./suppor
 import { withShoppingListWorld } from "./support/shopping-list-http.js";
 import { settlementWorld } from "./support/settlement-http.js";
 import { withPostingDateWorld } from "./support/posting-date-http.js";
+import { supportLifecycle } from "./support/account-support-lifecycle.js";
 import { withPreferencesWorld } from "./support/user-preferences-http.js";
 
 const observedTypes = new Set<string>();
@@ -1080,6 +1081,12 @@ void test("N93 R14: cambiar la fecha de asiento registra installment_purchase.re
         assert.equal(events[0].groupId, null);
         assert.equal(events[0].actorId, world.ana.user.id);
     });
+});
+
+void test("N98 R24: cada paso de una solicitud de soporte emite su evento", async () => {
+    const entries = await supportLifecycle();
+    for (const entry of entries) observedTypes.add(entry.action);
+    assert.equal(new Set(entries.map((entry) => entry.action)).size, 7);
 });
 
 // Va al final: los tests de un archivo corren en orden y acumulan los tipos observados.

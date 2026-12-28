@@ -5,6 +5,12 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Dominio de las cuentas eliminadas: nadie puede tomarlo como correo propio.
 export const RESERVED_EMAIL_DOMAIN = "deleted.invalid";
 
+// Para mostrar un destino sin revelar la dirección completa.
+export function maskEmail(email: string): string {
+    const at = email.lastIndexOf("@");
+    return `${email.slice(0, 1)}***${email.slice(at)}`;
+}
+
 export class Email {
     private readonly value: string;
 

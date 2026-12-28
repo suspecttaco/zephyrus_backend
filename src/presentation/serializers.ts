@@ -1,3 +1,5 @@
+import type { SupportAccountView } from "../application/use-cases/support/get-support-account.js";
+import type { SupportRequestView } from "../application/use-cases/support/support-request-view.js";
 import type { GroupView } from "../application/use-cases/groups/group-view.js";
 import type { MemberView } from "../application/use-cases/members/member-view.js";
 import type { DashboardSummary } from "../application/use-cases/dashboard/dashboard-types.js";
@@ -1731,5 +1733,39 @@ export function serializeFeedback({ feedback, author }: FeedbackView) {
         createdAt: feedback.createdAt.toISOString(),
         statusChangedAt: feedback.statusChangedAt === null ? null : feedback.statusChangedAt.toISOString(),
         author,
+    };
+}
+
+export function serializeSupportRequest({ request, user, requestedBy }: SupportRequestView) {
+    const iso = (at: Date | null) => at?.toISOString() ?? null;
+    return {
+        id: request.id,
+        kind: request.kind,
+        status: request.status,
+        reason: request.reason,
+        user,
+        requestedBy,
+        newEmail: request.newEmail,
+        createdAt: request.createdAt.toISOString(),
+        expiresAt: iso(request.expiresAt),
+        confirmedAt: iso(request.confirmedAt),
+        appliesAt: iso(request.appliesAt),
+        closedAt: iso(request.closedAt),
+        cancelledBy: request.cancelledBy,
+        failureReason: request.failureReason,
+    };
+}
+
+export function serializeSupportAccount({ user, mailEnabled, blockedReason, openRequest }: SupportAccountView) {
+    return {
+        id: user.id,
+        name: user.name,
+        email: user.email.toString(),
+        emailVerified: user.emailVerifiedAt !== null,
+        hasPassword: user.hasPassword(),
+        googleLinked: user.google !== null,
+        mailEnabled,
+        blockedReason,
+        openRequest: openRequest && serializeSupportRequest(openRequest),
     };
 }

@@ -715,6 +715,7 @@ before(async () => {
     await myShareFlow();
     await installmentPurchasesFlow();
     await googleFlow();
+    await supportHttpFlow();
 });
 after(() => {
     recorder.stop();
@@ -770,3 +771,4 @@ void test("R6: every error status the walk observed is declared and validated", 
         );
     }
 });
+import { supportHttpFlow } from "./support/account-support-http-flow.js";

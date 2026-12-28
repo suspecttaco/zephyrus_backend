@@ -13,7 +13,7 @@ import { orderField } from "./search-fields.js";
 const PAGE_PATTERN = /^\/[A-Za-z0-9/_.-]*$/;
 const APP_VERSION_PATTERN = /^[A-Za-z0-9.+-]+$/;
 
-function hasForbiddenControl(value: string): boolean {
+export function hasForbiddenControl(value: string): boolean {
     for (let index = 0; index < value.length; index += 1) {
         const code = value.charCodeAt(index);
         if (code === 0x09 || code === 0x0a) continue;

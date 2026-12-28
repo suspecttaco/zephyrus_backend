@@ -41,6 +41,7 @@ import type { INotificationRepository } from "../../src/domain/repositories/noti
 import type { ISettlementHistoryRepository } from "../../src/domain/repositories/settlement-history-repository.js";
 import type { ISettlementRepository } from "../../src/domain/repositories/settlement-repository.js";
 import type { IAccountTokenRepository } from "../../src/domain/repositories/account-token-repository.js";
+import type { ISupportRequestRepository } from "../../src/domain/repositories/support-request-repository.js";
 import type { IAccountRepository } from "../../src/domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../src/domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../src/domain/repositories/movement-repository.js";
@@ -53,6 +54,7 @@ import { DEMO_GROUP_ID, DEMO_USER_ID, OTHER_USER_ID } from "./fixtures.js";
 
 export interface ContractRepositories {
     feedbackRepository: IFeedbackRepository;
+    supportRequestRepository: ISupportRequestRepository;
     accountRepository: IAccountRepository;
     movementRepository: IMovementRepository;
     installmentPurchaseRepository: IInstallmentPurchaseRepository;

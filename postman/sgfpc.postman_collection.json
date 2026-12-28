@@ -6481,6 +6481,403 @@
       "event": []
     },
     {
+      "id": "cd3c4f8b-ee9f-483d-83b2-4f2cbc787075",
+      "name": "Soporte",
+      "description": {
+        "content": "Ayuda del administrador del sistema para recuperar una cuenta sin ver ni poner contraseñas, con aviso y plazo para cancelar",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "b4fd1a17-5801-4c04-835b-d7a433077feb",
+          "name": "Estado de una cuenta para decidir un soporte (administrador del sistema)",
+          "request": {
+            "description": "Estado de una cuenta para decidir un soporte (administrador del sistema)",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/soporte/usuarios/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "soporte",
+                "usuarios",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "fbc15317-65e3-4423-8c4c-10693dbb1198",
+          "name": "Enviar a la persona un enlace para poner su contraseña (administrador del sistema)",
+          "request": {
+            "description": "`reason` (10 a 500 caracteres) e `identityVerified: true` son obligatorios: la identidad se verifica fuera de la app. Sobre uno mismo u otro administrador responde 403 y una cuenta inexistente o eliminada, 404. Sin envío de correo responde 422 `mail_disabled`. El enlace (30 minutos, un solo uso) solo viaja al correo actual de la cuenta. Máximo 1 cada 10 minutos y 3 cada 24 horas por cuenta: 429 con `Retry-After`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/soporte/usuarios/:id/enlace-contrasena",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "soporte",
+                "usuarios",
+                ":id",
+                "enlace-contrasena"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"stringxxxx\",\n  \"identityVerified\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "5796404c-cd71-4f57-801b-1800db7e3ed7",
+          "name": "Solicitar el cambio de correo de una cuenta (administrador del sistema)",
+          "request": {
+            "description": "`reason` (10 a 500 caracteres) e `identityVerified: true` son obligatorios: la identidad se verifica fuera de la app. Sobre uno mismo u otro administrador responde 403 y una cuenta inexistente o eliminada, 404. Sin envío de correo responde 422 `mail_disabled`. Si el administrador tiene contraseña debe enviar `currentPassword`. La cuenta no cambia: la persona confirma desde el correo nuevo (48 horas), el correo anterior recibe un aviso para cancelar y el cambio se aplica no antes de 24 horas después. 409 si el correo está en uso o ya hay una solicitud abierta, 422 `email_unchanged`. Máximo 3 por cuenta cada 30 días y 5 por administrador cada 24 horas.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/soporte/usuarios/:id/cambio-correo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "soporte",
+                "usuarios",
+                ":id",
+                "cambio-correo"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newEmail\": \"ana@example.com\",\n  \"reason\": \"stringxxxx\",\n  \"identityVerified\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "26217303-af48-4de9-8a4e-8d869a3f78a9",
+          "name": "Listar las solicitudes de soporte (administrador del sistema)",
+          "request": {
+            "description": "Las más recientes primero. `usuarioId` y `estado` filtran.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/soporte/solicitudes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "soporte",
+                "solicitudes"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "usuarioId",
+                  "value": "00000000-0000-4000-8000-000000000001",
+                  "disabled": true
+                },
+                {
+                  "key": "estado",
+                  "value": "PENDING",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "0dfe41ef-3cf1-4090-8810-e70b350cb506",
+          "name": "Cancelar un cambio de correo abierto (administrador del sistema)",
+          "request": {
+            "description": "Repetir sobre una cancelada responde 204; cerrada de otro modo, 409.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/soporte/solicitudes/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "soporte",
+                "solicitudes",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "f76949f9-b936-4ed4-8823-8d65d7ec086f",
+          "name": "Confirmar el correo nuevo con el token del enlace",
+          "request": {
+            "description": "No cambia la cuenta todavía: programa el cambio y avisa al correo anterior. `appliesAt` es null hasta que ese aviso sale.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/email-change/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "email-change",
+                "confirm"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "68609af9-733e-4db9-87d0-ca66f08280cb",
+          "name": "Cancelar el cambio con el enlace enviado al correo anterior",
+          "request": {
+            "description": "Cancelar el cambio con el enlace enviado al correo anterior",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/email-change/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "email-change",
+                "cancel"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "968ce172-e951-4cc8-8ace-98a4dfceb1dc",
+          "name": "Consultar mi cambio de correo pendiente",
+          "request": {
+            "description": "Consultar mi cambio de correo pendiente",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/email-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "email-change"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "d6a1bfca-61ee-4c9c-8170-0442e203a242",
+          "name": "Cancelar mi cambio de correo pendiente",
+          "request": {
+            "description": "Cancelar mi cambio de correo pendiente",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/email-change",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "email-change"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
       "id": "22af9b16-7d82-41bd-8955-67809ae75281",
       "name": "DeudasPersonales",
       "description": {

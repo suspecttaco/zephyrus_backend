@@ -6,6 +6,11 @@ import type {
     AccountRecoveryControllerDependencies,
     AccountSecurityControllerDependencies,
 } from "../controllers/account-recovery-controller.js";
+import { EmailChangeController, OwnEmailChangeController } from "../controllers/support-controller.js";
+import type {
+    EmailChangeControllerDependencies,
+    OwnEmailChangeControllerDependencies,
+} from "../controllers/support-controller.js";
 import { noStore } from "../http.js";
 import { methodNotAllowed } from "../method-not-allowed.js";
 import { rejectUnknownQuery } from "../query-guard.js";
@@ -46,4 +51,26 @@ export function addAccountSecurityRoutes(router: Router, deps: AccountSecurityCo
         .route("/api/v1/auth/password")
         .post(guard, noStore, rejectUnknownQuery, controller.changePassword)
         .all(guard, methodNotAllowed("POST"));
+}
+
+export function addEmailChangeRoutes(router: Router, deps: EmailChangeControllerDependencies): void {
+    const controller = new EmailChangeController(deps);
+    router
+        .route("/api/v1/auth/email-change/confirm")
+        .post(noStore, rejectUnknownQuery, controller.confirm)
+        .all(methodNotAllowed("POST"));
+    router
+        .route("/api/v1/auth/email-change/cancel")
+        .post(noStore, rejectUnknownQuery, controller.cancel)
+        .all(methodNotAllowed("POST"));
+}
+
+export function addOwnEmailChangeRoutes(router: Router, deps: OwnEmailChangeControllerDependencies): void {
+    const controller = new OwnEmailChangeController(deps);
+    const guard = requirePermission(Permission.PROFILE_READ);
+    router
+        .route("/api/v1/auth/email-change")
+        .get(guard, noStore, rejectUnknownQuery, controller.get)
+        .delete(guard, noStore, rejectUnknownQuery, controller.cancel)
+        .all(guard, methodNotAllowed("GET", "HEAD", "DELETE"));
 }

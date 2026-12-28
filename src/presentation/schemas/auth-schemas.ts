@@ -23,7 +23,7 @@ const registerPassword = z.string().superRefine((value, ctx) => {
     if (!/\d/.test(value)) ctx.addIssue({ code: "custom", params: { reason: "password_digit" } });
 });
 
-const loginPassword = z
+export const loginPassword = z
     .string()
     .min(1)
     .refine((value) => byteLength(value) <= PASSWORD_MAX_BYTES, { params: { reason: "password_max_bytes" } });
@@ -54,7 +54,7 @@ export const refreshSchema = z.strictObject({ refreshToken: refreshTokenField.op
 export const revokeSchema = refreshSchema;
 export const logoutSchema = refreshSchema;
 
-const accountTokenField = z.string().min(1).max(256);
+export const accountTokenField = z.string().min(1).max(256);
 
 export const emailVerificationRequestSchema = z.strictObject({});
 export const emailConfirmationSchema = z.strictObject({ token: accountTokenField });
