@@ -35,6 +35,8 @@ export async function prepareDatabase(): Promise<void> {
 }
 
 export interface RealServer {
+    output: () => string;
+    waitForOutput: (pattern: RegExp) => Promise<RegExpExecArray>;
     base: string;
     queuePrefix: string;
     stop(): Promise<RunResult>;
@@ -57,6 +59,8 @@ export async function startRealServer(extraEnv: Record<string, string> = {}): Pr
     return {
         base: `http://127.0.0.1:${port}`,
         queuePrefix,
+        output: server.output,
+        waitForOutput: server.waitForOutput,
         stop: () => {
             server.child.kill("SIGTERM");
             return server.exited;

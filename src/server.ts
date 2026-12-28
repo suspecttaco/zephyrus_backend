@@ -2,6 +2,9 @@ import { createApp } from "./presentation/app.js";
 import { FeedbackThrottle } from "./application/feedback-throttle.js";
 import { RegisterThrottle } from "./application/register-throttle.js";
 import { WriteQuota } from "./application/write-quota.js";
+import { RunDataRetention } from "./application/data-retention.js";
+import { loadRetentionConfig } from "./infrastructure/retention/retention-config.js";
+import { createRetentionSweeper } from "./infrastructure/retention/sweeper.js";
 import { loadUsageLimitsConfig } from "./infrastructure/security/usage-limits-config.js";
 import { SUPPORT_SWEEP_INTERVAL_MS } from "./application/account-support-processor.js";
 import type { AccountSupportProcessor } from "./application/account-support-processor.js";
@@ -108,6 +111,7 @@ async function main(): Promise<void> {
     const mailConfig = loadMailConfig(process.env);
     const googleConfig = loadGoogleConfig(process.env);
     const usageLimits = loadUsageLimitsConfig(process.env);
+    const retentionConfig = loadRetentionConfig(process.env);
     const passwordHasher = createBcryptPasswordHasher(hashingConfig);
     const tokenService = createJwtTokenService(jwtConfig);
     const persistence = await createPersistence(config);
@@ -334,6 +338,12 @@ async function main(): Promise<void> {
     });
     supportSweeper.start();
 
+    // Con el proceso suspendido no corre nada: por eso hay una pasada al arrancar además del temporizador.
+    const retentionSweeper = createRetentionSweeper(
+        new RunDataRetention(persistence.dataRetentionRepository, queueRuntime.queue),
+    );
+    if (retentionConfig.enabled) retentionSweeper.start();
+
     // La puesta al día inicial corre en segundo plano: un fallo se registra y el API sigue en pie.
     projectionRunner.start();
 
@@ -406,6 +416,7 @@ async function main(): Promise<void> {
             projections: projectionRunner,
             background: composeBackground([
                 supportSweeper,
+                retentionSweeper,
                 // Los barridos lanzados por una petición no pasan por el temporizador.
                 { start: () => undefined, stop: () => supportProcessor?.stop() ?? Promise.resolve() },
                 ...(background ? [background] : []),
