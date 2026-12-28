@@ -14,6 +14,7 @@ import {
 } from "../contracts/support-request-repository-contract.js";
 import { DEMO_USER_ID, OTHER_USER_ID } from "../contracts/fixtures.js";
 import { HOUR, NEW_EMAIL, withSupportWorld } from "../support/account-support-world.js";
+import { dormantProjection } from "../support/dormant-projection.js";
 import type { SupportWorld } from "../support/account-support-world.js";
 import { connectTestDataSource, createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
 
@@ -39,7 +40,10 @@ async function withPostgresWorld(
     const repos = createPostgresRepositories(dataSource);
     adjust(repos);
     // El arnés está tipado con los adaptadores en memoria; comparten los mismos puertos.
-    await withSupportWorld(run, { repos: repos as unknown as AccountRigOptions["repos"] });
+    await withSupportWorld(run, {
+        repos: repos as unknown as AccountRigOptions["repos"],
+        overrides: dormantProjection(repos),
+    });
 }
 
 const appliedEvents = async (userId: string): Promise<number> => {
