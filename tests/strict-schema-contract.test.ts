@@ -108,6 +108,7 @@ const EMPTY_BODY_OK = [
     "PATCH /notificaciones/{id}/leida",
     "PATCH /notificaciones/leidas",
     "POST /prestamos/{id}/liquidar",
+    "POST /grupohogares/{id}/invitaciones",
 ];
 
 const AT_LEAST_ONE = [
@@ -230,7 +231,7 @@ function expectRejected(outcome: Outcome, field: string, context: string): void 
 }
 
 void test("el documento declara cada cuerpo y variante sin propiedades adicionales y 400 en toda operación salvo la sonda", () => {
-    assert.equal(WITH_BODY.length, 83);
+    assert.equal(WITH_BODY.length, 85);
     for (const operation of WITH_BODY) {
         for (const variant of variantsOf(operation)) {
             assert.equal(variant.additionalProperties, false, label(operation));
@@ -324,11 +325,12 @@ void test("un cuerpo vacío o ausente da 400 salvo en las operaciones que lo ace
                 assert.equal(outcome.status, expected, `${label(operation)}: ${outcome.text}`);
             } else if (accepts) {
                 // Un id de hogar inexistente es 403 para cualquiera, también para el administrador del sistema.
-                const missing = /^\/(liquidaciones|prestamos|inversiones|listas-compras|gastos|deudas-hogar)\/\{/.test(
-                    operation.path,
-                )
-                    ? 403
-                    : 404;
+                const missing =
+                    /^\/(liquidaciones|prestamos|inversiones|listas-compras|gastos|deudas-hogar|grupohogares)\/\{/.test(
+                        operation.path,
+                    )
+                        ? 403
+                        : 404;
                 assert.ok(
                     [200, 202, 204, missing, 429].includes(outcome.status),
                     `${label(operation)}: ${String(outcome.status)}`,

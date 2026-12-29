@@ -67,11 +67,13 @@ void describe(".env.example", () => {
     });
 
     void test(".env.example documenta los límites por usuario con sus valores por defecto", () => {
-        const { writeQuotaPerDay, register } = loadUsageLimitsConfig({});
+        const { writeQuotaPerDay, register, invitation } = loadUsageLimitsConfig({});
         for (const [name, value] of [
             ["USER_WRITE_QUOTA_PER_DAY", writeQuotaPerDay],
             ["REGISTER_RATE_LIMIT_IP_HOUR", register.maxPerIpHour],
             ["REGISTER_RATE_LIMIT_IP_DAY", register.maxPerIpDay],
+            ["INVITATION_RATE_LIMIT_USER_HOUR", invitation.maxPerUser],
+            ["INVITATION_RATE_LIMIT_IP_HOUR", invitation.maxPerIp],
         ] as const) {
             assert.match(envExample, new RegExp(`^# ${name}=${String(value)}$`, "m"), name);
         }

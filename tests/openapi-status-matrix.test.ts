@@ -20,6 +20,9 @@ import {
     SettlementStatus,
     UserRole,
 } from "../src/domain/enums.js";
+import { InvitationThrottle } from "../src/application/invitation-throttle.js";
+import { MemoryLoginAttemptStore } from "../src/application/memory-login-attempt-store.js";
+import { WriteQuota } from "../src/application/write-quota.js";
 import { OPENAPI_OPERATIONS, buildOpenApiDocument } from "../src/presentation/openapi/openapi.js";
 import type { DocumentedOperation } from "../src/presentation/openapi/openapi.js";
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
@@ -213,6 +216,7 @@ async function deletedHouseholdFlow(observed: Observed): Promise<void> {
         const gets = [
             home,
             `${home}/miembros`,
+            `${home}/invitaciones`,
             ...views.map((view) => `/api/v1/grupos/${gid}/${view}`),
             `/api/v1/gastos?grupo=${gid}`,
             `/api/v1/participaciongastos?expenseId=${expense.id}`,
@@ -237,7 +241,8 @@ async function deletedHouseholdFlow(observed: Observed): Promise<void> {
         const writes: [string, string, unknown?][] = [
             ["PATCH", home, { name: "x" }],
             ["DELETE", home],
-            ["POST", `${home}/miembros`, { userId: w.ajeno.user.id }],
+            ["POST", `${home}/invitaciones`, {}],
+            ["DELETE", `${home}/invitaciones/${randomUUID()}`],
             ["DELETE", `${home}/miembros/${w.beto.user.id}`],
             ["PATCH", `/api/v1/gastos/${expense.id}`, { description: "x" }],
             ["DELETE", `/api/v1/gastos/${expense.id}`],
@@ -347,6 +352,42 @@ async function feedbackFlow(observed: Observed): Promise<void> {
     });
 }
 
+async function invitationFlow(observed: Observed): Promise<void> {
+    const writeQuota = new WriteQuota(new MemoryLoginAttemptStore(), 16);
+    const invitationThrottle = new InvitationThrottle(new MemoryLoginAttemptStore(), { maxPerUser: 3, maxPerIp: 60 });
+    await withEntities(
+        async (app) => {
+            const ana = await app.actor();
+            const beto = await app.actor();
+            const carla = await app.actor();
+            const group = await app.seedGroup(ana.user, [[beto.user, GroupRole.MEMBER]]);
+            const home = `/api/v1/grupohogares/${group.id}/invitaciones`;
+            const record = async (method: string, path: string, who: Actor, body?: unknown): Promise<Body> => {
+                const reply = await app.call(method, path, who, body);
+                observed.record(method, path, reply.status);
+                return reply.body;
+            };
+            const first = await record("POST", home, ana, {});
+            await record("GET", home, ana);
+            await record("GET", home, beto);
+            await record("POST", home, beto, {});
+            await record("DELETE", `${home}/${randomUUID()}`, ana);
+            await record("DELETE", `${home}/${String(first.id)}`, beto);
+            await record("DELETE", `${home}/${String(first.id)}`, ana);
+            const second = await record("POST", home, ana, {});
+            await record("POST", "/api/v1/invitaciones/consultar", beto, { code: second.code });
+            await record("POST", "/api/v1/invitaciones/aceptar", beto, { code: second.code });
+            await record("POST", "/api/v1/invitaciones/aceptar", carla, { code: first.code });
+            await record("POST", "/api/v1/invitaciones/aceptar", carla, { code: second.code });
+            await record("POST", "/api/v1/invitaciones/consultar", carla, { code: first.code });
+            await record("POST", "/api/v1/invitaciones/consultar", carla, { code: second.code });
+            await record("POST", "/api/v1/invitaciones/aceptar", carla, { code: second.code });
+            for (let index = 0; index < 14; index += 1) await record("POST", home, ana, {});
+        },
+        { writeQuota, invitationThrottle },
+    );
+}
+
 void test("cada código que declara una operación nueva se observa en las pruebas HTTP de su ruta", async () => {
     const observed = new Observed();
     const transcript = await recordEntitiesTranscript(async () => {
@@ -438,7 +479,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 ["PATCH", `/api/v1/usuarios/${target.user.id}`, actors.member, { name: "Nuevo" }],
                 ["DELETE", `/api/v1/grupohogares/${deletable.id}`, ana],
                 ["PATCH", `/api/v1/grupohogares/${stranger}`, actors.admin, { name: "x" }],
-                ["POST", `/api/v1/grupohogares/${stranger}/miembros`, actors.admin, { userId: target.user.id }],
+                ["POST", `/api/v1/grupohogares/${stranger}/invitaciones`, actors.admin, {}],
                 ["PATCH", `/api/v1/grupohogares/${home.id}/miembros/${beto.user.id}`, ana, { role: "READER" }],
                 ["PATCH", `/api/v1/grupohogares/${home.id}/miembros/${stranger}`, ana, { role: "READER" }],
                 ["GET", `/api/v1/categoriagastos/${categoryId}`, actors.member],
@@ -765,13 +806,6 @@ void test("cada código que declara una operación nueva se observa en las prueb
             await record("PATCH", `${inbox}/${note.id}/leida`, owner);
             await record("PATCH", `${inbox}/leidas`, debtor);
             await record("PATCH", `${inbox}/leidas`, debtor, { read: false });
-            await record("POST", `/api/v1/grupohogares/${group.id}/miembros`, owner, { userId: randomUUID() });
-            // La solicitud 21 de la hora supera el limite del alta por correo.
-            for (let attempt = 0; attempt < 21; attempt += 1) {
-                await record("POST", `/api/v1/grupohogares/${group.id}/miembros`, owner, {
-                    email: "nadie@example.test",
-                });
-            }
             await record("POST", `/api/v1/participaciongastos`, owner, {
                 expenseId: (await app.seedExpense({ group, paidBy: owner.user, amountInCents: 100 })).id,
                 userId: debtor.user.id,
@@ -1146,6 +1180,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
     });
 
     await deletedHouseholdFlow(observed);
+    await invitationFlow(observed);
 
     await withHouseholdDebtWorld(async (w, app) => {
         const record = async (method: string, path: string, who: Actor, body?: unknown) => {

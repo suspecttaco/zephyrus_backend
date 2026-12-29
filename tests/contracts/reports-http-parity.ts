@@ -7,6 +7,7 @@ import { Money } from "../../src/domain/value-objects/money.js";
 import { normalizeTranscript, openParityApi } from "./entities-http-parity.js";
 import type { ParityApi, Step } from "./entities-http-parity.js";
 import type { ContractBackend } from "./repository-contract.js";
+import { joinByInvitation } from "../support/invitations.js";
 
 type Json = Record<string, unknown>;
 
@@ -54,11 +55,16 @@ async function seedPersonal(api: ParityApi): Promise<void> {
 export async function runReportsScenario(api: ParityApi): Promise<void> {
     const groupReply = await api.call("POST", "/api/v1/grupohogares", "ana", { name: "Depa" });
     const groupId = String(groupReply.raw.id);
-    for (const [userId, role] of [
-        [BETO, "MEMBER"],
-        [LECTOR, "READER"],
-    ]) {
-        await api.call("POST", `/api/v1/grupohogares/${groupId}/miembros`, "ana", { userId, role });
+    for (const [who, role] of [
+        ["beto", "MEMBER"],
+        ["lector", "READER"],
+    ] as const) {
+        await joinByInvitation(
+            (path, body) => api.call("POST", path, "ana", body),
+            (path, body) => api.call("POST", path, who, body),
+            groupId,
+            role,
+        );
     }
     const categories = await api.backend.repos.expenseCategoryRepository.list({ page: 1, limit: 2 });
     const categoryId = categories.items[0].id;

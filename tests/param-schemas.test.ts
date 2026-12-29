@@ -80,7 +80,7 @@ void test("R1: ningun controlador lee req.params y todo esquema de params es str
         "utf8",
     );
     const schemas = [...schemasSource.matchAll(/export const (\w+Params) = (z\.\w+)\(/g)];
-    assert.equal(schemas.length, 5);
+    assert.equal(schemas.length, 6);
     for (const [, name, factory] of schemas) {
         assert.equal(factory, "z.strictObject", name);
         const alias = `${name[0].toUpperCase()}${name.slice(1)}`;

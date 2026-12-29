@@ -147,7 +147,7 @@ void test("los índices compuestos del plan tienen las columnas en el orden del 
     ]);
 });
 
-void test("entitySchemas registra exactamente las treinta y ocho tablas", () => {
+void test("entitySchemas registra exactamente las treinta y nueve tablas", () => {
     assert.deepEqual(entitySchemas.map((schema) => schema.options.tableName).sort(), [
         "abonos_prestamo",
         "accounts",
@@ -165,6 +165,7 @@ void test("entitySchemas registra exactamente las treinta y ocho tablas", () => 
         "grupos_hogar",
         "installment_purchases",
         "inversiones",
+        "invitaciones_hogar",
         "items_lista_compras",
         "liquidacion_historial",
         "liquidaciones",

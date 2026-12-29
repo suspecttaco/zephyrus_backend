@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import {
     ACCOUNT_DELETION_BLOCK_REASONS,
     ACCOUNT_REJECTION_REASONS,
-    MEMBER_REJECTION_REASONS,
     EXPENSE_REJECTION_REASONS,
 } from "../src/domain/errors.js";
 import { buildOpenApiDocument } from "../src/presentation/openapi/openapi.js";
@@ -32,7 +31,6 @@ void test("R15: OpenAPI documenta cabecera, repetición, reason, categoryName y 
     assert.deepEqual(schemas.Error.properties.error.properties.details.items.properties.reason.enum, [
         ...EXPENSE_REJECTION_REASONS,
         ...ACCOUNT_REJECTION_REASONS,
-        ...MEMBER_REJECTION_REASONS,
         ...ACCOUNT_DELETION_BLOCK_REASONS,
         "limit_reached",
         "write_quota_exceeded",

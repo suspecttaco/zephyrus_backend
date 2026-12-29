@@ -11,7 +11,6 @@ import {
     updateExpenseSchema,
 } from "../src/presentation/schemas/expense-schemas.js";
 import {
-    addMemberSchema,
     createGroupSchema,
     groupListQuerySchema,
     updateGroupSchema,
@@ -72,20 +71,6 @@ const BODY_CASES: Case[] = [
         schema: updateGroupSchema,
         valid: [{ name: "B" }, { description: null }],
         invalid: [{}, { name: "" }, { id }, { name: "B", extra: 1 }],
-    },
-    {
-        name: "alta de miembro",
-        schema: addMemberSchema,
-        valid: [{ userId: id }, { userId: id, role: "READER" }, { email: " Ana@Example.com " }],
-        invalid: [
-            {},
-            { userId: "1" },
-            { userId: id, role: "ADMIN" },
-            { userId: id, extra: 1 },
-            { userId: id, email: "ana@example.com" },
-            { email: "x" },
-            { role: "READER" },
-        ],
     },
     {
         name: "cambio de rol de miembro",

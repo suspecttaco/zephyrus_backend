@@ -360,32 +360,14 @@ void test("la descripción documenta el límite de cuerpo, las cabeceras y el fr
     });
 });
 
-void test("el alta de miembros publica las variantes userId y email y describe el 422 y el 429", () => {
+void test("N100 R24: el alta directa no se publica y las invitaciones describen código, 404 y 429", () => {
     const { paths } = buildOpenApiDocument() as unknown as {
-        paths: Record<
-            string,
-            {
-                post: {
-                    description: string;
-                    requestBody: {
-                        content: {
-                            "application/json": {
-                                schema: { oneOf: { required: string[]; properties: Record<string, unknown> }[] };
-                            };
-                        };
-                    };
-                };
-            }
-        >;
+        paths: Record<string, Record<string, { description?: string; requestBody?: unknown }>>;
     };
-    const { post } = paths["/grupohogares/{id}/miembros"];
-    const variants = post.requestBody.content["application/json"].schema.oneOf;
-    assert.deepEqual(
-        variants.map((variant) => [variant.required, Object.keys(variant.properties)]),
-        [
-            [["userId"], ["userId", "role"]],
-            [["email"], ["email", "role"]],
-        ],
-    );
-    assert.match(post.description, /`email`.*422 `member_not_addable`.*429 `too_many_requests`/s);
+    assert.deepEqual(Object.keys(paths["/grupohogares/{id}/miembros"]), ["get"]);
+    assert.deepEqual(Object.keys(paths["/grupohogares/{id}/invitaciones"]).sort(), ["get", "post"]);
+    assert.deepEqual(Object.keys(paths["/grupohogares/{id}/invitaciones/{invitationId}"]), ["delete"]);
+    for (const path of ["/invitaciones/consultar", "/invitaciones/aceptar"]) {
+        assert.match(paths[path].post.description ?? "", /404 `invitation_not_available`.*429 `too_many_requests`/s);
+    }
 });

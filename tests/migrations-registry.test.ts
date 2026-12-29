@@ -91,6 +91,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "SystemAdminRole1793788860000",
             "CreateUserFeedback1793788920000",
             "AccountSupport1793788980000",
+            "CreateHouseholdInvitations1793789040000",
         ],
     );
 });
@@ -189,6 +190,8 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
         "ix_inversiones_creado_por",
         "ix_inversiones_grupo",
         "ix_inversiones_grupo_estado",
+        "ix_invitaciones_hogar_expira",
+        "ix_invitaciones_hogar_grupo",
         "ix_items_lista_compras_agregado_por",
         "ix_items_lista_compras_comprado_por",
         "ix_items_lista_compras_grupo_id",

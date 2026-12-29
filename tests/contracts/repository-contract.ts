@@ -52,6 +52,9 @@ import { Money } from "../../src/domain/value-objects/money.js";
 import { defineEntityContract } from "./entity-contract.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, OTHER_USER_ID } from "./fixtures.js";
 
+import { HouseholdInvitation } from "../../src/domain/entities/household-invitation.js";
+import type { IHouseholdInvitationRepository } from "../../src/domain/repositories/household-invitation-repository.js";
+
 export interface ContractRepositories {
     feedbackRepository: IFeedbackRepository;
     supportRequestRepository: ISupportRequestRepository;
@@ -61,6 +64,7 @@ export interface ContractRepositories {
     userRepository: IUserRepository;
     groupRepository: IGroupRepository;
     groupMembershipRepository: IGroupMembershipRepository;
+    householdInvitationRepository: IHouseholdInvitationRepository;
     expenseCategoryRepository: IExpenseCategoryRepository;
     expenseRepository: IExpenseRepository;
     expenseParticipationRepository: IExpenseParticipationRepository;
@@ -173,6 +177,57 @@ export function defineRepositoryContract(label: string, createBackend: () => Pro
         }
 
         defineEntityContract(withBackend);
+
+        void describe("household invitations", () => {
+            const now = new Date("2026-12-01T12:00:00.000Z");
+            const invitation = (minutes: number, codeHash: string = randomUUID().replaceAll("-", "").repeat(2)) =>
+                HouseholdInvitation.issue({
+                    id: randomUUID(),
+                    groupId: DEMO_GROUP_ID,
+                    createdBy: DEMO_USER_ID,
+                    role: GroupRole.READER,
+                    codeHash,
+                    now: new Date(now.getTime() + minutes * 60_000),
+                });
+
+            void test("N100 R23: guarda todos los campos y busca por el hash del código", () =>
+                withBackend(async ({ householdInvitationRepository: invitations }) => {
+                    const created = invitation(0);
+                    await invitations.insert(created);
+                    assert.deepEqual(await invitations.findByCodeHash(created.codeHash), created);
+                    const used = created.use(OTHER_USER_ID, now);
+                    await invitations.save(used);
+                    assert.deepEqual(await invitations.findById(created.id), used);
+                    const revoked = used.revoke(now);
+                    await invitations.save(revoked);
+                    assert.deepEqual(await invitations.findById(created.id), revoked);
+                    assert.equal(await invitations.findByCodeHash("0".repeat(64)), null);
+                    assert.equal(await invitations.findById("no-es-uuid"), null);
+                    await assert.rejects(
+                        invitations.insert(invitation(1, created.codeHash)),
+                        UniqueConstraintViolationError,
+                    );
+                }));
+
+            void test("N100 R5, R23: las vigentes salen de la más nueva a la más antigua", () =>
+                withBackend(async ({ householdInvitationRepository: invitations }) => {
+                    const [older, newer, used, revoked] = [0, 1, 2, 3].map((minutes) => invitation(minutes));
+                    for (const row of [older, newer, used, revoked]) await invitations.insert(row);
+                    await invitations.save(used.use(OTHER_USER_ID, now));
+                    await invitations.save(revoked.revoke(now));
+                    const pending = await invitations.findPendingByGroup(DEMO_GROUP_ID, now);
+                    assert.deepEqual(
+                        pending.map((row) => row.id),
+                        [newer.id, older.id],
+                    );
+                    const later = new Date(older.expiresAt.getTime());
+                    assert.deepEqual(
+                        (await invitations.findPendingByGroup(DEMO_GROUP_ID, later)).map((row) => row.id),
+                        [newer.id],
+                    );
+                    assert.deepEqual(await invitations.findPendingByGroup(randomUUID(), now), []);
+                }));
+        });
 
         void describe("users", () => {
             void test("guarda y recupera todos los campos con el correo normalizado", () =>

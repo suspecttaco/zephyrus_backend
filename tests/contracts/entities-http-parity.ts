@@ -12,6 +12,7 @@ import { fastPasswordHasher } from "../support/hasher-support.js";
 import type { ContractBackend } from "./repository-contract.js";
 import { dormantProjection } from "../support/dormant-projection.js";
 import { InlineComputePool } from "../../src/infrastructure/compute/inline-compute-pool.js";
+import { joinByInvitation } from "../support/invitations.js";
 
 type Json = Record<string, unknown>;
 
@@ -125,12 +126,16 @@ export async function openParityApi(
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 const ISO = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g;
 
-// Los identificadores y las marcas de tiempo cambian entre ejecuciones y entre backends; se sustituyen por su orden de aparición.
+const INVITATION_CODE =
+    /(?<![0-9A-Za-z-])[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}(?![0-9A-Za-z-])/g;
+
+// Los identificadores, los códigos y las marcas de tiempo cambian entre ejecuciones y entre backends; se sustituyen por su orden de aparición.
 export function normalizeTranscript(steps: Step[]): Step[] {
     const seen = new Map<string, string>();
     const fixed = new Set(Object.values(IDS).concat(MISSING));
     return steps.map((step) => {
         const text = JSON.stringify({ path: step.label, body: step.body })
+            .replace(INVITATION_CODE, "<code>")
             .replace(UUID, (id) => {
                 if (fixed.has(id)) return id;
                 if (!seen.has(id)) seen.set(id, `<id${String(seen.size + 1)}>`);
@@ -158,11 +163,24 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
         201,
     );
     const groupPath = `/api/v1/grupohogares/${field(group, "id")}`;
-    await expectStatus(call("POST", `${groupPath}/miembros`, "ana", { userId: IDS.beto }), 201);
-    await expectStatus(call("POST", `${groupPath}/miembros`, "ana", { userId: IDS.lector, role: "READER" }), 201);
-    await expectStatus(call("POST", `${groupPath}/miembros`, "ana", { userId: IDS.beto }), 409);
-    await expectStatus(call("POST", `${groupPath}/miembros`, "ana", { userId: MISSING }), 422);
-    await expectStatus(call("POST", `${groupPath}/miembros`, "beto", { userId: IDS.carla }), 403);
+    const invitations = `${groupPath}/invitaciones`;
+    const invite = async (role?: string): Promise<Json> =>
+        expectStatus(call("POST", invitations, "ana", role ? { role } : {}), 201);
+    const accept = (who: "beto" | "lector" | "carla", code: string) =>
+        call("POST", "/api/v1/invitaciones/aceptar", who, { code });
+    const consult = (code: string) => call("POST", "/api/v1/invitaciones/consultar", "carla", { code });
+    await expectStatus(accept("beto", field(await invite(), "code")), 200);
+    await expectStatus(accept("lector", field(await invite("READER"), "code")), 200);
+    const spare = await invite();
+    await expectStatus(accept("beto", field(spare, "code")), 409);
+    await expectStatus(consult(field(spare, "code")), 200);
+    await expectStatus(consult("no-es-un-codigo"), 404);
+    await expectStatus(call("GET", invitations, "ana"), 200);
+    await expectStatus(call("POST", invitations, "beto", {}), 403);
+    await expectStatus(call("DELETE", `${invitations}/${field(spare, "id")}`, "ana"), 204);
+    await expectStatus(call("DELETE", `${invitations}/${MISSING}`, "ana"), 404);
+    await expectStatus(accept("carla", field(spare, "code")), 404);
+    await expectStatus(call("POST", `${groupPath}/miembros`, "ana", { userId: IDS.carla }), 405);
     await expectStatus(call("GET", `${groupPath}/miembros`, "lector"), 200);
     await expectStatus(call("GET", "/api/v1/grupohogares", "ana"), 200);
     await expectStatus(call("GET", "/api/v1/grupohogares", "admin"), 200);
@@ -763,7 +781,11 @@ export function defineEntitiesHttpParityScenarios(label: string, createBackend: 
             try {
                 const group = await api.call("POST", "/api/v1/grupohogares", "ana", { name: "Depa" });
                 const groupId = String(group.raw.id);
-                await api.call("POST", `/api/v1/grupohogares/${groupId}/miembros`, "ana", { userId: IDS.beto });
+                await joinByInvitation(
+                    (path, body) => api.call("POST", path, "ana", body),
+                    (path, body) => api.call("POST", path, "beto", body),
+                    groupId,
+                );
                 const category = (await backend.repos.expenseCategoryRepository.list({ page: 1, limit: 1 })).items[0];
                 const reply = await api.call("POST", "/api/v1/gastos", "ana", {
                     groupId,
