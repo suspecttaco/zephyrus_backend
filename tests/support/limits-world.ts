@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { ExpenseCategory } from "../../src/domain/entities/expense-category.js";
-import { UserRole } from "../../src/domain/enums.js";
+import { GroupRole, UserRole } from "../../src/domain/enums.js";
+import { GroupMembership } from "../../src/domain/entities/group-membership.js";
 import type { LimitedResource } from "../../src/domain/errors.js";
 import type { TestApp } from "../helpers.js";
 import { DEMO_FIXTURE_USER_ID, readJson } from "../helpers.js";
@@ -118,3 +119,7 @@ export const personalDebt = (contactId: string, accountId: string): Body => ({
     amountInCents: 100,
     source: { type: "CASH_LOAN", accountId },
 });
+
+export async function addMember(app: TestApp, groupId: string, userId: string): Promise<void> {
+    await app.repos.groupMembershipRepository.insert(new GroupMembership({ groupId, userId, role: GroupRole.MEMBER }));
+}

@@ -131,6 +131,7 @@ export async function fingerprint(world: World): Promise<string> {
         [tokens.owner, `/grupohogares/${group}`],
         [tokens.owner, `/grupohogares/${ids.emptyGroup}`],
         [tokens.owner, `/grupohogares/${group}/miembros`],
+        [tokens.owner, `/grupohogares/${group}/invitaciones`],
         [tokens.owner, `/gastos?grupo=${group}&limit=100`],
         [tokens.owner, `/gastos/${ids.expense}`],
         [tokens.owner, `/participaciongastos?expenseId=${ids.expense}&limit=100`],

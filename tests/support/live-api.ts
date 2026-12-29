@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { joinByInvitation } from "./invitations.js";
 
 export interface LiveUser {
     id: string;
@@ -70,11 +71,11 @@ export async function liveHousehold(base: string) {
     const group = await liveCall(base, "POST", "/api/v1/grupohogares", ana.token, { name: "Casa" });
     if (group.status !== 201) throw new Error(`group failed: ${String(group.status)}`);
     const groupId = String(group.body.id);
-    const member = await liveCall(base, "POST", `/api/v1/grupohogares/${groupId}/miembros`, ana.token, {
-        userId: beto.id,
-        role: "MEMBER",
-    });
-    if (member.status !== 201) throw new Error(`member failed: ${String(member.status)}`);
+    await joinByInvitation(
+        (path, body) => liveCall(base, "POST", path, ana.token, body),
+        (path, body) => liveCall(base, "POST", path, beto.token, body),
+        groupId,
+    );
     const createSettlement = async (amountInCents = 40): Promise<string> => {
         const reply = await liveCall(base, "POST", "/api/v1/liquidaciones", ana.token, {
             groupId,

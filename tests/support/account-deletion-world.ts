@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
+import { joinByInvitation } from "./invitations.js";
 
 export const DELETION_PASSWORD = "Clave-segura-1";
 
@@ -125,11 +126,23 @@ export async function deletionWorld(api: DeletionApi) {
     });
 
     const house = await idOf(ok(api, "POST", "/grupohogares", a, { name: "Casa" }));
-    await ok(api, "POST", `/grupohogares/${house}/miembros`, a, { userId: beto.id });
+    await joinByInvitation(
+        (path, body) => api("POST", path, a, body),
+        (path, body) => api("POST", path, b, body),
+        house,
+        "MEMBER",
+        "",
+    );
     await ok(api, "PATCH", `/grupohogares/${house}/miembros/${beto.id}`, a, { role: "GROUP_ADMIN" });
     const solo = await idOf(ok(api, "POST", "/grupohogares", a, { name: "Solo" }));
     const other = await idOf(ok(api, "POST", "/grupohogares", b, { name: "Otra" }));
-    await ok(api, "POST", `/grupohogares/${other}/miembros`, b, { userId: ana.id });
+    await joinByInvitation(
+        (path, body) => api("POST", path, b, body),
+        (path, body) => api("POST", path, a, body),
+        other,
+        "MEMBER",
+        "",
+    );
 
     const categories = await ok(api, "GET", "/categoriagastos", a);
     const categoryId = (categories.data as { id: string }[])[0].id;

@@ -1,7 +1,7 @@
 import { SupportRequest } from "../../src/domain/entities/support-request.js";
 import type { ISupportRequestRepository } from "../../src/domain/repositories/support-request-repository.js";
 import { Feedback } from "../../src/domain/entities/feedback.js";
-import { FeedbackType } from "../../src/domain/enums.js";
+import { FeedbackType, GroupRole } from "../../src/domain/enums.js";
 import { randomUUID } from "node:crypto";
 import { Account } from "../../src/domain/entities/account.js";
 import { todayIn } from "../../src/application/business-date.js";
@@ -11,6 +11,10 @@ import { Movement } from "../../src/domain/entities/movement.js";
 import { Notification } from "../../src/domain/entities/notification.js";
 import type { User } from "../../src/domain/entities/user.js";
 import { AccountType, MovementType, NotificationType, UserRole } from "../../src/domain/enums.js";
+import type { IGroupMembershipRepository } from "../../src/domain/repositories/group-membership-repository.js";
+import type { IHouseholdInvitationRepository } from "../../src/domain/repositories/household-invitation-repository.js";
+import { HouseholdInvitation } from "../../src/domain/entities/household-invitation.js";
+import { generateInvitationCode, hashInvitationCode } from "../../src/application/invitation-code.js";
 import type { IUserRepository } from "../../src/domain/repositories/user-repository.js";
 import type { IAccountRepository } from "../../src/domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../src/domain/repositories/installment-purchase-repository.js";
@@ -18,6 +22,7 @@ import type { IMovementRepository } from "../../src/domain/repositories/movement
 import type { IFeedbackRepository } from "../../src/domain/repositories/feedback-repository.js";
 import type { INotificationRepository } from "../../src/domain/repositories/notification-repository.js";
 import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
+import { GroupMembership } from "../../src/domain/entities/group-membership.js";
 
 export const ACTORS = ["owner", "member", "reader", "stranger", "admin", "anonymous"] as const;
 export type Actor = (typeof ACTORS)[number];
@@ -32,6 +37,8 @@ export interface BolaHarness {
     tokenOf: (user: User) => Promise<string>;
     repos: {
         userRepository: IUserRepository;
+        groupMembershipRepository: IGroupMembershipRepository;
+        householdInvitationRepository: IHouseholdInvitationRepository;
         notificationRepository: INotificationRepository;
         feedbackRepository: IFeedbackRepository;
         supportRequestRepository: ISupportRequestRepository;
@@ -70,6 +77,8 @@ export interface HouseholdIds {
     debt: string;
     householdDebt: string;
     recurringPayment: string;
+    invitation: string;
+    invitationCode: string;
 }
 
 export const HOUSEHOLD_ID_FIELDS = [
@@ -101,6 +110,7 @@ export const HOUSEHOLD_ID_FIELDS = [
     "debt",
     "householdDebt",
     "recurringPayment",
+    "invitation",
 ] as const satisfies readonly (keyof HouseholdIds)[];
 
 export type IdField = keyof HouseholdIds;
@@ -164,8 +174,20 @@ async function seedHousehold(
     const { owner, member, spare, loner, token } = cast;
     const group = text((await ok(harness, 201, "POST", "/api/v1/grupohogares", token, { name: "Casa" })).id);
     for (const { user, role } of [{ user: member, role: "MEMBER" }, { user: spare, role: "MEMBER" }, ...extraMembers]) {
-        await ok(harness, 201, "POST", `/api/v1/grupohogares/${group}/miembros`, token, { userId: user.id, role });
+        await harness.repos.groupMembershipRepository.insert(
+            new GroupMembership({ groupId: group, userId: user.id, role: GroupRole[role as keyof typeof GroupRole] }),
+        );
     }
+    const invitationCode = generateInvitationCode();
+    const invitation = HouseholdInvitation.issue({
+        id: randomUUID(),
+        groupId: group,
+        createdBy: owner.id,
+        role: GroupRole.MEMBER,
+        codeHash: hashInvitationCode(invitationCode),
+        now: new Date(),
+    });
+    await harness.repos.householdInvitationRepository.insert(invitation);
     const emptyGroup = text((await ok(harness, 201, "POST", "/api/v1/grupohogares", token, { name: "Vacio" })).id);
     const expense = text(
         (
@@ -371,6 +393,8 @@ async function seedHousehold(
     });
     await harness.repos.supportRequestRepository.insert(supportRequest);
     return {
+        invitation: invitation.id,
+        invitationCode,
         group,
         emptyGroup,
         expense,

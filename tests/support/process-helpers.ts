@@ -24,12 +24,16 @@ export function childEnvironment(
 }
 
 // Con Redis los contadores sobreviven entre corridas y todas las altas de las pruebas salen de la misma IP.
-const NO_REGISTER_LIMIT = { REGISTER_RATE_LIMIT_IP_HOUR: "0", REGISTER_RATE_LIMIT_IP_DAY: "0" };
+const NO_IP_LIMITS = {
+    REGISTER_RATE_LIMIT_IP_HOUR: "0",
+    REGISTER_RATE_LIMIT_IP_DAY: "0",
+    INVITATION_RATE_LIMIT_IP_HOUR: "0",
+};
 
 export function spawnTs(script: string, args: string[], env: Record<string, string>) {
     const child = spawn(process.execPath, ["--import", "tsx", script, ...args], {
         cwd: root,
-        env: childEnvironment({ ...NO_REGISTER_LIMIT, ...env }),
+        env: childEnvironment({ ...NO_IP_LIMITS, ...env }),
     });
     let stdout = "";
     let stderr = "";

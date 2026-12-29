@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { AdvanceInstallments } from "../../src/application/use-cases/advance-installments.js";
 import type { UnitOfWork } from "../../src/application/unit-of-work.js";
+import { GroupMembership } from "../../src/domain/entities/group-membership.js";
 import { effectiveHouseholdAdminIds } from "../../src/application/household-admins.js";
 import { addDays } from "../../src/domain/civil-date.js";
 import { todayIn } from "../../src/application/business-date.js";
@@ -10,13 +11,14 @@ import { ScheduleInstallmentCharges } from "../../src/application/use-cases/inst
 import { InMemoryJobQueue } from "../../src/infrastructure/queue/memory-job-queue.js";
 import { ChargeInstallment } from "../../src/application/use-cases/installment-purchases/charge-installment.js";
 import { InstallmentPurchase } from "../../src/domain/entities/installment-purchase.js";
-import { PurchaseCycle, UserRole } from "../../src/domain/enums.js";
+import { GroupRole, PurchaseCycle, UserRole } from "../../src/domain/enums.js";
 import { BusinessConflictError, InvalidInstallmentPurchaseError } from "../../src/domain/errors.js";
 import type { IAccountRepository } from "../../src/domain/repositories/account-repository.js";
 import type { IExpenseCategoryRepository } from "../../src/domain/repositories/expense-category-repository.js";
 import type { IExpenseParticipationRepository } from "../../src/domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../../src/domain/repositories/expense-repository.js";
 import type { IGroupMembershipRepository } from "../../src/domain/repositories/group-membership-repository.js";
+import type { IHouseholdInvitationRepository } from "../../src/domain/repositories/household-invitation-repository.js";
 import type { IGroupRepository } from "../../src/domain/repositories/group-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../src/domain/repositories/installment-purchase-repository.js";
 import type { IUserRepository } from "../../src/domain/repositories/user-repository.js";
@@ -39,6 +41,7 @@ export interface RaceRepositories {
     userRepository: IUserRepository;
     groupRepository: IGroupRepository;
     groupMembershipRepository: IGroupMembershipRepository;
+    householdInvitationRepository: IHouseholdInvitationRepository;
     expenseRepository: IExpenseRepository;
     expenseParticipationRepository: IExpenseParticipationRepository;
     expenseCategoryRepository: IExpenseCategoryRepository;
@@ -238,11 +241,9 @@ async function household(h: RaceHarness, members: [RaceActor, string][] = []): P
     assert.equal(created.status, 201);
     const group = idOf(created);
     for (const [member, role] of members) {
-        const added = await h.send("POST", `${API}/grupohogares/${group}/miembros`, {
-            token: owner.token,
-            body: { userId: member.id, role },
-        });
-        assert.equal(added.status, 201);
+        await h.repos.groupMembershipRepository.insert(
+            new GroupMembership({ groupId: group, userId: member.id, role: GroupRole[role as keyof typeof GroupRole] }),
+        );
     }
     return { owner, group };
 }
@@ -267,6 +268,18 @@ function assertOpaqueConflicts(replies: readonly Reply[]): void {
         assert.doesNotMatch(JSON.stringify(reply.body), LEAKS);
     }
 }
+
+async function invite(h: RaceHarness, { owner, group }: Household): Promise<{ id: string; code: string }> {
+    const reply = await h.send("POST", `${API}/grupohogares/${group}/invitaciones`, { token: owner.token, body: {} });
+    assert.equal(reply.status, 201);
+    return { id: idOf(reply), code: reply.body.code as string };
+}
+
+const accept = (h: RaceHarness, actor: RaceActor, code: string): Promise<Reply> =>
+    h.send("POST", `${API}/invitaciones/aceptar`, { token: actor.token, body: { code } });
+
+const membersOf = async (h: RaceHarness, group: string): Promise<number> =>
+    (await h.repos.groupMembershipRepository.findByGroup(group)).length;
 
 const adminCount = async (h: RaceHarness, group: string): Promise<number> =>
     (await h.repos.groupMembershipRepository.findByGroup(group)).filter((member) => member.isAdmin()).length;
@@ -563,35 +576,20 @@ const SCENARIOS: Scenario[] = [
     },
     {
         id: "S14",
-        title: "altas simultaneas del mismo miembro dan un 201 y conservan el rol del ganador",
+        title: "aceptaciones simultaneas del mismo codigo crean como mucho una pertenencia",
         rounds: 3,
         run: async (h) => {
-            const { owner, group } = await household(h);
-            const member = await h.addUser();
-            const add = (role?: string) =>
-                h.send("POST", `${API}/grupohogares/${group}/miembros`, {
-                    token: owner.token,
-                    body: { userId: member.id, ...(role ? { role } : {}) },
-                });
-            const same = await many(6, () => add());
-            assert.deepEqual(statuses(same), [201, 409, 409, 409, 409, 409]);
+            const home = await household(h);
+            const { code } = await invite(h, home);
+            const rivals = [await h.addUser(), await h.addUser(), await h.addUser(), await h.addUser()];
+            const replies = await Promise.all(rivals.map((actor) => accept(h, actor, code)));
+            assert.deepEqual(statuses(replies), [200, 404, 404, 404]);
+            assert.equal(await membersOf(h, home.group), 2);
 
-            const other = await h.addUser();
-            const roles = ["MEMBER", "GROUP_ADMIN", "READER", "MEMBER"];
-            const replies = await Promise.all(
-                roles.map((role) =>
-                    h.send("POST", `${API}/grupohogares/${group}/miembros`, {
-                        token: owner.token,
-                        body: { userId: other.id, role },
-                    }),
-                ),
-            );
-            assert.equal(count(replies, 201), 1);
-            assert.equal(count(replies, 409), 3);
-            const winner = replies.findIndex((reply) => reply.status === 201);
-            const stored = await h.repos.groupMembershipRepository.find(group, other.id);
-            assert.equal(stored?.role, roles[winner]);
-            assert.equal((await h.repos.groupMembershipRepository.findByGroup(group)).length, 3);
+            const again = await invite(h, home);
+            const guest = await h.addUser();
+            assert.deepEqual(statuses(await many(4, () => accept(h, guest, again.code))), [200, 200, 200, 200]);
+            assert.equal(await membersOf(h, home.group), 3);
         },
     },
     {
@@ -634,10 +632,12 @@ const SCENARIOS: Scenario[] = [
             const payer = await h.addUser();
             const debtor = await h.addUser();
             const newcomer = await h.addUser();
-            const { owner, group } = await household(h, [
+            const home = await household(h, [
                 [payer, "MEMBER"],
                 [debtor, "MEMBER"],
             ]);
+            const { owner, group } = home;
+            const { code } = await invite(h, home);
             const category = await categoryId(h);
             const replies = await Promise.all([
                 h.send("DELETE", `${API}/grupohogares/${group}`, { token: owner.token }),
@@ -649,11 +649,9 @@ const SCENARIOS: Scenario[] = [
                     token: owner.token,
                     body: { groupId: group, fromUserId: debtor.id, toUserId: payer.id, amountInCents: 100 },
                 }),
-                h.send("POST", `${API}/grupohogares/${group}/miembros`, {
-                    token: owner.token,
-                    body: { userId: newcomer.id },
-                }),
+                accept(h, newcomer, code),
             ]);
+            assert.ok([200, 404].includes(replies[3].status), String(replies[3].status));
             const alive = (await h.repos.groupRepository.findById(group)) !== null;
             const expenses = (await h.repos.expenseRepository.search({ groupId: group, page: 1, limit: 5 })).total;
             const settlements = (await h.repos.settlementRepository.search({ groupId: group, page: 1, limit: 5 }))
@@ -773,15 +771,12 @@ const SCENARIOS: Scenario[] = [
             assert.deepEqual(statuses(await many(6, budget)), [201, 409, 409, 409, 409, 409]);
 
             const guest = await h.addUser();
-            await h.send("POST", `${API}/grupohogares/${group}/miembros`, {
-                token: owner.token,
-                body: { userId: guest.id },
-            });
             const other = await h.addUser();
-            await h.send("POST", `${API}/grupohogares/${group}/miembros`, {
-                token: owner.token,
-                body: { userId: other.id },
-            });
+            for (const user of [guest, other]) {
+                await h.repos.groupMembershipRepository.insert(
+                    new GroupMembership({ groupId: group, userId: user.id, role: GroupRole.MEMBER }),
+                );
+            }
             const expense = await h.send("POST", `${API}/gastos`, {
                 token: owner.token,
                 body: expenseBody(group, category, [
@@ -1312,6 +1307,81 @@ const SCENARIOS: Scenario[] = [
                 );
                 assert.equal(effective.length, 1, outcome.join());
             }
+        },
+    },
+    {
+        id: "S37",
+        title: "aceptar y revocar a la vez dejan o la pertenencia o la invitacion revocada",
+        rounds: 5,
+        run: async (h) => {
+            const home = await household(h);
+            const invitation = await invite(h, home);
+            const guest = await h.addUser();
+            const [accepted, revoked] = await Promise.all([
+                accept(h, guest, invitation.code),
+                h.send("DELETE", `${API}/grupohogares/${home.group}/invitaciones/${invitation.id}`, {
+                    token: home.owner.token,
+                }),
+            ]);
+            assert.equal(revoked.status, 204);
+            assert.ok([200, 404].includes(accepted.status), String(accepted.status));
+            assert.equal(await membersOf(h, home.group), accepted.status === 200 ? 2 : 1);
+        },
+    },
+    {
+        id: "S38",
+        title: "el ultimo hueco de un hogar lo ocupa una sola de las aceptaciones",
+        rounds: 2,
+        run: async (h) => {
+            const home = await household(h);
+            for (let index = 0; index < 18; index += 1) {
+                const filler = await h.addUser();
+                await h.repos.groupMembershipRepository.insert(
+                    new GroupMembership({ groupId: home.group, userId: filler.id, role: GroupRole.MEMBER }),
+                );
+            }
+            const invited = await many(4, async () => ({ actor: await h.addUser(), ...(await invite(h, home)) }));
+            const replies = await Promise.all(invited.map(({ actor, code }) => accept(h, actor, code)));
+            assert.deepEqual(statuses(replies), [200, 409, 409, 409]);
+            assert.equal(await membersOf(h, home.group), 20);
+        },
+    },
+    {
+        id: "S39",
+        title: "quien tiene nueve hogares entra solo en uno al aceptar varias invitaciones a la vez",
+        rounds: 2,
+        run: async (h) => {
+            const guest = await h.addUser();
+            for (let index = 0; index < 9; index += 1) {
+                const created = await h.send("POST", `${API}/grupohogares`, {
+                    token: guest.token,
+                    body: { name: "Propio" },
+                });
+                assert.equal(created.status, 201);
+            }
+            const codes: string[] = [];
+            for (let index = 0; index < 4; index += 1) codes.push((await invite(h, await household(h))).code);
+            const replies = await Promise.all(codes.map((code) => accept(h, guest, code)));
+            assert.deepEqual(statuses(replies), [200, 409, 409, 409]);
+            assert.equal((await h.repos.groupRepository.findByUser(guest.id)).length, 10);
+        },
+    },
+    {
+        id: "S40",
+        title: "crear a la vez con nueve invitaciones vigentes deja pasar solo la decima",
+        rounds: 3,
+        run: async (h) => {
+            const home = await household(h);
+            for (let index = 0; index < 9; index += 1) await invite(h, home);
+            const replies = await many(8, () =>
+                h.send("POST", `${API}/grupohogares/${home.group}/invitaciones`, { token: home.owner.token, body: {} }),
+            );
+            assert.deepEqual(statuses(replies), [201, 409, 409, 409, 409, 409, 409, 409]);
+            for (const reply of replies.filter((entry) => entry.status === 409)) {
+                assert.equal((reply.body.error as Body).code, "limit_reached");
+            }
+            const pending = await h.repos.householdInvitationRepository.findPendingByGroup(home.group, new Date());
+            assert.equal(pending.length, 10);
         },
     },
 ];

@@ -647,70 +647,6 @@ export const BODY_CASES: readonly BodyCase[] = [
     ...shoppingListCases(),
     ...installmentPurchaseCases(),
     {
-        title: "POST /grupohogares/{id}/miembros: hogar ajeno existente",
-        method: "POST",
-        request: edit(
-            "POST /grupohogares/{id}/miembros",
-            (r, ids, foreign) => (r.path = `/grupohogares/${foreign.group}/miembros`),
-        ),
-        expect: [403, 403, 403, 201, 403],
-        isolate: true,
-    },
-    {
-        title: "POST /grupohogares/{id}/miembros: hogar inexistente",
-        method: "POST",
-        request: edit(
-            "POST /grupohogares/{id}/miembros",
-            (r, _i, _f, ghost) => (r.path = `/grupohogares/${ghost}/miembros`),
-        ),
-        expect: [403, 403, 403, 403, 403],
-    },
-    {
-        title: "POST /grupohogares/{id}/miembros: usuario inexistente",
-        method: "POST",
-        request: edit("POST /grupohogares/{id}/miembros", (r, _i, _f, ghost) => (r.body.userId = ghost)),
-        expect: [422, 403, 403, 403, 403],
-    },
-    {
-        title: "POST /grupohogares/{id}/miembros: usuario existente de otro hogar",
-        method: "POST",
-        request: edit("POST /grupohogares/{id}/miembros", (r, _i, foreign) => (r.body.userId = foreign.owner)),
-        expect: [201, 403, 403, 403, 403],
-        isolate: true,
-    },
-    {
-        title: "POST /grupohogares/{id}/miembros: usuario que ya es miembro",
-        method: "POST",
-        request: edit("POST /grupohogares/{id}/miembros", (r, ids) => (r.body.userId = ids.member)),
-        expect: [409, 403, 403, 403, 403],
-    },
-    {
-        title: "POST /grupohogares/{id}/miembros: por correo en hogar ajeno existente",
-        method: "POST",
-        request: edit("POST /grupohogares/{id}/miembros", (r, _i, foreign, ghost) => {
-            r.path = `/grupohogares/${foreign.group}/miembros`;
-            r.body = { email: `${ghost}@example.test` };
-        }),
-        expect: [403, 403, 403, 422, 403],
-    },
-    {
-        title: "POST /grupohogares/{id}/miembros: por correo en hogar inexistente",
-        method: "POST",
-        request: edit("POST /grupohogares/{id}/miembros", (r, _i, _f, ghost) => {
-            r.path = `/grupohogares/${ghost}/miembros`;
-            r.body = { email: `${ghost}@example.test` };
-        }),
-        expect: [403, 403, 403, 403, 403],
-    },
-    {
-        title: "POST /grupohogares/{id}/miembros: correo sin cuenta",
-        method: "POST",
-        request: edit("POST /grupohogares/{id}/miembros", (r, _i, _f, ghost) => {
-            r.body = { email: `${ghost}@example.test` };
-        }),
-        expect: [422, 403, 403, 403, 403],
-    },
-    {
         title: "PATCH /gastos/{id}: reparto valido",
         method: "PATCH",
         request: (ids) => ({
@@ -1333,35 +1269,31 @@ export async function assertUnsupportedMethods(harness: BolaHarness): Promise<vo
     assert.deepEqual(problems, []);
 }
 
-export async function assertMemberOracle(harness: BolaHarness): Promise<void> {
+export async function assertInvitationOracle(harness: BolaHarness): Promise<void> {
     const world = await seedWorld(harness);
-    const add = (actor: Actor, userId: string) =>
-        send(world, "POST", `/grupohogares/${world.ids.group}/miembros`, world.tokens[actor], {
-            userId,
-            role: "MEMBER",
-        });
-    const ghost = randomUUID();
-    for (const actor of ["member", "reader", "stranger"] as const) {
-        const existing = await add(actor, world.ids.loner);
-        const missing = await add(actor, ghost);
+    const invite = (actor: Actor, group: string) =>
+        send(world, "POST", `/grupohogares/${group}/invitaciones`, world.tokens[actor], {});
+    for (const actor of ["member", "reader", "stranger", "admin"] as const) {
+        const existing = await invite(actor, world.ids.group);
+        const missing = await invite(actor, randomUUID());
         assert.equal(existing.status, 403, actor);
         assert.deepEqual(sameResponse(existing, missing), [], actor);
     }
-    const loner = await world.harness.repos.userRepository.findById(world.ids.loner);
-    assert.ok(loner);
-    const addByEmail = (actor: Actor, email: string) =>
-        send(world, "POST", `/grupohogares/${world.ids.group}/miembros`, world.tokens[actor], { email });
-    for (const actor of ["member", "reader", "stranger"] as const) {
-        const existing = await addByEmail(actor, loner.email.toString());
-        const missing = await addByEmail(actor, `${ghost}@example.test`);
-        assert.equal(existing.status, 403, actor);
-        assert.deepEqual(sameResponse(existing, missing), [], actor);
+    const attempt = (path: string, code: string) =>
+        send(world, "POST", `/invitaciones/${path}`, world.tokens.stranger, { code });
+    const revoked = await send(
+        world,
+        "DELETE",
+        `/grupohogares/${world.ids.group}/invitaciones/${world.ids.invitation}`,
+        world.tokens.owner,
+    );
+    assert.equal(revoked.status, 204);
+    for (const path of ["consultar", "aceptar"]) {
+        const known = await attempt(path, world.ids.invitationCode);
+        const unknown = await attempt(path, "0000-0000-0000");
+        assert.equal(known.status, 404, path);
+        assert.deepEqual(sameResponse(known, unknown), [], path);
     }
-    assert.equal((await addByEmail("owner", `${ghost}@example.test`)).status, 422);
-    assert.equal((await addByEmail("owner", loner.email.toString())).status, 422);
-    assert.equal((await add("owner", ghost)).status, 422);
-    assert.equal((await add("owner", world.ids.loner)).status, 201);
-    assert.equal((await add("owner", world.ids.loner)).status, 409);
 }
 
 export async function assertFingerprintDetectsChange(harness: BolaHarness): Promise<void> {
