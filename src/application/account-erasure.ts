@@ -2,13 +2,14 @@ import { randomUUID } from "node:crypto";
 import { DELETED_USER_NAME } from "../domain/entities/user.js";
 import type { User } from "../domain/entities/user.js";
 import type { Group } from "../domain/entities/group.js";
+import type { Notification } from "../domain/entities/notification.js";
 import { GroupMembership } from "../domain/entities/group-membership.js";
 import { RefreshRevocationReason } from "../domain/entities/refresh-session.js";
-import { GroupRole, NotificationType, UserRole } from "../domain/enums.js";
-import type { HouseholdDebtNotificationType } from "../domain/enums.js";
+import { GroupRole, UserRole } from "../domain/enums.js";
+import type { HouseholdDebtNotificationType, ReminderNotificationType } from "../domain/enums.js";
 import { AccountDeletionBlockedError, NotFoundError } from "../domain/errors.js";
 import type { AccountDeletionBlockReason } from "../domain/errors.js";
-import { householdDebtMessage } from "../domain/notification-message.js";
+import { householdDebtMessage, reminderDaysUntilDue, reminderMessage } from "../domain/notification-message.js";
 import type { IAccountRepository } from "../domain/repositories/account-repository.js";
 import type { IAccountTokenRepository } from "../domain/repositories/account-token-repository.js";
 import type { IAuditLogRepository } from "../domain/repositories/audit-log-repository.js";
@@ -243,17 +244,7 @@ export class AccountErasure {
         const { householdDebts, notifications } = this.deps.repositories;
         const received = await notifications.findByHouseholdDebts(await householdDebts.findIdsInvolving(userId));
         await notifications.saveMessages(
-            received
-                .filter((notification) => notification.type !== NotificationType.CARD_CUTOFF_REMINDER)
-                .map((notification) =>
-                    notification.withMessage(
-                        householdDebtMessage(
-                            notification.type as HouseholdDebtNotificationType,
-                            DELETED_USER_NAME,
-                            notification.amountInCents,
-                        ),
-                    ),
-                ),
+            received.map((notification) => notification.withMessage(messageWithoutName(notification))),
         );
     }
 
@@ -270,6 +261,20 @@ export class AccountErasure {
         }
         await audit.record({ action: "auth.account_deleted", ipAddress: null, actorId, entityId: previous.id });
     }
+}
+
+// Las del hogar son avisos de hechos o recordatorios, y cada familia tiene su plantilla.
+function messageWithoutName(notification: Notification): string {
+    const { type, amountInCents, dueDate, message } = notification;
+    if (dueDate === null) {
+        return householdDebtMessage(type as HouseholdDebtNotificationType, DELETED_USER_NAME, amountInCents);
+    }
+    return reminderMessage(type as ReminderNotificationType, {
+        name: DELETED_USER_NAME,
+        amountInCents,
+        dueDate,
+        daysUntilDue: reminderDaysUntilDue(message),
+    });
 }
 
 function blockerOf(

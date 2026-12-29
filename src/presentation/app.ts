@@ -160,6 +160,7 @@ import { addShoppingListRoutes } from "./routes/shopping-list-routes.js";
 import { addPersonalDebtRoutes } from "./routes/personal-debt-routes.js";
 import { PersonalDebtContactUsage } from "../application/personal-debt-contact-usage.js";
 import { CancelPersonalDebt } from "../application/use-cases/personal-debts/cancel-personal-debt.js";
+import { SetPersonalDebtDueDate } from "../application/use-cases/personal-debts/set-personal-debt-due-date.js";
 import { CreatePersonalDebt } from "../application/use-cases/personal-debts/create-personal-debt.js";
 import { MovementMarker } from "../application/use-cases/personal-debts/movement-marks.js";
 import { PersonalDebtViewBuilder } from "../application/use-cases/personal-debts/personal-debt-views.js";
@@ -318,6 +319,7 @@ import {
     CancelHouseholdDebt,
     DisputeHouseholdDebt,
     ResolveHouseholdDebtDispute,
+    SetHouseholdDebtDueDate,
     WithdrawHouseholdDebtDispute,
 } from "../application/use-cases/household-debts/household-debt-transitions.js";
 import { RegisterHouseholdDebtCollection } from "../application/use-cases/household-debts/register-household-debt-collection.js";
@@ -1195,6 +1197,7 @@ export function createApp(deps: AppDependencies): Express {
             domainEvents,
             deps.now,
             limits,
+            zones,
         ),
         registerDebtCollection: new RegisterDebtCollection(
             deps.personalDebtRepository,
@@ -1209,6 +1212,13 @@ export function createApp(deps: AppDependencies): Express {
             limits,
         ),
         cancelPersonalDebt: new CancelPersonalDebt(deps.personalDebtRepository, unitOfWork, domainEvents, deps.now),
+        setDebtDueDate: new SetPersonalDebtDueDate(
+            deps.personalDebtRepository,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+            zones,
+        ),
         getPersonalDebt: new GetPersonalDebt(
             deps.personalDebtRepository,
             deps.contactRepository,
@@ -1325,6 +1335,7 @@ export function createApp(deps: AppDependencies): Express {
             domainEvents,
             deps.now,
             limits,
+            zones,
         ),
         registerCollection: new RegisterHouseholdDebtCollection(
             debtAccess,
@@ -1340,6 +1351,7 @@ export function createApp(deps: AppDependencies): Express {
         withdrawDispute: new WithdrawHouseholdDebtDispute(debtActions),
         resolveDispute: new ResolveHouseholdDebtDispute(debtActions),
         cancelDebt: new CancelHouseholdDebt(debtActions),
+        setDebtDueDate: new SetHouseholdDebtDueDate(debtActions, zones),
         getDebt: new GetHouseholdDebt(debtAccess),
         listDebts: new ListHouseholdDebts(groups, memberships, householdDebts),
         listCollections: new ListHouseholdDebtCollections(debtAccess, householdDebtCollections),

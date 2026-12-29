@@ -30,7 +30,10 @@ export const createPersonalDebtSchema = z.strictObject({
     concept: conceptField,
     amountInCents: amountField,
     source: sourceSchema,
+    dueDate: z.iso.date().optional(),
 });
+
+export const personalDebtDueDateSchema = z.strictObject({ dueDate: z.iso.date().nullable() });
 
 export const registerCollectionSchema = z.strictObject({
     amountInCents: amountField,

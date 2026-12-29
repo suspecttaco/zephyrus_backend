@@ -218,6 +218,7 @@ export function personalDebtSnapshot(debt: PersonalDebt): JsonObject {
         collectedInCents: debt.collectedInCents,
         movementId: debt.movementId,
         installmentPurchaseId: debt.purchaseId,
+        dueDate: debt.dueDate === null ? null : civilToIso(debt.dueDate),
     };
 }
 
@@ -232,6 +233,7 @@ export function householdDebtSnapshot(debt: HouseholdDebt): JsonObject {
         status: debt.status,
         amountInCents: debt.amountInCents,
         collectedInCents: debt.collectedInCents,
+        dueDate: debt.dueDate === null ? null : civilToIso(debt.dueDate),
         disputedAt: isoOrNull(debt.disputedAt),
         settledAt: isoOrNull(debt.settledAt),
         cancelledAt: isoOrNull(debt.cancelledAt),

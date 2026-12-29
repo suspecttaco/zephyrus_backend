@@ -4,6 +4,8 @@ import { ForbiddenError } from "../../../domain/errors.js";
 import { Permission } from "../../../domain/permissions.js";
 import { Money } from "../../../domain/value-objects/money.js";
 import type { CrossBalanceLedger } from "../../cross-balance-ledger.js";
+import { requireUpcomingDueDate } from "../../debt-due-date.js";
+import { fixedTimeZoneResolver, type TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { householdDebtSnapshot } from "../../event-snapshots.js";
@@ -136,6 +138,51 @@ export class ResolveHouseholdDebtDispute {
             fact: "dispute_resolved",
             payload: { action: input.action },
             reversesLedger: input.action === "CANCEL",
+        });
+    }
+}
+
+// Sin libro ni avisos: la fecha no cambia lo que se debe, solo cuándo se recuerda.
+export class SetHouseholdDebtDueDate {
+    constructor(
+        private readonly deps: DebtTransitionDependencies,
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
+    ) {}
+
+    execute(input: {
+        context: AuthenticatedContext;
+        debtId: string;
+        dueDate: string | null;
+    }): Promise<DebtTransitionResult> {
+        const unitOfWork = this.deps.unitOfWork ?? directUnitOfWork;
+        const domainEvents = this.deps.domainEvents ?? noopDomainEventRecorder;
+        const now = this.deps.now ?? (() => new Date());
+        const { context } = input;
+        return unitOfWork.run(async () => {
+            const { debt, debtRole } = await authorizeDebtLocked(
+                this.deps.access,
+                this.deps.ledger,
+                context,
+                input.debtId,
+                Permission.RESOURCE_WRITE_OWN,
+            );
+            if (!byCreditorSide(debtRole)) throw new ForbiddenError("forbidden");
+            const at = now();
+            const dueDate =
+                input.dueDate === null
+                    ? null
+                    : await requireUpcomingDueDate(this.zones, context.ownerUserId, input.dueDate, at);
+            const updated = debt.withDueDate(dueDate, at);
+            await this.deps.access.debts.save(updated);
+            await domainEvents.record({
+                type: DomainEventType.HOUSEHOLD_DEBT_DUE_DATE_CHANGED,
+                aggregateId: debt.id,
+                groupId: debt.groupId,
+                context,
+                before: householdDebtSnapshot(debt),
+                after: householdDebtSnapshot(updated),
+            });
+            return { debt: updated, role: debtRole };
         });
     }
 }

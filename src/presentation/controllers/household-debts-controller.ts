@@ -9,6 +9,7 @@ import type {
     CancelHouseholdDebt,
     DisputeHouseholdDebt,
     ResolveHouseholdDebtDispute,
+    SetHouseholdDebtDueDate,
     WithdrawHouseholdDebtDispute,
 } from "../../application/use-cases/household-debts/household-debt-transitions.js";
 import type { CreateHouseholdDebt } from "../../application/use-cases/household-debts/create-household-debt.js";
@@ -24,6 +25,7 @@ import {
     disputeHouseholdDebtSchema,
     emptyHouseholdDebtActionSchema,
     householdDebtCollectionListQuerySchema,
+    householdDebtDueDateSchema,
     householdDebtListQuerySchema,
     householdDebtSummaryQuerySchema,
     resolveHouseholdDebtDisputeSchema,
@@ -38,6 +40,7 @@ export interface HouseholdDebtsControllerDependencies {
     withdrawDispute: WithdrawHouseholdDebtDispute;
     resolveDispute: ResolveHouseholdDebtDispute;
     cancelDebt: CancelHouseholdDebt;
+    setDebtDueDate: SetHouseholdDebtDueDate;
     getDebt: GetHouseholdDebt;
     listDebts: ListHouseholdDebts;
     listCollections: ListHouseholdDebtCollections;
@@ -144,6 +147,16 @@ export class HouseholdDebtsController {
             context: getAuthenticatedContext(req),
             debtId: routeParams(idParams, req).id,
             action: body.action,
+        });
+        res.status(200).json(serializeHouseholdDebt(result));
+    });
+
+    setDueDate = asyncHandler(async (req: Request, res: Response) => {
+        const body = parseBody(householdDebtDueDateSchema, req.body);
+        const result = await this.deps.setDebtDueDate.execute({
+            context: getAuthenticatedContext(req),
+            debtId: routeParams(idParams, req).id,
+            dueDate: body.dueDate,
         });
         res.status(200).json(serializeHouseholdDebt(result));
     });

@@ -252,6 +252,7 @@ export class PostgresHouseholdDebtRepository extends PostgresRepository implemen
                         "disputa_resolucion",
                         "liquidada_en",
                         "cancelada_en",
+                        "fecha_vencimiento",
                         "actualizado_en",
                     ],
                     ["id"],

@@ -7,6 +7,7 @@ import type {
     ListDebtCollections,
     ListPersonalDebts,
 } from "../../application/use-cases/personal-debts/queries.js";
+import type { SetPersonalDebtDueDate } from "../../application/use-cases/personal-debts/set-personal-debt-due-date.js";
 import type { PersonalDebtViewBuilder } from "../../application/use-cases/personal-debts/personal-debt-views.js";
 import type { RegisterDebtCollection } from "../../application/use-cases/personal-debts/register-debt-collection.js";
 import { getAuthenticatedContext } from "../authenticate.js";
@@ -20,6 +21,7 @@ import {
     collectionListQuerySchema,
     createPersonalDebtSchema,
     personalDebtListQuerySchema,
+    personalDebtDueDateSchema,
     registerCollectionSchema,
 } from "../schemas/personal-debt-schemas.js";
 import { serializeDebtCollection, serializePage, serializePersonalDebt } from "../serializers.js";
@@ -28,6 +30,7 @@ export interface PersonalDebtsControllerDependencies {
     createPersonalDebt: CreatePersonalDebt;
     registerDebtCollection: RegisterDebtCollection;
     cancelPersonalDebt: CancelPersonalDebt;
+    setDebtDueDate: SetPersonalDebtDueDate;
     getPersonalDebt: GetPersonalDebt;
     listPersonalDebts: ListPersonalDebts;
     listDebtCollections: ListDebtCollections;
@@ -48,6 +51,7 @@ export class PersonalDebtsController {
             concept: body.concept,
             amountInCents: body.amountInCents,
             source: body.source,
+            dueDate: body.dueDate,
             idempotencyKey,
         });
         if (result.replayed) res.setHeader("Idempotent-Replayed", "true");
@@ -109,6 +113,17 @@ export class PersonalDebtsController {
             collection: serializeDebtCollection({ collection: result.collection, movementId: result.movementId }),
             debt: serializePersonalDebt(view),
         });
+    });
+
+    setDueDate = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const body = parseBody(personalDebtDueDateSchema, req.body);
+        const debt = await this.deps.setDebtDueDate.execute({
+            context,
+            debtId: routeParams(idParams, req).id,
+            dueDate: body.dueDate,
+        });
+        res.status(200).json(serializePersonalDebt(await this.deps.views.buildOne(debt)));
     });
 
     cancel = asyncHandler(async (req: Request, res: Response) => {

@@ -5,6 +5,7 @@ import {
     registerCollectionSchema,
     cancelDebtSchema,
     IDEMPOTENCY_KEY_PATTERN,
+    personalDebtDueDateSchema,
 } from "../schemas/personal-debt-schemas.js";
 import { toOpenApiSchema } from "./openapi.js";
 import type { DocumentedOperation } from "./openapi.js";
@@ -61,7 +62,7 @@ export function personalDebtOperations(): DocumentedOperation[] {
             operationId: "createPersonalDebt",
             summary:
                 "Registrar una deuda de un contacto: desde un gasto, una compra a plazos o un préstamo de efectivo",
-            description: `\`source.type\`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera \`spentInCents\`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). El saldo insuficiente responde 409 \`insufficient_funds\` (con \`details[0].availableInCents\`); contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. La repetición idempotente responde 200. ${NOT_FOUND_NOTE}`,
+            description: `\`source.type\`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera \`spentInCents\`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). El saldo insuficiente responde 409 \`insufficient_funds\` (con \`details[0].availableInCents\`); contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. \`dueDate\` es opcional y no puede ser anterior a hoy en la zona de quien registra (400); la repetición idempotente no se rechaza por fecha pasada. La repetición idempotente responde 200. ${NOT_FOUND_NOTE}`,
             success: { status: 201, schema: "PersonalDebt", description: "Deuda creada", headers: NO_STORE },
             replay: { status: 200, description: "Repetición idempotente: la deuda ya creada", headers: REPLAY_HEADERS },
             errors: [400, 401, 403, 404, 405, 409, 413, 415, 422],
@@ -149,6 +150,18 @@ export function personalDebtOperations(): DocumentedOperation[] {
             pathParams: ["id"],
             body: { $ref: "#/components/schemas/CancelPersonalDebtRequest" },
         },
+        {
+            ...common,
+            method: "patch",
+            path: `${BASE}/{id}/vencimiento`,
+            operationId: "setPersonalDebtDueDate",
+            summary: "Fijar, cambiar o quitar la fecha de vencimiento (solo el acreedor)",
+            description: `\`dueDate\` (\`YYYY-MM-DD\`, hoy o posterior en tu zona) o \`null\` para quitarla. Alimenta los recordatorios de deudas. Una deuda saldada o anulada responde 409. ${NOT_FOUND_NOTE}`,
+            success: { status: 200, schema: "PersonalDebt", description: "Deuda actualizada", headers: NO_STORE },
+            errors: [400, 401, 403, 404, 405, 409, 413, 415],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/SetPersonalDebtDueDateRequest" },
+        },
     ];
 }
 
@@ -178,6 +191,7 @@ export function personalDebtSchemas(): Record<string, Json> {
                 remainingInCents: CENTS,
                 dueNowInCents: CENTS,
                 date: DATE_TIME,
+                dueDate: { type: "string", format: "date", nullable: true },
                 contact: object({ id: UUID, name: { type: "string" } }),
                 account: object({ id: UUID, name: { type: "string" } }),
                 source: object(
@@ -243,6 +257,7 @@ export function personalDebtSchemas(): Record<string, Json> {
             },
         }),
         CreatePersonalDebtRequest: toOpenApiSchema(createPersonalDebtSchema),
+        SetPersonalDebtDueDateRequest: toOpenApiSchema(personalDebtDueDateSchema),
         RegisterDebtCollectionRequest: toOpenApiSchema(registerCollectionSchema),
         CancelPersonalDebtRequest: toOpenApiSchema(cancelDebtSchema),
     };

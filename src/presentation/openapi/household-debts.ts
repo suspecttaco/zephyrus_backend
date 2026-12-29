@@ -5,6 +5,7 @@ import {
     disputeHouseholdDebtSchema,
     emptyHouseholdDebtActionSchema,
     householdDebtCollectionListQuerySchema,
+    householdDebtDueDateSchema,
     householdDebtListQuerySchema,
     householdDebtSummaryQuerySchema,
     resolveHouseholdDebtDisputeSchema,
@@ -64,7 +65,7 @@ export function householdDebtOperations(): DocumentedOperation[] {
             path: BASE,
             operationId: "createHouseholdDebt",
             summary: "Registrar una deuda de un miembro por un gasto del hogar",
-            description: `\`source.type\`: NEW_EXPENSE (crea el gasto, pagado por el solicitante o por \`paidBy\` si es gestor, y la deuda en una sola transacción; la deuda no supera \`spentInCents\`) o EXPENSE (gasto existente del hogar cuyo pagador es el acreedor; la deuda cabe en el monto menos las participaciones ajenas al pagador y las deudas no anuladas). El gasto cuenta íntegro para su pagador en reportes. La deuda suma al saldo cruzado entre acreedor y deudor. Deudor repetido sobre el gasto, capacidad agotada y superar 200 deudas abiertas por hogar o 100 por acreedor responden 409; hogar, gasto o deudor inexistentes, deudor igual al acreedor o monto mayor al gasto, 422. Un lector no puede escribir. La repetición idempotente responde 200.`,
+            description: `\`source.type\`: NEW_EXPENSE (crea el gasto, pagado por el solicitante o por \`paidBy\` si es gestor, y la deuda en una sola transacción; la deuda no supera \`spentInCents\`) o EXPENSE (gasto existente del hogar cuyo pagador es el acreedor; la deuda cabe en el monto menos las participaciones ajenas al pagador y las deudas no anuladas). El gasto cuenta íntegro para su pagador en reportes. La deuda suma al saldo cruzado entre acreedor y deudor. Deudor repetido sobre el gasto, capacidad agotada y superar 200 deudas abiertas por hogar o 100 por acreedor responden 409; hogar, gasto o deudor inexistentes, deudor igual al acreedor o monto mayor al gasto, 422. Un lector no puede escribir. \`dueDate\` es opcional y no puede ser anterior a hoy en la zona de quien registra (400). La repetición idempotente responde 200.`,
             success: { status: 201, schema: "HouseholdDebt", description: "Deuda creada", headers: NO_STORE },
             replay: { status: 200, description: "Repetición idempotente: la deuda ya creada", headers: REPLAY_HEADERS },
             errors: [400, 401, 403, 405, 409, 413, 415, 422],
@@ -193,6 +194,18 @@ export function householdDebtOperations(): DocumentedOperation[] {
             pathParams: ["id"],
             body: { $ref: "#/components/schemas/EmptyHouseholdDebtActionRequest" },
         },
+        {
+            ...common,
+            method: "patch",
+            path: `${BASE}/{id}/vencimiento`,
+            operationId: "setHouseholdDebtDueDate",
+            summary: "Fijar, cambiar o quitar la fecha de vencimiento (acreedor o gestor)",
+            description: `\`dueDate\` (\`YYYY-MM-DD\`, hoy o posterior en tu zona) o \`null\` para quitarla. No cambia saldos ni notifica al momento; alimenta los recordatorios. Una deuda saldada o anulada responde 409. El deudor y los lectores reciben 403. ${VISIBILITY_NOTE}`,
+            success: { status: 200, schema: "HouseholdDebt", description: "Deuda actualizada", headers: NO_STORE },
+            errors: [400, 401, 403, 404, 405, 409, 413, 415],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/SetHouseholdDebtDueDateRequest" },
+        },
     ];
 }
 
@@ -219,6 +232,7 @@ export function householdDebtSchemas(): Record<string, Json> {
             creditorUserId: UUID,
             debtorUserId: UUID,
             expenseId: UUID,
+            dueDate: { type: "string", format: "date", nullable: true },
             dispute: {
                 ...object({
                     reason: { type: "string" },
@@ -263,6 +277,7 @@ export function householdDebtSchemas(): Record<string, Json> {
             disputedInCents: CENTS,
         }),
         CreateHouseholdDebtRequest: toOpenApiSchema(createHouseholdDebtSchema),
+        SetHouseholdDebtDueDateRequest: toOpenApiSchema(householdDebtDueDateSchema),
         CollectHouseholdDebtRequest: toOpenApiSchema(collectHouseholdDebtSchema),
         DisputeHouseholdDebtRequest: toOpenApiSchema(disputeHouseholdDebtSchema),
         ResolveHouseholdDebtDisputeRequest: toOpenApiSchema(resolveHouseholdDebtDisputeSchema),

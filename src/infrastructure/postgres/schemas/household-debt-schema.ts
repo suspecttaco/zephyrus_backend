@@ -23,6 +23,7 @@ export interface HouseholdDebtRow {
     huella: string | null;
     liquidada_en: Date | null;
     cancelada_en: Date | null;
+    fecha_vencimiento: string | null;
     creado_en: Date;
     actualizado_en: Date;
 }
@@ -49,6 +50,7 @@ export const householdDebtSchema = new EntitySchema<HouseholdDebtRow>({
         huella: { type: "text", nullable: true },
         liquidada_en: { type: "timestamptz", nullable: true },
         cancelada_en: { type: "timestamptz", nullable: true },
+        fecha_vencimiento: { type: "date", nullable: true },
         creado_en: { type: "timestamptz" },
         actualizado_en: { type: "timestamptz" },
     },

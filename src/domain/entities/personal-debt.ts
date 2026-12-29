@@ -1,3 +1,4 @@
+import type { CivilDate } from "../civil-date.js";
 import { PersonalDebtCancelReason, PersonalDebtOrigin, PersonalDebtStatus } from "../enums.js";
 import { BusinessConflictError, DomainValidationError, PersonalDebtPaymentExceedsBalanceError } from "../errors.js";
 import { assertTransition } from "../personal-debt-state-machine.js";
@@ -25,6 +26,7 @@ export interface PersonalDebtProps {
     purchaseId: string | null;
     creditorAccountId: string;
     date: Date;
+    dueDate: CivilDate | null;
     installmentCount: number | null;
     chargedInstallments: number | null;
     advancedInstallments: number | null;
@@ -74,6 +76,7 @@ export class PersonalDebt {
         purchaseId?: string | null;
         creditorAccountId: string;
         date: Date;
+        dueDate?: CivilDate | null;
         installmentCount?: number | null;
         chargedInstallments?: number | null;
         advancedInstallments?: number | null;
@@ -114,6 +117,7 @@ export class PersonalDebt {
             purchaseId,
             creditorAccountId: input.creditorAccountId,
             date: input.date,
+            dueDate: input.dueDate ?? null,
             installmentCount,
             chargedInstallments,
             advancedInstallments,
@@ -187,6 +191,9 @@ export class PersonalDebt {
     }
     get date(): Date {
         return this.props.date;
+    }
+    get dueDate(): CivilDate | null {
+        return this.props.dueDate;
     }
     get installmentCount(): number | null {
         return this.props.installmentCount;
@@ -283,6 +290,11 @@ export class PersonalDebt {
             settledAt: at,
             updatedAt: at,
         });
+    }
+
+    withDueDate(dueDate: CivilDate | null, at: Date): PersonalDebt {
+        if (!this.isActive) throw new BusinessConflictError("the debt no longer has a due date to change");
+        return new PersonalDebt({ ...this.props, dueDate, updatedAt: at });
     }
 
     cancel(reason: PersonalDebtCancelReason, at: Date): PersonalDebt {

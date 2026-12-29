@@ -186,6 +186,7 @@ export class InMemoryHouseholdDebtRepository implements IHouseholdDebtRepository
                           disputeResolution: debt.disputeResolution,
                           settledAt: debt.settledAt,
                           cancelledAt: debt.cancelledAt,
+                          dueDate: debt.dueDate,
                           updatedAt: debt.updatedAt,
                       }),
             );

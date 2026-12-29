@@ -1,3 +1,4 @@
+import type { CivilDate } from "../civil-date.js";
 import { DisputeResolution, HouseholdDebtStatus } from "../enums.js";
 import {
     BusinessConflictError,
@@ -29,6 +30,7 @@ export interface HouseholdDebtProps {
     disputeReason: string | null;
     disputedAt: Date | null;
     disputeResolution: DisputeResolution | null;
+    dueDate: CivilDate | null;
     idempotencyKey: string | null;
     fingerprint: string | null;
     settledAt: Date | null;
@@ -71,6 +73,7 @@ export class HouseholdDebt {
         concept: string;
         notes?: string | null;
         amountInCents: number;
+        dueDate?: CivilDate | null;
         idempotencyKey?: string | null;
         fingerprint?: string | null;
         now?: Date;
@@ -96,6 +99,7 @@ export class HouseholdDebt {
             disputeReason: null,
             disputedAt: null,
             disputeResolution: null,
+            dueDate: input.dueDate ?? null,
             idempotencyKey: input.idempotencyKey ?? null,
             fingerprint: input.fingerprint ?? null,
             settledAt: null,
@@ -168,6 +172,9 @@ export class HouseholdDebt {
     get disputeResolution(): DisputeResolution | null {
         return this.props.disputeResolution;
     }
+    get dueDate(): CivilDate | null {
+        return this.props.dueDate;
+    }
     get idempotencyKey(): string | null {
         return this.props.idempotencyKey;
     }
@@ -191,6 +198,11 @@ export class HouseholdDebt {
     }
     get isOpen(): boolean {
         return this.isActive || this.props.status === HouseholdDebtStatus.DISPUTED;
+    }
+
+    withDueDate(dueDate: CivilDate | null, at: Date): HouseholdDebt {
+        if (!this.isOpen) throw new BusinessConflictError("the debt no longer has a due date to change");
+        return new HouseholdDebt({ ...this.props, dueDate, updatedAt: at });
     }
 
     applyCollection(amountInCents: number, at: Date): HouseholdDebt {

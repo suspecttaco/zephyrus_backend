@@ -227,6 +227,7 @@ export class PostgresPersonalDebtRepository extends PostgresRepository implement
                         "cobrado_antes_cancelar_centavos",
                         "liquidada_en",
                         "cancelada_en",
+                        "fecha_vencimiento",
                         "actualizado_en",
                     ],
                     ["id"],

@@ -36,4 +36,8 @@ export function addPersonalDebtRoutes(router: Router, deps: PersonalDebtsControl
         .route(`${PERSONAL_DEBT_PATH}/:id/anular`)
         .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.cancel)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("POST"));
+    router
+        .route(`${PERSONAL_DEBT_PATH}/:id/vencimiento`)
+        .patch(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.setDueDate)
+        .all(requirePermission(RESOURCE_READ), methodNotAllowed("PATCH"));
 }

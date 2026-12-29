@@ -30,7 +30,10 @@ export const createHouseholdDebtSchema = z.strictObject({
     notes: notesField.optional(),
     amountInCents: amountField,
     source: sourceSchema,
+    dueDate: z.iso.date().optional(),
 });
+
+export const householdDebtDueDateSchema = z.strictObject({ dueDate: z.iso.date().nullable() });
 
 export const collectHouseholdDebtSchema = z.strictObject({ amountInCents: amountField });
 

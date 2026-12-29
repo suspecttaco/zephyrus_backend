@@ -19,6 +19,8 @@ import type { IGroupRepository } from "../../../domain/repositories/group-reposi
 import type { IHouseholdDebtRepository } from "../../../domain/repositories/household-debt-repository.js";
 import { Money } from "../../../domain/value-objects/money.js";
 import type { CrossBalanceLedger } from "../../cross-balance-ledger.js";
+import { requireUpcomingDueDate } from "../../debt-due-date.js";
+import { fixedTimeZoneResolver, type TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { householdDebtSnapshot } from "../../event-snapshots.js";
@@ -56,6 +58,7 @@ export interface CreateHouseholdDebtInput {
     notes?: string;
     amountInCents: number;
     source: CreateHouseholdDebtSource;
+    dueDate?: string;
     idempotencyKey?: string;
 }
 
@@ -79,6 +82,7 @@ export class CreateHouseholdDebt {
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
         private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: CreateHouseholdDebtInput): Promise<CreateHouseholdDebtResult> {
@@ -92,6 +96,7 @@ export class CreateHouseholdDebt {
                       notes: input.notes?.trim() ?? null,
                       amountInCents: input.amountInCents,
                       source: input.source,
+                      ...(input.dueDate === undefined ? {} : { dueDate: input.dueDate }),
                   });
         try {
             return await this.unitOfWork.run(() => this.create(input, fingerprint));
@@ -150,6 +155,11 @@ export class CreateHouseholdDebt {
             if (existing) return this.replay(existing, fingerprint, actor, role);
         }
 
+        // Después de la repetición idempotente: una fecha que hoy es pasada no puede hacerla fallar.
+        const dueDate =
+            input.dueDate === undefined
+                ? null
+                : await requireUpcomingDueDate(this.zones, actor, input.dueDate, this.now());
         const debtorId = input.debtorId.toLowerCase();
         const creditorId = await this.resolveCreditor(input, actor, manager, group.id);
         if (debtorId === creditorId) throw new UnprocessableEntityError("a debt needs two different users");
@@ -175,6 +185,7 @@ export class CreateHouseholdDebt {
             concept: input.concept,
             notes: input.notes,
             amountInCents: input.amountInCents,
+            dueDate,
             idempotencyKey: input.idempotencyKey,
             fingerprint,
             now: at,

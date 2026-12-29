@@ -1110,6 +1110,9 @@ export interface NotificationDto {
     actorUserId: string | null;
     accountId: string | null;
     cutOffDate: string | null;
+    dueDate: string | null;
+    recurringPaymentId: string | null;
+    personalDebtId: string | null;
     householdDebtId: string | null;
     amountInCents: number;
     read: boolean;
@@ -1128,6 +1131,9 @@ export function serializeNotification(notification: Notification): NotificationD
         actorUserId: notification.actorUserId,
         accountId: notification.accountId,
         cutOffDate: notification.cutOffDate,
+        dueDate: notification.dueDate,
+        recurringPaymentId: notification.recurringPaymentId,
+        personalDebtId: notification.personalDebtId,
         householdDebtId: notification.householdDebtId,
         amountInCents: notification.amountInCents,
         read: notification.isRead(),
@@ -1410,6 +1416,7 @@ export interface PersonalDebtDto {
     remainingInCents: number;
     dueNowInCents: number;
     date: string;
+    dueDate: string | null;
     contact: { id: string; name: string };
     account: { id: string; name: string };
     source: { type: string; movementId?: string; installmentPurchaseId?: string };
@@ -1441,6 +1448,7 @@ export function serializePersonalDebt(view: PersonalDebtView): PersonalDebtDto {
         remainingInCents: debt.remainingInCents,
         dueNowInCents: debt.dueNowInCents,
         date: debt.date.toISOString(),
+        dueDate: debt.dueDate === null ? null : civilToIso(debt.dueDate),
         contact: { id: debt.contactId, name: view.contactName },
         account: { id: debt.creditorAccountId, name: view.accountName },
         source: debt.isInstallment
@@ -1486,6 +1494,7 @@ export interface HouseholdDebtDto {
     creditorUserId: string;
     debtorUserId: string;
     expenseId: string;
+    dueDate: string | null;
     dispute: { reason: string; openedAt: string; resolution: string } | null;
     createdAt: string;
     updatedAt: string;
@@ -1515,6 +1524,7 @@ export function serializeHouseholdDebt({ debt, role }: HouseholdDebtView): House
         creditorUserId: debt.creditorUserId,
         debtorUserId: debt.debtorUserId,
         expenseId: debt.expenseId,
+        dueDate: debt.dueDate === null ? null : civilToIso(debt.dueDate),
         dispute: disputed,
         createdAt: debt.createdAt.toISOString(),
         updatedAt: debt.updatedAt.toISOString(),
@@ -1707,6 +1717,12 @@ export interface UserPreferencesDto {
     locale: string;
     timeZone: string;
     palette: string;
+    reminderLeadDays: number;
+    cardCutOffReminders: boolean;
+    cardPaymentReminders: boolean;
+    installmentChargeReminders: boolean;
+    recurringPaymentReminders: boolean;
+    debtReminders: boolean;
     updatedAt: string | null;
 }
 

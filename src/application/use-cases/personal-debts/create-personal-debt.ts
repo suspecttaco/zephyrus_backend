@@ -11,11 +11,14 @@ import {
     UnprocessableEntityError,
     UniqueConstraintViolationError,
 } from "../../../domain/errors.js";
+import type { CivilDate } from "../../../domain/civil-date.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IContactRepository } from "../../../domain/repositories/contact-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../../domain/repositories/movement-repository.js";
 import type { IPersonalDebtRepository } from "../../../domain/repositories/personal-debt-repository.js";
+import { requireUpcomingDueDate } from "../../debt-due-date.js";
+import { fixedTimeZoneResolver, type TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { personalDebtSnapshot } from "../../event-snapshots.js";
@@ -55,6 +58,7 @@ export interface CreatePersonalDebtInput {
     concept: string;
     amountInCents: number;
     source: CreatePersonalDebtSource;
+    dueDate?: string;
     idempotencyKey?: string;
 }
 
@@ -75,6 +79,7 @@ export class CreatePersonalDebt {
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
         private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
+        private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
     ) {}
 
     async execute(input: CreatePersonalDebtInput): Promise<CreatePersonalDebtResult> {
@@ -101,6 +106,7 @@ export class CreatePersonalDebt {
             concept: input.concept.trim(),
             amountInCents: input.amountInCents,
             source: input.source,
+            ...(input.dueDate === undefined ? {} : { dueDate: input.dueDate }),
         };
     }
 
@@ -119,6 +125,11 @@ export class CreatePersonalDebt {
         const creditor = context.ownerUserId;
         const contact = await requireOwnedContact(this.contacts, input.contactId, creditor);
         if (contact.isArchived) throw new BusinessConflictError("contact is archived");
+        // La repetición idempotente ya se resolvió: una fecha que hoy es pasada no puede hacerla fallar.
+        const dueDate =
+            input.dueDate === undefined
+                ? null
+                : await requireUpcomingDueDate(this.zones, creditor, input.dueDate, this.now());
 
         const common = {
             id: randomUUID(),
@@ -128,6 +139,7 @@ export class CreatePersonalDebt {
             amountInCents: input.amountInCents,
             idempotencyKey: input.idempotencyKey ?? null,
             fingerprint,
+            dueDate,
             now: this.now(),
         };
 
@@ -305,5 +317,6 @@ interface CommonFields {
     amountInCents: number;
     idempotencyKey: string | null;
     fingerprint: string | null;
+    dueDate: CivilDate | null;
     now: Date;
 }
