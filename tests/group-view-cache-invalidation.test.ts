@@ -5,6 +5,7 @@ import { withCachedApp } from "./support/cache-http-support.js";
 import type { CachedApp } from "./support/cache-http-support.js";
 import type { Body } from "./support/entities-support.js";
 import { directViews, httpViews } from "./support/group-view-support.js";
+import { joinByInvitation } from "./support/invitations.js";
 
 async function world(app: CachedApp) {
     const ana = await app.actor();
@@ -166,11 +167,10 @@ void test("R7: tras el alta y la baja de un miembro las vistas son frescas", asy
     await withCachedApp({}, async (app) => {
         const w = await world(app);
         await assertFresh(app, "alta de miembro", w, async () => {
-            ok(
-                201,
-                await app.call("POST", `/api/v1/grupohogares/${w.group.id}/miembros`, w.ana, {
-                    userId: w.carla.user.id,
-                }),
+            await joinByInvitation(
+                (path, body) => app.call("POST", path, w.ana, body),
+                (path, body) => app.call("POST", path, w.carla, body),
+                w.group.id,
             );
         });
         await assertFresh(app, "baja de miembro", w, async () => {

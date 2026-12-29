@@ -8,6 +8,7 @@ import { withCachedApp } from "./support/cache-http-support.js";
 import type { CachedApp } from "./support/cache-http-support.js";
 import { reportsHttpWorld } from "./support/reports-http.js";
 import type { ReportsHttpWorld } from "./support/reports-http.js";
+import { joinByInvitation } from "./support/invitations.js";
 
 const OPTIONS = { redis: true, withOutcomes: true } as const;
 const MONTH = "mes=2026-11";
@@ -143,10 +144,11 @@ void test("R12: alta y baja de un miembro se reflejan en el siguiente archivo", 
         };
         assert.equal(await members(), 3);
         await members();
-        const added = await app.call("POST", `/api/v1/grupohogares/${w.group.id}/miembros`, w.ana, {
-            userId: newcomer.user.id,
-        });
-        assert.equal(added.status, 201);
+        await joinByInvitation(
+            (path, body) => app.call("POST", path, w.ana, body),
+            (path, body) => app.call("POST", path, newcomer, body),
+            w.group.id,
+        );
         assert.equal(await members(), 4);
         await members();
         const removed = await app.call(

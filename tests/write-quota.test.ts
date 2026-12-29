@@ -102,6 +102,7 @@ void test("N99 R7: cada ruta que escribe queda clasificada como frenada o exenta
             "PATCH /api/v1/notificaciones/leidas",
             "POST /api/v1/compras-plazos/:id/fecha-asiento/simular",
             "POST /api/v1/compras-plazos/simular",
+            "POST /api/v1/invitaciones/consultar",
         ]);
     } finally {
         await app.close();

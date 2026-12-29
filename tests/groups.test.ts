@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { GroupRole, UserRole } from "../src/domain/enums.js";
 import { errorCode, rows, withEntities } from "./support/entities-support.js";
+import { joinByInvitation } from "./support/invitations.js";
 
 const { SYSTEM_ADMIN, READER } = UserRole;
 
@@ -226,7 +227,11 @@ void test("cada hogar lleva el rol de quien consulta, y el conteo actual; el adm
         assert.deepEqual(await summary(lector), [GroupRole.READER, 3]);
         assert.equal((await app.call("GET", path, admin)).status, 403);
 
-        await app.call("POST", `${path}/miembros`, ana, { userId: carla.user.id });
+        await joinByInvitation(
+            (url, body) => app.call("POST", url, ana, body),
+            (url, body) => app.call("POST", url, carla, body),
+            group.id,
+        );
         assert.deepEqual(await summary(ana), [GroupRole.GROUP_ADMIN, 4]);
         await app.call("DELETE", `${path}/miembros/${carla.user.id}`, ana);
         const updated = await app.call("PATCH", path, ana, { name: "Otra" });

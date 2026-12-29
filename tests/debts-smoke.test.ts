@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startNotificationsApp } from "./support/notifications-support.js";
 import { liveCall, registerLive } from "./support/live-api.js";
+import { joinByInvitation } from "./support/invitations.js";
 
 void test("R16: flujo extremo a extremo por HTTP real: repartir cada tipo, balances, deudas, saldar y relectura", async () => {
     const app = await startNotificationsApp();
@@ -14,11 +15,11 @@ void test("R16: flujo extremo a extremo por HTTP real: repartir cada tipo, balan
         assert.equal(group.status, 201);
         const groupId = String(group.body.id);
         for (const member of [beto, carla]) {
-            const added = await liveCall(base, "POST", `/api/v1/grupohogares/${groupId}/miembros`, ana.token, {
-                userId: member.id,
-                role: "MEMBER",
-            });
-            assert.equal(added.status, 201);
+            await joinByInvitation(
+                (path, body) => liveCall(base, "POST", path, ana.token, body),
+                (path, body) => liveCall(base, "POST", path, member.token, body),
+                groupId,
+            );
         }
         const categoryId = await app.firstCategoryId();
         const repartir = (token: string, body: Record<string, unknown>) =>

@@ -6,6 +6,7 @@ import type { Body } from "./support/entities-support.js";
 import { oracleSummary } from "./support/household-summary-oracle.js";
 import { newRunner } from "./support/projection.js";
 import { DomainEventBus } from "../src/application/domain-event-bus.js";
+import { joinByInvitation } from "./support/invitations.js";
 
 void test("R19: registro, login, hogar, gasto y liquidacion por HTTP real dan el resumen esperado, 401 sin token y 403 ajeno", async () => {
     let runner!: ReturnType<typeof newRunner>;
@@ -40,11 +41,11 @@ void test("R19: registro, login, hogar, gasto y liquidacion por HTTP real dan el
         const group = await call("POST", "/api/v1/grupohogares", ana.token, { name: "Casa" });
         assert.equal(group.status, 201, JSON.stringify(group.body));
         const groupId = String(group.body.id);
-        const added = await call("POST", `/api/v1/grupohogares/${groupId}/miembros`, ana.token, {
-            userId: beto.id,
-            role: "MEMBER",
-        });
-        assert.equal(added.status, 201, JSON.stringify(added.body));
+        await joinByInvitation(
+            (path, body) => call("POST", path, ana.token, body),
+            (path, body) => call("POST", path, beto.token, body),
+            groupId,
+        );
         const categoryId = await app.firstCategoryId();
         const expense = await call("POST", "/api/v1/gastos", ana.token, {
             groupId,

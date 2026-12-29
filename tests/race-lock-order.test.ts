@@ -1,4 +1,6 @@
-import { MemberEmailThrottle } from "../src/application/member-email-throttle.js";
+import { InvitationThrottle } from "../src/application/invitation-throttle.js";
+import { generateInvitationCode, hashInvitationCode } from "../src/application/invitation-code.js";
+import { HouseholdInvitation } from "../src/domain/entities/household-invitation.js";
 import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import { MemoryLoginAttemptStore } from "../src/application/memory-login-attempt-store.js";
 import { test } from "node:test";
@@ -24,7 +26,7 @@ import { SettleDebt } from "../src/application/use-cases/settlements/settle-debt
 import { CrossBalanceLedger } from "../src/application/cross-balance-ledger.js";
 import { Expense } from "../src/domain/entities/expense.js";
 import { ExpenseParticipation } from "../src/domain/entities/expense-participation.js";
-import { AddMember } from "../src/application/use-cases/members/add-member.js";
+import { AcceptInvitation } from "../src/application/use-cases/invitations/accept-invitation.js";
 import { RegisterCardPayment } from "../src/application/use-cases/register-card-payment.js";
 import { RegisterMovement } from "../src/application/use-cases/register-movement.js";
 import { UpdateAccount } from "../src/application/use-cases/update-account.js";
@@ -390,24 +392,31 @@ void test("un hogar borrado o una pertenencia retirada durante la espera deciden
     );
 });
 
-void test("el alta de un miembro toma el bloqueo del hogar antes de insertar", async () => {
+void test("N100 R14: aceptar una invitación toma el bloqueo del hogar antes de insertar", async () => {
     const { repos, log, groups, memberships } = world();
     const { admin, group } = await seedHome(repos);
     const guest = makeUser();
     await repos.userRepository.save(guest);
+    const code = generateInvitationCode();
+    await repos.householdInvitationRepository.insert(
+        HouseholdInvitation.issue({
+            id: randomUUID(),
+            groupId: group.id,
+            createdBy: admin.id,
+            role: GroupRole.MEMBER,
+            codeHash: hashInvitationCode(code),
+            now: new Date(),
+        }),
+    );
     log.length = 0;
-    await new AddMember(
+    await new AcceptInvitation({
         groups,
         memberships,
-        repos.userRepository,
-        repos.unitOfWork,
-        new MemberEmailThrottle(new MemoryLoginAttemptStore()),
-    ).execute({
-        ip: "127.0.0.1",
-        context: authContext(admin.id),
-        groupId: group.id,
-        userId: guest.id,
-    });
+        users: repos.userRepository,
+        invitations: repos.householdInvitationRepository,
+        unitOfWork: repos.unitOfWork,
+        throttle: new InvitationThrottle(new MemoryLoginAttemptStore()),
+    }).execute({ context: authContext(guest.id), code, ip: "127.0.0.1" });
     const lock = log.indexOf("groups.lockForUpdate");
     assert.ok(lock >= 0 && lock < log.indexOf("memberships.insert"));
 });

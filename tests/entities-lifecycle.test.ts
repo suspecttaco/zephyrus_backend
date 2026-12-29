@@ -129,7 +129,6 @@ void test("el libro mayor reporta la parte implícita del pagador y los saldos s
 void test("crear hijos bajo un hogar o un gasto eliminados da 422 y nada se mueve a un padre eliminado", async () => {
     await withEntities(async (app) => {
         const { ana, beto, group, categoryId } = await household(app);
-        const carla = await app.actor();
         const expense = await app.seedExpense({ group, paidBy: ana.user });
         assert.equal((await app.call("DELETE", `/api/v1/gastos/${expense.id}`, ana)).status, 204);
         const share = await app.call("POST", "/api/v1/participaciongastos", ana, {
@@ -155,12 +154,13 @@ void test("crear hijos bajo un hogar o un gasto eliminados da 422 y nada se muev
                 "/api/v1/liquidaciones",
                 { groupId: group.id, fromUserId: ana.user.id, toUserId: beto.user.id, amountInCents: 10 },
             ],
-            [`/api/v1/grupohogares/${group.id}/miembros`, { userId: carla.user.id }],
         ];
         for (const [path, body] of calls) {
             assert.equal((await app.call("POST", path, ana, body)).status, 422, path);
         }
         assert.equal((await app.call("GET", `/api/v1/gastos?grupo=${group.id}`, ana)).status, 404);
+        const invitations = `/api/v1/grupohogares/${group.id}/invitaciones`;
+        assert.equal((await app.call("POST", invitations, ana, {})).status, 404);
     });
 });
 

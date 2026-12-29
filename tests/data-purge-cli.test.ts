@@ -135,5 +135,5 @@ void test("N99 R17: un fallo al abrir o en una categoría termina con código 1"
 
     const broken = await harness({ failDelete: true });
     assert.equal(await runDataPurgeCli([], ENV, broken.io, broken.deps), 1);
-    assert.equal((parsed(broken.out)[0].failed as string[]).length, 3);
+    assert.equal((parsed(broken.out)[0].failed as string[]).length, 4);
 });

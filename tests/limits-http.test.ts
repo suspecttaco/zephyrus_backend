@@ -18,6 +18,7 @@ const USER_RESOURCES: LimitedResource[] = [
 ];
 const HOUSEHOLD_RESOURCES: LimitedResource[] = [
     "household_members",
+    "household_invitations",
     "budgets",
     "shopping_lists",
     "loans",

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startEntitiesApp } from "./support/entities-support.js";
 import type { Body } from "./support/entities-support.js";
+import { joinByInvitation } from "./support/invitations.js";
 
 const PASSWORD = "Clave-Prestamos-1234";
 
@@ -35,11 +36,12 @@ void test("R18: el flujo completo de prestamos sobre el servidor real en memoria
             [beto, "MEMBER"],
             [lector, "READER"],
         ] as const) {
-            const added = await call("POST", `/api/v1/grupohogares/${group}/miembros`, ana.token, {
-                userId: who.id,
+            await joinByInvitation(
+                (path, body) => call("POST", path, ana.token, body),
+                (path, body) => call("POST", path, who.token, body),
+                group,
                 role,
-            });
-            assert.equal(added.status, 201);
+            );
         }
         const balance = async () =>
             (await call("GET", `/api/v1/grupos/${group}/balance`, ana.token)).body.data as Body[];

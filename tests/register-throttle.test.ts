@@ -80,9 +80,16 @@ void test("N99 R11: valores por defecto, 0 y valores invalidos de la configuraci
     assert.deepEqual(loadUsageLimitsConfig({}), {
         writeQuotaPerDay: 500,
         register: { maxPerIpHour: 10, maxPerIpDay: 30 },
+        invitation: { maxPerUser: 20, maxPerIp: 60 },
     });
     assert.equal(loadUsageLimitsConfig({ USER_WRITE_QUOTA_PER_DAY: "0" }).writeQuotaPerDay, 0);
-    for (const name of ["USER_WRITE_QUOTA_PER_DAY", "REGISTER_RATE_LIMIT_IP_HOUR", "REGISTER_RATE_LIMIT_IP_DAY"]) {
+    for (const name of [
+        "USER_WRITE_QUOTA_PER_DAY",
+        "REGISTER_RATE_LIMIT_IP_HOUR",
+        "REGISTER_RATE_LIMIT_IP_DAY",
+        "INVITATION_RATE_LIMIT_USER_HOUR",
+        "INVITATION_RATE_LIMIT_IP_HOUR",
+    ]) {
         for (const value of ["-1", "abc", "1.5"]) {
             assert.throws(() => loadUsageLimitsConfig({ [name]: value }), ConfigError, `${name}=${value}`);
         }

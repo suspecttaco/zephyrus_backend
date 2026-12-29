@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ResourceLimits } from "../src/application/resource-limits.js";
-import { DEMO_FIXTURE_USER_ID, createMemoryRepositories, startTestAppWith } from "./helpers.js";
+import { DEMO_FIXTURE_USER_ID, createMemoryRepositories, readJson, startTestAppWith } from "./helpers.js";
 import type { MemoryRepositories, TestApp } from "./helpers.js";
 import {
     addCategory,
+    addMember,
     addUser,
     assertLimitReached,
     budget,
@@ -19,6 +20,8 @@ import {
     send,
     total,
 } from "./support/limits-world.js";
+import type { Reply } from "./support/limits-world.js";
+import { defaultAuthDependencies } from "./support/app-auth-defaults.js";
 import { paymentBody } from "./support/recurring-payment-http.js";
 
 async function withLimits(
@@ -79,44 +82,80 @@ void test("N99 R1: compras a plazos activas de todas las tarjetas del usuario", 
     });
 });
 
-void test("N99 R1: hogares del usuario y altas de miembros", async () => {
-    await withLimits({ households: 1, household_members: 3 }, async (app) => {
+interface Invitee {
+    userId: string;
+    accept: (code: string) => Promise<Reply>;
+}
+
+function peopleOf(repos: MemoryRepositories, limits: Partial<ResourceLimits>) {
+    const auth = defaultAuthDependencies(repos.userRepository);
+    const run = async (body: (app: TestApp, invitee: () => Promise<Invitee>) => Promise<void>): Promise<void> => {
+        const app = await startTestAppWith(repos, { limits, auth });
+        const invitee = async (): Promise<Invitee> => {
+            const userId = await addUser(app);
+            const { accessToken } = await auth.tokenService.sign(userId);
+            return {
+                userId,
+                accept: async (code) => {
+                    const response = await fetch(`${app.baseURL}/api/v1/invitaciones/aceptar`, {
+                        method: "POST",
+                        headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+                        body: JSON.stringify({ code }),
+                    });
+                    return { status: response.status, headers: response.headers, body: await readJson(response) };
+                },
+            };
+        };
+        try {
+            await body(app, invitee);
+        } finally {
+            await app.close();
+        }
+    };
+    return run;
+}
+
+async function codeFor(app: TestApp, groupId: string): Promise<string> {
+    const reply = await send(app, "POST", `/grupohogares/${groupId}/invitaciones`, {});
+    assert.equal(reply.status, 201, JSON.stringify(reply.body));
+    return String(reply.body.code);
+}
+
+void test("N99 R1: hogares del usuario y entradas de miembros", async () => {
+    await peopleOf(createMemoryRepositories(), { households: 1, household_members: 3 })(async (app, invitee) => {
         const group = await household(app);
         assertLimitReached(await send(app, "POST", "/grupohogares", { name: "Otra" }), "households", 1);
         assert.equal(await total(app, "/grupohogares"), 1);
         const members = `/grupohogares/${group}/miembros`;
-        const first = await addUser(app);
-        assert.equal((await send(app, "POST", members, { userId: first })).status, 201);
-        assert.equal((await send(app, "POST", members, { userId: await addUser(app) })).status, 201);
-        assertLimitReached(await send(app, "POST", members, { userId: await addUser(app) }), "household_members", 3);
+        const [first, second, third] = [await invitee(), await invitee(), await invitee()];
+        const codes = [await codeFor(app, group), await codeFor(app, group), await codeFor(app, group)];
+        assert.equal((await first.accept(codes[0])).status, 200);
+        assert.equal((await second.accept(codes[1])).status, 200);
+        assertLimitReached(await third.accept(codes[2]), "household_members", 3);
+        const invitations = `/grupohogares/${group}/invitaciones`;
+        assertLimitReached(await send(app, "POST", invitations, {}), "household_members", 3);
         assert.equal(await total(app, members), 3);
-        assert.equal((await send(app, "DELETE", `${members}/${first}`)).status, 204);
-        assert.equal((await send(app, "POST", members, { userId: await addUser(app) })).status, 201);
+        assert.equal((await send(app, "DELETE", `${members}/${first.userId}`)).status, 204);
+        assert.equal((await third.accept(codes[2])).status, 200);
     });
 });
 
-void test("N99 R1: quien ya esta en su maximo de hogares no puede ser anadido a otro", async () => {
+void test("N99 R1: quien ya esta en su maximo de hogares no puede entrar a otro", async () => {
     const repos = createMemoryRepositories();
-    await withLimits(
-        { households: 2 },
-        async (app) => {
-            const userId = await addUser(app);
-            for (const name of ["A", "B"]) {
-                const group = await household(app, name);
-                const reply = await send(app, "POST", `/grupohogares/${group}/miembros`, { userId });
-                assert.equal(reply.status, 201);
-            }
-            assert.equal((await repos.groupRepository.findByUser(userId)).length, 2);
-            await repos.groupMembershipRepository.remove(
-                (await repos.groupRepository.findByUser(DEMO_FIXTURE_USER_ID))[0].id,
-                DEMO_FIXTURE_USER_ID,
-            );
-            const third = await household(app, "C");
-            const reply = await send(app, "POST", `/grupohogares/${third}/miembros`, { userId });
-            assertLimitReached(reply, "households", 2);
-        },
-        repos,
-    );
+    await peopleOf(repos, { households: 2 })(async (app, invitee) => {
+        const person = await invitee();
+        for (const name of ["A", "B"]) {
+            const group = await household(app, name);
+            assert.equal((await person.accept(await codeFor(app, group))).status, 200);
+        }
+        assert.equal((await repos.groupRepository.findByUser(person.userId)).length, 2);
+        await repos.groupMembershipRepository.remove(
+            (await repos.groupRepository.findByUser(DEMO_FIXTURE_USER_ID))[0].id,
+            DEMO_FIXTURE_USER_ID,
+        );
+        const third = await household(app, "C");
+        assertLimitReached(await person.accept(await codeFor(app, third)), "households", 2);
+    });
 });
 
 void test("N99 R1: presupuestos con periodo sin terminar; uno ya terminado no cuenta", async () => {
@@ -152,7 +191,7 @@ void test("N99 R1, R5: prestamos sin liquidar e inversiones activas; los abonos 
     await withLimits({ loans: 1, investments: 1 }, async (app) => {
         const groupId = await household(app);
         const borrower = await addUser(app);
-        await send(app, "POST", `/grupohogares/${groupId}/miembros`, { userId: borrower });
+        await addMember(app, groupId, borrower);
         const first = await created(app, "/prestamos", loan(groupId, borrower));
         assertLimitReached(await send(app, "POST", "/prestamos", loan(groupId, borrower)), "loans", 1);
         for (let i = 0; i < 3; i += 1) await created(app, `/prestamos/${first}/abonos`, { amountInCents: 1 });
@@ -209,7 +248,7 @@ void test("N99 R2: deudas del hogar por hogar, por acreedor y sus cobros", async
         const groupId = await household(app);
         const category = await addCategory(app);
         const debtor = await addUser(app);
-        await send(app, "POST", `/grupohogares/${groupId}/miembros`, { userId: debtor });
+        await addMember(app, groupId, debtor);
         const body = householdDebt(groupId, debtor, category);
         const reply = await send(app, "POST", "/deudas-hogar", body);
         assert.equal(reply.status, 201, JSON.stringify(reply.body));

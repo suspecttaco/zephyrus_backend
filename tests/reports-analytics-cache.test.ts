@@ -10,6 +10,7 @@ import type { CachedApp } from "./support/cache-http-support.js";
 import { reportsHttpWorld } from "./support/reports-http.js";
 import type { ReportsHttpWorld } from "./support/reports-http.js";
 import { reportsWorld } from "./support/reports-world.js";
+import { joinByInvitation } from "./support/invitations.js";
 
 const OPTIONS = { redis: true, withOutcomes: true } as const;
 
@@ -149,10 +150,11 @@ void test("R11: alta y baja de un miembro invalidan la analitica", () =>
         const count = async (): Promise<number> => ((await data(w, w.ana)).members as Body[]).length;
         assert.equal(await count(), 3);
         await warm(w, w.ana);
-        const added = await app.call("POST", `/api/v1/grupohogares/${w.group.id}/miembros`, w.ana, {
-            userId: newcomer.user.id,
-        });
-        assert.equal(added.status, 201);
+        await joinByInvitation(
+            (path, body) => app.call("POST", path, w.ana, body),
+            (path, body) => app.call("POST", path, newcomer, body),
+            w.group.id,
+        );
         assert.equal(await xcache(w, w.ana), "MISS");
         assert.equal(await count(), 4);
         await warm(w, w.ana);

@@ -13,6 +13,7 @@ import { seedAccount } from "./helpers.js";
 import { realFrames } from "./support/realtime-client.js";
 import { withRealtimeWorld } from "./support/realtime-world.js";
 import type { RealtimeWorld } from "./support/realtime-world.js";
+import { joinByInvitation } from "./support/invitations.js";
 
 async function createExpense(world: RealtimeWorld, overrides: Record<string, unknown> = {}) {
     const response = await world.call(world.ana, "POST", "/gastos", {
@@ -161,11 +162,13 @@ void test("un miembro retirado deja de recibir sin reconectar y uno agregado des
             `/grupohogares/${world.groupId}/miembros/${world.beto.id}`,
         );
         assert.equal(removed.status, 204);
-        const added = await world.call(world.ana, "POST", `/grupohogares/${world.groupId}/miembros`, {
-            userId: world.carla.id,
-            role: "MEMBER",
-        });
-        assert.equal(added.status, 201);
+        await joinByInvitation(
+            (path, body) => world.call(world.ana, "POST", path, body),
+            (path, body) => world.call(world.carla, "POST", path, body),
+            world.groupId,
+            "MEMBER",
+            "",
+        );
         const created = await createExpense(world, {
             split: [
                 { userId: world.ana.id, amountInCents: 600 },

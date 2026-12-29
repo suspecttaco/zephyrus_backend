@@ -87,9 +87,8 @@ const SCENARIOS: Scenario[] = [
         expected: { READER: 200, MEMBER: 200, GROUP_ADMIN: 200 },
     },
     {
-        name: "agregar un miembro",
-        send: (a, w, u) =>
-            a.call("POST", `/api/v1/grupohogares/${w.group.id}/miembros`, u, { userId: w.spare.user.id }),
+        name: "invitar al hogar",
+        send: (a, w, u) => a.call("POST", `/api/v1/grupohogares/${w.group.id}/invitaciones`, u, {}),
         expected: { READER: 403, MEMBER: 403, GROUP_ADMIN: 201 },
     },
     {

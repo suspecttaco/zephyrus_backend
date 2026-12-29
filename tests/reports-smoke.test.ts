@@ -5,6 +5,7 @@ import { startEntitiesApp, withEntities } from "./support/entities-support.js";
 import type { Body } from "./support/entities-support.js";
 import { readPdfText } from "./support/export-readers.js";
 import { reportsHttpWorld } from "./support/reports-http.js";
+import { joinByInvitation } from "./support/invitations.js";
 
 void test("R14: registro, login, hogar y gasto por HTTP real dan los reportes esperados, 401 sin token y 403 ajeno", async () => {
     const app = await startEntitiesApp();
@@ -32,7 +33,11 @@ void test("R14: registro, login, hogar y gasto por HTTP real dan los reportes es
         const ajeno = await join("ajeno-reportes@example.com");
         const group = await call("POST", "/api/v1/grupohogares", ana.token, { name: "Casa" });
         const groupId = String(group.body.id);
-        await call("POST", `/api/v1/grupohogares/${groupId}/miembros`, ana.token, { userId: beto.id, role: "MEMBER" });
+        await joinByInvitation(
+            (path, body) => call("POST", path, ana.token, body),
+            (path, body) => call("POST", path, beto.token, body),
+            groupId,
+        );
         const categoryId = await app.firstCategoryId();
         const expense = await call("POST", "/api/v1/gastos", ana.token, {
             groupId,

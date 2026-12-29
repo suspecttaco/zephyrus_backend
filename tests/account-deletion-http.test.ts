@@ -19,6 +19,7 @@ import {
 } from "./support/account-deletion-world.js";
 import type { DeletionApi, Member } from "./support/account-deletion-world.js";
 import { allSecurity } from "./support/security-audit.js";
+import { joinByInvitation } from "./support/invitations.js";
 
 const WRONG_PASSWORD = "No-es-la-clave-1";
 
@@ -188,7 +189,13 @@ void test("R6: la única administradora de un hogar compartido recibe 409 con el
         await rig.flush();
         await verify(ana);
         const house = String((await api("POST", "/grupohogares", ana.token, { name: "Casa" })).body.id);
-        await api("POST", `/grupohogares/${house}/miembros`, ana.token, { userId: beto.id });
+        await joinByInvitation(
+            (path, body) => api("POST", path, ana.token, body),
+            (path, body) => api("POST", path, beto.token, body),
+            house,
+            "MEMBER",
+            "",
+        );
         assert.deepEqual((await preview(api, ana)).blockers, [
             { reason: "last_group_admin", groups: [{ id: house, name: "Casa" }] },
         ]);
@@ -275,8 +282,10 @@ void test("R15, R17, R18, R19, R20: después nadie puede meter a la cuenta en na
         assert.equal((await api("PATCH", `/usuarios/${ana.id}/rol`, root.token, role)).status, 404);
         assert.equal((await api("DELETE", `/usuarios/${ana.id}`, root.token)).status, 404);
 
-        const add = await api("POST", `/grupohogares/${other}/miembros`, b, { userId: ana.id });
-        assert.equal(add.status, 422);
+        const invitation = await api("POST", `/grupohogares/${other}/invitaciones`, b, {});
+        assert.equal(invitation.status, 201);
+        const code = { code: invitation.body.code };
+        assert.equal((await api("POST", "/invitaciones/aceptar", ana.token, code)).status, 401);
         const spend = await api("POST", "/gastos/repartir", b, {
             groupId: house,
             categoryId,
@@ -349,7 +358,13 @@ void test("R5, R6: dos administradores que se borran a la vez no dejan el sistem
         const first = await systemAdmin(api, rig);
         const second = await systemAdmin(api, rig);
         const house = String((await api("POST", "/grupohogares", first.token, { name: "Casa" })).body.id);
-        await api("POST", `/grupohogares/${house}/miembros`, first.token, { userId: second.id });
+        await joinByInvitation(
+            (path, body) => api("POST", path, first.token, body),
+            (path, body) => api("POST", path, second.token, body),
+            house,
+            "MEMBER",
+            "",
+        );
         await api("PATCH", `/grupohogares/${house}/miembros/${second.id}`, first.token, { role: "GROUP_ADMIN" });
         const replies = await Promise.all([deleteAccount(api, first), deleteAccount(api, second)]);
         assert.deepEqual(replies.map((reply) => reply.status).sort(), [204, 409]);
@@ -361,7 +376,13 @@ void test("R22, R25: el administrador borra a otra cuenta sin contraseña y cons
         const ana = await signUp(api, "Ana");
         const beto = await signUp(api, "Beto");
         const house = String((await api("POST", "/grupohogares", ana.token, { name: "Casa" })).body.id);
-        await api("POST", `/grupohogares/${house}/miembros`, ana.token, { userId: beto.id });
+        await joinByInvitation(
+            (path, body) => api("POST", path, ana.token, body),
+            (path, body) => api("POST", path, beto.token, body),
+            house,
+            "MEMBER",
+            "",
+        );
         await api("POST", "/cuentas", ana.token, { name: "Débito", type: "DEBIT" });
         assert.equal((await preview(api, ana)).codeRequired, false);
         assert.equal((await api("DELETE", `/usuarios/${ana.id}`, beto.token)).status, 403);
