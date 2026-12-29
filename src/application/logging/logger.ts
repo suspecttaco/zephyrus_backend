@@ -33,6 +33,7 @@ export const LOG_EVENTS = [
     "realtime_warning",
     "observer_failed",
     "notification_enqueue_failed",
+    "payment_reminder_skipped",
     "reconcile_swept",
     "reconcile_sweep_failed",
     "redis_unavailable",

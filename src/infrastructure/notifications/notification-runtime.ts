@@ -1,11 +1,14 @@
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../domain/repositories/installment-purchase-repository.js";
 import type { INotificationRepository } from "../../domain/repositories/notification-repository.js";
+import type { IUserPreferencesRepository } from "../../domain/repositories/user-preferences-repository.js";
+import type { IUserRepository } from "../../domain/repositories/user-repository.js";
 import type { JobQueue } from "../../application/job-queue.js";
 import { lineLogger } from "../../application/logging/logger.js";
 import type { NotificationConfig } from "../../application/notification-config.js";
 import { ScheduleInstallmentCharges } from "../../application/use-cases/installment-purchases/schedule-installment-charges.js";
 import { ScheduleCardCutoffReminders } from "../../application/use-cases/notifications/schedule-card-cutoff-reminders.js";
+import { SchedulePaymentReminders } from "../../application/use-cases/notifications/schedule-payment-reminders.js";
 import { NotificationReconciler } from "../../application/use-cases/notifications/notification-reconciler.js";
 import { ReconcileNotifications } from "../../application/use-cases/notifications/reconcile-notifications.js";
 import type { TimeZoneResolver } from "../../application/time-zone-resolver.js";
@@ -18,6 +21,8 @@ export interface NotificationBackgroundInput {
     notifications: INotificationRepository;
     accounts: IAccountRepository;
     purchases: IInstallmentPurchaseRepository;
+    users: Pick<IUserRepository, "findActiveIds">;
+    preferences: Pick<IUserPreferencesRepository, "findReminderSettings">;
     enqueueTimeoutMs: number;
     unitOfWork?: UnitOfWork;
     now?: () => Date;
@@ -52,6 +57,7 @@ export function createNotificationBackground(input: NotificationBackgroundInput)
     cutoffScheduler: NotificationReconciler;
     cutoffs: ScheduleCardCutoffReminders;
     installmentCharges: ScheduleInstallmentCharges;
+    paymentReminders: SchedulePaymentReminders;
     background: NotificationBackground;
 } {
     const now = input.now ?? (() => new Date());
@@ -78,10 +84,10 @@ export function createNotificationBackground(input: NotificationBackgroundInput)
         input.accounts,
         input.queue,
         {
-            leadDays: input.config.cutoffLeadDays,
             batch: input.config.cutoffScanBatch,
             enqueueTimeoutMs: input.enqueueTimeoutMs,
         },
+        input.preferences,
         (name, error) => {
             logger.warn("notification_enqueue_failed", { sweep: "cutoffs", name, reason: describeFailure(error) });
         },
@@ -114,12 +120,36 @@ export function createNotificationBackground(input: NotificationBackgroundInput)
         log: input.log,
         label: "installment-charges",
     });
+    const paymentReminders = new SchedulePaymentReminders(
+        input.users,
+        input.queue,
+        { batch: input.config.cutoffScanBatch, enqueueTimeoutMs: input.enqueueTimeoutMs },
+        (name, error) => {
+            logger.warn("notification_enqueue_failed", {
+                sweep: "payment-reminders",
+                name,
+                reason: describeFailure(error),
+            });
+        },
+    );
+    const paymentReminderScheduler = new NotificationReconciler({
+        run: ({ stopping }) => paymentReminders.execute({ now: now(), shouldStop: stopping }),
+        intervalMs: input.config.cutoffScanIntervalMs,
+        log: input.log,
+        label: "payment-reminders",
+    });
     return {
         reconciler,
         reconcile,
         cutoffScheduler,
         cutoffs,
         installmentCharges,
-        background: composeBackground([reconciler, cutoffScheduler, installmentChargeScheduler]),
+        paymentReminders,
+        background: composeBackground([
+            reconciler,
+            cutoffScheduler,
+            installmentChargeScheduler,
+            paymentReminderScheduler,
+        ]),
     };
 }

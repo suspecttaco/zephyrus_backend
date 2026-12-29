@@ -8,6 +8,7 @@ import { cardCutOffMessage } from "../../../domain/notification-message.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import type { INotificationRepository } from "../../../domain/repositories/notification-repository.js";
+import type { IUserPreferencesRepository } from "../../../domain/repositories/user-preferences-repository.js";
 import { todayIn } from "../../business-date.js";
 import { installmentsPendingForCutOff } from "../../installments-due.js";
 import { ack, nack } from "../../job-queue.js";
@@ -20,6 +21,7 @@ export interface CardCutoffReminderDeps {
     purchases: IInstallmentPurchaseRepository;
     now?: () => Date;
     zones: TimeZoneResolver;
+    preferences: Pick<IUserPreferencesRepository, "findByUser">;
     ids?: () => string;
 }
 
@@ -45,6 +47,8 @@ export function createCardCutoffReminderHandler(deps: CardCutoffReminderDeps): J
         const today = todayIn(instant, await zones.forUser(account.userId));
         const info = cutOffInfo(account.cutOffDay, today);
         if (info.nextCutOffDate !== cutOffDate) return ack();
+        const reminders = (await deps.preferences.findByUser(account.userId)).reminderSettings();
+        if (!reminders.cardCutOffReminders || info.daysUntilCutOff > reminders.reminderLeadDays) return ack();
         const cutOff = parseCivilIso(cutOffDate);
         const due = installmentsPendingForCutOff(
             {

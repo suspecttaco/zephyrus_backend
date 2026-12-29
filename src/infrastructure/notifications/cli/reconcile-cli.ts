@@ -87,6 +87,8 @@ export async function runSweepCli(
             notifications: persistence.notificationRepository,
             accounts: persistence.accountRepository,
             purchases: persistence.installmentPurchaseRepository,
+            users: persistence.userRepository,
+            preferences: persistence.userPreferencesRepository,
             enqueueTimeoutMs: queueConfig.enqueueTimeoutMs,
             unitOfWork: persistence.unitOfWork,
             zones: new PreferencesTimeZoneResolver(persistence.userPreferencesRepository),
