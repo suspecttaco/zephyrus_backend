@@ -5,6 +5,7 @@ import { OPENAPI_OPERATIONS } from "../../src/presentation/openapi/openapi.js";
 import { contracted, dropQueueKeys, prepareDatabase, startRealServer } from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
+import { joinByInvitation } from "../support/invitations.js";
 
 const API = "/api/v1";
 const DEBTS = `${API}/deudas-hogar`;
@@ -88,11 +89,13 @@ void test("E2E deudas hogar paso 1: hogar, miembros y alta de dos deudas con ide
     assert.equal(group.status, 201);
     state.group = String(group.body.id);
     for (const member of [who("beto"), who("carla")]) {
-        const added = await call(ana.token, "POST", `${API}/grupohogares/${state.group}/miembros`, {
-            userId: member.id,
-            role: "MEMBER",
-        });
-        assert.equal(added.status, 201);
+        await joinByInvitation(
+            (path, body) => call(ana.token, "POST", path, body),
+            (path, body) => call(member.token, "POST", path, body),
+            state.group,
+            "MEMBER",
+            API,
+        );
     }
     const categories = await call(ana.token, "GET", `${API}/categoriagastos`);
     state.category = (categories.body.data as { id: string }[])[0].id;

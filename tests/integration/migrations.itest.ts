@@ -91,6 +91,7 @@ const ALL_NAMES = [
     "SystemAdminRole1793788860000",
     "CreateUserFeedback1793788920000",
     "AccountSupport1793788980000",
+    "CreateHouseholdInvitations1793789040000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -109,6 +110,7 @@ const DOMAIN_TABLES = [
     "grupos_hogar",
     "installment_purchases",
     "inversiones",
+    "invitaciones_hogar",
     "items_lista_compras",
     "liquidacion_historial",
     "liquidaciones",

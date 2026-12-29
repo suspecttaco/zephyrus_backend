@@ -2,7 +2,8 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { DataSource } from "typeorm";
 import type { ResourceLimits } from "../../src/application/resource-limits.js";
-import { startTestAppWith } from "../helpers.js";
+import { readJson, startTestAppWith } from "../helpers.js";
+import { defaultAuthDependencies } from "../support/app-auth-defaults.js";
 import type { MemoryRepositories, TestApp } from "../helpers.js";
 import {
     addCategory,
@@ -30,9 +31,23 @@ after(async () => {
     await dataSource.destroy();
 });
 
+let auth: ReturnType<typeof defaultAuthDependencies>;
+
+async function accept(app: TestApp, userId: string, code: string): Promise<Reply> {
+    const { accessToken } = await auth.tokenService.sign(userId);
+    const response = await fetch(`${app.baseURL}/api/v1/invitaciones/aceptar`, {
+        method: "POST",
+        headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
+        body: JSON.stringify({ code }),
+    });
+    return { status: response.status, headers: response.headers, body: await readJson(response) };
+}
+
 async function withPostgresApp(limits: Partial<ResourceLimits>, run: (app: TestApp) => Promise<void>): Promise<void> {
     const { repos } = await createPostgresBackend(dataSource);
-    const app = await startTestAppWith(repos as unknown as MemoryRepositories, { limits });
+    auth = defaultAuthDependencies((repos as unknown as MemoryRepositories).userRepository);
+    const memory = repos as unknown as MemoryRepositories;
+    const app = await startTestAppWith(memory, { limits, auth });
     try {
         await run(app);
     } finally {
@@ -70,7 +85,16 @@ void test("N99 R3: altas concurrentes del hogar y de una lista no superan el top
         const groupId = await created(app, "/grupohogares", { name: "Casa" });
         const users = await Promise.all(Array.from({ length: ATTEMPTS }, () => addUser(app)));
         const members = `/grupohogares/${groupId}/miembros`;
-        await race((i) => send(app, "POST", members, { userId: users[i] }), 2);
+        const codes: string[] = [];
+        for (let i = 0; i < ATTEMPTS; i += 1) {
+            const invitation = await send(app, "POST", `/grupohogares/${groupId}/invitaciones`, {});
+            codes.push(String(invitation.body.code));
+        }
+        const replies = await Promise.all(users.map((userId, i) => accept(app, userId, codes[i])));
+        assert.deepEqual(replies.map((reply) => reply.status).sort(), [200, 200, 409, 409, 409, 409]);
+        for (const reply of replies.filter((entry) => entry.status === 409)) {
+            assert.equal((reply.body.error as { code: string }).code, "limit_reached", JSON.stringify(reply.body));
+        }
         // Una categoria por alta: con la misma, el bloqueo por categoria ya las pondria en fila.
         const categories: string[] = [];
         for (let i = 0; i < ATTEMPTS; i += 1) categories.push(await addCategory(app));

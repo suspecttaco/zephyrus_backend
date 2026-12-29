@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { contracted, dropQueueKeys, prepareDatabase, startRealServer, until } from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
+import { joinByInvitation } from "../support/invitations.js";
 
 const API = "/api/v1";
 
@@ -63,7 +64,13 @@ void test("E2E borrado: hogar compartido con un gasto, código del buzón y el s
     assert.equal((await call("POST", "/auth/email-verification/confirm", undefined, { token })).status, 204);
 
     const house = String((await call("POST", "/grupohogares", ana.token, { name: "Casa" })).body.id);
-    assert.equal((await call("POST", `/grupohogares/${house}/miembros`, ana.token, { userId: beto.id })).status, 201);
+    await joinByInvitation(
+        (path, body) => call("POST", path, ana.token, body),
+        (path, body) => call("POST", path, beto.token, body),
+        house,
+        "MEMBER",
+        "",
+    );
     const promoted = await call("PATCH", `/grupohogares/${house}/miembros/${beto.id}`, ana.token, {
         role: "GROUP_ADMIN",
     });

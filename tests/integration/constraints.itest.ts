@@ -8,6 +8,7 @@ import { Account } from "../../src/domain/entities/account.js";
 import { ExpenseCategory } from "../../src/domain/entities/expense-category.js";
 import { ExpenseParticipation } from "../../src/domain/entities/expense-participation.js";
 import { Expense } from "../../src/domain/entities/expense.js";
+import { HouseholdInvitation } from "../../src/domain/entities/household-invitation.js";
 import { GroupMembership } from "../../src/domain/entities/group-membership.js";
 import { Group } from "../../src/domain/entities/group.js";
 import { SettlementPayment } from "../../src/domain/entities/settlement-payment.js";
@@ -667,6 +668,41 @@ void test("borrar un usuario referenciado por cualquier tabla viola la FK corres
         ForeignKeyViolationError,
         "fk_participaciones_gasto_usuario",
     );
+});
+
+void test("N100 R23: una invitación exige hogar, creador y usuario existentes y los protege del borrado", async () => {
+    const unknown = randomUUID();
+    const invitation = (overrides: Partial<{ groupId: string; createdBy: string }> = {}) =>
+        HouseholdInvitation.issue({
+            id: randomUUID(),
+            groupId: overrides.groupId ?? DEMO_GROUP_ID,
+            createdBy: overrides.createdBy ?? DEMO_USER_ID,
+            role: GroupRole.MEMBER,
+            codeHash: randomUUID().replaceAll("-", "").repeat(2),
+            now: new Date(),
+        });
+    await expectDomainError(
+        repos.householdInvitationRepository.insert(invitation({ groupId: unknown })),
+        ForeignKeyViolationError,
+        "fk_invitaciones_hogar_grupo",
+    );
+    await expectDomainError(
+        repos.householdInvitationRepository.insert(invitation({ createdBy: unknown })),
+        ForeignKeyViolationError,
+        "fk_invitaciones_hogar_creador",
+    );
+    const pending = invitation();
+    await repos.householdInvitationRepository.insert(pending);
+    await expectDomainError(
+        repos.householdInvitationRepository.save(pending.use(unknown, new Date())),
+        ForeignKeyViolationError,
+        "fk_invitaciones_hogar_usuario",
+    );
+    await assert.rejects(
+        dataSource.query(`UPDATE invitaciones_hogar SET rol = 'GROUP_ADMIN'`),
+        /ck_invitaciones_hogar_rol/,
+    );
+    await assert.rejects(dataSource.query(`DELETE FROM grupos_hogar WHERE id = $1`, [DEMO_GROUP_ID]), /violates/);
 });
 
 function newBudget(overrides: Partial<{ groupId: string; categoryId: string; createdBy: string }> = {}): Budget {

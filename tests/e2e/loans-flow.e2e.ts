@@ -5,6 +5,7 @@ import { OPENAPI_OPERATIONS } from "../../src/presentation/openapi/openapi.js";
 import { contracted, dropQueueKeys, prepareDatabase, startRealServer } from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
+import { joinByInvitation } from "../support/invitations.js";
 
 const API = "/api/v1";
 const LOAN = 10000;
@@ -73,11 +74,13 @@ void test("E2E prestamos paso 1: el hogar con dos miembros y un ajeno", async ()
     });
     assert.equal(created.status, 201);
     state.groupId = String(created.body.id);
-    const member = await contracted(server.base, "POST", `${API}/grupohogares/${group()}/miembros`, who("ana").token, {
-        userId: who("beto").id,
-        role: "MEMBER",
-    });
-    assert.equal(member.status, 201);
+    await joinByInvitation(
+        (path, body) => contracted(server.base, "POST", path, who("ana").token, body),
+        (path, body) => contracted(server.base, "POST", path, who("beto").token, body),
+        group(),
+        "MEMBER",
+        API,
+    );
 });
 
 void test("E2E prestamos paso 2: el prestamo se registra y el balance muestra la deuda", async () => {

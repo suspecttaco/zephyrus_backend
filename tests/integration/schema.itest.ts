@@ -6,6 +6,7 @@ import { openTestDataSource, unexpectedChanges } from "./postgres-test-support.j
 
 const DATA_TYPES: Record<string, string> = {
     timestamptz: "timestamp with time zone",
+    char: "character",
 };
 
 let dataSource: DataSource;
@@ -153,6 +154,7 @@ void test("el esquema migrado contiene exactamente las treinta y ocho tablas esp
             "grupos_hogar",
             "installment_purchases",
             "inversiones",
+            "invitaciones_hogar",
             "items_lista_compras",
             "liquidacion_historial",
             "liquidaciones",

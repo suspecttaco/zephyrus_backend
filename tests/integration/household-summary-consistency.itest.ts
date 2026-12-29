@@ -26,6 +26,7 @@ import {
 import type { Household, Person, ScenarioEnv } from "../support/summary-scenario.js";
 import { createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
 import { InlineComputePool } from "../../src/infrastructure/compute/inline-compute-pool.js";
+import { joinByInvitation } from "../support/invitations.js";
 
 let dataSource: DataSource;
 
@@ -117,11 +118,11 @@ async function world(householdCount: number): Promise<World> {
         assert.equal(group.status, 201, JSON.stringify(group.body));
         const groupId = String(group.body.id);
         for (const member of [beto, carla, dani]) {
-            const added = await env.call("POST", `/api/v1/grupohogares/${groupId}/miembros`, ana, {
-                userId: member.id,
-                role: "MEMBER",
-            });
-            assert.equal(added.status, 201, JSON.stringify(added.body));
+            await joinByInvitation(
+                (path, body) => env.call("POST", path, ana, body),
+                (path, body) => env.call("POST", path, member, body),
+                groupId,
+            );
         }
         households.push({ groupId, ana, beto, carla, dani });
     }

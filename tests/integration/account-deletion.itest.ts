@@ -25,6 +25,7 @@ import { serve, testJwtConfig } from "../support/auth-support.js";
 import { dormantProjection } from "../support/dormant-projection.js";
 import { fastPasswordHasher } from "../support/hasher-support.js";
 import { connectTestDataSource, createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
+import { joinByInvitation } from "../support/invitations.js";
 
 const NAME = "AccountDeletion1793788560000";
 
@@ -46,6 +47,8 @@ const COLUMNS: Record<string, "delete" | "keep" | "anonymize"> = {
     "notificaciones.actor_id": "keep",
     // La pertenencia solo se conserva donde quedan datos compartidos.
     "miembros_grupo.usuario_id": "keep",
+    "invitaciones_hogar.creada_por": "keep",
+    "invitaciones_hogar.usada_por": "keep",
     "grupos_hogar.creado_por": "keep",
     "gastos.pagado_por": "keep",
     "participaciones_gasto.usuario_id": "keep",
@@ -229,7 +232,13 @@ void test("R5, R6: en PostgreSQL dos administradores que se borran a la vez no d
             await repos.userRepository.save(user.withRole(UserRole.SYSTEM_ADMIN));
         }
         const house = String((await api("POST", "/grupohogares", first.token, { name: "Casa" })).body.id);
-        await api("POST", `/grupohogares/${house}/miembros`, first.token, { userId: second.id });
+        await joinByInvitation(
+            (path, body) => api("POST", path, first.token, body),
+            (path, body) => api("POST", path, second.token, body),
+            house,
+            "MEMBER",
+            "",
+        );
         await api("PATCH", `/grupohogares/${house}/miembros/${second.id}`, first.token, { role: "GROUP_ADMIN" });
         const replies = await Promise.all([deleteAccount(api, first), deleteAccount(api, second)]);
         const statuses = replies.map((reply) => reply.status);

@@ -14,6 +14,7 @@ import {
 } from "../support/e2e-flow.js";
 import type { OracleExpense, OraclePayment, RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
+import { joinByInvitation } from "../support/invitations.js";
 
 const API = "/api/v1";
 const SPLIT_ANA_EQUAL = 9000;
@@ -90,12 +91,13 @@ void test("E2E R9 paso 2: el hogar compartido (cuenta) se crea con su miembro y 
     assert.equal(created.status, 201);
     assert.equal(created.body.createdBy, ana.id);
     state.groupId = String(created.body.id);
-    const member = await contracted(server.base, "POST", `${API}/grupohogares/${group()}/miembros`, ana.token, {
-        userId: beto.id,
-        role: "MEMBER",
-    });
-    assert.equal(member.status, 201);
-    assert.equal(member.body.userId, beto.id);
+    await joinByInvitation(
+        (path, body) => contracted(server.base, "POST", path, ana.token, body),
+        (path, body) => contracted(server.base, "POST", path, beto.token, body),
+        group(),
+        "MEMBER",
+        API,
+    );
     const members = await contracted(server.base, "GET", `${API}/grupohogares/${group()}/miembros`, beto.token);
     assert.equal(members.status, 200);
     const roles = Object.fromEntries(
@@ -311,7 +313,8 @@ void test("E2E: cada paso del flujo corresponde a una operacion documentada en e
         "POST /auth/login",
         "GET /auth/me",
         "POST /grupohogares",
-        "POST /grupohogares/{id}/miembros",
+        "POST /grupohogares/{id}/invitaciones",
+        "POST /invitaciones/aceptar",
         "POST /gastos/repartir",
         "GET /grupos/{id}/deudas",
         "POST /liquidaciones",

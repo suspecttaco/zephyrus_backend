@@ -53,6 +53,7 @@ const ALL_NAMES = [
     "SystemAdminRole1793788860000",
     "CreateUserFeedback1793788920000",
     "AccountSupport1793788980000",
+    "CreateHouseholdInvitations1793789040000",
 ];
 
 let dataSource: DataSource;

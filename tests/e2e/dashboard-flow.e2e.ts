@@ -6,6 +6,7 @@ import { fixedClockEnv } from "../support/e2e-clock.js";
 import { contracted, dropQueueKeys, prepareDatabase, startRealServer } from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
+import { joinByInvitation } from "../support/invitations.js";
 
 const API = "/api/v1";
 
@@ -99,7 +100,13 @@ void test("E2E tablero paso 1: cuentas, tarjeta con compra a plazos, pago recurr
     });
 
     state.group = await create("/grupohogares", { name: `Casa ${run}` });
-    await create(`/grupohogares/${state.group}/miembros`, { userId: beto.id, role: "MEMBER" });
+    await joinByInvitation(
+        (path, body) => post(ana.token, path, body),
+        (path, body) => post(beto.token, path, body),
+        state.group,
+        "MEMBER",
+        "",
+    );
     const categories = await get(ana.token, "/categoriagastos");
     const categoryId = (categories.body.data as { id: string }[])[0].id;
     await create("/gastos", {

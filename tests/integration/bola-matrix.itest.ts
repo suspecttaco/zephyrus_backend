@@ -8,7 +8,7 @@ import {
     assertBodyUniformity,
     assertDeletedRows,
     assertListings,
-    assertMemberOracle,
+    assertInvitationOracle,
     assertQueryIds,
     assertUniformity,
     assertUnsupportedMethods,
@@ -54,8 +54,8 @@ void test("listados, bandeja, eventos por hogar y administrador global sobre Pos
     await assertAdminAsymmetry(harness);
 });
 
-void test("filas eliminadas, metodos no declarados y alta de miembros sobre Postgres", async () => {
+void test("filas eliminadas, metodos no declarados e invitaciones sobre Postgres", async () => {
     await assertDeletedRows(harness);
     await assertUnsupportedMethods(harness);
-    await assertMemberOracle(harness);
+    await assertInvitationOracle(harness);
 });

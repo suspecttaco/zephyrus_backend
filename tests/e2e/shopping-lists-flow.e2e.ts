@@ -5,6 +5,7 @@ import { OPENAPI_OPERATIONS } from "../../src/presentation/openapi/openapi.js";
 import { contracted, dropQueueKeys, prepareDatabase, startRealServer } from "../support/e2e-flow.js";
 import type { RealServer } from "../support/e2e-flow.js";
 import { PASSWORD } from "../support/live-api.js";
+import { joinByInvitation } from "../support/invitations.js";
 
 const API = "/api/v1";
 
@@ -67,14 +68,13 @@ void test("E2E listas paso 1: el hogar con un administrador, un miembro, un lect
         ["beto", "MEMBER"],
         ["lector", "READER"],
     ] as const) {
-        const member = await contracted(
-            server.base,
-            "POST",
-            `${API}/grupohogares/${state.groupId}/miembros`,
-            who("ana").token,
-            { userId: who(person).id, role },
+        await joinByInvitation(
+            (path, body) => contracted(server.base, "POST", path, who("ana").token, body),
+            (path, body) => contracted(server.base, "POST", path, who(person).token, body),
+            state.groupId,
+            role,
+            API,
         );
-        assert.equal(member.status, 201);
     }
 });
 
