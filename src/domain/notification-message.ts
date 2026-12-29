@@ -1,6 +1,6 @@
 import { MAX_NOTIFICATION_MESSAGE_LENGTH } from "./entities/notification.js";
 import { NotificationType } from "./enums.js";
-import type { HouseholdDebtNotificationType, SettlementNotificationType } from "./enums.js";
+import type { HouseholdDebtNotificationType, ReminderNotificationType, SettlementNotificationType } from "./enums.js";
 
 export function formatAmount(amountInCents: number): string {
     const cents = amountInCents % 100;
@@ -98,4 +98,50 @@ export function cardCutOffMessage(input: CardCutOffMessageInput): string {
     if (full.length <= MAX_NOTIFICATION_MESSAGE_LENGTH) return full;
     const keep = Math.max(1, input.accountName.length - (full.length - MAX_NOTIFICATION_MESSAGE_LENGTH) - 1);
     return build(`${input.accountName.slice(0, keep)}…`);
+}
+
+export interface ReminderMessageInput {
+    // Nombre de la tarjeta, del pago recurrente, del contacto o de la contraparte del hogar.
+    name: string;
+    amountInCents: number;
+    dueDate: string;
+    daysUntilDue: number;
+}
+
+interface ReminderParts {
+    name: string;
+    amount: string;
+    when: string;
+}
+
+const REMINDER_TEMPLATES: Readonly<Record<ReminderNotificationType, (parts: ReminderParts) => string>> = {
+    [NotificationType.CARD_PAYMENT_REMINDER]: ({ name, amount, when }) =>
+        `La fecha límite de pago de tu tarjeta ${name} es el ${when}. Te falta pagar ${amount}.`,
+    [NotificationType.INSTALLMENT_CHARGE_REMINDER]: ({ name, amount, when }) =>
+        `El ${when} se cargan mensualidades por ${amount} a tu tarjeta ${name}.`,
+    [NotificationType.RECURRING_PAYMENT_REMINDER]: ({ name, amount, when }) =>
+        `Tu pago recurrente ${name} por ${amount} toca el ${when}.`,
+    [NotificationType.DEBT_PAYMENT_REMINDER]: ({ name, amount, when }) =>
+        `Tienes por pagar ${amount} a ${name}; la deuda vence el ${when}.`,
+    [NotificationType.DEBT_COLLECTION_REMINDER]: ({ name, amount, when }) =>
+        `Tienes por cobrar ${amount} a ${name}; la deuda vence el ${when}.`,
+};
+
+export function reminderMessage(type: ReminderNotificationType, input: ReminderMessageInput): string {
+    const build = (name: string): string =>
+        REMINDER_TEMPLATES[type]({
+            name,
+            amount: groupedAmount(input.amountInCents),
+            when: `${displayDate(input.dueDate)} (${remainingDays(input.daysUntilDue)})`,
+        });
+    const full = build(input.name);
+    if (full.length <= MAX_NOTIFICATION_MESSAGE_LENGTH) return full;
+    const keep = Math.max(1, input.name.length - (full.length - MAX_NOTIFICATION_MESSAGE_LENGTH) - 1);
+    return build(`${input.name.slice(0, keep)}…`);
+}
+
+// Las plantillas de deuda terminan en la cuenta de días: se conserva la que se emitió al reescribir el nombre.
+export function reminderDaysUntilDue(message: string): number {
+    const match = /\((?:hoy|en (\d+) días?)\)\.$/.exec(message);
+    return match?.[1] === undefined ? 0 : Number(match[1]);
 }

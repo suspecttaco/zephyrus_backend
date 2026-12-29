@@ -15,7 +15,34 @@ export interface PreferenceValues {
     locale: string;
     timeZone: string;
     palette: Palette;
+    reminderLeadDays: number;
+    cardCutOffReminders: boolean;
+    cardPaymentReminders: boolean;
+    installmentChargeReminders: boolean;
+    recurringPaymentReminders: boolean;
+    debtReminders: boolean;
 }
+
+export const MAX_REMINDER_LEAD_DAYS = 30;
+
+export type ReminderSettings = Pick<
+    PreferenceValues,
+    | "reminderLeadDays"
+    | "cardCutOffReminders"
+    | "cardPaymentReminders"
+    | "installmentChargeReminders"
+    | "recurringPaymentReminders"
+    | "debtReminders"
+>;
+
+export const DEFAULT_REMINDER_SETTINGS: Readonly<ReminderSettings> = {
+    reminderLeadDays: 3,
+    cardCutOffReminders: true,
+    cardPaymentReminders: true,
+    installmentChargeReminders: true,
+    recurringPaymentReminders: true,
+    debtReminders: true,
+};
 
 export type PreferenceKey = keyof PreferenceValues;
 export type ExplicitPreferences = Partial<PreferenceValues>;
@@ -27,10 +54,28 @@ export const DEFAULT_PREFERENCES: Readonly<PreferenceValues> = {
     locale: DEFAULT_LOCALE,
     timeZone: DEFAULT_TIME_ZONE,
     palette: Palette.BOSQUE,
+    ...DEFAULT_REMINDER_SETTINGS,
 };
 
 // Orden fijo: `changed` y el objeto guardado salen siempre en el mismo orden.
-const KEYS: readonly PreferenceKey[] = ["currency", "locale", "palette", "theme", "timeZone"];
+const KEYS: readonly PreferenceKey[] = [
+    "cardCutOffReminders",
+    "cardPaymentReminders",
+    "currency",
+    "debtReminders",
+    "installmentChargeReminders",
+    "locale",
+    "palette",
+    "recurringPaymentReminders",
+    "reminderLeadDays",
+    "theme",
+    "timeZone",
+];
+
+const isBoolean = (value: unknown): value is boolean => typeof value === "boolean";
+
+const isLeadDays = (value: unknown): value is number =>
+    typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= MAX_REMINDER_LEAD_DAYS;
 
 const VALIDATORS: { readonly [K in PreferenceKey]: (value: unknown) => value is PreferenceValues[K] } = {
     currency: isSupportedCurrency,
@@ -39,6 +84,12 @@ const VALIDATORS: { readonly [K in PreferenceKey]: (value: unknown) => value is 
     timeZone: isSupportedTimeZone,
     palette: (value): value is Palette =>
         typeof value === "string" && (Object.values(Palette) as string[]).includes(value),
+    reminderLeadDays: isLeadDays,
+    cardCutOffReminders: isBoolean,
+    cardPaymentReminders: isBoolean,
+    installmentChargeReminders: isBoolean,
+    recurringPaymentReminders: isBoolean,
+    debtReminders: isBoolean,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -46,13 +97,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function sanitize(raw: unknown): ExplicitPreferences {
-    const explicit: ExplicitPreferences = {};
-    if (!isRecord(raw)) return explicit;
-    if (VALIDATORS.currency(raw.currency)) explicit.currency = raw.currency;
-    if (VALIDATORS.locale(raw.locale)) explicit.locale = raw.locale;
-    if (VALIDATORS.theme(raw.theme)) explicit.theme = raw.theme;
-    if (VALIDATORS.timeZone(raw.timeZone)) explicit.timeZone = raw.timeZone;
-    if (VALIDATORS.palette(raw.palette)) explicit.palette = raw.palette;
+    if (!isRecord(raw)) return {};
+    const explicit: Record<string, unknown> = {};
+    for (const key of KEYS) {
+        if (VALIDATORS[key](raw[key])) explicit[key] = raw[key];
+    }
     return explicit;
 }
 
@@ -74,6 +123,18 @@ export class UserPreferences {
 
     effective(): PreferenceValues {
         return { ...DEFAULT_PREFERENCES, ...this.explicit };
+    }
+
+    reminderSettings(): ReminderSettings {
+        const values = this.effective();
+        return {
+            reminderLeadDays: values.reminderLeadDays,
+            cardCutOffReminders: values.cardCutOffReminders,
+            cardPaymentReminders: values.cardPaymentReminders,
+            installmentChargeReminders: values.installmentChargeReminders,
+            recurringPaymentReminders: values.recurringPaymentReminders,
+            debtReminders: values.debtReminders,
+        };
     }
 
     apply(patch: PreferencePatch, now: Date): { preferences: UserPreferences; changed: PreferenceKey[] } {

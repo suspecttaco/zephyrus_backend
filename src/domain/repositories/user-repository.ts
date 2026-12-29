@@ -15,6 +15,11 @@ export interface UserPage {
     total: number;
 }
 
+export interface ActiveUserBatchQuery {
+    afterId: string | null;
+    limit: number;
+}
+
 export interface IUserRepository {
     findById(id: string): Promise<User | null>;
     findByEmail(email: string): Promise<User | null>;
@@ -22,6 +27,8 @@ export interface IUserRepository {
     // Los ids sin usuario se omiten; el orden no está garantizado.
     findByIds(ids: readonly string[]): Promise<User[]>;
     save(user: User): Promise<void>;
+    // Ids de cuentas no eliminadas, en orden ascendente, a partir de `afterId` (excluido).
+    findActiveIds(query: ActiveUserBatchQuery): Promise<string[]>;
     // Bloquea la fila hasta cerrar la unidad de trabajo: evita que dos escrituras de la fila completa se pisen.
     findByIdForUpdate(id: string): Promise<User | null>;
     // Serializa los conteos de tope sin frenar las filas ajenas que solo referencian al usuario.

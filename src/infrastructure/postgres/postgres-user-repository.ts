@@ -43,6 +43,19 @@ export class PostgresUserRepository extends PostgresRepository implements IUserR
         });
     }
 
+    findActiveIds({ afterId, limit }: { afterId: string | null; limit: number }): Promise<string[]> {
+        return this.guard(async () => {
+            const builder = this.manager
+                .getRepository(userSchema)
+                .createQueryBuilder("u")
+                .select("u.id", "id")
+                .where("u.deleted_at IS NULL");
+            if (afterId !== null) builder.andWhere("u.id > :afterId", { afterId });
+            const rows = await builder.orderBy("u.id", "ASC").limit(limit).getRawMany<{ id: string }>();
+            return rows.map((row) => row.id);
+        });
+    }
+
     findByIds(ids: readonly string[]): Promise<User[]> {
         const wellFormed = ids.filter(isUuid);
         if (wellFormed.length === 0) return Promise.resolve([]);

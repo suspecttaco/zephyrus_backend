@@ -1,5 +1,5 @@
 import type { QueryDeepPartialEntity } from "typeorm/query-builder/QueryPartialEntity.js";
-import { UserPreferences } from "../../domain/entities/user-preferences.js";
+import { UserPreferences, type ReminderSettings } from "../../domain/entities/user-preferences.js";
 import type { IUserPreferencesRepository } from "../../domain/repositories/user-preferences-repository.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toUserPreferences, toUserPreferencesRow } from "./row-mappers.js";
@@ -18,20 +18,32 @@ export class PostgresUserPreferencesRepository extends PostgresRepository implem
     }
 
     findTimeZones(userIds: readonly string[]): Promise<Map<string, string>> {
+        return this.findStored(userIds).then((stored) => {
+            const zones = new Map<string, string>();
+            for (const preferences of stored) {
+                const zone = preferences.explicit.timeZone;
+                if (zone !== undefined) zones.set(preferences.userId, zone);
+            }
+            return zones;
+        });
+    }
+
+    findReminderSettings(userIds: readonly string[]): Promise<Map<string, ReminderSettings>> {
+        return this.findStored(userIds).then(
+            (stored) => new Map(stored.map((preferences) => [preferences.userId, preferences.reminderSettings()])),
+        );
+    }
+
+    private findStored(userIds: readonly string[]): Promise<UserPreferences[]> {
         const ids = [...new Set(userIds.map((id) => id.toLowerCase()).filter(isUuid))];
-        if (ids.length === 0) return Promise.resolve(new Map<string, string>());
+        if (ids.length === 0) return Promise.resolve([]);
         return this.guard(async () => {
             const rows = await this.manager
                 .getRepository(userPreferencesSchema)
                 .createQueryBuilder("p")
                 .where("p.user_id = ANY(:ids)", { ids })
                 .getMany();
-            const zones = new Map<string, string>();
-            for (const row of rows) {
-                const zone = toUserPreferences(row).explicit.timeZone;
-                if (zone !== undefined) zones.set(row.user_id.toLowerCase(), zone);
-            }
-            return zones;
+            return rows.map(toUserPreferences);
         });
     }
 

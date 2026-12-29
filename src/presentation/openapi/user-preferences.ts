@@ -1,5 +1,5 @@
 import { SUPPORTED_CURRENCIES } from "../../domain/currency-catalog.js";
-import { Palette, Theme } from "../../domain/entities/user-preferences.js";
+import { MAX_REMINDER_LEAD_DAYS, Palette, Theme } from "../../domain/entities/user-preferences.js";
 import { SUPPORTED_LOCALES } from "../../domain/locale-catalog.js";
 import { SUPPORTED_TIME_ZONES } from "../../domain/time-zone-catalog.js";
 import { updateUserPreferencesSchema } from "../schemas/user-preferences-schemas.js";
@@ -39,6 +39,17 @@ const LOCALE_NOTE =
 const PALETTE_NOTE =
     "Solo de presentación: paleta de colores de la interfaz (`BOSQUE` por defecto). No cambia montos ni cálculos.";
 
+const LEAD_DAYS_NOTE =
+    "Días de antelación (0 a 30, 3 por defecto) con los que se generan los recordatorios de pago dentro de la app: se avisa cuando la fecha cae entre hoy y hoy más estos días.";
+
+const REMINDER_NOTE =
+    "Las claves `reminderLeadDays`, `cardCutOffReminders`, `cardPaymentReminders`, `installmentChargeReminders`, `recurringPaymentReminders` y `debtReminders` configuran los recordatorios; los interruptores están activos por defecto.";
+
+const reminderSwitch = (what: string): Json => ({
+    type: "boolean",
+    description: `Recordatorios de ${what} (activo por defecto).`,
+});
+
 export function userPreferencesOperations(): DocumentedOperation[] {
     const common = { tag: "Usuarios", public: false } as const;
     return [
@@ -48,7 +59,7 @@ export function userPreferencesOperations(): DocumentedOperation[] {
             path: "/usuarios/{id}/preferencias",
             operationId: "getUserPreferences",
             summary: "Leer las preferencias del usuario autenticado",
-            description: `${PRESENTATION_NOTE} Devuelve las preferencias efectivas (las guardadas sobre los valores por defecto \`MXN\`, \`LIGHT\`, \`es-MX\`, \`America/Mexico_City\`, \`BOSQUE\`); \`updatedAt\` es \`null\` si nunca se modificaron. Cualquier rol lee las propias. ${NOT_FOUND_NOTE}`,
+            description: `${PRESENTATION_NOTE} Devuelve las preferencias efectivas (las guardadas sobre los valores por defecto \`MXN\`, \`LIGHT\`, \`es-MX\`, \`America/Mexico_City\`, \`BOSQUE\`, 3 días de antelación y recordatorios activos); \`updatedAt\` es \`null\` si nunca se modificaron. Cualquier rol lee las propias. ${NOT_FOUND_NOTE}`,
             success: {
                 status: 200,
                 schema: "UserPreferences",
@@ -64,7 +75,7 @@ export function userPreferencesOperations(): DocumentedOperation[] {
             path: "/usuarios/{id}/preferencias",
             operationId: "updateUserPreferences",
             summary: "Actualizar parcialmente las preferencias del usuario autenticado",
-            description: `${PRESENTATION_NOTE} Fusiona solo las claves enviadas; \`null\` reinicia esa preferencia a su valor por defecto y una clave ausente no se toca. Se exige al menos una clave; las desconocidas y los valores fuera del catálogo responden 400. Un cambio sin efecto responde 200 sin modificar \`updatedAt\`. \`currency\`: ${CURRENCY_NOTE} \`locale\`: ${LOCALE_NOTE} \`palette\`: ${PALETTE_NOTE} ${NOT_FOUND_NOTE}`,
+            description: `${PRESENTATION_NOTE} Fusiona solo las claves enviadas; \`null\` reinicia esa preferencia a su valor por defecto y una clave ausente no se toca. Se exige al menos una clave; las desconocidas y los valores fuera del catálogo responden 400. Un cambio sin efecto responde 200 sin modificar \`updatedAt\`. \`currency\`: ${CURRENCY_NOTE} \`locale\`: ${LOCALE_NOTE} \`palette\`: ${PALETTE_NOTE} ${REMINDER_NOTE} ${NOT_FOUND_NOTE}`,
             success: {
                 status: 200,
                 schema: "UserPreferences",
@@ -122,6 +133,17 @@ export function userPreferencesSchemas(): Record<string, Json> {
             locale: { type: "string", enum: localeCodes, description: LOCALE_NOTE },
             timeZone: { type: "string", enum: timeZoneCodes, description: TIME_ZONE_NOTE },
             palette: { type: "string", enum: palettes, description: PALETTE_NOTE },
+            reminderLeadDays: {
+                type: "integer",
+                minimum: 0,
+                maximum: MAX_REMINDER_LEAD_DAYS,
+                description: LEAD_DAYS_NOTE,
+            },
+            cardCutOffReminders: reminderSwitch("corte de tarjeta"),
+            cardPaymentReminders: reminderSwitch("fecha límite de pago de tarjeta"),
+            installmentChargeReminders: reminderSwitch("mensualidades de tarjetas sin día de corte"),
+            recurringPaymentReminders: reminderSwitch("pagos recurrentes"),
+            debtReminders: reminderSwitch("vencimiento de deudas"),
             updatedAt: { type: "string", format: "date-time", nullable: true },
         }),
         UpdateUserPreferences: {
@@ -132,6 +154,8 @@ export function userPreferencesSchemas(): Record<string, Json> {
                 locale: "en-US",
                 timeZone: "America/Mazatlan",
                 palette: "MARINO",
+                reminderLeadDays: 5,
+                debtReminders: false,
             },
         },
         Currency: object({

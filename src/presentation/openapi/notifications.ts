@@ -126,12 +126,21 @@ export function notificationSchemas(): Record<string, Json> {
                     "Texto en español; solo los avisos de deuda del hogar nombran a la contraparte, sin concepto ni notas.",
             },
             settlementId: { ...UUID, nullable: true, description: "null en los avisos de corte de tarjeta." },
-            groupId: { ...UUID, nullable: true, description: "null en los avisos de corte de tarjeta." },
-            actorUserId: { ...UUID, nullable: true, description: "null en los avisos de corte de tarjeta." },
+            groupId: {
+                ...UUID,
+                nullable: true,
+                description: "null en los avisos de corte y en los recordatorios que no son de deudas del hogar.",
+            },
+            actorUserId: {
+                ...UUID,
+                nullable: true,
+                description: "null en los avisos de corte y en los recordatorios.",
+            },
             accountId: {
                 ...UUID,
                 nullable: true,
-                description: "Tarjeta del aviso CARD_CUTOFF_REMINDER; null en liquidaciones.",
+                description:
+                    "Tarjeta de los avisos de corte, fecha límite y mensualidades, o cuenta del pago recurrente; null en los demás.",
             },
             cutOffDate: {
                 type: "string",
@@ -143,7 +152,24 @@ export function notificationSchemas(): Record<string, Json> {
                 type: "string",
                 format: "uuid",
                 nullable: true,
-                description: "Deuda del hogar que originó el aviso HOUSEHOLD_DEBT_*; null en los demás tipos.",
+                description:
+                    "Deuda del hogar del aviso HOUSEHOLD_DEBT_* o del recordatorio de su vencimiento; null en los demás tipos.",
+            },
+            dueDate: {
+                type: "string",
+                format: "date",
+                nullable: true,
+                description: "Fecha civil YYYY-MM-DD que recuerda el aviso; null si no es un recordatorio de pago.",
+            },
+            recurringPaymentId: {
+                ...UUID,
+                nullable: true,
+                description: "Pago recurrente del aviso RECURRING_PAYMENT_REMINDER; null en los demás tipos.",
+            },
+            personalDebtId: {
+                ...UUID,
+                nullable: true,
+                description: "Deuda personal del aviso DEBT_COLLECTION_REMINDER; null en los demás tipos.",
             },
             amountInCents: { type: "integer", minimum: 1, description: "Monto en centavos." },
             read: { type: "boolean" },

@@ -11,10 +11,12 @@ import type { Page } from "../../domain/repositories/pagination.js";
 import type { SnapshotCapable } from "./memory-store.js";
 import { paginate, sortedBy } from "./paginate.js";
 
-// Liquidación: (historial, usuario); corte: (cuenta, fecha, usuario); deuda del hogar: (deuda, hecho, usuario).
+// Recordatorio: (usuario, clave); liquidación: (historial, usuario); corte: (cuenta, fecha, usuario); deuda del hogar:
+// (deuda, hecho, usuario).
 // Los nulos nunca se igualan entre sí.
 function sameNaturalKey(stored: Notification, candidate: Notification): boolean {
     if (stored.userId !== candidate.userId) return false;
+    if (candidate.dueDate !== null) return stored.dueDate !== null && stored.originKey === candidate.originKey;
     if (candidate.householdDebtId !== null) {
         return stored.householdDebtId === candidate.householdDebtId && stored.originKey === candidate.originKey;
     }

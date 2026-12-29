@@ -6,8 +6,30 @@ import { sqlStringList } from "./sql-literals.js";
 
 const DEBT_TYPES = sqlStringList(Object.values(NotificationType).filter((type) => type.startsWith("HOUSEHOLD_DEBT_")));
 
-// Tres orígenes exclusivos: corte de tarjeta, deuda del hogar y liquidación (el resto de los tipos).
-export const NOTIFICATION_ORIGIN_CHECK = `("tipo" = 'CARD_CUTOFF_REMINDER' AND "cuenta_id" IS NOT NULL AND "fecha_corte" IS NOT NULL AND "liquidacion_id" IS NULL AND "grupo_id" IS NULL AND "historial_id" IS NULL AND "actor_id" IS NULL AND "deuda_hogar_id" IS NULL AND "clave_origen" IS NULL) OR ("tipo" IN (${DEBT_TYPES}) AND "deuda_hogar_id" IS NOT NULL AND "clave_origen" IS NOT NULL AND "grupo_id" IS NOT NULL AND "actor_id" IS NOT NULL AND "cuenta_id" IS NULL AND "fecha_corte" IS NULL AND "liquidacion_id" IS NULL AND "historial_id" IS NULL) OR ("tipo" <> 'CARD_CUTOFF_REMINDER' AND "tipo" NOT IN (${DEBT_TYPES}) AND "cuenta_id" IS NULL AND "fecha_corte" IS NULL AND "deuda_hogar_id" IS NULL AND "clave_origen" IS NULL AND "liquidacion_id" IS NOT NULL AND "grupo_id" IS NOT NULL AND "historial_id" IS NOT NULL AND "actor_id" IS NOT NULL)`;
+const REMINDER_TYPES = sqlStringList([
+    NotificationType.CARD_PAYMENT_REMINDER,
+    NotificationType.INSTALLMENT_CHARGE_REMINDER,
+    NotificationType.RECURRING_PAYMENT_REMINDER,
+    NotificationType.DEBT_PAYMENT_REMINDER,
+    NotificationType.DEBT_COLLECTION_REMINDER,
+]);
+
+const NO_REMINDER_COLUMNS = `"fecha_vencimiento" IS NULL AND "pago_recurrente_id" IS NULL AND "deuda_personal_id" IS NULL`;
+
+const REMINDER_COMMON = `"fecha_vencimiento" IS NOT NULL AND "clave_origen" IS NOT NULL AND "liquidacion_id" IS NULL AND "historial_id" IS NULL AND "actor_id" IS NULL AND "fecha_corte" IS NULL`;
+
+const HOUSEHOLD_SOURCE = `"deuda_hogar_id" IS NOT NULL AND "grupo_id" IS NOT NULL AND "cuenta_id" IS NULL AND "pago_recurrente_id" IS NULL AND "deuda_personal_id" IS NULL`;
+
+// Orígenes exclusivos: corte de tarjeta, deuda del hogar, liquidación y recordatorios (una fuente según su tipo).
+export const NOTIFICATION_ORIGIN_CHECK = [
+    `("tipo" = 'CARD_CUTOFF_REMINDER' AND "cuenta_id" IS NOT NULL AND "fecha_corte" IS NOT NULL AND "liquidacion_id" IS NULL AND "grupo_id" IS NULL AND "historial_id" IS NULL AND "actor_id" IS NULL AND "deuda_hogar_id" IS NULL AND "clave_origen" IS NULL AND ${NO_REMINDER_COLUMNS})`,
+    `("tipo" IN (${DEBT_TYPES}) AND "deuda_hogar_id" IS NOT NULL AND "clave_origen" IS NOT NULL AND "grupo_id" IS NOT NULL AND "actor_id" IS NOT NULL AND "cuenta_id" IS NULL AND "fecha_corte" IS NULL AND "liquidacion_id" IS NULL AND "historial_id" IS NULL AND ${NO_REMINDER_COLUMNS})`,
+    `("tipo" <> 'CARD_CUTOFF_REMINDER' AND "tipo" NOT IN (${DEBT_TYPES}, ${REMINDER_TYPES}) AND "cuenta_id" IS NULL AND "fecha_corte" IS NULL AND "deuda_hogar_id" IS NULL AND "clave_origen" IS NULL AND "liquidacion_id" IS NOT NULL AND "grupo_id" IS NOT NULL AND "historial_id" IS NOT NULL AND "actor_id" IS NOT NULL AND ${NO_REMINDER_COLUMNS})`,
+    `("tipo" IN ('CARD_PAYMENT_REMINDER', 'INSTALLMENT_CHARGE_REMINDER') AND ${REMINDER_COMMON} AND "cuenta_id" IS NOT NULL AND "pago_recurrente_id" IS NULL AND "deuda_personal_id" IS NULL AND "deuda_hogar_id" IS NULL AND "grupo_id" IS NULL)`,
+    `("tipo" = 'RECURRING_PAYMENT_REMINDER' AND ${REMINDER_COMMON} AND "cuenta_id" IS NOT NULL AND "pago_recurrente_id" IS NOT NULL AND "deuda_personal_id" IS NULL AND "deuda_hogar_id" IS NULL AND "grupo_id" IS NULL)`,
+    `("tipo" IN ('DEBT_PAYMENT_REMINDER', 'DEBT_COLLECTION_REMINDER') AND ${REMINDER_COMMON} AND ${HOUSEHOLD_SOURCE})`,
+    `("tipo" = 'DEBT_COLLECTION_REMINDER' AND ${REMINDER_COMMON} AND "deuda_personal_id" IS NOT NULL AND "deuda_hogar_id" IS NULL AND "grupo_id" IS NULL AND "cuenta_id" IS NULL AND "pago_recurrente_id" IS NULL)`,
+].join(" OR ");
 
 export interface NotificationRow {
     id: string;
@@ -22,6 +44,9 @@ export interface NotificationRow {
     fecha_corte: string | null;
     deuda_hogar_id: string | null;
     clave_origen: string | null;
+    fecha_vencimiento: string | null;
+    pago_recurrente_id: string | null;
+    deuda_personal_id: string | null;
     monto_centavos: number;
     mensaje: string;
     leida_en: Date | null;
@@ -46,6 +71,9 @@ export const notificationSchema = new EntitySchema<NotificationRow>({
         fecha_corte: { type: "date", nullable: true },
         deuda_hogar_id: { type: "uuid", nullable: true },
         clave_origen: { type: "text", nullable: true },
+        fecha_vencimiento: { type: "date", nullable: true },
+        pago_recurrente_id: { type: "uuid", nullable: true },
+        deuda_personal_id: { type: "uuid", nullable: true },
         monto_centavos: { type: "bigint", transformer: centsTransformer },
         mensaje: { type: "text" },
         leida_en: { type: "timestamptz", nullable: true },
@@ -66,6 +94,12 @@ export const notificationSchema = new EntitySchema<NotificationRow>({
             columns: ["deuda_hogar_id", "clave_origen", "usuario_id"],
             unique: true,
             where: `"deuda_hogar_id" IS NOT NULL`,
+        },
+        {
+            name: "uq_notificaciones_recordatorio",
+            columns: ["usuario_id", "clave_origen"],
+            unique: true,
+            where: `"fecha_vencimiento" IS NOT NULL`,
         },
         {
             name: "ix_notificaciones_usuario_no_leidas",

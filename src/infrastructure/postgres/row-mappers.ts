@@ -27,6 +27,7 @@ import { UserPreferences } from "../../domain/entities/user-preferences.js";
 import { RefreshRevocationReason, RefreshSession } from "../../domain/entities/refresh-session.js";
 import { DebtCollection } from "../../domain/entities/debt-collection.js";
 import { HouseholdDebt } from "../../domain/entities/household-debt.js";
+import { DomainValidationError } from "../../domain/errors.js";
 import { HouseholdDebtCollection } from "../../domain/entities/household-debt-collection.js";
 import { PersonalDebt } from "../../domain/entities/personal-debt.js";
 import { CrossBalance } from "../../domain/entities/cross-balance.js";
@@ -739,6 +740,9 @@ export function toNotificationRow(notification: Notification): NotificationRow {
         fecha_corte: notification.cutOffDate,
         deuda_hogar_id: notification.householdDebtId,
         clave_origen: notification.originKey,
+        fecha_vencimiento: notification.dueDate,
+        pago_recurrente_id: notification.recurringPaymentId,
+        deuda_personal_id: notification.personalDebtId,
         monto_centavos: notification.amountInCents,
         mensaje: notification.message,
         leida_en: notification.readAt,
@@ -760,6 +764,9 @@ export function toNotification(row: NotificationRow): Notification {
             cutOffDate: row.fecha_corte,
             householdDebtId: row.deuda_hogar_id,
             originKey: row.clave_origen,
+            dueDate: row.fecha_vencimiento,
+            recurringPaymentId: row.pago_recurrente_id,
+            personalDebtId: row.deuda_personal_id,
             amountInCents: row.monto_centavos,
             message: row.mensaje,
             readAt: optionalDate(row.leida_en),
@@ -994,6 +1001,15 @@ export function toContact(row: ContactRow): Contact {
     );
 }
 
+const dueDateColumn = (date: CivilDate | null): string | null => (date === null ? null : civilToIso(date));
+
+function optionalCivilDate(value: string | null): CivilDate | null {
+    if (value === null) return null;
+    const date = parseCivilIso(value);
+    if (date === null) throw new DomainValidationError(`invalid civil date ${value}`);
+    return date;
+}
+
 export function toPersonalDebtRow(debt: PersonalDebt): PersonalDebtRow {
     const props = debt.toProps();
     return {
@@ -1009,6 +1025,7 @@ export function toPersonalDebtRow(debt: PersonalDebt): PersonalDebtRow {
         compra_plazos_id: props.purchaseId,
         cuenta_acreedor_id: props.creditorAccountId,
         fecha: props.date,
+        fecha_vencimiento: dueDateColumn(props.dueDate),
         cuotas_total: props.installmentCount,
         cuotas_cargadas: props.chargedInstallments,
         cuotas_adelantadas: props.advancedInstallments,
@@ -1038,6 +1055,7 @@ export function toPersonalDebt(row: PersonalDebtRow): PersonalDebt {
             purchaseId: row.compra_plazos_id,
             creditorAccountId: row.cuenta_acreedor_id,
             date: validDate(row.fecha),
+            dueDate: optionalCivilDate(row.fecha_vencimiento),
             installmentCount: row.cuotas_total,
             chargedInstallments: row.cuotas_cargadas,
             advancedInstallments: row.cuotas_adelantadas,
@@ -1105,6 +1123,7 @@ export function toHouseholdDebtRow(debt: HouseholdDebt): HouseholdDebtRow {
         huella: props.fingerprint,
         liquidada_en: props.settledAt,
         cancelada_en: props.cancelledAt,
+        fecha_vencimiento: dueDateColumn(props.dueDate),
         creado_en: props.createdAt,
         actualizado_en: props.updatedAt,
     };
@@ -1130,6 +1149,7 @@ export function toHouseholdDebt(row: HouseholdDebtRow): HouseholdDebt {
                 row.disputa_resolucion === null
                     ? null
                     : enumValue(Object.values(DisputeResolution), row.disputa_resolucion),
+            dueDate: optionalCivilDate(row.fecha_vencimiento),
             idempotencyKey: row.clave_idempotencia,
             fingerprint: row.huella,
             settledAt: optionalDate(row.liquidada_en),

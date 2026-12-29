@@ -70,13 +70,26 @@ export enum NotificationType {
     HOUSEHOLD_DEBT_DISPUTE_RESOLVED = "HOUSEHOLD_DEBT_DISPUTE_RESOLVED",
     HOUSEHOLD_DEBT_CANCELLED = "HOUSEHOLD_DEBT_CANCELLED",
     HOUSEHOLD_DEBT_SETTLED = "HOUSEHOLD_DEBT_SETTLED",
+    CARD_PAYMENT_REMINDER = "CARD_PAYMENT_REMINDER",
+    INSTALLMENT_CHARGE_REMINDER = "INSTALLMENT_CHARGE_REMINDER",
+    RECURRING_PAYMENT_REMINDER = "RECURRING_PAYMENT_REMINDER",
+    DEBT_PAYMENT_REMINDER = "DEBT_PAYMENT_REMINDER",
+    DEBT_COLLECTION_REMINDER = "DEBT_COLLECTION_REMINDER",
 }
 
 export type HouseholdDebtNotificationType = Extract<NotificationType, `HOUSEHOLD_DEBT_${string}`>;
 
+// Recordatorios de próximos pagos; el de corte conserva su propio origen (cuenta y fecha de corte).
+export type ReminderNotificationType =
+    | NotificationType.CARD_PAYMENT_REMINDER
+    | NotificationType.INSTALLMENT_CHARGE_REMINDER
+    | NotificationType.RECURRING_PAYMENT_REMINDER
+    | NotificationType.DEBT_PAYMENT_REMINDER
+    | NotificationType.DEBT_COLLECTION_REMINDER;
+
 export type SettlementNotificationType = Exclude<
     NotificationType,
-    NotificationType.CARD_CUTOFF_REMINDER | HouseholdDebtNotificationType
+    NotificationType.CARD_CUTOFF_REMINDER | HouseholdDebtNotificationType | ReminderNotificationType
 >;
 
 export enum PurchaseCycle {

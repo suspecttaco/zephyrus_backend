@@ -1,4 +1,4 @@
-import { UserPreferences } from "../../domain/entities/user-preferences.js";
+import { UserPreferences, type ReminderSettings } from "../../domain/entities/user-preferences.js";
 import type { IUserPreferencesRepository } from "../../domain/repositories/user-preferences-repository.js";
 import type { IUserRepository } from "../../domain/repositories/user-repository.js";
 import { MemoryStore, type SnapshotCapable } from "./memory-store.js";
@@ -30,6 +30,16 @@ export class InMemoryUserPreferencesRepository implements IUserPreferencesReposi
             if (zone !== undefined) zones.set(id, zone);
         }
         return Promise.resolve(zones);
+    }
+
+    findReminderSettings(userIds: readonly string[]): Promise<Map<string, ReminderSettings>> {
+        const settings = new Map<string, ReminderSettings>();
+        for (const userId of userIds) {
+            const id = userId.toLowerCase();
+            const preferences = this.store.get(id);
+            if (preferences !== undefined) settings.set(id, preferences.reminderSettings());
+        }
+        return Promise.resolve(settings);
     }
 
     save(preferences: UserPreferences): Promise<void> {

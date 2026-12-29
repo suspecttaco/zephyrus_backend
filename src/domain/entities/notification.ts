@@ -1,6 +1,6 @@
 import { parseCivilIso } from "../civil-date.js";
 import { NotificationType } from "../enums.js";
-import type { HouseholdDebtNotificationType } from "../enums.js";
+import type { HouseholdDebtNotificationType, ReminderNotificationType } from "../enums.js";
 import { DomainValidationError } from "../errors.js";
 import { requiredText, validDate } from "../text.js";
 
@@ -18,6 +18,9 @@ export interface NotificationProps {
     cutOffDate: string | null;
     householdDebtId: string | null;
     originKey: string | null;
+    dueDate: string | null;
+    recurringPaymentId: string | null;
+    personalDebtId: string | null;
     amountInCents: number;
     message: string;
     readAt: Date | null;
@@ -56,6 +59,50 @@ export interface NewCardCutOffReminder {
     createdAt?: Date;
 }
 
+export interface ReminderSource {
+    accountId?: string;
+    recurringPaymentId?: string;
+    personalDebtId?: string;
+    householdDebtId?: string;
+    groupId?: string;
+}
+
+export interface NewPaymentReminder extends ReminderSource {
+    id: string;
+    userId: string;
+    type: ReminderNotificationType;
+    dueDate: string;
+    amountInCents: number;
+    message: string;
+    createdAt?: Date;
+}
+
+// Un aviso por usuario, tipo, pago y fecha de vencimiento: la clave resume los tres últimos.
+export function reminderOriginKey(type: ReminderNotificationType, sourceId: string, dueDate: string): string {
+    return `${type}:${sourceId}:${dueDate}`;
+}
+
+type SourceField = keyof ReminderSource;
+
+const REMINDER_SOURCES: Readonly<Record<ReminderNotificationType, readonly (readonly SourceField[])[]>> = {
+    [NotificationType.CARD_PAYMENT_REMINDER]: [["accountId"]],
+    [NotificationType.INSTALLMENT_CHARGE_REMINDER]: [["accountId"]],
+    [NotificationType.RECURRING_PAYMENT_REMINDER]: [["accountId", "recurringPaymentId"]],
+    [NotificationType.DEBT_PAYMENT_REMINDER]: [["groupId", "householdDebtId"]],
+    [NotificationType.DEBT_COLLECTION_REMINDER]: [["personalDebtId"], ["groupId", "householdDebtId"]],
+};
+
+const SOURCE_FIELDS: readonly SourceField[] = [
+    "accountId",
+    "groupId",
+    "householdDebtId",
+    "personalDebtId",
+    "recurringPaymentId",
+];
+
+const isReminderType = (type: NotificationType): type is ReminderNotificationType =>
+    Object.hasOwn(REMINDER_SOURCES, type);
+
 export class Notification {
     readonly id: string;
     readonly userId: string;
@@ -68,6 +115,9 @@ export class Notification {
     readonly cutOffDate: string | null;
     readonly householdDebtId: string | null;
     readonly originKey: string | null;
+    readonly dueDate: string | null;
+    readonly recurringPaymentId: string | null;
+    readonly personalDebtId: string | null;
     readonly amountInCents: number;
     readonly message: string;
     readonly readAt: Date | null;
@@ -85,6 +135,9 @@ export class Notification {
         this.cutOffDate = props.cutOffDate;
         this.householdDebtId = props.householdDebtId;
         this.originKey = props.originKey;
+        this.dueDate = props.dueDate;
+        this.recurringPaymentId = props.recurringPaymentId;
+        this.personalDebtId = props.personalDebtId;
         this.amountInCents = props.amountInCents;
         this.message = props.message;
         this.readAt = props.readAt;
@@ -108,6 +161,9 @@ export class Notification {
             cutOffDate: this.cutOffDate,
             householdDebtId: this.householdDebtId,
             originKey: this.originKey,
+            dueDate: this.dueDate,
+            recurringPaymentId: this.recurringPaymentId,
+            personalDebtId: this.personalDebtId,
             amountInCents: this.amountInCents,
             message: this.message,
             readAt: this.readAt,
@@ -163,6 +219,9 @@ export class Notification {
             cutOffDate: null,
             householdDebtId: null,
             originKey: null,
+            dueDate: null,
+            recurringPaymentId: null,
+            personalDebtId: null,
             readAt: null,
             createdAt: props.createdAt ?? new Date(),
         });
@@ -178,6 +237,9 @@ export class Notification {
             actorUserId: null,
             householdDebtId: null,
             originKey: null,
+            dueDate: null,
+            recurringPaymentId: null,
+            personalDebtId: null,
             readAt: null,
             createdAt: props.createdAt ?? new Date(),
         });
@@ -190,6 +252,34 @@ export class Notification {
             historyEntryId: null,
             accountId: null,
             cutOffDate: null,
+            dueDate: null,
+            recurringPaymentId: null,
+            personalDebtId: null,
+            readAt: null,
+            createdAt: props.createdAt ?? new Date(),
+        });
+    }
+
+    static createPaymentReminder(props: NewPaymentReminder): Notification {
+        const sourceId =
+            props.recurringPaymentId ?? props.householdDebtId ?? props.personalDebtId ?? props.accountId ?? "";
+        return Notification.restore({
+            id: props.id,
+            userId: props.userId,
+            type: props.type,
+            settlementId: null,
+            groupId: props.groupId ?? null,
+            historyEntryId: null,
+            actorUserId: null,
+            accountId: props.accountId ?? null,
+            cutOffDate: null,
+            householdDebtId: props.householdDebtId ?? null,
+            originKey: reminderOriginKey(props.type, sourceId, props.dueDate),
+            dueDate: props.dueDate,
+            recurringPaymentId: props.recurringPaymentId ?? null,
+            personalDebtId: props.personalDebtId ?? null,
+            amountInCents: props.amountInCents,
+            message: props.message,
             readAt: null,
             createdAt: props.createdAt ?? new Date(),
         });
@@ -208,7 +298,15 @@ export class Notification {
         | "cutOffDate"
         | "householdDebtId"
         | "originKey"
+        | "dueDate"
+        | "recurringPaymentId"
+        | "personalDebtId"
     > {
+        if (isReminderType(props.type)) return Notification.validatedReminderOrigin(props, props.type);
+        if (props.dueDate !== null || props.recurringPaymentId !== null || props.personalDebtId !== null) {
+            throw new DomainValidationError("only a payment reminder can reference a due date or its source");
+        }
+        const notReminder = { dueDate: null, recurringPaymentId: null, personalDebtId: null };
         const settlementFields = [props.settlementId, props.groupId, props.historyEntryId, props.actorUserId];
         const debtFields = [props.householdDebtId, props.originKey];
         if (props.type.startsWith("HOUSEHOLD_DEBT_")) {
@@ -220,6 +318,7 @@ export class Notification {
             }
             const [householdDebtId, originKey] = debtFields;
             return {
+                ...notReminder,
                 settlementId: null,
                 groupId: requiredText(props.groupId ?? "", "group id"),
                 historyEntryId: null,
@@ -244,6 +343,7 @@ export class Notification {
                 throw new DomainValidationError("cutOffDate must be a valid YYYY-MM-DD date");
             }
             return {
+                ...notReminder,
                 settlementId: null,
                 groupId: null,
                 historyEntryId: null,
@@ -259,6 +359,7 @@ export class Notification {
         }
         const [settlementId, groupId, historyEntryId, actorUserId] = settlementFields;
         return {
+            ...notReminder,
             settlementId: requiredText(settlementId ?? "", "settlement id"),
             groupId: requiredText(groupId ?? "", "group id"),
             historyEntryId: requiredText(historyEntryId ?? "", "history entry id"),
@@ -267,6 +368,39 @@ export class Notification {
             cutOffDate: null,
             householdDebtId: null,
             originKey: null,
+        };
+    }
+
+    private static validatedReminderOrigin(props: NotificationProps, type: ReminderNotificationType) {
+        if (
+            props.settlementId !== null ||
+            props.historyEntryId !== null ||
+            props.actorUserId !== null ||
+            props.cutOffDate !== null
+        ) {
+            throw new DomainValidationError("a payment reminder cannot reference a settlement or a cut-off");
+        }
+        const present = SOURCE_FIELDS.filter((field) => props[field] !== null);
+        const expected = REMINDER_SOURCES[type].some(
+            (fields) => fields.length === present.length && fields.every((field) => present.includes(field)),
+        );
+        if (!expected) throw new DomainValidationError(`invalid source for ${type}`);
+        for (const field of present) requiredText(props[field] ?? "", field);
+        if (props.dueDate === null || parseCivilIso(props.dueDate) === null) {
+            throw new DomainValidationError("dueDate must be a valid YYYY-MM-DD date");
+        }
+        return {
+            settlementId: null,
+            groupId: props.groupId,
+            historyEntryId: null,
+            actorUserId: null,
+            accountId: props.accountId,
+            cutOffDate: null,
+            householdDebtId: props.householdDebtId,
+            originKey: requiredText(props.originKey ?? "", "origin key"),
+            dueDate: props.dueDate,
+            recurringPaymentId: props.recurringPaymentId,
+            personalDebtId: props.personalDebtId,
         };
     }
 }
