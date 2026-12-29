@@ -6,6 +6,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Agregado
 
+- Invitaciones a hogares: `POST`, `GET` y `DELETE /api/v1/grupohogares/{id}/invitaciones` para quien administra el hogar, y `POST /api/v1/invitaciones/consultar` y `/aceptar` para quien recibe el código. El código es de un solo uso, vence a los 7 días y del código solo se guarda su hash SHA-256; cada hogar admite 10 invitaciones vigentes. Variables `INVITATION_RATE_LIMIT_USER_HOUR` (20) e `INVITATION_RATE_LIMIT_IP_HOUR` (60), 0 desactiva. Aplica una migración.
 - Limpieza automática de datos técnicos caducados (al arrancar y cada 6 horas): sesiones y códigos vencidos, claves de idempotencia de más de 30 días y cola muerta de más de 30 días. No borra datos de los usuarios ni filas de la bitácora. Comando `npm run data:purge` con `--dry-run` y variable `DATA_RETENTION_ENABLED`.
 - Límites por usuario: topes por recurso (cuentas, hogares, miembros, compras a plazos, presupuestos, listas y artículos, préstamos e inversiones), un cupo de 500 escrituras por usuario cada 24 horas (`429 write_quota_exceeded`), un freno de registro por IP y un tope diario para las filas de seguridad de ruido. `GET /api/v1/limites` y `GET /api/v1/grupos/{id}/limites` informan del uso. Variables `USER_WRITE_QUOTA_PER_DAY`, `REGISTER_RATE_LIMIT_IP_HOUR` y `REGISTER_RATE_LIMIT_IP_DAY`.
 - Soporte de cuentas para el administrador del sistema: `GET /api/v1/soporte/usuarios/{id}`, `POST .../enlace-contrasena`, `POST .../cambio-correo`, `GET` y `DELETE /api/v1/soporte/solicitudes`; la persona confirma o cancela con `POST /api/v1/auth/email-change/confirm` y `/cancel`, y consulta o cancela con `GET` y `DELETE /api/v1/auth/email-change`. El cambio de correo espera 24 horas tras avisar al correo anterior y cierra las sesiones. Requiere envío de correo y aplica una migración.
@@ -16,6 +17,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Cambiado
 
+- Las cuentas `READER` pueden abandonar un hogar; lo registrado se conserva.
 - Cambio de compatibilidad: rebasar un tope que ya existía (contactos, pagos recurrentes, deudas y cobros) responde `409 limit_reached`, con `resource` y `limit` en `details`, en lugar de `409 conflict`.
 - Cambio de compatibilidad: el rol global `HOUSEHOLD_ADMIN` pasa a llamarse `SYSTEM_ADMIN` («Administrador del sistema»), con una migración reversible. No se acepta el valor anterior. El rol dentro de un hogar (`GROUP_ADMIN`) no cambia.
 - Cambio de compatibilidad: el administrador del sistema solo accede a los hogares de los que es miembro, con su rol en cada uno; `GET /api/v1/grupohogares`, `/eventos` y `/bitacora` quedan limitados en consecuencia y los recursos ajenos responden `403`.
@@ -26,6 +28,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ### Eliminado
 
+- Cambio de compatibilidad: `POST /api/v1/grupohogares/{id}/miembros` responde `405` (`Allow: GET, HEAD`) y desaparece el error `member_not_addable`; a un hogar se entra solo por invitación. El cliente web debe publicarse junto con esta versión.
 - Cambio de compatibilidad: las rutas de la API quedan solo en español y se retiran las rutas en inglés, los alias y las rutas heredadas. Una ruta retirada responde `404 not_found` con token y `401` sin él; fuera de `/api/v1` responde `404`. No hay redirecciones.
 - `POST /api/v1/compras-plazos/{id}/pagar`, obsoleta desde 1.3.0: la mensualidad se carga sola al abrir el ciclo.
 

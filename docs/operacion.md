@@ -148,15 +148,31 @@ Quita `GOOGLE_AUTH_CLIENT_ID` y `GOOGLE_AUTH_CLIENT_SECRET`: el botón desaparec
 
 Éxito: `GET /api/v1/auth/providers` responde `{"google":true}` y la comprobación manual termina en la aplicación con la sesión abierta.
 
+## Invitaciones a hogares
+
+A un hogar solo se entra con una invitación que la propia persona acepta; `POST /api/v1/grupohogares/{id}/miembros` ya no existe (`405`).
+
+| Ruta                                                           | Quién                   | Respuesta                                                        |
+| -------------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------- |
+| `POST /api/v1/grupohogares/{id}/invitaciones` `{role?}`        | Administrador del hogar | `201` con el código (solo aquí); `409 limit_reached`             |
+| `GET /api/v1/grupohogares/{id}/invitaciones`                   | Administrador del hogar | `200` con las vigentes, sin código                               |
+| `DELETE /api/v1/grupohogares/{id}/invitaciones/{invitationId}` | Administrador del hogar | `204`; `404` si no es del hogar                                  |
+| `POST /api/v1/invitaciones/consultar` `{code}`                 | Cualquier usuario       | `200`; `404 invitation_not_available`; `429`                     |
+| `POST /api/v1/invitaciones/aceptar` `{code}`                   | Cualquier usuario       | `200` con el hogar; `404 invitation_not_available`; `409`; `429` |
+
+El código (12 caracteres, `XXXX-XXXX-XXXX`) sirve una vez, vence a los 7 días y la base solo guarda su SHA-256; viaja siempre en el cuerpo, nunca en la ruta. Deja de valer si quien lo creó ya no administra el hogar. La cuenta Lectora puede aceptar y salir de un hogar.
+
+Publicar backend y frontend a la vez: se retira una ruta. La migración `1793789040000-create-household-invitations` crea la tabla `invitaciones_hogar`; las pertenencias existentes no cambian.
+
 ## Límites por usuario
 
 Topes de recursos vivos; rebasarlos responde `409 limit_reached` con `resource` y `limit`. Quien ya esté por encima conserva todo y solo se rechazan las altas nuevas; los administradores no tienen excepción.
 
-| Ámbito           | Topes                                                                                                                                                                                                   |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Usuario          | 30 cuentas, 10 hogares, 100 compras a plazos activas, 200 contactos activos y 1000 en total, 100 pagos recurrentes, 500 deudas personales abiertas                                                      |
-| Hogar            | 20 miembros, 100 presupuestos con periodo sin terminar, 100 listas de compras abiertas, 100 préstamos sin liquidar, 50 inversiones activas, 200 deudas abiertas y 100 por acreedor                       |
-| Lista o deuda    | 200 artículos por lista, 200 cobros por deuda personal y 100 por deuda del hogar                                                                                                                        |
+| Ámbito           | Topes                                                                                                                                                                                                        |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Usuario          | 30 cuentas, 10 hogares, 100 compras a plazos activas, 200 contactos activos y 1000 en total, 100 pagos recurrentes, 500 deudas personales abiertas                                                           |
+| Hogar            | 20 miembros, 10 invitaciones vigentes, 100 presupuestos con periodo sin terminar, 100 listas de compras abiertas, 100 préstamos sin liquidar, 50 inversiones activas, 200 deudas abiertas y 100 por acreedor |
+| Lista o deuda    | 200 artículos por lista, 200 cobros por deuda personal y 100 por deuda del hogar                                                                                                                             |
 
 Movimientos, gastos, liquidaciones, cobros, aportes y rendimientos no tienen tope total. `GET /api/v1/limites` y `GET /api/v1/grupos/{id}/limites` informan del uso.
 
@@ -167,8 +183,10 @@ Frenos, con `0` para desactivarlos (un valor inválido impide el arranque):
 | `USER_WRITE_QUOTA_PER_DAY`    | 500     | `POST`, `PUT`, `PATCH` y `DELETE` por usuario en 24 horas; después, `429 write_quota_exceeded`. No cuentan `/auth/*`, borrar un usuario, las vistas previas de compras a plazos ni marcar notificaciones leídas |
 | `REGISTER_RATE_LIMIT_IP_HOUR` | 10      | Registros con contraseña por IP y hora (`429 too_many_requests`)                                                                                                |
 | `REGISTER_RATE_LIMIT_IP_DAY`  | 30      | Registros con contraseña por IP cada 24 horas                                                                                                                    |
+| `INVITATION_RATE_LIMIT_USER_HOUR` | 20  | Intentos de consultar o aceptar una invitación por usuario y hora, sumados (`429 too_many_requests`)                                                               |
+| `INVITATION_RATE_LIMIT_IP_HOUR`   | 60  | Los mismos intentos por IP (`/64` en IPv6) y hora                                                                                                                  |
 
-Los contadores viven en Redis (o en memoria) y, si fallan, la petición se permite. El freno por IP depende de `TRUST_PROXY`: mal ajustado, todos comparten IP. Las filas de seguridad de ruido (fallos de acceso, frenos y denegaciones) se limitan a 2000 al día por proceso. Las pruebas de carga y de extremo a extremo que registren muchos usuarios deben poner estas variables a `0`.
+Los contadores viven en Redis (o en memoria) y, si fallan, la petición se permite. El freno por IP depende de `TRUST_PROXY`: mal ajustado, todos comparten IP. Las filas de seguridad de ruido (fallos de acceso, frenos y denegaciones) se limitan a 2000 al día por proceso. Las pruebas de carga y de extremo a extremo que registren muchos usuarios o acepten muchas invitaciones desde una IP deben poner estas variables a `0`.
 
 ## Limpieza de datos
 
@@ -179,6 +197,7 @@ La API borra los datos técnicos caducados al arrancar y cada 6 horas, en segund
 | `sessions`         | Sesiones de refresco vencidas          | desde el vencimiento   |
 | `account_tokens`   | Enlaces y códigos de correo vencidos   | desde el vencimiento   |
 | `expense_requests` | Claves de idempotencia de gastos       | 30 días                |
+| `household_invitations` | Invitaciones a hogares vencidas, usadas o no | desde el vencimiento |
 | `dead_letters`     | Cola muerta y su trabajo fallido       | 30 días desde el fallo |
 
 No se borra nada más: ni datos de los usuarios (finanzas, hogares, notificaciones, comentarios, solicitudes de soporte) ni ninguna fila de la bitácora o de `eventos_dominio`. Borrar no encoge la base: PostgreSQL reutiliza el espacio tras el autovacuum.
