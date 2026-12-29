@@ -188,6 +188,30 @@ Frenos, con `0` para desactivarlos (un valor inválido impide el arranque):
 
 Los contadores viven en Redis (o en memoria) y, si fallan, la petición se permite. El freno por IP depende de `TRUST_PROXY`: mal ajustado, todos comparten IP. Las filas de seguridad de ruido (fallos de acceso, frenos y denegaciones) se limitan a 2000 al día por proceso. Las pruebas de carga y de extremo a extremo que registren muchos usuarios o acepten muchas invitaciones desde una IP deben poner estas variables a `0`.
 
+## Recordatorios de pago
+
+Avisos solo dentro de la app (`GET /api/v1/notificaciones`), sin correo ni push. Un barrido corre al arrancar el worker y después cada `NOTIFICATIONS_CUTOFF_SCAN_INTERVAL_MS` (1 h), encola un trabajo `notification.payment-reminders` por usuario activo (lotes de `NOTIFICATIONS_CUTOFF_SCAN_BATCH`) y el worker crea lo que entre en la ventana. El aviso puede tardar hasta una hora.
+
+| Tipo | Cuándo |
+| --- | --- |
+| `CARD_CUTOFF_REMINDER` | Antes del corte de la tarjeta |
+| `CARD_PAYMENT_REMINDER` | Antes de la fecha límite, si falta por pagar |
+| `INSTALLMENT_CHARGE_REMINDER` | Antes del cargo de mensualidades en tarjetas sin día de corte |
+| `RECURRING_PAYMENT_REMINDER` | Próxima ocurrencia sin confirmar |
+| `DEBT_PAYMENT_REMINDER`, `DEBT_COLLECTION_REMINDER` | Deudas con fecha de vencimiento |
+
+Preferencias (`GET|PATCH /api/v1/usuarios/{id}/preferencias`): `reminderLeadDays` (0 a 30, defecto 3) y los interruptores `cardCutOffReminders`, `cardPaymentReminders`, `installmentChargeReminders`, `recurringPaymentReminders` y `debtReminders` (activos por defecto). Las fechas pasadas no avisan y hay como máximo un aviso por usuario, tipo, pago y fecha.
+
+Las deudas admiten `dueDate` opcional al registrarse (`POST /api/v1/deudas-personales` y `/deudas-hogar`, hoy o posterior) y `PATCH …/{id}/vencimiento` con `{"dueDate": "AAAA-MM-DD"}` o `null` (acreedor; en el hogar, también un gestor).
+
+`NOTIFICATIONS_CUTOFF_LEAD_DAYS` se retiró: la antelación es de cada usuario y la variable ya no se lee.
+
+Barrido manual, con Redis y `PERSISTENCE_DRIVER=postgres`: `npm run notifications:reminders` (compilado, `node dist/infrastructure/notifications/cli/reminders.js`). Imprime `{"found":…,"enqueued":…,"duplicates":…,"failed":…}`.
+
+Si un trabajo agota sus intentos se registra `payment_reminder_skipped` con `reason: "attempts_exhausted"` y se da por terminado, para que el siguiente barrido vuelva a revisar al usuario; no queda en la cola de fallidos.
+
+La migración `1793789100000-payment-reminders` añade la fecha de vencimiento a las notificaciones y a las deudas y dos tipos de evento (`personal_debt.due_date_changed`, `household_debt.due_date_changed`). Revertirla borra los recordatorios emitidos, esos eventos, las filas de `audit_logs` de ambos tipos (desactiva un momento los disparadores que la hacen inmutable) y las fechas de las deudas. Publicar backend y frontend a la vez.
+
 ## Limpieza de datos
 
 La API borra los datos técnicos caducados al arrancar y cada 6 horas, en segundo plano, por lotes de 500 y hasta 20 por categoría en cada pasada. `DATA_RETENTION_ENABLED=false` apaga la limpieza automática (el defecto es `true`).
