@@ -40,6 +40,11 @@ export class LoanAlreadySettledError extends InvalidLoanError {}
 export class InvalidBudgetPeriodError extends DomainError {}
 export class UnauthorizedGroupActionError extends DomainError {}
 export class NotFoundError extends DomainError {}
+export class InvitationNotAvailableError extends NotFoundError {
+    constructor() {
+        super("invitation not available");
+    }
+}
 export class DomainValidationError extends DomainError {}
 export type InvalidTransferField = "destinationAccountId" | "category";
 export class InvalidTransferError extends DomainError {
@@ -79,6 +84,7 @@ export const LIMITED_RESOURCES = [
     "households",
     "installment_purchases",
     "household_members",
+    "household_invitations",
     "budgets",
     "shopping_lists",
     "shopping_list_items",
@@ -161,14 +167,6 @@ export class AccountRejectedError extends UnprocessableEntityError {
         if (this.reason === "email_unchanged") return "newEmail";
         if (this.reason === "email_code_unavailable") return "code";
         return this.reason.startsWith("code_") ? "code" : "currentPassword";
-    }
-}
-
-export const MEMBER_REJECTION_REASONS = ["user_not_found", "email_not_verified"] as const;
-export type MemberRejectionReason = (typeof MEMBER_REJECTION_REASONS)[number];
-export class MemberNotAddableError extends UnprocessableEntityError {
-    constructor(readonly reason: MemberRejectionReason) {
-        super(reason);
     }
 }
 

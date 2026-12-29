@@ -1,3 +1,6 @@
+import type { HouseholdInvitation, InvitationRole } from "../domain/entities/household-invitation.js";
+import type { InvitationView } from "../application/use-cases/invitations/list-invitations.js";
+import type { InvitationPreview } from "../application/use-cases/invitations/preview-invitation.js";
 import type { SupportAccountView } from "../application/use-cases/support/get-support-account.js";
 import type { SupportRequestView } from "../application/use-cases/support/support-request-view.js";
 import type { GroupView } from "../application/use-cases/groups/group-view.js";
@@ -231,6 +234,30 @@ export interface UserDto {
     role: string;
     createdAt: string;
     emailVerified: boolean;
+}
+
+export interface NewInvitationDto {
+    id: string;
+    code: string;
+    role: InvitationRole;
+    createdAt: string;
+    expiresAt: string;
+}
+
+export interface InvitationDto {
+    id: string;
+    role: InvitationRole;
+    createdAt: string;
+    expiresAt: string;
+    createdBy: { userId: string; name: string };
+}
+
+export interface InvitationPreviewDto {
+    household: { name: string };
+    invitedBy: { name: string };
+    role: InvitationRole;
+    expiresAt: string;
+    alreadyMember: boolean;
 }
 
 export function serializeUser(user: User): UserDto {
@@ -870,6 +897,36 @@ export function serializeMember({ membership, user }: MemberView): MemberDto {
         deleted: user.isDeleted(),
         role: membership.role,
         joinedAt: membership.joinedAt.toISOString(),
+    };
+}
+
+export function serializeNewInvitation(invitation: HouseholdInvitation, code: string): NewInvitationDto {
+    return {
+        id: invitation.id,
+        code,
+        role: invitation.role,
+        createdAt: invitation.createdAt.toISOString(),
+        expiresAt: invitation.expiresAt.toISOString(),
+    };
+}
+
+export function serializeInvitation({ invitation, creatorName }: InvitationView): InvitationDto {
+    return {
+        id: invitation.id,
+        role: invitation.role,
+        createdAt: invitation.createdAt.toISOString(),
+        expiresAt: invitation.expiresAt.toISOString(),
+        createdBy: { userId: invitation.createdBy, name: creatorName },
+    };
+}
+
+export function serializeInvitationPreview(preview: InvitationPreview): InvitationPreviewDto {
+    return {
+        household: { name: preview.householdName },
+        invitedBy: { name: preview.inviterName },
+        role: preview.role,
+        expiresAt: preview.expiresAt.toISOString(),
+        alreadyMember: preview.alreadyMember,
     };
 }
 

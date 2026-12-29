@@ -113,7 +113,14 @@ import type { IAuditLogRepository } from "../domain/repositories/audit-log-repos
 import type { ISecurityAuditRepository } from "../domain/repositories/security-audit-repository.js";
 import { noopAccountEmailDispatcher } from "../application/account-email.js";
 import type { AccountEmailDispatcher } from "../application/account-email.js";
-import { MemberEmailThrottle } from "../application/member-email-throttle.js";
+import { InvitationThrottle } from "../application/invitation-throttle.js";
+import { AcceptInvitation } from "../application/use-cases/invitations/accept-invitation.js";
+import { CreateInvitation } from "../application/use-cases/invitations/create-invitation.js";
+import { ListInvitations } from "../application/use-cases/invitations/list-invitations.js";
+import { PreviewInvitation } from "../application/use-cases/invitations/preview-invitation.js";
+import { RevokeInvitation } from "../application/use-cases/invitations/revoke-invitation.js";
+import type { IHouseholdInvitationRepository } from "../domain/repositories/household-invitation-repository.js";
+import { addInvitationRoutes } from "./routes/invitation-routes.js";
 import { AccountEmailThrottle } from "../application/account-email-throttle.js";
 import { CurrentPasswordGuard } from "../application/current-password-guard.js";
 import { ChangeCodeGuard } from "../application/change-code-guard.js";
@@ -271,7 +278,6 @@ import { GetGroupNetBalances } from "../application/use-cases/groups/get-group-n
 import { GetGroupBalance } from "../application/use-cases/groups/get-group-balance.js";
 import { ListGroups } from "../application/use-cases/groups/list-groups.js";
 import { UpdateGroupDetails } from "../application/use-cases/groups/update-group-details.js";
-import { AddMember } from "../application/use-cases/members/add-member.js";
 import { ListMembers } from "../application/use-cases/members/list-members.js";
 import { RemoveMember } from "../application/use-cases/members/remove-member.js";
 import { UpdateMemberRole } from "../application/use-cases/members/update-member-role.js";
@@ -375,6 +381,7 @@ export interface AppDependencies {
     installmentPurchaseRepository: IInstallmentPurchaseRepository;
     groupRepository: IGroupRepository;
     groupMembershipRepository: IGroupMembershipRepository;
+    householdInvitationRepository: IHouseholdInvitationRepository;
     expenseCategoryRepository: IExpenseCategoryRepository;
     expenseRepository: IExpenseRepository;
     expenseParticipationRepository: IExpenseParticipationRepository;
@@ -415,7 +422,7 @@ export interface AppDependencies {
     // La clave activa la exigencia de código para cambiar contraseña y correo.
     accountEmail?: { dispatcher: AccountEmailDispatcher; throttle?: AccountEmailThrottle; changeCodeKey?: Buffer };
     userPreferencesRepository: IUserPreferencesRepository;
-    memberEmailThrottle?: MemberEmailThrottle;
+    invitationThrottle?: InvitationThrottle;
     limits?: Partial<ResourceLimits>;
     // Sin ellos no hay cupo de escritura ni freno de registro.
     writeQuota?: WriteQuota;
@@ -962,14 +969,6 @@ export function createApp(deps: AppDependencies): Express {
         updateGroup: new UpdateGroupDetails(groups, memberships, unitOfWork),
         deleteGroup: new DeleteGroup(groups, memberships, expenses, settlements, loans, unitOfWork, householdDebts),
         listMembers: new ListMembers(groups, memberships, userRepository),
-        addMember: new AddMember(
-            groups,
-            memberships,
-            userRepository,
-            unitOfWork,
-            deps.memberEmailThrottle ?? new MemberEmailThrottle(new MemoryLoginAttemptStore(() => now().getTime())),
-            limits,
-        ),
         updateMemberRole: new UpdateMemberRole(groups, memberships, userRepository, unitOfWork),
         removeMember: new RemoveMember(
             groups,
@@ -978,6 +977,31 @@ export function createApp(deps: AppDependencies): Express {
             { expenses, participations, settlements, loans, debts: householdDebts },
             unitOfWork,
         ),
+    });
+    const invitationSources = {
+        groups,
+        memberships,
+        users: userRepository,
+        invitations: deps.householdInvitationRepository,
+    };
+    const invitationThrottle =
+        deps.invitationThrottle ?? new InvitationThrottle(new MemoryLoginAttemptStore(() => now().getTime()));
+    addInvitationRoutes(protectedRouter, {
+        createInvitation: new CreateInvitation({ ...invitationSources, unitOfWork, limits, now: deps.now }),
+        listInvitations: new ListInvitations({ ...invitationSources, now: deps.now }),
+        revokeInvitation: new RevokeInvitation({ ...invitationSources, unitOfWork, now: deps.now }),
+        previewInvitation: new PreviewInvitation({
+            ...invitationSources,
+            throttle: invitationThrottle,
+            now: deps.now,
+        }),
+        acceptInvitation: new AcceptInvitation({
+            ...invitationSources,
+            throttle: invitationThrottle,
+            unitOfWork,
+            limits,
+            now: deps.now,
+        }),
     });
     const loanAccess = { groups, memberships, loans };
     addLoanRoutes(protectedRouter, {
@@ -1465,6 +1489,7 @@ export function createApp(deps: AppDependencies): Express {
             loans,
             investments,
             householdDebts,
+            invitations: deps.householdInvitationRepository,
             limits,
             now: deps.now,
         }),

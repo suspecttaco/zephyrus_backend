@@ -8,6 +8,7 @@ export const DEFAULT_RESOURCE_LIMITS: ResourceLimits = {
     households: 10,
     installment_purchases: 100,
     household_members: 20,
+    household_invitations: 10,
     budgets: 100,
     shopping_lists: 100,
     shopping_list_items: 200,

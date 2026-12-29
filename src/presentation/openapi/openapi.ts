@@ -7,7 +7,6 @@ import {
     ACCOUNT_REJECTION_REASONS,
     EXPENSE_REJECTION_REASONS,
     LIMITED_RESOURCES,
-    MEMBER_REJECTION_REASONS,
 } from "../../domain/errors.js";
 import { IDEMPOTENCY_KEY_PATTERN } from "../schemas/personal-debt-schemas.js";
 import { REQUEST_ID_PATTERN } from "../../application/logging/request-scope.js";
@@ -29,8 +28,6 @@ import {
     updateExpenseSchema,
 } from "../schemas/expense-schemas.js";
 import {
-    addMemberByEmailSchema,
-    addMemberByIdSchema,
     createGroupSchema,
     groupListQuerySchema,
     ledgerQuerySchema,
@@ -61,6 +58,7 @@ import { installmentPurchaseOperations, installmentPurchaseSchemas } from "./ins
 import { personalFinanceOperations, personalFinanceSchemas } from "./personal-finance.js";
 import { contactOperations, contactSchemas } from "./contacts.js";
 import { feedbackOperations, feedbackSchemas } from "./feedback.js";
+import { invitationOperations, invitationSchemas } from "./invitations.js";
 import { limitsOperations, limitsSchemas } from "./limits.js";
 import { supportOperations, supportSchemas } from "./support.js";
 import { recurringPaymentOperations, recurringPaymentSchemas } from "./recurring-payments.js";
@@ -109,6 +107,7 @@ export type OperationTag =
     | "Usuarios"
     | "Hogares"
     | "Miembros"
+    | "Invitaciones"
     | "Categorías"
     | "Cuentas"
     | "Movimientos"
@@ -283,13 +282,6 @@ const X_CACHE_HEADERS: Json = {
 };
 
 const jsonBody = (schema: Json): Json => ({ required: true, content: { "application/json": { schema } } });
-
-function buildAddMemberByEmailBody(): Json {
-    const schema = toOpenApiSchema(addMemberByEmailSchema);
-    const props = properties(schema);
-    props.email = { ...props.email, format: "email", example: "ana@example.com" };
-    return schema;
-}
 
 function buildRegisterBodyWithRole(): Json {
     const schema = buildRegisterBody();
@@ -1046,20 +1038,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         errors: [401, 403, 404, 405],
         pathParams: ["id"],
     },
-    {
-        method: "post",
-        path: "/grupohogares/{id}/miembros",
-        operationId: "addMember",
-        tag: "Miembros",
-        summary: "Agregar un miembro al hogar por userId o por correo (exactamente uno)",
-        description:
-            "El cuerpo lleva exactamente uno de `userId` o `email` (con `role` opcional). Por `email` la cuenta debe existir y tener el correo confirmado; si no, 422 `member_not_addable` con `reason` `user_not_found` o `email_not_verified`. Las altas por correo se limitan a 20 por hora por persona y 60 por IP: al exceder, 429 `too_many_requests` con `Retry-After`.",
-        public: false,
-        success: { status: 201, schema: "Member", description: "Miembro agregado" },
-        errors: [400, 401, 403, 405, 409, 413, 415, 422, 429],
-        pathParams: ["id"],
-        body: { oneOf: [toOpenApiSchema(addMemberByIdSchema), buildAddMemberByEmailBody()] },
-    },
+    ...invitationOperations(),
     {
         method: "patch",
         path: "/grupohogares/{id}/miembros/{usuarioId}",
@@ -1081,7 +1060,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         tag: "Miembros",
         summary: "Quitar a un miembro del hogar o abandonarlo",
         description:
-            "Responde 409 sin cambiar nada si retira al único `GROUP_ADMIN` o al único administrador efectivo del hogar, o si el miembro tiene dependencias en él. Un administrador del hogar es efectivo si es `GROUP_ADMIN`, su cuenta no está eliminada y su rol global no es `READER`.",
+            "Cualquier miembro, también la cuenta Lectora, puede salir de un hogar; quitar a otro exige administrarlo (403). Salir no borra nada de lo registrado y volver requiere otra invitación. Responde 409 sin cambiar nada si retira al único `GROUP_ADMIN` o al único administrador efectivo del hogar, o si el miembro tiene dependencias en él. Un administrador del hogar es efectivo si es `GROUP_ADMIN`, su cuenta no está eliminada y su rol global no es `READER`.",
         public: false,
         success: { status: 204, description: "Miembro eliminado" },
         errors: [401, 403, 404, 405, 409],
@@ -1519,6 +1498,7 @@ function buildEntitySchemas(): Record<string, Json> {
         ...contactSchemas(),
         ...feedbackSchemas(),
         ...limitsSchemas(),
+        ...invitationSchemas(),
         ...supportSchemas(),
         ...recurringPaymentSchemas(),
         ...userPreferencesSchemas(),
@@ -1805,13 +1785,12 @@ function buildComponents(): OpenApiDocument["components"] {
                                             enum: [
                                                 ...EXPENSE_REJECTION_REASONS,
                                                 ...ACCOUNT_REJECTION_REASONS,
-                                                ...MEMBER_REJECTION_REASONS,
                                                 ...ACCOUNT_DELETION_BLOCK_REASONS,
                                                 "limit_reached",
                                                 "write_quota_exceeded",
                                             ],
                                             description:
-                                                "Causa del 422 en las escrituras de gastos, en los flujos de la cuenta y en el alta de miembros por correo (member_not_addable); en el 409 del borrado de cuenta, qué lo impide.",
+                                                "Causa del 422 en las escrituras de gastos y en los flujos de la cuenta; en el 409 del borrado de cuenta, qué lo impide.",
                                         },
                                     },
                                 },
@@ -1854,7 +1833,7 @@ function buildComponents(): OpenApiDocument["components"] {
                 },
             ),
             TooManyRequests: errorResponse(
-                "Demasiados intentos fallidos de inicio de sesión o de renovación, demasiadas solicitudes de correo o de altas de miembros por correo, o demasiados comentarios enviados",
+                "Demasiados intentos fallidos de inicio de sesión o de renovación, demasiadas solicitudes de correo, demasiados intentos con invitaciones, demasiados comentarios enviados o el cupo diario de escrituras agotado",
                 {
                     headers: {
                         "Retry-After": {
@@ -1910,6 +1889,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
             { name: "Usuarios", description: "Consulta y gestión de usuarios" },
             { name: "Hogares", description: "Hogares compartidos (GrupoHogar)" },
             { name: "Miembros", description: "Membresía y rol de cada usuario en un hogar" },
+            { name: "Invitaciones", description: "Entrar a un hogar con un código de un solo uso" },
             { name: "Categorías", description: "Catálogo de categorías de gasto" },
             { name: "Cuentas", description: "Cuentas personales del usuario autenticado" },
             { name: "Movimientos", description: "Ingresos, gastos y transferencias de una cuenta propia" },

@@ -109,12 +109,15 @@ async function main(): Promise<void> {
     const groupResponse = await call("/grupohogares", { method: "POST", token: ana.token, body: { name: "Casa" } });
     check("el grupo se crea", groupResponse.status === 201, groupResponse.status);
     const groupId = ((await groupResponse.json()) as { id: string }).id;
-    const added = await call(`/grupohogares/${groupId}/miembros`, {
+    const invitation = await call(`/grupohogares/${groupId}/invitaciones`, {
         method: "POST",
         token: ana.token,
-        body: { userId: beto.id, role: "MEMBER" },
+        body: { role: "MEMBER" },
     });
-    check("beto se une al grupo", added.status === 201, added.status);
+    check("ana invita al hogar", invitation.status === 201, invitation.status);
+    const { code } = (await invitation.json()) as { code: string };
+    const added = await call("/invitaciones/aceptar", { method: "POST", token: beto.token, body: { code } });
+    check("beto se une al grupo", added.status === 200, added.status);
     const categories = await call("/categoriagastos?page=1&limit=1", { token: ana.token });
     const categoryId = ((await categories.json()) as { data: { id: string }[] }).data[0].id;
 

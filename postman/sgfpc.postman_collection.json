@@ -2068,56 +2068,6 @@
           }
         },
         {
-          "id": "bf13b95b-d294-49a7-82f1-42645cf02811",
-          "name": "Agregar un miembro al hogar por userId o por correo (exactamente uno)",
-          "request": {
-            "description": "El cuerpo lleva exactamente uno de `userId` o `email` (con `role` opcional). Por `email` la cuenta debe existir y tener el correo confirmado; si no, 422 `member_not_addable` con `reason` `user_not_found` o `email_not_verified`. Las altas por correo se limitan a 20 por hora por persona y 60 por IP: al exceder, 429 `too_many_requests` con `Retry-After`.",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/grupohogares/:id/miembros",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "grupohogares",
-                ":id",
-                "miembros"
-              ],
-              "query": [],
-              "variable": [
-                {
-                  "key": "id",
-                  "value": "00000000-0000-4000-8000-000000000001"
-                }
-              ]
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"userId\": \"00000000-0000-4000-8000-000000000001\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
           "id": "de2c99d1-053a-4ca6-885d-37476d6fe53e",
           "name": "Cambiar el rol de un miembro en el hogar",
           "request": {
@@ -2176,7 +2126,7 @@
           "id": "9f105ee8-2fda-483b-843a-849c6d2a7ee2",
           "name": "Quitar a un miembro del hogar o abandonarlo",
           "request": {
-            "description": "Responde 409 sin cambiar nada si retira al único `GROUP_ADMIN` o al único administrador efectivo del hogar, o si el miembro tiene dependencias en él. Un administrador del hogar es efectivo si es `GROUP_ADMIN`, su cuenta no está eliminada y su rol global no es `READER`.",
+            "description": "Cualquier miembro, también la cuenta Lectora, puede salir de un hogar; quitar a otro exige administrarlo (403). Salir no borra nada de lo registrado y volver requiere otra invitación. Responde 409 sin cambiar nada si retira al único `GROUP_ADMIN` o al único administrador efectivo del hogar, o si el miembro tiene dependencias en él. Un administrador del hogar es efectivo si es `GROUP_ADMIN`, su cuenta no está eliminada y su rol global no es `READER`.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/grupohogares/:id/miembros/:usuarioId",
               "host": [
@@ -2209,6 +2159,234 @@
               }
             ],
             "method": "DELETE"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
+      "id": "090350f7-b6c7-462f-87d1-e7029758c5f7",
+      "name": "Invitaciones",
+      "description": {
+        "content": "Entrar a un hogar con un código de un solo uso",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "0038b61f-743a-4059-8b18-c3ec390be876",
+          "name": "Crear una invitación de un solo uso al hogar",
+          "request": {
+            "description": "Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora); los demás reciben los mismos 403 y 404 que al gestionar miembros. `role` es `MEMBER` (por defecto) o `READER`. El código solo aparece en esta respuesta (se guarda su hash); vence a los 7 días y sirve para una persona. Con 10 invitaciones vigentes (`household_invitations`) o 20 miembros (`household_members`) responde 409 `limit_reached`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/grupohogares/:id/invitaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grupohogares",
+                ":id",
+                "invitaciones"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "0c80c06a-f1b7-47a4-8407-f7101eb371fc",
+          "name": "Listar las invitaciones vigentes de un hogar",
+          "request": {
+            "description": "Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora); los demás reciben los mismos 403 y 404 que al gestionar miembros. De la más nueva a la más antigua y sin código.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/grupohogares/:id/invitaciones",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grupohogares",
+                ":id",
+                "invitaciones"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "45e7d9f1-b62f-486e-801e-b99086271aee",
+          "name": "Revocar una invitación",
+          "request": {
+            "description": "Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora); los demás reciben los mismos 403 y 404 que al gestionar miembros. Responde 204 también si ya estaba revocada, usada o vencida; 404 si no es de este hogar.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/grupohogares/:id/invitaciones/:invitationId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grupohogares",
+                ":id",
+                "invitaciones",
+                ":invitationId"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                },
+                {
+                  "key": "invitationId",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "5f09b1f8-1c9c-4798-8e62-fecd783d7f56",
+          "name": "Consultar una invitación antes de aceptarla",
+          "request": {
+            "description": "Cualquier rol; no cambia nada ni consume el cupo diario de escritura. El código se envía en el cuerpo y se lee sin distinguir mayúsculas, ignorando espacios y guiones y leyendo `O` como `0` e `I`/`L` como `1`. Un código mal formado, inexistente, vencido, revocado, usado, de un hogar eliminado o creado por quien ya no administra el hogar responde el mismo 404 `invitation_not_available`. Consultar y aceptar suman en un mismo freno por usuario y por IP (`/64` en IPv6), con topes por hora configurables en el servidor; al exceder, 429 `too_many_requests` con `Retry-After`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitaciones/consultar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invitaciones",
+                "consultar"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "f81e1b86-3b19-47b3-8996-c4fe733cd274",
+          "name": "Aceptar una invitación y entrar al hogar",
+          "request": {
+            "description": "Cualquier rol, incluida la cuenta Lectora, que dentro del hogar solo podrá leer. Es la única forma de entrar a un hogar. Quien ya la usó y sigue siendo miembro recibe 200; quien ya es miembro y envía un código vigente, 409 `conflict` sin consumirlo; con la persona en 10 hogares (`households`) o el hogar con 20 miembros (`household_members`), 409 `limit_reached` sin consumirlo. El código se envía en el cuerpo y se lee sin distinguir mayúsculas, ignorando espacios y guiones y leyendo `O` como `0` e `I`/`L` como `1`. Un código mal formado, inexistente, vencido, revocado, usado, de un hogar eliminado o creado por quien ya no administra el hogar responde el mismo 404 `invitation_not_available`. Consultar y aceptar suman en un mismo freno por usuario y por IP (`/64` en IPv6), con topes por hora configurables en el servidor; al exceder, 429 `too_many_requests` con `Retry-After`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/invitaciones/aceptar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "invitaciones",
+                "aceptar"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
           },
           "protocolProfileBehavior": {
             "disableBodyPruning": true
@@ -6333,7 +6511,7 @@
           "id": "978493e0-6d3a-4f3f-8166-5933b4153b15",
           "name": "Consultar el uso y los topes propios",
           "request": {
-            "description": "Cualquier rol. `writes` es el cupo de escrituras de las últimas 24 horas (`null` si está desactivado); `resources` lleva los recursos de ámbito usuario. La consulta no consume cupo. Topes: `accounts` 30, `households` 10, `installment_purchases` 100, `household_members` 20, `budgets` 100, `shopping_lists` 100, `shopping_list_items` 200, `loans` 100, `investments` 50, `contacts_active` 200, `contacts_total` 1000, `recurring_payments` 100, `personal_debts` 500, `household_debts` 200, `household_debts_per_creditor` 100, `personal_debt_collections` 200, `household_debt_collections` 100. Al rebasar un tope, el alta responde 409 `limit_reached` con `resource` y `limit` en `details`; al agotar el cupo, cualquier POST, PUT, PATCH o DELETE (salvo `/auth/*`, el borrado de usuarios, las vistas previas de compras a plazos y el marcado de notificaciones leídas) responde 429 `write_quota_exceeded` con `Retry-After`.",
+            "description": "Cualquier rol. `writes` es el cupo de escrituras de las últimas 24 horas (`null` si está desactivado); `resources` lleva los recursos de ámbito usuario. La consulta no consume cupo. Topes: `accounts` 30, `households` 10, `installment_purchases` 100, `household_members` 20, `household_invitations` 10, `budgets` 100, `shopping_lists` 100, `shopping_list_items` 200, `loans` 100, `investments` 50, `contacts_active` 200, `contacts_total` 1000, `recurring_payments` 100, `personal_debts` 500, `household_debts` 200, `household_debts_per_creditor` 100, `personal_debt_collections` 200, `household_debt_collections` 100. Al rebasar un tope, el alta responde 409 `limit_reached` con `resource` y `limit` en `details`; al agotar el cupo, cualquier POST, PUT, PATCH o DELETE (salvo `/auth/*`, el borrado de usuarios, las vistas previas de compras a plazos y el marcado de notificaciones leídas) responde 429 `write_quota_exceeded` con `Retry-After`.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/limites",
               "host": [

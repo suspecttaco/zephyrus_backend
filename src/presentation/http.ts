@@ -29,9 +29,8 @@ import {
     InvalidMovementAmountError,
     InvalidExpenseError,
     InvalidTransferError,
+    InvitationNotAvailableError,
     type InvalidTransferField,
-    MemberNotAddableError,
-    type MemberRejectionReason,
     NegativeBalanceError,
     NotFoundError,
     PersistenceUnavailableError,
@@ -62,7 +61,7 @@ export const ERROR_MESSAGES = {
     too_many_requests: "Too many login attempts. Try again later.",
     insufficient_funds: "The account balance is not enough for this operation.",
     credit_limit_exceeded: "The operation exceeds the available credit of the account.",
-    member_not_addable: "The user cannot be added to the household.",
+    invitation_not_available: "The invitation is not available.",
     limit_reached: "The limit for this resource has been reached.",
     write_quota_exceeded: "The daily write limit has been reached. Try again later.",
 } as const;
@@ -76,7 +75,6 @@ export interface ErrorDetail {
     reason?:
         | ExpenseRejectionReason
         | AccountRejectionReason
-        | MemberRejectionReason
         | AccountDeletionBlockReason
         | "limit_reached"
         | "write_quota_exceeded";
@@ -203,11 +201,6 @@ const ACCOUNT_REJECTION_MESSAGES: Record<AccountRejectionReason, string> = {
 };
 
 // En español: el texto lo fija el spec y el cliente lo muestra tal cual.
-const MEMBER_REJECTION_MESSAGES: Record<MemberRejectionReason, string> = {
-    user_not_found: "Este usuario no existe",
-    email_not_verified: "Este usuario aún no ha confirmado su correo",
-};
-
 const DELETION_BLOCK_MESSAGES: Record<AccountDeletionBlockReason, string> = {
     last_system_admin: "Name another system administrator before deleting this account.",
     last_group_admin: "Name another administrator for the household before deleting this account.",
@@ -284,6 +277,7 @@ export function errorToResponse(error: unknown): ErrorResponse {
     }
     if (error instanceof ForbiddenError || error instanceof UnauthorizedGroupActionError)
         return build(403, "forbidden");
+    if (error instanceof InvitationNotAvailableError) return build(404, "invitation_not_available");
     if (error instanceof NotFoundError) return build(404, "not_found");
     if (error instanceof NegativeBalanceError) {
         return build(409, "insufficient_funds", fundsDetails(error, "The amount exceeds the available balance."));
@@ -294,12 +288,6 @@ export function errorToResponse(error: unknown): ErrorResponse {
     if (error instanceof AccountRejectedError) {
         const { field, reason } = error;
         return build(422, "unprocessable_entity", [{ field, reason, message: ACCOUNT_REJECTION_MESSAGES[reason] }]);
-    }
-    if (error instanceof MemberNotAddableError) {
-        const { reason } = error;
-        return build(422, "member_not_addable", [
-            { field: "email", reason, message: MEMBER_REJECTION_MESSAGES[reason] },
-        ]);
     }
     if (error instanceof ExpenseRejectedError) return expenseRejection(error.reason, error.field);
     if (error instanceof ExpenseSplitMismatchError) return expenseRejection("split_mismatch", error.field);

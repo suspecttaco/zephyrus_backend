@@ -21,7 +21,7 @@ import { loadPersistenceConfig } from "./infrastructure/persistence-config.js";
 import { createPersistence } from "./infrastructure/persistence.js";
 import { loadRedisConfig } from "./infrastructure/connections/redis-config.js";
 import { LoginThrottle } from "./application/login-throttle.js";
-import { MemberEmailThrottle } from "./application/member-email-throttle.js";
+import { InvitationThrottle } from "./application/invitation-throttle.js";
 import { configureLogging, log } from "./application/logging/logger.js";
 import { loadLogConfig } from "./infrastructure/log-config.js";
 import { loadTrustProxy } from "./infrastructure/security/trust-proxy-config.js";
@@ -201,6 +201,7 @@ async function main(): Promise<void> {
         installmentPurchaseRepository: persistence.installmentPurchaseRepository,
         groupRepository: persistence.groupRepository,
         groupMembershipRepository: cache.repositories.groupMembershipRepository,
+        householdInvitationRepository: persistence.householdInvitationRepository,
         expenseCategoryRepository: cache.repositories.expenseCategoryRepository,
         expenseRepository: cache.repositories.expenseRepository,
         expenseParticipationRepository: cache.repositories.expenseParticipationRepository,
@@ -279,7 +280,7 @@ async function main(): Promise<void> {
               }
             : undefined,
         cacheOutcomes: cacheConfig.debugHeader ? cache.outcomes : undefined,
-        memberEmailThrottle: new MemberEmailThrottle(attemptStore),
+        invitationThrottle: new InvitationThrottle(attemptStore, usageLimits.invitation),
         google: googleConfig && {
             provider: createGoogleIdentityProvider(googleConfig),
             publicUrl: googleConfig.publicUrl,

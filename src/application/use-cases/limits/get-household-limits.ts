@@ -3,6 +3,7 @@ import type { IBudgetRepository } from "../../../domain/repositories/budget-repo
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { IHouseholdDebtRepository } from "../../../domain/repositories/household-debt-repository.js";
+import type { IHouseholdInvitationRepository } from "../../../domain/repositories/household-invitation-repository.js";
 import type { IInvestmentRepository } from "../../../domain/repositories/investment-repository.js";
 import type { ILoanRepository } from "../../../domain/repositories/loan-repository.js";
 import type { IShoppingListRepository } from "../../../domain/repositories/shopping-list-repository.js";
@@ -30,6 +31,7 @@ export interface GetHouseholdLimitsDependencies {
     loans: Pick<ILoanRepository, "search">;
     investments: Pick<IInvestmentRepository, "search">;
     householdDebts: Pick<IHouseholdDebtRepository, "countOpenByGroup">;
+    invitations: Pick<IHouseholdInvitationRepository, "findPendingByGroup">;
     limits?: ResourceLimits;
     now?: () => Date;
 }
@@ -47,8 +49,9 @@ export class GetHouseholdLimits {
             memberships,
         });
         const now = this.deps.now?.() ?? new Date();
-        const [members, currentBudgets, lists, unsettled, active, debts] = await Promise.all([
+        const [members, invitations, currentBudgets, lists, unsettled, active, debts] = await Promise.all([
             countLivingMembers(memberships, users, group.id),
+            this.deps.invitations.findPendingByGroup(group.id, now),
             countCurrentBudgets(budgets, group.id, now),
             countOpenShoppingLists(shoppingLists, group.id),
             countUnsettledLoans(loans, group.id),
@@ -57,6 +60,7 @@ export class GetHouseholdLimits {
         ]);
         return toUsage(this.deps.limits ?? DEFAULT_RESOURCE_LIMITS, {
             household_members: members,
+            household_invitations: invitations.length,
             budgets: currentBudgets,
             shopping_lists: lists,
             loans: unsettled,

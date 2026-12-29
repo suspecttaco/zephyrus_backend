@@ -32,11 +32,11 @@ export function addGroupRoutes(
     router
         .route("/api/v1/grupohogares/:id/miembros")
         .get(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, members.list)
-        .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, members.add)
-        .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD", "POST"));
+        .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
     router
         .route("/api/v1/grupohogares/:id/miembros/:usuarioId")
         .patch(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, members.updateRole)
-        .delete(requirePermission(RESOURCE_WRITE_OWN), rejectUnknownQuery, members.remove)
+        // Salir solo pide leer, para que la cuenta Lectora pueda; quitar a otro lo exige RemoveMember.
+        .delete(requirePermission(RESOURCE_READ), rejectUnknownQuery, members.remove)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("PATCH", "DELETE"));
 }
