@@ -6,6 +6,9 @@ import { createLogger } from "../../src/application/logging/logger.js";
 import { Feedback } from "../../src/domain/entities/feedback.js";
 import { FeedbackStatus, FeedbackType } from "../../src/domain/enums.js";
 import { Notification } from "../../src/domain/entities/notification.js";
+import { Group } from "../../src/domain/entities/group.js";
+import { HouseholdInvitation } from "../../src/domain/entities/household-invitation.js";
+import { GroupRole } from "../../src/domain/enums.js";
 import { RefreshSession } from "../../src/domain/entities/refresh-session.js";
 import { SecurityAuditEntry } from "../../src/domain/entities/security-audit-entry.js";
 import { SupportRequest } from "../../src/domain/entities/support-request.js";
@@ -193,10 +196,32 @@ async function domainRow(repos: RetentionRepos, occurredAt: Date): Promise<Row["
     return async () => (await allRecords(repos.auditLogRepository)).some((record) => record.entry.id === entry.id);
 }
 
+async function invitation(repos: RetentionRepos, expiresAt: Date): Promise<Row["exists"]> {
+    const id = randomUUID();
+    const groupId = randomUUID();
+    await repos.groupRepository.save(Group.create({ id: groupId, name: "Casa", createdBy: DEMO_USER_ID }));
+    await repos.householdInvitationRepository.insert(
+        HouseholdInvitation.restore({
+            id,
+            groupId,
+            createdBy: DEMO_USER_ID,
+            role: GroupRole.MEMBER,
+            codeHash: hash(),
+            createdAt: daysBefore(expiresAt, 7),
+            expiresAt,
+            usedAt: null,
+            usedBy: null,
+            revokedAt: null,
+        }),
+    );
+    return async () => (await repos.householdInvitationRepository.findById(id)) !== null;
+}
+
 const SEEDS: Record<StoredRetentionCategory, (repos: RetentionRepos, at: Date) => Promise<Row["exists"]>> = {
     sessions: session,
     account_tokens: accountToken,
     expense_requests: expenseRequest,
+    household_invitations: invitation,
 };
 
 // Filas muy antiguas que ninguna categoría puede tocar.

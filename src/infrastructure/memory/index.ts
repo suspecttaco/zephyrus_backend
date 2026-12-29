@@ -21,6 +21,7 @@ import { InMemoryExpenseRepository } from "./in-memory-expense-repository.js";
 import { InMemoryExpenseRequestRepository } from "./in-memory-expense-request-repository.js";
 import { InMemoryFeedbackRepository } from "./in-memory-feedback-repository.js";
 import { InMemoryGroupMembershipRepository } from "./in-memory-group-membership-repository.js";
+import { InMemoryHouseholdInvitationRepository } from "./in-memory-household-invitation-repository.js";
 import { InMemoryHouseholdProjectionRepository } from "./in-memory-household-projection-repository.js";
 import { InMemoryGroupRepository } from "./in-memory-group-repository.js";
 import { InMemoryInstallmentPurchaseRepository } from "./in-memory-installment-purchase-repository.js";
@@ -62,6 +63,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     const userRepository = new InMemoryUserRepository();
     const groupMembershipRepository = new InMemoryGroupMembershipRepository(userRepository);
     const groupRepository = new InMemoryGroupRepository(groupMembershipRepository);
+    const householdInvitationRepository = new InMemoryHouseholdInvitationRepository();
     const expenseCategoryRepository = new InMemoryExpenseCategoryRepository(baseCategories);
     const expenseRepository = new InMemoryExpenseRepository();
     const expenseParticipationRepository = new InMemoryExpenseParticipationRepository(expenseRepository);
@@ -115,6 +117,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         sessions: refreshSessionRepository.retention,
         accountTokens: accountTokenRepository.retention,
         expenseRequests: expenseRequestRepository.retention,
+        householdInvitations: householdInvitationRepository.retention,
     });
 
     const unitOfWork = new MemoryUnitOfWork([
@@ -124,6 +127,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         userRepository,
         groupRepository,
         groupMembershipRepository,
+        householdInvitationRepository,
         expenseCategoryRepository,
         expenseRepository,
         expenseParticipationRepository,
@@ -162,6 +166,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         userRepository,
         groupRepository,
         groupMembershipRepository,
+        householdInvitationRepository,
         expenseCategoryRepository,
         expenseRepository,
         expenseParticipationRepository,

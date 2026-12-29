@@ -41,6 +41,7 @@ import { GoogleSignIn1793788800000 } from "./1793788800000-google-sign-in.js";
 import { SystemAdminRole1793788860000 } from "./1793788860000-system-admin-role.js";
 import { CreateUserFeedback1793788920000 } from "./1793788920000-create-user-feedback.js";
 import { AccountSupport1793788980000 } from "./1793788980000-account-support.js";
+import { CreateHouseholdInvitations1793789040000 } from "./1793789040000-create-household-invitations.js";
 
 export const migrations = [
     CreateUsers1793786400000,
@@ -86,4 +87,5 @@ export const migrations = [
     SystemAdminRole1793788860000,
     CreateUserFeedback1793788920000,
     AccountSupport1793788980000,
+    CreateHouseholdInvitations1793789040000,
 ];

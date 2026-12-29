@@ -20,6 +20,7 @@ import { PostgresExpenseRepository } from "./postgres-expense-repository.js";
 import { PostgresExpenseRequestRepository } from "./postgres-expense-request-repository.js";
 import { PostgresFeedbackRepository } from "./postgres-feedback-repository.js";
 import { PostgresSupportRequestRepository } from "./postgres-support-request-repository.js";
+import { PostgresHouseholdInvitationRepository } from "./postgres-household-invitation-repository.js";
 import { PostgresGroupMembershipRepository } from "./postgres-group-membership-repository.js";
 import { PostgresGroupRepository } from "./postgres-group-repository.js";
 import { PostgresHouseholdProjectionRepository } from "./postgres-household-projection-repository.js";
@@ -54,6 +55,7 @@ export function createPostgresRepositories(
         userRepository: new PostgresUserRepository(context),
         groupRepository: new PostgresGroupRepository(context),
         groupMembershipRepository: new PostgresGroupMembershipRepository(context),
+        householdInvitationRepository: new PostgresHouseholdInvitationRepository(context),
         expenseCategoryRepository: new PostgresExpenseCategoryRepository(context),
         expenseRepository: new PostgresExpenseRepository(context),
         expenseParticipationRepository: new PostgresExpenseParticipationRepository(context),

@@ -18,6 +18,7 @@ import { expenseSchema } from "./expense-schema.js";
 import { feedbackSchema } from "./feedback-schema.js";
 import { groupMembershipSchema } from "./group-membership-schema.js";
 import { groupSchema } from "./group-schema.js";
+import { householdInvitationSchema } from "./household-invitation-schema.js";
 import { installmentPurchaseSchema } from "./installment-purchase-schema.js";
 import { investmentContributionSchema } from "./investment-contribution-schema.js";
 import { investmentReturnSchema } from "./investment-return-schema.js";
@@ -56,6 +57,7 @@ export {
     feedbackSchema,
     groupMembershipSchema,
     groupSchema,
+    householdInvitationSchema,
     installmentPurchaseSchema,
     investmentContributionSchema,
     investmentReturnSchema,
@@ -94,6 +96,7 @@ export type { ExpenseRow } from "./expense-schema.js";
 export type { FeedbackRow } from "./feedback-schema.js";
 export type { GroupMembershipRow } from "./group-membership-schema.js";
 export type { GroupRow } from "./group-schema.js";
+export type { HouseholdInvitationRow } from "./household-invitation-schema.js";
 export type { InstallmentPurchaseRow } from "./installment-purchase-schema.js";
 export type { InvestmentContributionRow } from "./investment-contribution-schema.js";
 export type { InvestmentReturnRow } from "./investment-return-schema.js";
@@ -151,4 +154,5 @@ export const entitySchemas = [
     projectedSettlementSchema,
     projectionCheckpointSchema,
     supportRequestSchema,
+    householdInvitationSchema,
 ];

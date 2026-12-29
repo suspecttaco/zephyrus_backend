@@ -5,6 +5,8 @@ import {
     SupportRequest,
     SupportStatus,
 } from "../../domain/entities/support-request.js";
+import { HouseholdInvitation, INVITATION_ROLES } from "../../domain/entities/household-invitation.js";
+import type { HouseholdInvitationRow } from "./schemas/index.js";
 import { AccountTokenPurpose, type AccountToken } from "../../domain/entities/account-token.js";
 import type { AccountTokenRow, FeedbackRow, SupportRequestRow } from "./schemas/index.js";
 import { Account } from "../../domain/entities/account.js";
@@ -351,6 +353,38 @@ export function toMembership(row: GroupMembershipRow): GroupMembership {
             userId: row.usuario_id,
             role: enumValue(Object.values(GroupRole), row.rol),
             joinedAt: validDate(row.unido_en),
+        }),
+    );
+}
+
+export function toHouseholdInvitationRow(invitation: HouseholdInvitation): HouseholdInvitationRow {
+    return {
+        id: invitation.id,
+        grupo_id: invitation.groupId,
+        creada_por: invitation.createdBy,
+        rol: invitation.role,
+        codigo_hash: invitation.codeHash,
+        creada_en: invitation.createdAt,
+        expira_en: invitation.expiresAt,
+        usada_en: invitation.usedAt,
+        usada_por: invitation.usedBy,
+        revocada_en: invitation.revokedAt,
+    };
+}
+
+export function toHouseholdInvitation(row: HouseholdInvitationRow): HouseholdInvitation {
+    return rehydrate("invitaciones_hogar", () =>
+        HouseholdInvitation.restore({
+            id: row.id,
+            groupId: row.grupo_id,
+            createdBy: row.creada_por,
+            role: enumValue(INVITATION_ROLES, row.rol),
+            codeHash: row.codigo_hash,
+            createdAt: validDate(row.creada_en),
+            expiresAt: validDate(row.expira_en),
+            usedAt: optionalDate(row.usada_en),
+            usedBy: row.usada_por,
+            revokedAt: optionalDate(row.revocada_en),
         }),
     );
 }

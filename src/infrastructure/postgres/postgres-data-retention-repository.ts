@@ -21,6 +21,7 @@ const TARGETS: Readonly<Record<StoredRetentionCategory, Target>> = {
         where: "creado_en < $1",
         order: "creado_en",
     },
+    household_invitations: { table: "invitaciones_hogar", key: "id", where: "expira_en < $1", order: "expira_en" },
 };
 
 export class PostgresDataRetentionRepository extends PostgresRepository implements IDataRetentionRepository {

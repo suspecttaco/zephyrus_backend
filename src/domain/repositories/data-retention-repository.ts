@@ -1,4 +1,9 @@
-export const STORED_RETENTION_CATEGORIES = ["sessions", "account_tokens", "expense_requests"] as const;
+export const STORED_RETENTION_CATEGORIES = [
+    "sessions",
+    "account_tokens",
+    "expense_requests",
+    "household_invitations",
+] as const;
 
 export type StoredRetentionCategory = (typeof STORED_RETENTION_CATEGORIES)[number];
 

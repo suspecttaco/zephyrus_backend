@@ -15,6 +15,7 @@ export const RETENTION_DAYS: Readonly<Record<RetentionCategory, number>> = {
     sessions: 0,
     account_tokens: 0,
     expense_requests: 30,
+    household_invitations: 0,
     dead_letters: 30,
 };
 

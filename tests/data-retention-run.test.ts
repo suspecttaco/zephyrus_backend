@@ -73,6 +73,7 @@ void test("N99 R12: cada categoría usa su retención desde el instante de la pa
             ["sessions", 0],
             ["account_tokens", 0],
             ["expense_requests", 30],
+            ["household_invitations", 0],
         ],
     );
     assert.equal(RETENTION_DAYS.dead_letters, 30);
@@ -169,7 +170,7 @@ void test("N99 R15: la parada corta entre lotes y no empieza otra categoría", a
     assert.equal(calls.length, 2);
     assert.equal(report.categories.sessions, 1000);
     assert.equal(report.categories.account_tokens, undefined);
-    assert.equal(STORED_RETENTION_CATEGORIES.length, 3);
+    assert.equal(STORED_RETENTION_CATEGORIES.length, 4);
 });
 
 void test("N99 R15: el barrido corre al arrancar y vuelve a las 6 horas", async () => {

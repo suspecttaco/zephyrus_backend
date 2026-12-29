@@ -1,3 +1,4 @@
+import type { IHouseholdInvitationRepository } from "../domain/repositories/household-invitation-repository.js";
 import type { UnitOfWork } from "../application/unit-of-work.js";
 import { PersistenceUnavailableError } from "../domain/errors.js";
 import type { IAccountRepository } from "../domain/repositories/account-repository.js";
@@ -55,6 +56,7 @@ export interface Persistence {
     userRepository: IUserRepository;
     groupRepository: IGroupRepository;
     groupMembershipRepository: IGroupMembershipRepository;
+    householdInvitationRepository: IHouseholdInvitationRepository;
     expenseCategoryRepository: IExpenseCategoryRepository;
     expenseRepository: IExpenseRepository;
     expenseParticipationRepository: IExpenseParticipationRepository;

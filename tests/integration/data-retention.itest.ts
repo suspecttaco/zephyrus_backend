@@ -54,7 +54,7 @@ void test("N99 R13: diez años después solo pueden desaparecer datos técnicos"
         await world.created(app, "/compras-plazos", world.purchase(card));
         const group = await world.created(app, "/grupohogares", { name: "Casa" });
         const borrower = await world.addUser(app);
-        await world.created(app, `/grupohogares/${group}/miembros`, { userId: borrower });
+        await world.addMember(app, group, borrower);
         const category = await world.addCategory(app);
         await world.created(app, "/presupuestos", world.budget(group, category));
         const list = await world.created(app, "/listas-compras", { groupId: group, name: "Super" });

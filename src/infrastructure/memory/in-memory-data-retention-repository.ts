@@ -1,4 +1,5 @@
 import type { AccountToken } from "../../domain/entities/account-token.js";
+import type { HouseholdInvitation } from "../../domain/entities/household-invitation.js";
 import type { RefreshSession } from "../../domain/entities/refresh-session.js";
 import type {
     IDataRetentionRepository,
@@ -12,6 +13,7 @@ export interface MemoryRetentionSources {
     sessions: RetentionSource<RefreshSession>;
     accountTokens: RetentionSource<AccountToken>;
     expenseRequests: RetentionSource<ExpenseRequest>;
+    householdInvitations: RetentionSource<HouseholdInvitation>;
 }
 
 interface Rule {
@@ -39,6 +41,7 @@ export class InMemoryDataRetentionRepository implements IDataRetentionRepository
             sessions: rule(sources.sessions, (row, before) => row.expiresAt < before),
             account_tokens: rule(sources.accountTokens, (row, before) => row.expiresAt < before),
             expense_requests: rule(sources.expenseRequests, (row, before) => row.createdAt < before),
+            household_invitations: rule(sources.householdInvitations, (row, before) => row.expiresAt < before),
         };
     }
 
