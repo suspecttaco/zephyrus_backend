@@ -228,6 +228,7 @@ void test("R8, R9: la migración recoloca las fechas, el barrido carga una sola 
     assert.deepEqual(await closedTotals(), expected);
     assert.equal((await nextDates(order))[0], "2026-12-15");
 
+    assert.equal(await revertLastMigration(current), "PaymentReminders1793789100000");
     assert.equal(await revertLastMigration(current), "CreateHouseholdInvitations1793789040000");
     assert.equal(await revertLastMigration(current), "AccountSupport1793788980000");
     assert.equal(await revertLastMigration(current), "CreateUserFeedback1793788920000");

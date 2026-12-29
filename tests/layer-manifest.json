@@ -373,6 +373,7 @@
     "tests/integration/data-retention-server.itest.ts": "arranca el servidor real con Redis y la base compartida",
     "tests/integration/cache-redis.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
     "tests/integration/card-cutoff-worker.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
+    "tests/integration/payment-reminders-worker.itest.ts": "usa el Redis unico del servicio, sin prefijo de claves por proceso",
     "tests/integration/cli.itest.ts": "lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
     "tests/integration/db-backup.itest.ts": "lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",
     "tests/integration/e2e-postgres.itest.ts": "lanza procesos hijos (servidor, worker o CLI) cuyas conexiones se cuentan por application_name zephyrus-api en todo el servidor",

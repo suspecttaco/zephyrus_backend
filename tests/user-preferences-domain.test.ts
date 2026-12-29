@@ -1,7 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DomainValidationError } from "../src/domain/errors.js";
-import { DEFAULT_PREFERENCES, Palette, Theme, UserPreferences } from "../src/domain/entities/user-preferences.js";
+import {
+    DEFAULT_PREFERENCES,
+    DEFAULT_REMINDER_SETTINGS,
+    Palette,
+    Theme,
+    UserPreferences,
+} from "../src/domain/entities/user-preferences.js";
 
 const USER = "11111111-1111-4111-8111-111111111111";
 const T0 = new Date("2026-12-10T18:00:00.000Z");
@@ -18,6 +24,7 @@ void test("R5: sin preferencias guardadas los valores efectivos son los de por d
         locale: "es-MX",
         timeZone: "America/Mexico_City",
         palette: "BOSQUE",
+        ...DEFAULT_REMINDER_SETTINGS,
     });
     assert.deepEqual(DEFAULT_PREFERENCES, empty.effective());
 });
@@ -36,6 +43,7 @@ void test("R3: apply fusiona solo las claves enviadas y marca updatedAt con el r
         locale: "en-US",
         timeZone: "America/Mexico_City",
         palette: "BOSQUE",
+        ...DEFAULT_REMINDER_SETTINGS,
     });
     assert.equal(second.preferences.updatedAt, T1);
     assert.deepEqual(first.preferences.explicit, { currency: "USD" });
@@ -99,6 +107,7 @@ void test("R10: restore ignora claves desconocidas, valores retirados del catál
         locale: "es-MX",
         timeZone: "America/Mexico_City",
         palette: "BOSQUE",
+        ...DEFAULT_REMINDER_SETTINGS,
     });
     assert.equal(restored.updatedAt, T0);
     for (const raw of [null, undefined, "x", 7, [], ["USD"], true]) {
@@ -163,4 +172,28 @@ void test("N94 R8: changed mantiene el orden fijo currency, locale, palette, the
         T0,
     );
     assert.deepEqual(changed, ["currency", "locale", "palette", "theme", "timeZone"]);
+});
+
+void test("N65 R1: los recordatorios tienen defectos, admiten 0 a 30 días y null los restablece", () => {
+    const empty = UserPreferences.empty(USER);
+    assert.deepEqual(empty.reminderSettings(), DEFAULT_REMINDER_SETTINGS);
+    assert.equal(DEFAULT_REMINDER_SETTINGS.reminderLeadDays, 3);
+    for (const reminderLeadDays of [0, 30]) {
+        assert.equal(empty.apply({ reminderLeadDays }, T0).preferences.effective().reminderLeadDays, reminderLeadDays);
+    }
+    for (const patch of [{ reminderLeadDays: -1 }, { reminderLeadDays: 31 }, { reminderLeadDays: 2.5 }]) {
+        assert.throws(() => empty.apply(patch, T0), DomainValidationError, JSON.stringify(patch));
+    }
+    assert.throws(() => empty.apply({ debtReminders: 1 } as never, T0), DomainValidationError);
+    const off = empty.apply({ debtReminders: false, reminderLeadDays: 0 }, T0);
+    assert.deepEqual(off.changed, ["debtReminders", "reminderLeadDays"]);
+    const reset = off.preferences.apply({ debtReminders: null }, T1).preferences;
+    assert.deepEqual(reset.explicit, { reminderLeadDays: 0 });
+    assert.equal(reset.reminderSettings().debtReminders, true);
+    const dirty = UserPreferences.restore({
+        userId: USER,
+        raw: { reminderLeadDays: 99, cardCutOffReminders: "no" },
+        updatedAt: T0,
+    });
+    assert.deepEqual(dirty.explicit, {});
 });

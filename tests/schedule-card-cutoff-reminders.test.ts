@@ -7,15 +7,21 @@ import { UserPreferences } from "../src/domain/entities/user-preferences.js";
 import { AccountType } from "../src/domain/enums.js";
 import { RecordingQueue, at, cutoffWorld } from "./support/card-cutoff-support.js";
 
-const settings = (batch = 200) => ({ leadDays: 3, batch, enqueueTimeoutMs: 200 });
+const settings = (batch = 200) => ({ batch, enqueueTimeoutMs: 200 });
 
 async function setup(batch = 200) {
     const world = await cutoffWorld();
     const queue = new RecordingQueue();
     const failures: string[] = [];
-    const scheduler = new ScheduleCardCutoffReminders(world.repos.accountRepository, queue, settings(batch), (name) => {
-        failures.push(name);
-    });
+    const scheduler = new ScheduleCardCutoffReminders(
+        world.repos.accountRepository,
+        queue,
+        settings(batch),
+        world.repos.userPreferencesRepository,
+        (name) => {
+            failures.push(name);
+        },
+    );
     return { ...world, queue, scheduler, failures };
 }
 
@@ -136,6 +142,7 @@ void test("R5: un fallo al leer cuentas sube al llamador (el temporizador lo reg
         }),
         queue,
         settings(),
+        repos.userPreferencesRepository,
     );
     await assert.rejects(broken.execute({ now: at("2026-12-15") }), /db down/);
 });
@@ -154,6 +161,7 @@ async function zonedSetup(batch = 200) {
         world.repos.accountRepository,
         world.queue,
         settings(batch),
+        world.repos.userPreferencesRepository,
         undefined,
         resolver,
     );
@@ -200,4 +208,17 @@ void test("N81 R11, R17: una lectura de zonas por tanda y ninguna por cuenta", a
     await scheduler.execute({ now: new Date("2026-12-14T18:00:00Z") });
     assert.equal(lookups.length, 3);
     for (const ids of lookups) assert.ok(ids.length <= 2);
+});
+
+void test("N65 R2, R3: la ventana y el interruptor salen de las preferencias de cada dueño", async () => {
+    const { repos, card, scheduler, queue, DEMO_USER_ID, OTHER_USER_ID } = await setup();
+    const far = await card(30);
+    await card(16, { userId: OTHER_USER_ID });
+    const save = (userId: string, patch: Parameters<UserPreferences["apply"]>[0]) =>
+        repos.userPreferencesRepository.save(UserPreferences.empty(userId).apply(patch, at("2026-12-01")).preferences);
+    await save(DEMO_USER_ID, { reminderLeadDays: 15 });
+    await save(OTHER_USER_ID, { cardCutOffReminders: false });
+    const report = await scheduler.execute({ now: at("2026-12-15") });
+    assert.equal(report.found, 1);
+    assert.deepEqual(queue.recorded[0].data, { accountId: far.id, cutOffDate: "2026-12-30" });
 });

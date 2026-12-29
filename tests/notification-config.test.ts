@@ -9,7 +9,6 @@ void test("R15: los valores por defecto", () => {
         reconcileGraceSeconds: 30,
         reconcileWindowHours: 24,
         reconcileBatch: 200,
-        cutoffLeadDays: 3,
         cutoffScanIntervalMs: 3_600_000,
         cutoffScanBatch: 200,
         installmentChargeScanIntervalMs: 3_600_000,
@@ -24,7 +23,6 @@ void test("R15: los limites de cada variable se aceptan y lo que queda fuera se 
         ["NOTIFICATIONS_RECONCILE_GRACE_SECONDS", 5, 3600],
         ["NOTIFICATIONS_RECONCILE_WINDOW_HOURS", 1, 720],
         ["NOTIFICATIONS_RECONCILE_BATCH", 1, 1000],
-        ["NOTIFICATIONS_CUTOFF_LEAD_DAYS", 1, 30],
         ["NOTIFICATIONS_CUTOFF_SCAN_INTERVAL_MS", 1000, 86_400_000],
         ["NOTIFICATIONS_CUTOFF_SCAN_BATCH", 1, 1000],
         ["INSTALLMENTS_CHARGE_SCAN_INTERVAL_MS", 1000, 86_400_000],
@@ -45,7 +43,6 @@ void test("R15: el mensaje nombra la variable y no repite el valor", () => {
         "NOTIFICATIONS_RECONCILE_GRACE_SECONDS",
         "NOTIFICATIONS_RECONCILE_WINDOW_HOURS",
         "NOTIFICATIONS_RECONCILE_BATCH",
-        "NOTIFICATIONS_CUTOFF_LEAD_DAYS",
         "NOTIFICATIONS_CUTOFF_SCAN_INTERVAL_MS",
         "NOTIFICATIONS_CUTOFF_SCAN_BATCH",
     ]) {
@@ -81,12 +78,11 @@ void test("R15: la gracia debe ser menor que la ventana", () => {
 
 void test("R14: las variables de cortes se leen del entorno", () => {
     const config = loadNotificationConfig({
-        NOTIFICATIONS_CUTOFF_LEAD_DAYS: "7",
         NOTIFICATIONS_CUTOFF_SCAN_INTERVAL_MS: "5000",
         NOTIFICATIONS_CUTOFF_SCAN_BATCH: "50",
     });
-    assert.deepEqual([config.cutoffLeadDays, config.cutoffScanIntervalMs, config.cutoffScanBatch], [7, 5000, 50]);
-    assert.equal(loadNotificationConfig({ NOTIFICATIONS_CUTOFF_LEAD_DAYS: "" }).cutoffLeadDays, 3);
+    assert.deepEqual([config.cutoffScanIntervalMs, config.cutoffScanBatch], [5000, 50]);
+    assert.equal("cutoffLeadDays" in loadNotificationConfig({ NOTIFICATIONS_CUTOFF_LEAD_DAYS: "99" }), false);
 });
 
 void test("R8: las variables del barrido de cargos se leen del entorno y vacias usan el defecto", () => {

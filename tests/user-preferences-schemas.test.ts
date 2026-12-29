@@ -74,3 +74,19 @@ void test("N94 R1, R5, R6: palette solo admite los cuatro valores exactos y acep
         );
     }
 });
+
+void test("N65 R1: reminderLeadDays entero de 0 a 30 y los interruptores booleanos, todos anulables", () => {
+    for (const value of [0, 3, 30, null]) assert.equal(ok({ reminderLeadDays: value }), true, String(value));
+    for (const value of [-1, 31, 1.5, "3", true]) assert.equal(ok({ reminderLeadDays: value }), false, String(value));
+    for (const key of [
+        "cardCutOffReminders",
+        "cardPaymentReminders",
+        "installmentChargeReminders",
+        "recurringPaymentReminders",
+        "debtReminders",
+    ]) {
+        assert.equal(ok({ [key]: false }), true, key);
+        assert.equal(ok({ [key]: null }), true, key);
+        assert.equal(ok({ [key]: "true" }), false, key);
+    }
+});

@@ -22,9 +22,15 @@ void test("R1: un usuario sin fila recibe 200 con los valores por defecto, userI
         assert.deepEqual(reply.body, { userId: world.ana.user.id, ...DEFAULT_BODY });
         assert.equal(reply.headers.get("cache-control"), "no-store");
         assert.deepEqual(Object.keys(reply.body).sort(), [
+            "cardCutOffReminders",
+            "cardPaymentReminders",
             "currency",
+            "debtReminders",
+            "installmentChargeReminders",
             "locale",
             "palette",
+            "recurringPaymentReminders",
+            "reminderLeadDays",
             "theme",
             "timeZone",
             "updatedAt",
@@ -56,6 +62,12 @@ void test("R3: PATCH parcial fusiona solo lo enviado y el GET posterior lo refle
             locale: "es-MX",
             timeZone: "America/Mexico_City",
             palette: "BOSQUE",
+            reminderLeadDays: 3,
+            cardCutOffReminders: true,
+            cardPaymentReminders: true,
+            installmentChargeReminders: true,
+            recurringPaymentReminders: true,
+            debtReminders: true,
             updatedAt: FIXED_NOW.toISOString(),
         });
         world.advance(3_600_000);
@@ -67,6 +79,12 @@ void test("R3: PATCH parcial fusiona solo lo enviado y el GET posterior lo refle
             locale: "pt-BR",
             timeZone: "America/Mexico_City",
             palette: "BOSQUE",
+            reminderLeadDays: 3,
+            cardCutOffReminders: true,
+            cardPaymentReminders: true,
+            installmentChargeReminders: true,
+            recurringPaymentReminders: true,
+            debtReminders: true,
             updatedAt: "2026-12-10T19:00:00.000Z",
         });
         assert.deepEqual((await world.mine(world.ana)).body, second);
@@ -393,5 +411,39 @@ void test("N94 R9: con palette, lo ajeno e inexistente sigue dando 404 y sin ses
         assert.equal((await world.patch(world.ana, "not-a-uuid", body)).status, 404);
         assert.equal((await world.patch(undefined, world.ana.user.id, body)).status, 401);
         assert.deepEqual((await app.repos.userPreferencesRepository.findByUser(world.ana.user.id)).explicit, {});
+    });
+});
+
+void test("N65 R1: los recordatorios se fijan, se conservan si no se envían y null vuelve al defecto", async () => {
+    await withPreferencesWorld(async (world) => {
+        const set = await world.set(world.ana, { reminderLeadDays: 0, cardPaymentReminders: false });
+        assert.equal(set.reminderLeadDays, 0);
+        assert.equal(set.cardPaymentReminders, false);
+        assert.equal(set.debtReminders, true);
+        const kept = await world.set(world.ana, { reminderLeadDays: 30 });
+        assert.equal(kept.reminderLeadDays, 30);
+        assert.equal(kept.cardPaymentReminders, false);
+        const reset = await world.set(world.ana, { reminderLeadDays: null, cardPaymentReminders: null });
+        assert.equal(reset.reminderLeadDays, 3);
+        assert.equal(reset.cardPaymentReminders, true);
+    });
+});
+
+void test("N65 R1: fuera de rango o de tipo responde 400 sin guardar, y las preferencias ajenas 404", async () => {
+    await withPreferencesWorld(async (world, app) => {
+        for (const body of [
+            { reminderLeadDays: -1 },
+            { reminderLeadDays: 31 },
+            { reminderLeadDays: 1.5 },
+            { reminderLeadDays: "3" },
+            { debtReminders: "false" },
+            { cardCutOffReminders: 0 },
+        ]) {
+            const reply = await world.patch(world.ana, world.ana.user.id, body);
+            assert.equal(reply.status, 400, JSON.stringify(body));
+        }
+        assert.deepEqual((await app.repos.userPreferencesRepository.findByUser(world.ana.user.id)).explicit, {});
+        const beto = await app.actor();
+        assert.equal((await world.patch(beto, world.ana.user.id, { debtReminders: false })).status, 404);
     });
 });

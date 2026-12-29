@@ -142,7 +142,7 @@ void test("E2E deudas hogar paso 3: privacidad entre miembros, ajeno y anonimo",
     assert.equal(listed.body.total, 1);
 });
 
-void test("E2E deudas hogar: las diez rutas estan documentadas", () => {
+void test("E2E deudas hogar: las once rutas estan documentadas", () => {
     const documented = OPENAPI_OPERATIONS.filter((operation) => operation.path.startsWith("/deudas-hogar"));
-    assert.equal(documented.length, 10);
+    assert.equal(documented.length, 11);
 });

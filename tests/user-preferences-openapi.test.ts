@@ -50,9 +50,15 @@ void test("R18: el documento declara las cuatro operaciones con tag, seguridad y
 void test("R18: los esquemas declaran la forma exacta, los catálogos cerrados y un PATCH estricto", () => {
     const { schemas } = doc.components;
     assert.deepEqual((schemas.UserPreferences.required as string[]).sort(), [
+        "cardCutOffReminders",
+        "cardPaymentReminders",
         "currency",
+        "debtReminders",
+        "installmentChargeReminders",
         "locale",
         "palette",
+        "recurringPaymentReminders",
+        "reminderLeadDays",
         "theme",
         "timeZone",
         "updatedAt",
@@ -63,6 +69,19 @@ void test("R18: los esquemas declaran la forma exacta, los catálogos cerrados y
     assert.equal((properties.currency.enum as string[]).length, 15);
     assert.deepEqual(properties.locale.enum, ["en-GB", "en-US", "es-AR", "es-CO", "es-ES", "es-MX", "pt-BR"]);
     assert.equal(properties.updatedAt.nullable, true);
+    assert.deepEqual(
+        [properties.reminderLeadDays.type, properties.reminderLeadDays.minimum, properties.reminderLeadDays.maximum],
+        ["integer", 0, 30],
+    );
+    for (const key of [
+        "cardCutOffReminders",
+        "cardPaymentReminders",
+        "installmentChargeReminders",
+        "recurringPaymentReminders",
+        "debtReminders",
+    ]) {
+        assert.equal(properties[key].type, "boolean", key);
+    }
     const palettes = ["BOSQUE", "MARINO", "ARCILLA", "CIRUELA"];
     assert.deepEqual(properties.palette.enum, palettes);
     assert.match(String(properties.palette.description), /presentación.*BOSQUE/);
@@ -72,9 +91,15 @@ void test("R18: los esquemas declaran la forma exacta, los catálogos cerrados y
     assert.equal(schemas.UpdateUserPreferences.required, undefined);
     assert.equal(schemas.UpdateUserPreferences.additionalProperties, false);
     assert.deepEqual(Object.keys(schemas.UpdateUserPreferences.properties as Json).sort(), [
+        "cardCutOffReminders",
+        "cardPaymentReminders",
         "currency",
+        "debtReminders",
+        "installmentChargeReminders",
         "locale",
         "palette",
+        "recurringPaymentReminders",
+        "reminderLeadDays",
         "theme",
         "timeZone",
     ]);

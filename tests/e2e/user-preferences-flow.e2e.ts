@@ -1,3 +1,4 @@
+import { DEFAULT_REMINDER_SETTINGS } from "../../src/domain/entities/user-preferences.js";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -73,6 +74,7 @@ void test("E2E preferencias paso 2: lectura inicial con defectos y catálogos co
         locale: "es-MX",
         timeZone: "America/Mexico_City",
         palette: "BOSQUE",
+        ...DEFAULT_REMINDER_SETTINGS,
         updatedAt: null,
     });
     const currencies = await call(who("beto"), "GET", `${API}/monedas`);

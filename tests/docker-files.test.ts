@@ -304,7 +304,6 @@ void describe("servicio worker de la cola", { skip: !existsSync(COMPOSE_PATH) },
         const names = (block: string): string[] =>
             [...block.matchAll(/^ {6}(NOTIFICATIONS_[A-Z_]+): (.*)$/gm)].map((match) => match[1]).sort();
         assert.deepEqual(names(worker), [
-            "NOTIFICATIONS_CUTOFF_LEAD_DAYS",
             "NOTIFICATIONS_CUTOFF_SCAN_BATCH",
             "NOTIFICATIONS_CUTOFF_SCAN_INTERVAL_MS",
             "NOTIFICATIONS_RECONCILE_BATCH",

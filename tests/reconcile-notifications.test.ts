@@ -49,6 +49,7 @@ async function setup(queue: InMemoryJobQueue = new InMemoryJobQueue({ policy, ma
         notifications: repos.notificationRepository,
         users: repos.userRepository,
         accounts: repos.accountRepository,
+        preferences: repos.userPreferencesRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: noCharge,
     });

@@ -13,6 +13,7 @@ const DEBT_KEYS = [
     "creditorUserId",
     "debtorUserId",
     "dispute",
+    "dueDate",
     "expenseId",
     "groupId",
     "id",

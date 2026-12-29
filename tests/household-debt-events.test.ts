@@ -14,6 +14,7 @@ const SNAPSHOT_KEYS = [
     "creditorUserId",
     "debtorUserId",
     "disputedAt",
+    "dueDate",
     "expenseId",
     "groupId",
     "id",

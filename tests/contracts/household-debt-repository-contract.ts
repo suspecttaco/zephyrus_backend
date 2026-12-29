@@ -66,6 +66,21 @@ export function defineHouseholdDebtRepositoryContract(
             }
         }
 
+        void test("N65 R11, R19: la fecha de vencimiento se guarda, se cambia y se quita", () =>
+            withRepos(async (repos) => {
+                const world = await seedDebtWorld(repos);
+                const debt = world.debtOn((await world.expense()).id, {
+                    dueDate: { year: 2026, month: 12, day: 31 },
+                });
+                const stored = async () => (await repos.householdDebtRepository.findById(debt.id))?.dueDate;
+                await repos.householdDebtRepository.save(debt);
+                assert.deepEqual(await stored(), { year: 2026, month: 12, day: 31 });
+                await repos.householdDebtRepository.save(debt.withDueDate({ year: 2027, month: 1, day: 1 }, at(5)));
+                assert.deepEqual(await stored(), { year: 2027, month: 1, day: 1 });
+                await repos.householdDebtRepository.save(debt.withDueDate(null, at(6)));
+                assert.equal(await stored(), null);
+            }));
+
         void test("R22: save y findById conservan todos los campos, incluida la disputa y la clave de idempotencia", () =>
             withRepos(async (repos) => {
                 const world = await seedDebtWorld(repos);

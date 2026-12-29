@@ -124,3 +124,21 @@ void test("R15: las respuestas reales de cortes, bandeja con aviso y resumen cum
     const statuses = relevant.map((response) => validator.validate(response).status);
     assert.deepEqual(statuses, ["200", "200", "400", "200", "401", "200", "200", "200"]);
 });
+
+void test("N65 R17: Notification declara dueDate y las fuentes de los recordatorios, y el filtro admite sus tipos", () => {
+    const { schemas } = doc.components;
+    const notification = schemas.Notification as { properties: Record<string, Json>; required: string[] };
+    for (const field of ["dueDate", "recurringPaymentId", "personalDebtId"]) {
+        assert.ok(notification.required.includes(field), field);
+        assert.equal(notification.properties[field].nullable, true, field);
+    }
+    for (const type of [
+        "CARD_PAYMENT_REMINDER",
+        "INSTALLMENT_CHARGE_REMINDER",
+        "RECURRING_PAYMENT_REMINDER",
+        "DEBT_PAYMENT_REMINDER",
+        "DEBT_COLLECTION_REMINDER",
+    ]) {
+        assert.ok((schemas.NotificationType.enum as string[]).includes(type), type);
+    }
+});

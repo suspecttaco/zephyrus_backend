@@ -47,6 +47,7 @@ export async function startNotificationsApp(
         notifications: app.repos.notificationRepository,
         users: app.repos.userRepository,
         accounts: app.repos.accountRepository,
+        preferences: app.repos.userPreferencesRepository,
         purchases: app.repos.installmentPurchaseRepository,
         charge: noCharge,
     });
@@ -68,8 +69,11 @@ export async function startNotificationsApp(
     };
 }
 
-export async function withNotifications(run: (app: NotificationsApp) => Promise<void>): Promise<void> {
-    const app = await startNotificationsApp();
+export async function withNotifications(
+    run: (app: NotificationsApp) => Promise<void>,
+    options: Parameters<typeof startNotificationsApp>[0] = {},
+): Promise<void> {
+    const app = await startNotificationsApp(options);
     try {
         await run(app);
     } finally {

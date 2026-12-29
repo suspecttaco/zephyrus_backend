@@ -35,6 +35,7 @@ export interface BolaHarness {
     ) => Promise<Response>;
     addUser: (role: UserRole, email?: string) => Promise<User>;
     tokenOf: (user: User) => Promise<string>;
+    resetThrottles?: () => void;
     repos: {
         userRepository: IUserRepository;
         groupMembershipRepository: IGroupMembershipRepository;

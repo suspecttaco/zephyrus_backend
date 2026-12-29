@@ -256,6 +256,7 @@ async function runWithQueue(failures: number, maxAttempts: number) {
         notifications: flaky(repos.notificationRepository, { remaining: failures }),
         users: repos.userRepository,
         accounts: repos.accountRepository,
+        preferences: repos.userPreferencesRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: noCharge,
     });

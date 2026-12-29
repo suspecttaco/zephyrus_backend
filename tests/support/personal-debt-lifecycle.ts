@@ -7,6 +7,7 @@ export const DEBT_LIFECYCLE_TYPES = [
     "personal_debt.collected",
     "personal_debt.settled",
     "personal_debt.created",
+    "personal_debt.due_date_changed",
     "personal_debt.cancelled",
     "personal_debt.created",
     "personal_debt.installments_synced",
@@ -29,6 +30,8 @@ export async function debtLifecycle(w: DebtWorld): Promise<void> {
     await w.ok(w.collect(w.ana, String(spent.id), { amountInCents: 50 }));
     await w.ok(w.collect(w.ana, String(spent.id), { amountInCents: 150 }));
     const other = await expense("Otra", 10);
+    const due = { dueDate: "2999-01-31" };
+    await w.ok(w.call("PATCH", `/api/v1/deudas-personales/${String(other.id)}/vencimiento`, w.ana, due), 200);
     await w.ok(w.cancel(w.ana, String(other.id)), 200);
     const bought = await w.ok(
         w.call("POST", "/api/v1/compras-plazos", w.ana, {

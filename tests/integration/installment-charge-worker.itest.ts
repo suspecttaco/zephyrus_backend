@@ -96,6 +96,7 @@ function handlerDeps(repos: Repos) {
         notifications: repos.notificationRepository,
         users: repos.userRepository,
         accounts: repos.accountRepository,
+        preferences: repos.userPreferencesRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: createChargeInstallment({
             zones: fixedTimeZoneResolver(),

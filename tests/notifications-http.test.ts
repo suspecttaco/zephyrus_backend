@@ -1,11 +1,12 @@
+import { remindUser, reminderDeps } from "./support/payment-reminders.js";
 import { randomUUID } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { Notification } from "../src/domain/entities/notification.js";
 import { NotificationType, SettlementStatus, UserRole } from "../src/domain/enums.js";
 import { errorCode, rows } from "./support/entities-support.js";
 import type { Actor, Reply } from "./support/entities-support.js";
-import { withNotifications } from "./support/notifications-support.js";
-import type { NotificationsApp } from "./support/notifications-support.js";
+import { withNotifications, type NotificationsApp } from "./support/notifications-support.js";
 import { settlementWorld } from "./support/settlement-http.js";
 
 const BASE = "/api/v1/notificaciones";
@@ -152,12 +153,15 @@ void test("R10: no-store y el DTO no filtra userId ni historyEntryId", async () 
             "amountInCents",
             "createdAt",
             "cutOffDate",
+            "dueDate",
             "groupId",
             "householdDebtId",
             "id",
             "message",
+            "personalDebtId",
             "read",
             "readAt",
+            "recurringPaymentId",
             "settlementId",
             "type",
         ]);
@@ -386,4 +390,124 @@ void test("R10: leida en una ruta estatica no se interpreta como id", async () =
         assert.equal((await app.call("GET", `${BASE}/no-leidas`, w.beto)).status, 200);
         assert.equal((await app.call("GET", `${BASE}/leidas`, w.beto)).status, 405);
     });
+});
+
+void test("N65 R17: un recordatorio trae dueDate y su origen, se filtra por tipo y es privado", async () => {
+    await withNotifications(async (app) => {
+        const w = await world(app);
+        const [accountId, recurringPaymentId] = [randomUUID(), randomUUID()];
+        const reminder = Notification.createPaymentReminder({
+            id: randomUUID(),
+            userId: w.beto.user.id,
+            type: NotificationType.RECURRING_PAYMENT_REMINDER,
+            accountId,
+            recurringPaymentId,
+            dueDate: "2026-12-18",
+            amountInCents: 900,
+            message: "Tu pago recurrente toca pronto.",
+        });
+        await app.repos.notificationRepository.createMany([reminder]);
+        const reply = await w.list(w.beto, `?tipo=${NotificationType.RECURRING_PAYMENT_REMINDER}`);
+        assert.equal(reply.status, 200);
+        const [item] = rows(reply.body);
+        assert.deepEqual(
+            [item.dueDate, item.recurringPaymentId, item.personalDebtId, item.accountId, item.cutOffDate],
+            ["2026-12-18", recurringPaymentId, null, accountId, null],
+        );
+        const foreign = await app.call("GET", `${BASE}/${reminder.id}`, w.carla);
+        const missing = await app.call("GET", `${BASE}/${randomUUID()}`, w.carla);
+        assert.equal(foreign.status, 404);
+        assert.deepEqual(errorCode(foreign), errorCode(missing));
+        assert.equal((await app.call("GET", `${BASE}/${reminder.id}`, w.beto)).status, 200);
+    });
+});
+
+void test("N65 R17: borrar la tarjeta, el pago o anular la deuda no toca los avisos ya emitidos", async () => {
+    const now = new Date("2026-12-15T18:00:00Z");
+    const tomorrow = "2026-12-16";
+    const scenario = async (app: NotificationsApp) => {
+        const w = await world(app);
+        const send = async (method: string, path: string, body?: unknown, expected = 201) => {
+            const reply = await app.call(method, path, w.beto, body);
+            assert.equal(reply.status, expected, `${path} ${JSON.stringify(reply.body)}`);
+            return reply.body;
+        };
+        const debit = String((await send("POST", "/api/v1/cuentas", { name: "Banco", type: "DEBIT" })).id);
+        const card = String(
+            (await send("POST", "/api/v1/cuentas", { name: "Visa", type: "CREDIT", creditLimitInCents: 1_000 })).id,
+        );
+        const payment = String(
+            (
+                await send("POST", "/api/v1/pagos-recurrentes", {
+                    name: "Renta",
+                    amountInCents: 1_000,
+                    frequency: "MONTHLY",
+                    payDay: 16,
+                    accountId: debit,
+                })
+            ).id,
+        );
+        const contact = String((await send("POST", "/api/v1/contactos", { name: "Primo" })).id);
+        const debt = String(
+            (
+                await send("POST", "/api/v1/deudas-personales", {
+                    contactId: contact,
+                    concept: "Cena",
+                    amountInCents: 500,
+                    source: { type: "NEW_EXPENSE", accountId: card, spentInCents: 500, description: "Cena" },
+                    dueDate: tomorrow,
+                })
+            ).id,
+        );
+        await app.repos.notificationRepository.createMany([
+            Notification.createPaymentReminder({
+                id: randomUUID(),
+                userId: w.beto.user.id,
+                type: NotificationType.CARD_PAYMENT_REMINDER,
+                accountId: card,
+                dueDate: tomorrow,
+                amountInCents: 500,
+                message: "Fecha límite de tu tarjeta.",
+            }),
+        ]);
+        await remindUser(reminderDeps(app.repos, { now: () => now }), { userId: w.beto.user.id });
+        const reminders = async () =>
+            rows((await w.list(w.beto, "?limit=100")).body)
+                .filter((item) => item.dueDate !== null)
+                .sort((a, b) => String(a.id).localeCompare(String(b.id)));
+        const before = await reminders();
+        assert.deepEqual(before.map((item) => item.type).sort(), [
+            NotificationType.CARD_PAYMENT_REMINDER,
+            NotificationType.DEBT_COLLECTION_REMINDER,
+            NotificationType.RECURRING_PAYMENT_REMINDER,
+        ]);
+
+        await send("DELETE", `/api/v1/pagos-recurrentes/${payment}`, undefined, 204);
+        await send("POST", `/api/v1/deudas-personales/${debt}/anular`, {}, 200);
+        const spare = String(
+            (await send("POST", "/api/v1/cuentas", { name: "Otra", type: "CREDIT", creditLimitInCents: 1_000 })).id,
+        );
+        await app.repos.notificationRepository.createMany([
+            Notification.createPaymentReminder({
+                id: randomUUID(),
+                userId: w.beto.user.id,
+                type: NotificationType.CARD_PAYMENT_REMINDER,
+                accountId: spare,
+                dueDate: tomorrow,
+                amountInCents: 100,
+                message: "Fecha límite de tu otra tarjeta.",
+            }),
+        ]);
+        await send("DELETE", `/api/v1/cuentas/${spare}`, undefined, 204);
+        const after = await reminders();
+        assert.equal(after.length, before.length + 1);
+        for (const item of before)
+            assert.deepEqual(
+                after.find((other) => other.id === item.id),
+                item,
+            );
+        assert.ok(after.some((item) => item.accountId === spare));
+        for (const item of after) await send("GET", `${BASE}/${String(item.id)}`, undefined, 200);
+    };
+    await withNotifications(scenario, { overrides: { now: () => now } });
 });

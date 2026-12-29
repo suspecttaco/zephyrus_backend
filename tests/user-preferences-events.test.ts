@@ -26,9 +26,15 @@ void test("R12: before y after llevan solo la lista blanca de valores efectivos"
         const [{ event }] = await app.repos.eventRepository.readAfter(0, 10);
         for (const state of [event.before, event.after]) {
             assert.deepEqual(Object.keys(state ?? {}).sort(), [
+                "cardCutOffReminders",
+                "cardPaymentReminders",
                 "currency",
+                "debtReminders",
+                "installmentChargeReminders",
                 "locale",
                 "palette",
+                "recurringPaymentReminders",
+                "reminderLeadDays",
                 "theme",
                 "timeZone",
                 "userId",

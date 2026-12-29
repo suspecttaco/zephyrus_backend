@@ -49,6 +49,7 @@ const EXPECTED_TYPES = [
     "personal_debt.settled",
     "personal_debt.cancelled",
     "personal_debt.installments_synced",
+    "personal_debt.due_date_changed",
     "household_debt.created",
     "household_debt.collected",
     "household_debt.settled",
@@ -56,6 +57,7 @@ const EXPECTED_TYPES = [
     "household_debt.disputed",
     "household_debt.dispute_withdrawn",
     "household_debt.dispute_resolved",
+    "household_debt.due_date_changed",
     "recurring_payment.created",
     "recurring_payment.updated",
     "recurring_payment.deleted",
@@ -70,7 +72,7 @@ const EXPECTED_TYPES = [
     "user.support_email_change_failed",
 ];
 
-void test("R2: el catalogo contiene exactamente los 61 tipos y quince agregados", () => {
+void test("R2: el catalogo contiene exactamente los 63 tipos y quince agregados", () => {
     assert.deepEqual(Object.values(DomainEventType), EXPECTED_TYPES);
     assert.deepEqual(Object.values(DomainAggregate), [
         "expense",

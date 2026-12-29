@@ -21,6 +21,7 @@ import {
     unexpectedChanges,
     type TestDataSourceOverrides,
     withAccountColumns,
+    withReminderColumns,
 } from "./postgres-test-support.js";
 import { schemaSnapshot } from "./schema-snapshot.js";
 import { HouseholdDebtCollection } from "../../src/domain/entities/household-debt-collection.js";
@@ -92,6 +93,7 @@ const ALL_NAMES = [
     "CreateUserFeedback1793788920000",
     "AccountSupport1793788980000",
     "CreateHouseholdInvitations1793789040000",
+    "PaymentReminders1793789100000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -1688,30 +1690,32 @@ void test("R22: la migracion de deudas del hogar crea tablas, CHECK e indices un
         return seedDebtWorld(repos);
     });
     const debt = world.debtOn((await world.expense()).id);
-    await repos.householdDebtRepository.save(debt);
-    await repos.householdDebtCollectionRepository.save(
-        HouseholdDebtCollection.create({
-            id: crypto.randomUUID(),
-            debtId: debt.id,
-            groupId: debt.groupId,
-            amountInCents: 100,
-            remainingAfterInCents: 2_900,
-            collectedBy: debt.creditorUserId,
-        }),
-    );
-    await repos.notificationRepository.createMany([
-        Notification.createForHouseholdDebt({
-            id: crypto.randomUUID(),
-            userId: debt.debtorUserId,
-            type: NotificationType.HOUSEHOLD_DEBT_CREATED,
-            householdDebtId: debt.id,
-            groupId: debt.groupId,
-            actorUserId: debt.creditorUserId,
-            originKey: "created",
-            amountInCents: 3_000,
-            message: "Aviso",
-        }),
-    ]);
+    await withReminderColumns(dataSource, async () => {
+        await repos.householdDebtRepository.save(debt);
+        await repos.householdDebtCollectionRepository.save(
+            HouseholdDebtCollection.create({
+                id: crypto.randomUUID(),
+                debtId: debt.id,
+                groupId: debt.groupId,
+                amountInCents: 100,
+                remainingAfterInCents: 2_900,
+                collectedBy: debt.creditorUserId,
+            }),
+        );
+        await repos.notificationRepository.createMany([
+            Notification.createForHouseholdDebt({
+                id: crypto.randomUUID(),
+                userId: debt.debtorUserId,
+                type: NotificationType.HOUSEHOLD_DEBT_CREATED,
+                householdDebtId: debt.id,
+                groupId: debt.groupId,
+                actorUserId: debt.creditorUserId,
+                originKey: "created",
+                amountInCents: 3_000,
+                message: "Aviso",
+            }),
+        ]);
+    });
     const eventId = debt.id;
     await dataSource.query(
         `INSERT INTO eventos_dominio (id, tipo, agregado, agregado_id, actor_id, ocurrido_en, payload)
@@ -1926,6 +1930,45 @@ void test("R10: la migracion de sesiones renovables crea la tabla, amplia los CH
         ["auth.login_failed"],
     );
     assert.deepEqual(await migrateToLatest(dataSource), [ALL_NAMES[last - 1]]);
+});
+
+void test("N65 R19: la migración de recordatorios sube, rechaza orígenes mixtos y su down con datos restaura el esquema", async () => {
+    const last = migrations.findIndex((migration) => new migration().name === "PaymentReminders1793789100000") + 1;
+    const previous = await connect({ dropSchema: true, migrations: migrations.slice(0, last - 1) });
+    await migrateToLatest(previous);
+    const expected = await schemaSnapshot(previous);
+    await previous.destroy();
+
+    const dataSource = await connect({ migrations: migrations.slice(0, last) });
+    assert.deepEqual(await migrateToLatest(dataSource), ["PaymentReminders1793789100000"]);
+    const repos = createPostgresRepositories(dataSource);
+    await seedFixtures(repos);
+    const insert = (values: { account: string | null; cutOff: string | null; key: string }) =>
+        dataSource.query(
+            `INSERT INTO notificaciones (id, usuario_id, tipo, cuenta_id, fecha_corte, clave_origen, fecha_vencimiento, monto_centavos, mensaje, creado_en)
+             VALUES (gen_random_uuid(), $1, 'CARD_PAYMENT_REMINDER', $2, $3, $4, '2026-12-18', 100, 'aviso', now())`,
+            [DEMO_USER_ID, values.account, values.cutOff, values.key],
+        );
+    const account = crypto.randomUUID();
+    await insert({ account, cutOff: null, key: "k" });
+    await assert.rejects(insert({ account, cutOff: null, key: "k" }), /uq_notificaciones_recordatorio/);
+    await assert.rejects(insert({ account: null, cutOff: null, key: "a" }), /ck_notificaciones_origen/);
+    await assert.rejects(insert({ account, cutOff: "2026-12-18", key: "b" }), /ck_notificaciones_origen/);
+    const event = (type: string, aggregate: string) =>
+        dataSource.query(
+            `INSERT INTO eventos_dominio (id, tipo, agregado, agregado_id, actor_id, ocurrido_en, payload)
+             VALUES (gen_random_uuid(), $1, $2, gen_random_uuid(), $3, now(), '{}')`,
+            [type, aggregate, DEMO_USER_ID],
+        );
+    await event("personal_debt.due_date_changed", "personal_debt");
+    await event("household_debt.due_date_changed", "household_debt");
+
+    assert.equal(await revertLastMigration(dataSource), "PaymentReminders1793789100000");
+    assert.deepEqual(await schemaSnapshot(dataSource), expected);
+    assert.equal((await dataSource.query<unknown[]>(`SELECT 1 FROM notificaciones`)).length, 0);
+    assert.equal((await dataSource.query<unknown[]>(`SELECT 1 FROM eventos_dominio`)).length, 0);
+    await assert.rejects(event("personal_debt.due_date_changed", "personal_debt"), /ck_eventos_dominio_tipo/);
+    assert.deepEqual(await migrateToLatest(dataSource), ["PaymentReminders1793789100000"]);
 });
 
 void test("R9: la migracion de preferencias crea la tabla con su FK en cascada y sus CHECK, amplia los CHECK de eventos y bitacora y su down con datos restaura el esquema previo", async () => {

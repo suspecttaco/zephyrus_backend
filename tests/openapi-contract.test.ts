@@ -487,6 +487,7 @@ async function personalDebtsFlow(): Promise<void> {
         await w.collect(w.ana, id, { amountInCents: 100 });
         await w.collections(w.ana, id);
         await w.collect(w.ana, id, { amountInCents: 9_999 });
+        await w.call("PATCH", `/api/v1/deudas-personales/${id}/vencimiento`, w.ana, { dueDate: null });
         await w.cancel(w.ana, id);
         const other = await w.ok(
             w.create(w.ana, {
@@ -517,6 +518,7 @@ async function householdDebtsFlow(): Promise<void> {
         await w.collections(w.beto, id);
         await w.dispute(w.carla, id);
         await w.withdraw(w.carla, id);
+        await w.app.call("PATCH", `/api/v1/deudas-hogar/${id}/vencimiento`, w.beto, { dueDate: null });
         await w.dispute(w.carla, id);
         await w.resolve(w.beto, id, "KEEP");
         await w.cancel(w.carla, id);

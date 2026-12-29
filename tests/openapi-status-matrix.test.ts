@@ -1161,7 +1161,11 @@ void test("cada código que declara una operación nueva se observa en las prueb
         await record("POST", `${one}/cobros`, w.ana, { amountInCents: 40 });
         await record("POST", `${DEBTS}/${stranger}/cobros`, w.ana, { amountInCents: 40 });
         await record("POST", `${one}/cobros`, w.ana, { amountInCents: 9_999 });
+        await record("PATCH", `${one}/vencimiento`, w.ana, { dueDate: null });
+        await record("PATCH", `${one}/vencimiento`, w.ana, {});
+        await record("PATCH", `${DEBTS}/${stranger}/vencimiento`, w.ana, { dueDate: null });
         await record("POST", `${one}/anular`, w.ana, {});
+        await record("PATCH", `${one}/vencimiento`, w.ana, { dueDate: null });
         await w.account(w.ana, AccountType.DEBIT, 0, "Segunda");
         const charge = await w.movement(w.ana, card, {
             type: "EXPENSE",
@@ -1177,6 +1181,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
         });
         await record("POST", `${DEBTS}/${String(viaCard.id)}/cobros`, w.ana, { amountInCents: 10, accountId: card });
         await record("POST", `${DEBTS}/${String(viaCard.id)}/anular`, w.ana, {});
+        await record("PATCH", `${DEBTS}/${String(viaCard.id)}/vencimiento`, w.ana, { dueDate: null });
     });
 
     await deletedHouseholdFlow(observed);
@@ -1222,12 +1227,17 @@ void test("cada código que declara una operación nueva se observa en las prueb
         await record("POST", `${one}/disputar`, w.carla, { reason: "y" });
         await record("POST", `${one}/resolver-disputa`, w.beto, { action: "KEEP" });
         await record("POST", `${one}/disputar`, w.carla, { reason: "z" });
+        await record("PATCH", `${one}/vencimiento`, w.beto, { dueDate: null });
+        await record("PATCH", `${one}/vencimiento`, w.carla, { dueDate: null });
+        await record("PATCH", `${one}/vencimiento`, w.beto, {});
+        await record("PATCH", `${one}/vencimiento`, w.dora, { dueDate: null });
         await record("POST", `${one}/anular`, w.beto, {});
         const second = await record("POST", HOUSEHOLD_DEBTS, w.beto, w.newExpenseBody());
         const other = `${HOUSEHOLD_DEBTS}/${String(second.id)}`;
         await record("POST", `${other}/anular`, w.beto, {});
         await record("POST", `${other}/anular`, w.beto, {});
         await record("POST", `${other}/resolver-disputa`, w.beto, { action: "CANCEL" });
+        await record("PATCH", `${other}/vencimiento`, w.beto, { dueDate: null });
     });
 
     await withMyShareWorld(async (w, app) => {

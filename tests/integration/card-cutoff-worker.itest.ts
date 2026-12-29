@@ -97,6 +97,7 @@ function handlerDeps(repos: ReturnType<typeof createPostgresRepositories>) {
         notifications: repos.notificationRepository,
         users: repos.userRepository,
         accounts: repos.accountRepository,
+        preferences: repos.userPreferencesRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: noCharge,
         now: () => NOW,
@@ -116,11 +117,15 @@ redisTest(
             const theirs = await seedCard(repos, OTHER_USER_ID, 4_000, 16);
             const idle = await seedCard(repos, DEMO_USER_ID, 0, 15);
             await seedCard(repos, DEMO_USER_ID, 9_000, 28);
-            const scheduler = new ScheduleCardCutoffReminders(repos.accountRepository, queue, {
-                leadDays: 3,
-                batch: 2,
-                enqueueTimeoutMs: 2000,
-            });
+            const scheduler = new ScheduleCardCutoffReminders(
+                repos.accountRepository,
+                queue,
+                {
+                    batch: 2,
+                    enqueueTimeoutMs: 2000,
+                },
+                repos.userPreferencesRepository,
+            );
             for (const worker of workers) {
                 registerJobHandlers(worker, handlerDeps(repos));
                 await worker.start();
@@ -183,11 +188,15 @@ redisTest("R6 R16: saldo cero y cuenta borrada despues de encolar no generan avi
     try {
         const settled = await seedCard(repos, DEMO_USER_ID, 0);
         const doomed = await seedCard(repos, OTHER_USER_ID, 5_000);
-        const scheduler = new ScheduleCardCutoffReminders(repos.accountRepository, queue, {
-            leadDays: 3,
-            batch: 200,
-            enqueueTimeoutMs: 2000,
-        });
+        const scheduler = new ScheduleCardCutoffReminders(
+            repos.accountRepository,
+            queue,
+            {
+                batch: 200,
+                enqueueTimeoutMs: 2000,
+            },
+            repos.userPreferencesRepository,
+        );
         assert.equal((await scheduler.execute({ now: NOW })).enqueued, 2);
         await repos.accountRepository.delete(doomed.id);
         registerJobHandlers(worker, handlerDeps(repos));
@@ -237,11 +246,15 @@ redisTest(
         try {
             const withDays = await seedCard(repos, DEMO_USER_ID, 125_000, 15, 20);
             const edited = await seedCard(repos, OTHER_USER_ID, 4_000, 15, 20);
-            const scheduler = new ScheduleCardCutoffReminders(repos.accountRepository, queue, {
-                leadDays: 3,
-                batch: 200,
-                enqueueTimeoutMs: 2000,
-            });
+            const scheduler = new ScheduleCardCutoffReminders(
+                repos.accountRepository,
+                queue,
+                {
+                    batch: 200,
+                    enqueueTimeoutMs: 2000,
+                },
+                repos.userPreferencesRepository,
+            );
             assert.equal((await scheduler.execute({ now: NOW })).enqueued, 2);
             await repos.accountRepository.save(edited.update({ name: edited.name, paymentDueDays: 5 }));
             registerJobHandlers(worker, handlerDeps(repos));
@@ -276,14 +289,19 @@ redisTest(
         const clock = new Date("2026-12-16T06:30:00Z");
         try {
             await repos.userPreferencesRepository.save(
-                UserPreferences.empty(DEMO_USER_ID).apply({ timeZone: "America/Mazatlan" }, clock).preferences,
+                UserPreferences.empty(DEMO_USER_ID).apply({ timeZone: "America/Mazatlan", reminderLeadDays: 0 }, clock)
+                    .preferences,
             );
             const mazatlan = await seedCard(repos, DEMO_USER_ID, 125_000, 15);
             await seedCard(repos, OTHER_USER_ID, 4_000, 15);
+            await repos.userPreferencesRepository.save(
+                UserPreferences.empty(OTHER_USER_ID).apply({ reminderLeadDays: 0 }, clock).preferences,
+            );
             const scheduler = new ScheduleCardCutoffReminders(
                 repos.accountRepository,
                 queue,
-                { leadDays: 0, batch: 200, enqueueTimeoutMs: 2000 },
+                { batch: 200, enqueueTimeoutMs: 2000 },
+                repos.userPreferencesRepository,
                 undefined,
                 zones,
             );

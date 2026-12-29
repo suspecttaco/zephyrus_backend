@@ -563,6 +563,15 @@ function personalDebtRows(): BolaRow[] {
             primary: "debt",
         },
         {
+            operation: "PATCH /deudas-personales/{id}/vencimiento",
+            family: "personal",
+            carriers: ["path"],
+            request: (ids) => ({ path: `${one(ids)}/vencimiento`, body: { dueDate: null } }),
+            expect: OWN_ONLY(200),
+            write: true,
+            primary: "debt",
+        },
+        {
             operation: "POST /deudas-personales/{id}/anular",
             family: "personal",
             carriers: ["path"],
@@ -1178,6 +1187,13 @@ function householdDebtRows(): BolaRow[] {
             operation: "POST /deudas-hogar/{id}/cobros",
             request: (ids) => ({ path: item(ids, "/cobros"), body: { amountInCents: 100 } }),
             expect: CREDITOR_WRITES_201,
+            write: true,
+        },
+        {
+            ...onDebt,
+            operation: "PATCH /deudas-hogar/{id}/vencimiento",
+            request: (ids) => ({ path: item(ids, "/vencimiento"), body: { dueDate: null } }),
+            expect: CREDITOR_WRITES_200,
             write: true,
         },
         {

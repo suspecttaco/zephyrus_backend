@@ -83,11 +83,11 @@ void test("R14: sale con 1 con configuracion invalida, cola o persistencia en me
         },
     };
     const SENTINEL = "VALUESENTINEL";
-    assert.equal(await runCutoffsCli({ ...ENV, NOTIFICATIONS_CUTOFF_LEAD_DAYS: SENTINEL }, io, never), 1);
+    assert.equal(await runCutoffsCli({ ...ENV, NOTIFICATIONS_CUTOFF_SCAN_BATCH: SENTINEL }, io, never), 1);
     assert.equal(await runCutoffsCli({ ...ENV, PERSISTENCE_DRIVER: "memory" }, io, never), 1);
     assert.equal(await runCutoffsCli({ ...ENV, QUEUE_DRIVER: "memory" }, io, never), 1);
     assert.deepEqual(out, []);
-    assert.match(err[0], /^notifications:cutoffs: NOTIFICATIONS_CUTOFF_LEAD_DAYS/);
+    assert.match(err[0], /^notifications:cutoffs: NOTIFICATIONS_CUTOFF_SCAN_BATCH/);
     assert.match(err[1], /^notifications:cutoffs: PERSISTENCE_DRIVER resolves to memory/);
     assert.match(err[2], /^notifications:cutoffs: QUEUE_DRIVER resolves to memory/);
     assert.ok(!err.join("\n").includes(SENTINEL));

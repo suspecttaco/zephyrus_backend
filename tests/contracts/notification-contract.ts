@@ -370,6 +370,63 @@ export function defineNotificationRepositoryContract(
                 assert.equal(await repos.notificationRepository.countUnread(DEMO_USER_ID), 0);
             }));
 
+        void test("N65 R14, R19: un recordatorio es único por usuario, tipo, pago y fecha, y conserva su origen", () =>
+            withBackend(async (repos) => {
+                const inbox = repos.notificationRepository;
+                const sourceId = randomUUID();
+                const accountId = randomUUID();
+                const reminder = (userId: string, dueDate = "2026-12-18") =>
+                    Notification.createPaymentReminder({
+                        id: randomUUID(),
+                        userId,
+                        type: NotificationType.RECURRING_PAYMENT_REMINDER,
+                        recurringPaymentId: sourceId,
+                        accountId,
+                        dueDate,
+                        amountInCents: 900,
+                        message: "Tu pago recurrente toca pronto.",
+                        createdAt: minutes(0),
+                    });
+                assert.equal(await inbox.createMany([reminder(DEMO_USER_ID)]), 1);
+                assert.equal(await inbox.createMany([reminder(DEMO_USER_ID)]), 0);
+                assert.equal(
+                    await inbox.createMany([reminder(OTHER_USER_ID), reminder(DEMO_USER_ID, "2027-01-18")]),
+                    2,
+                );
+                assert.equal(await inbox.createMany([cutOffReminderFor(accountId, DEMO_USER_ID, "2026-12-18")]), 1);
+                const card = Notification.createPaymentReminder({
+                    id: randomUUID(),
+                    userId: DEMO_USER_ID,
+                    type: NotificationType.CARD_PAYMENT_REMINDER,
+                    accountId,
+                    dueDate: "2026-12-18",
+                    amountInCents: 900,
+                    message: "Fecha límite.",
+                    createdAt: minutes(0),
+                });
+                const personal = Notification.createPaymentReminder({
+                    id: randomUUID(),
+                    userId: DEMO_USER_ID,
+                    type: NotificationType.DEBT_COLLECTION_REMINDER,
+                    personalDebtId: randomUUID(),
+                    dueDate: "2026-12-18",
+                    amountInCents: 900,
+                    message: "Por cobrar.",
+                    createdAt: minutes(0),
+                });
+                assert.equal(await inbox.createMany([card, personal]), 2);
+                const stored = await inbox.findOwned(personal.id, DEMO_USER_ID);
+                assert.deepEqual(stored?.toProps(), personal.toProps());
+                const found = await inbox.search({
+                    userId: DEMO_USER_ID,
+                    type: NotificationType.RECURRING_PAYMENT_REMINDER,
+                    page: 1,
+                    limit: 10,
+                });
+                assert.equal(found.total, 2);
+                assert.equal(found.items[0].recurringPaymentId, sourceId);
+            }));
+
         void test("R2: las notificaciones creadas en una transaccion que falla se revierten y las confirmadas se conservan", () =>
             withBackend(async (repos) => {
                 const kept = await seedEntry(repos, { at: minutes(0) });

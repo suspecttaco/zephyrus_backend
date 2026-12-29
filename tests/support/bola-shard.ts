@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { OPENAPI_OPERATIONS, buildOpenApiDocument } from "../../src/presentation/openapi/openapi.js";
 import type { DocumentedOperation } from "../../src/presentation/openapi/openapi.js";
 import { observedStatuses, runCells } from "./bola-runner.js";
+import { perCellAccountEmail } from "./bola-throttle.js";
 import type { CellResult } from "./bola-runner.js";
 import { currentRows, sampleMode, shardRows } from "./bola-sample.js";
 import { assertCellInvariants, assertCells, assertEffects } from "./bola-scenarios.js";
@@ -109,9 +110,13 @@ export function registerBolaShard(
 
 export function registerMemoryBolaShard(file: string): void {
     let app: RbacApp | undefined;
+    const throttles = perCellAccountEmail();
     registerBolaShard(file, {
         name: "en memoria",
-        open: async () => (app = await startRbacApp()),
+        open: async () => {
+            app = await startRbacApp({ accountEmail: throttles.accountEmail });
+            return { ...app, resetThrottles: throttles.reset };
+        },
         close: async () => {
             await app?.close();
         },

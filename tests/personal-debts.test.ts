@@ -12,6 +12,7 @@ const DEBT_KEYS = [
     "contact",
     "createdAt",
     "date",
+    "dueDate",
     "dueNowInCents",
     "id",
     "remainingInCents",

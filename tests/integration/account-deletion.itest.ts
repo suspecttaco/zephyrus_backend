@@ -1,3 +1,4 @@
+import { remindUser, reminderDeps } from "../support/payment-reminders.js";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -162,6 +163,21 @@ void test("R7, R9, R10, R14: en PostgreSQL se borra lo privado, lo compartido no
             assert.ok(reply.status < 300, `${path} ${JSON.stringify(reply.body)}`);
         };
         await send("POST", `/deudas-hogar/${world.homeDebt}/cobros`, ana.token, { amountInCents: 100 });
+        const vencimiento = await api("PATCH", `/deudas-hogar/${world.homeDebt}/vencimiento`, ana.token, {
+            dueDate: world.today,
+        });
+        assert.equal(vencimiento.status, 200);
+        const deps = reminderDeps(repos, { now: () => new Date(`${world.today}T18:00:00Z`) });
+        for (const userId of [ana.id, beto.id]) await remindUser(deps, { userId });
+        const reminderText = async () =>
+            (
+                await dataSource.query<{ mensaje: string }[]>(
+                    `SELECT mensaje FROM notificaciones WHERE usuario_id = $1 AND fecha_vencimiento IS NOT NULL AND deuda_hogar_id = $2`,
+                    [beto.id, world.homeDebt],
+                )
+            ).map((row) => row.mensaje);
+        const [reminded] = await reminderText();
+        assert.ok(reminded.includes("a Ana;"));
         await send("POST", `/deudas-hogar/${world.homeDebt}/disputar`, beto.token, { reason: "no cuadra" });
         const settlement = { groupId: world.house, fromUserId: beto.id, toUserId: ana.id, amountInCents: 100 };
         await send("POST", "/liquidaciones", beto.token, settlement);
@@ -194,6 +210,7 @@ void test("R7, R9, R10, R14: en PostgreSQL se borra lo privado, lo compartido no
         assert.equal((await deleteAccount(api, ana)).status, 204);
         assert.ok(Object.values(await rowsOwnedBy(ana.id)).every((total) => total === 0));
         assert.deepEqual(await sharedFigures(api, world), before);
+        assert.deepEqual(await reminderText(), [reminded.replace("a Ana;", "a Usuario eliminado;")]);
 
         const [user] = await dataSource.query<Record<string, unknown>[]>(
             `SELECT name, email, password_hash, role, deleted_at FROM users WHERE id = $1`,

@@ -13,7 +13,7 @@ const doc = buildOpenApiDocument() as unknown as {
     tags: { name: string }[];
 };
 
-void test("R24: el documento declara las siete operaciones de deudas con tag y seguridad", () => {
+void test("R24: el documento declara las ocho operaciones de deudas con tag y seguridad", () => {
     const operations = OPENAPI_OPERATIONS.filter((entry) => entry.path.startsWith("/deudas-personales"));
     assert.deepEqual(
         operations.map((entry) => [entry.method, entry.path, entry.operationId, entry.tag, entry.public]).sort(),
@@ -24,6 +24,7 @@ void test("R24: el documento declara las siete operaciones de deudas con tag y s
             ["get", "/deudas-personales/{id}/cobros", "listDebtCollections", "DeudasPersonales", false],
             ["post", "/deudas-personales", "createPersonalDebt", "DeudasPersonales", false],
             ["post", "/deudas-personales/{id}/anular", "cancelPersonalDebt", "DeudasPersonales", false],
+            ["patch", "/deudas-personales/{id}/vencimiento", "setPersonalDebtDueDate", "DeudasPersonales", false],
             ["post", "/deudas-personales/{id}/cobros", "registerDebtCollection", "DeudasPersonales", false],
         ].sort(),
     );
@@ -50,7 +51,7 @@ void test("R24/R25: los esquemas de deuda son estrictos, declaran CASH_LOAN y lo
     assert.match(JSON.stringify(schemas.Movement), /reimbursement/);
 });
 
-void test("R24: las respuestas reales de las siete operaciones y sus rechazos cumplen el contrato", async () => {
+void test("R24: las respuestas reales de las ocho operaciones y sus rechazos cumplen el contrato", async () => {
     const validator = createContractValidator(buildOpenApiDocument());
     const recorder = recordResponses();
     try {
@@ -85,6 +86,7 @@ void test("R24: las respuestas reales de las siete operaciones y sus rechazos cu
             await w.collect(w.ana, id, { amountInCents: 100 });
             await w.collect(w.ana, id, { amountInCents: 9_999 });
             await w.collections(w.ana, id);
+            await w.call("PATCH", `/api/v1/deudas-personales/${id}/vencimiento`, w.ana, { dueDate: null });
             await w.cancel(w.ana, id);
         });
     } finally {
@@ -105,6 +107,7 @@ void test("R24: las respuestas reales de las siete operaciones y sus rechazos cu
         "404",
         "201",
         "409",
+        "200",
         "200",
         "409",
     ]);

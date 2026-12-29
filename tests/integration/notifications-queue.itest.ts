@@ -229,6 +229,7 @@ redisTest(
                 notifications: repos.notificationRepository,
                 users: repos.userRepository,
                 accounts: repos.accountRepository,
+                preferences: repos.userPreferencesRepository,
                 purchases: repos.installmentPurchaseRepository,
                 charge: noCharge,
             });
@@ -269,6 +270,7 @@ redisTest("R7 R18: un payload invalido va a la DLQ con su motivo y sin reintento
             notifications: repos.notificationRepository,
             users: repos.userRepository,
             accounts: repos.accountRepository,
+            preferences: repos.userPreferencesRepository,
             purchases: repos.installmentPurchaseRepository,
             charge: noCharge,
         });
@@ -307,6 +309,7 @@ redisTest(
                     notifications: repos.notificationRepository,
                     users: repos.userRepository,
                     accounts: repos.accountRepository,
+                    preferences: repos.userPreferencesRepository,
                     purchases: repos.installmentPurchaseRepository,
                     charge: noCharge,
                 });
@@ -402,6 +405,7 @@ redisTest(
                     notifications: repos.notificationRepository,
                     users: repos.userRepository,
                     accounts: repos.accountRepository,
+                    preferences: repos.userPreferencesRepository,
                     purchases: repos.installmentPurchaseRepository,
                     charge: noCharge,
                 });
@@ -444,6 +448,7 @@ redisTest("R8: el cierre ordenado deja la cola cerrada y el worker detenido", as
         notifications: repos.notificationRepository,
         users: repos.userRepository,
         accounts: repos.accountRepository,
+        preferences: repos.userPreferencesRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: noCharge,
     });

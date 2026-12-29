@@ -7,6 +7,7 @@ import { createJwtTokenService } from "../../src/infrastructure/security/jose-to
 import { createApp } from "../../src/presentation/app.js";
 import { openTestDataSource, resetTables } from "../integration/postgres-test-support.js";
 import { fakeClock, serve, testJwtConfig } from "./auth-support.js";
+import { perCellAccountEmail } from "./bola-throttle.js";
 import type { BolaHarness } from "./bola-world.js";
 import { dormantProjection } from "./dormant-projection.js";
 import { fastPasswordHasher } from "./hasher-support.js";
@@ -22,12 +23,14 @@ export async function openBolaPostgres(): Promise<BolaPostgres> {
     const dataSource = await openTestDataSource();
     await resetTables(dataSource);
     const repos = createPostgresRepositories(dataSource);
+    const throttles = perCellAccountEmail();
     const running = await serve(
         createApp({
             computePool: new InlineComputePool(),
             ...repos,
             ...dormantProjection(repos),
             requestLogging: false,
+            accountEmail: throttles.accountEmail,
             auth: {
                 userRepository: repos.userRepository,
                 passwordHasher: fastPasswordHasher(),
@@ -61,6 +64,7 @@ export async function openBolaPostgres(): Promise<BolaPostgres> {
         },
         tokenOf: async (user) => (await tokenService.sign(user.id)).accessToken,
         repos,
+        resetThrottles: throttles.reset,
     };
     return {
         harness,

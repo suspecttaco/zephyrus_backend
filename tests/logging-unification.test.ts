@@ -44,6 +44,7 @@ const CLOSED_CONSOLE_LIST: Record<string, number> = {
     "src/infrastructure/notifications/cli/cutoffs.ts": 2,
     "src/infrastructure/notifications/cli/installment-charges.ts": 2,
     "src/infrastructure/notifications/cli/reconcile.ts": 2,
+    "src/infrastructure/notifications/cli/reminders.ts": 2,
     "src/infrastructure/postgres/cli/db.ts": 6,
     "src/infrastructure/projections/cli/rebuild.ts": 2,
     "src/infrastructure/queue/cli/queue.ts": 2,

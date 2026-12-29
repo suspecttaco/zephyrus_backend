@@ -15,6 +15,7 @@ const SNAPSHOT_KEYS = [
     "amountInCents",
     "collectedInCents",
     "contactId",
+    "dueDate",
     "id",
     "installmentPurchaseId",
     "movementId",

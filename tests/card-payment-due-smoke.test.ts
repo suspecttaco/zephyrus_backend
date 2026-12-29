@@ -25,17 +25,22 @@ void test("R15: dias para pagar de punta a punta sobre el servidor real en memor
                 createCardCutoffReminderHandler({
                     zones: fixedTimeZoneResolver(),
                     accounts: app.repos.accountRepository,
+                    preferences: app.repos.userPreferencesRepository,
                     purchases: app.repos.installmentPurchaseRepository,
                     notifications: app.repos.notificationRepository,
                     now: () => current,
                 }),
             );
             await worker.start();
-            const scheduler = new ScheduleCardCutoffReminders(app.repos.accountRepository, queue, {
-                leadDays: 3,
-                batch: 200,
-                enqueueTimeoutMs: 500,
-            });
+            const scheduler = new ScheduleCardCutoffReminders(
+                app.repos.accountRepository,
+                queue,
+                {
+                    batch: 200,
+                    enqueueTimeoutMs: 500,
+                },
+                app.repos.userPreferencesRepository,
+            );
             const sweep = async () => {
                 await scheduler.execute({ now: current });
                 await worker.drain();

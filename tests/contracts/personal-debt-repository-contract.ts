@@ -101,6 +101,21 @@ export function definePersonalDebtRepositoryContract(
             }
         }
 
+        void test("N65 R11, R19: la fecha de vencimiento se guarda, se cambia y se quita", () =>
+            withRepos(async (repos) => {
+                const world = await seedWorld(repos);
+                const debt = world.debtOn((await world.expense()).id, {
+                    dueDate: { year: 2026, month: 12, day: 31 },
+                });
+                const stored = async () => (await repos.personalDebtRepository.findById(debt.id))?.dueDate;
+                await repos.personalDebtRepository.save(debt);
+                assert.deepEqual(await stored(), { year: 2026, month: 12, day: 31 });
+                await repos.personalDebtRepository.save(debt.withDueDate({ year: 2027, month: 1, day: 1 }, at(5)));
+                assert.deepEqual(await stored(), { year: 2027, month: 1, day: 1 });
+                await repos.personalDebtRepository.save(debt.withDueDate(null, at(6)));
+                assert.equal(await stored(), null);
+            }));
+
         void test("R23: save y findById conservan todos los campos de una deuda de movimiento, de compra y de prestamo", () =>
             withRepos(async (repos) => {
                 const world = await seedWorld(repos);

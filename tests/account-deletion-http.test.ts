@@ -18,6 +18,7 @@ import {
     signUp,
 } from "./support/account-deletion-world.js";
 import type { DeletionApi, Member } from "./support/account-deletion-world.js";
+import { remindUser, reminderDeps } from "./support/payment-reminders.js";
 import { allSecurity } from "./support/security-audit.js";
 import { joinByInvitation } from "./support/invitations.js";
 
@@ -499,3 +500,30 @@ void test("N96 R12: un borrado rechazado o revertido conserva los comentarios", 
         accounts.deleteByUser = original;
         assert.equal(await commentsBy(rig, root.id), 1);
     }));
+
+void test("N65 R16, R18: se borran sus recordatorios y en los ajenos se sustituye su nombre sin cambiar de plantilla", () =>
+    withRig(async ({ rig, api }) => {
+        const world = await deletionWorld(api);
+        const { ana, beto, homeDebt, today } = world;
+        const path = `/deudas-hogar/${homeDebt}/vencimiento`;
+        assert.equal((await api("PATCH", path, ana.token, { dueDate: today })).status, 200);
+        await rig.flush();
+        const deps = reminderDeps(rig.repos, { now: () => new Date(`${today}T18:00:00Z`) });
+        await remindUser(deps, { userId: ana.id });
+        await remindUser(deps, { userId: beto.id });
+        const reminderOf = async (userId: string) =>
+            (await rig.repos.notificationRepository.search({ userId, page: 1, limit: 100 })).items.filter(
+                (item) => item.dueDate !== null && item.householdDebtId === homeDebt,
+            );
+        assert.equal((await reminderOf(ana.id)).length, 1);
+        const [before] = await reminderOf(beto.id);
+        assert.ok(before.message.includes("a Ana;"));
+
+        assert.equal((await deleteAccount(api, ana)).status, 204);
+        assert.deepEqual(await reminderOf(ana.id), []);
+        const [after] = await reminderOf(beto.id);
+        assert.equal(after.type, "DEBT_PAYMENT_REMINDER");
+        assert.equal(after.message, before.message.replace("a Ana;", "a Usuario eliminado;"));
+        await remindUser(deps, { userId: ana.id });
+        assert.deepEqual(await reminderOf(ana.id), []);
+    }, false));

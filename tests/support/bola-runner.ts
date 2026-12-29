@@ -248,6 +248,7 @@ export async function runCells(harness: BolaHarness, rows: readonly BolaRow[] = 
             else if (row.sharedWorld) world = sharedWorld;
             else world = await seedWorld(harness);
             if (row.prepare) await row.prepare(world);
+            harness.resetThrottles?.();
             const before = measure ? await fingerprint(world) : null;
             const seen = await execute(world, row, actor);
             const after = measure ? await fingerprint(world) : null;

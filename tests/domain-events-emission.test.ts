@@ -1,3 +1,4 @@
+import { DEFAULT_REMINDER_SETTINGS } from "../src/domain/entities/user-preferences.js";
 import { ChargeInstallment } from "../src/application/use-cases/installment-purchases/charge-installment.js";
 import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import { randomUUID } from "node:crypto";
@@ -1053,6 +1054,7 @@ void test("R12: guardar preferencias emite un evento user_preferences.updated pe
             locale: "es-MX",
             timeZone: "America/Mexico_City",
             palette: "BOSQUE",
+            ...DEFAULT_REMINDER_SETTINGS,
         });
         assert.deepEqual(event.after, {
             userId: world.ana.user.id,
@@ -1061,6 +1063,7 @@ void test("R12: guardar preferencias emite un evento user_preferences.updated pe
             locale: "es-MX",
             timeZone: "America/Mexico_City",
             palette: "BOSQUE",
+            ...DEFAULT_REMINDER_SETTINGS,
         });
 
         const rejected = await emitted(app, async () => {

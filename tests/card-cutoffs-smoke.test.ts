@@ -27,17 +27,22 @@ void test("R17: el flujo completo de cortes y avisos sobre el servidor real en m
                 createCardCutoffReminderHandler({
                     zones: fixedTimeZoneResolver(),
                     accounts: app.repos.accountRepository,
+                    preferences: app.repos.userPreferencesRepository,
                     purchases: app.repos.installmentPurchaseRepository,
                     notifications: app.repos.notificationRepository,
                     now: () => current,
                 }),
             );
             await worker.start();
-            const scheduler = new ScheduleCardCutoffReminders(app.repos.accountRepository, queue, {
-                leadDays: 3,
-                batch: 200,
-                enqueueTimeoutMs: 500,
-            });
+            const scheduler = new ScheduleCardCutoffReminders(
+                app.repos.accountRepository,
+                queue,
+                {
+                    batch: 200,
+                    enqueueTimeoutMs: 500,
+                },
+                app.repos.userPreferencesRepository,
+            );
             const sweep = async () => {
                 const report = await scheduler.execute({ now: current });
                 await worker.drain();

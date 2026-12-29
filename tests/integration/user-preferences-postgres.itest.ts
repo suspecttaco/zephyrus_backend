@@ -1,3 +1,4 @@
+import { DEFAULT_REMINDER_SETTINGS } from "../../src/domain/entities/user-preferences.js";
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import type { DataSource } from "typeorm";
@@ -58,6 +59,7 @@ void test("R10: una fila con claves y valores inválidos se lee con los defectos
         locale: "es-MX",
         timeZone: "America/Mexico_City",
         palette: "BOSQUE",
+        ...DEFAULT_REMINDER_SETTINGS,
     });
     const now = new Date("2026-12-11T10:00:00.000Z");
     await repos.userPreferencesRepository.save(read.apply({ currency: "EUR" }, now).preferences);

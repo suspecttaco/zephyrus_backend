@@ -12,12 +12,13 @@ const doc = buildOpenApiDocument() as unknown as {
     tags: { name: string }[];
 };
 
-void test("R23: el documento declara las diez operaciones de deudas del hogar con tag y seguridad", () => {
+void test("R23: el documento declara las once operaciones de deudas del hogar con tag y seguridad", () => {
     const operations = OPENAPI_OPERATIONS.filter((entry) => entry.path.startsWith("/deudas-hogar"));
     assert.deepEqual(
         operations.map((entry) => [entry.method, entry.path, entry.operationId, entry.tag, entry.public]).sort(),
         [
             ["get", "/deudas-hogar", "listHouseholdDebts", "DeudasHogar", false],
+            ["patch", "/deudas-hogar/{id}/vencimiento", "setHouseholdDebtDueDate", "DeudasHogar", false],
             ["get", "/deudas-hogar/resumen", "getHouseholdDebtSummary", "DeudasHogar", false],
             ["get", "/deudas-hogar/{id}", "getHouseholdDebt", "DeudasHogar", false],
             ["get", "/deudas-hogar/{id}/cobros", "listHouseholdDebtCollections", "DeudasHogar", false],
@@ -71,7 +72,7 @@ void test("R23: las descripciones documentan la regla de visibilidad", () => {
     }
 });
 
-void test("R23: las respuestas reales de las diez operaciones y sus rechazos cumplen el contrato", async () => {
+void test("R23: las respuestas reales de las once operaciones y sus rechazos cumplen el contrato", async () => {
     const validator = createContractValidator(buildOpenApiDocument());
     const recorder = recordResponses();
     try {
@@ -94,6 +95,7 @@ void test("R23: las respuestas reales de las diez operaciones y sus rechazos cum
             await w.withdraw(w.carla, id);
             await w.dispute(w.carla, id);
             await w.resolve(w.beto, id, "KEEP");
+            await w.app.call("PATCH", `/api/v1/deudas-hogar/${id}/vencimiento`, w.beto, { dueDate: null });
             await w.cancel(w.carla, id);
             await w.cancel(w.beto, id);
         });

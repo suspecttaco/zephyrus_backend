@@ -97,6 +97,28 @@ export function defineUserPreferencesRepositoryContract(
                 assert.equal((await preferences.findTimeZones([])).size, 0);
             }));
 
+        void test("N65 R1, R19: findReminderSettings trae por lote solo a quien guardó algo, con sus defectos", () =>
+            withRepos(async (repos) => {
+                const preferences = repos.userPreferencesRepository;
+                await preferences.save(stored(DEMO_USER_ID, { reminderLeadDays: 0, debtReminders: false }));
+                const found = await preferences.findReminderSettings([
+                    DEMO_USER_ID.toUpperCase(),
+                    OTHER_USER_ID,
+                    GHOST,
+                    "not-a-uuid",
+                ]);
+                assert.deepEqual([...found.keys()], [DEMO_USER_ID]);
+                assert.deepEqual(found.get(DEMO_USER_ID), {
+                    reminderLeadDays: 0,
+                    cardCutOffReminders: true,
+                    cardPaymentReminders: true,
+                    installmentChargeReminders: true,
+                    recurringPaymentReminders: true,
+                    debtReminders: false,
+                });
+                assert.equal((await preferences.findReminderSettings([])).size, 0);
+            }));
+
         void test("R13: deleteByUser borra solo la fila de ese usuario y es idempotente", () =>
             withRepos(async (repos) => {
                 const preferences = repos.userPreferencesRepository;

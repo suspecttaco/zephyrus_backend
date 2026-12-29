@@ -1,3 +1,4 @@
+import { DEFAULT_REMINDER_SETTINGS } from "../src/domain/entities/user-preferences.js";
 import { ChargeInstallment } from "../src/application/use-cases/installment-purchases/charge-installment.js";
 import { ChargeNextInstallment } from "./support/charge-next-installment.js";
 import { randomUUID } from "node:crypto";
@@ -611,6 +612,7 @@ void test("R12: guardar preferencias escribe una entrada de auditoria personal, 
             locale: "es-MX",
             timeZone: "America/Mexico_City",
             palette: "BOSQUE",
+            ...DEFAULT_REMINDER_SETTINGS,
         });
         assert.deepEqual(
             keysDeep([entry.before, entry.after]).filter((key) => SENSITIVE.test(key)),

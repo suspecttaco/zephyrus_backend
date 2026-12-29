@@ -92,6 +92,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "CreateUserFeedback1793788920000",
             "AccountSupport1793788980000",
             "CreateHouseholdInvitations1793789040000",
+            "PaymentReminders1793789100000",
         ],
     );
 });
@@ -243,7 +244,7 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
     ]);
 });
 
-void test("los índices únicos de las migraciones son los diecinueve del contrato", () => {
+void test("los índices únicos de las migraciones son los veinte del contrato", () => {
     const created = files
         .flatMap((file) =>
             [
@@ -269,6 +270,7 @@ void test("los índices únicos de las migraciones son los diecinueve del contra
         "uq_movements_recurring_occurrence movements",
         "uq_notificaciones_corte_usuario notificaciones",
         "uq_notificaciones_deuda_hogar_origen notificaciones",
+        "uq_notificaciones_recordatorio notificaciones",
         "uq_participaciones_gasto_gasto_usuario participaciones_gasto",
         "uq_sesiones_refresco_parent sesiones_refresco",
         "uq_solicitudes_soporte_abierta solicitudes_soporte",

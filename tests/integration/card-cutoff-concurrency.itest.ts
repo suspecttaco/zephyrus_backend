@@ -49,6 +49,7 @@ void test("R8 R16: varios handlers simultaneos sobre el mismo job dejan una sola
     const handler = createCardCutoffReminderHandler({
         zones: fixedTimeZoneResolver(),
         accounts: repos.accountRepository,
+        preferences: repos.userPreferencesRepository,
         purchases: repos.installmentPurchaseRepository,
         notifications: repos.notificationRepository,
         now: () => new Date("2026-12-13T18:00:00Z"),

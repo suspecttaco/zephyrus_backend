@@ -10,6 +10,7 @@ export const HOUSEHOLD_DEBT_LIFECYCLE_TYPES = [
     "household_debt.collected",
     "household_debt.collected",
     "household_debt.settled",
+    "household_debt.due_date_changed",
     "household_debt.cancelled",
 ];
 
@@ -26,5 +27,6 @@ export async function householdDebtLifecycle(w: HouseholdDebtWorld): Promise<voi
     await w.resolve(w.beto, first, "KEEP");
     await w.collect(w.beto, first, 1_000);
     await w.collect(w.beto, first, 2_000);
+    await w.app.call("PATCH", `/api/v1/deudas-hogar/${second}/vencimiento`, w.beto, { dueDate: "2999-01-31" });
     await w.cancel(w.beto, second);
 }

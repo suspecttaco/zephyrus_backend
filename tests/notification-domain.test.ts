@@ -22,9 +22,8 @@ const EXPECTED: [SettlementStatus | null, SettlementStatus, NotificationType][] 
     [PAID_UNDER_REVIEW, CANCELLED, NotificationType.SETTLEMENT_CANCELLED],
 ];
 
-const SETTLEMENT_TYPES = Object.values(NotificationType).filter(
-    (type): type is SettlementNotificationType =>
-        type !== NotificationType.CARD_CUTOFF_REMINDER && !type.startsWith("HOUSEHOLD_DEBT_"),
+const SETTLEMENT_TYPES = Object.values(NotificationType).filter((type): type is SettlementNotificationType =>
+    type.startsWith("SETTLEMENT_"),
 );
 
 function props(overrides: Partial<Parameters<typeof Notification.create>[0]> = {}) {

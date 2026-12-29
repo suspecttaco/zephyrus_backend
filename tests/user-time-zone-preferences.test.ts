@@ -1,3 +1,4 @@
+import { DEFAULT_REMINDER_SETTINGS } from "../src/domain/entities/user-preferences.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { UserPreferences } from "../src/domain/entities/user-preferences.js";
@@ -26,6 +27,7 @@ void test("N81 R1: el PATCH guarda la zona, la devuelve en el mismo objeto y el 
             locale: "es-MX",
             timeZone: "America/Mazatlan",
             palette: "BOSQUE",
+            ...DEFAULT_REMINDER_SETTINGS,
             updatedAt: FIXED_NOW.toISOString(),
         });
         const read = await world.mine(world.ana);
@@ -60,9 +62,15 @@ void test("N81 R1: el evento user_preferences.updated trae changed [timeZone] y 
         assert.equal((stored.before as Record<string, unknown>).timeZone, "America/Mexico_City");
         assert.equal((stored.after as Record<string, unknown>).timeZone, "America/Mazatlan");
         assert.deepEqual(Object.keys(stored.after ?? {}).sort(), [
+            "cardCutOffReminders",
+            "cardPaymentReminders",
             "currency",
+            "debtReminders",
+            "installmentChargeReminders",
             "locale",
             "palette",
+            "recurringPaymentReminders",
+            "reminderLeadDays",
             "theme",
             "timeZone",
             "userId",

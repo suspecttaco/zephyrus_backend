@@ -64,6 +64,7 @@ void test("R16: ningun archivo de src crea jobs de purga ni sentencias de borrad
         "1793788740000-installment-posting-date.ts",
         "1793788800000-google-sign-in.ts",
         "1793788980000-account-support.ts",
+        "1793789100000-payment-reminders.ts",
         // Borrar una cuenta anula sus datos personales en la bitácora, nunca la fila.
         "postgres-audit-log-repository.ts",
     ];

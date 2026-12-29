@@ -22,17 +22,22 @@ async function runDays(from: string, days: number) {
         createCardCutoffReminderHandler({
             zones: fixedTimeZoneResolver(),
             accounts: world.repos.accountRepository,
+            preferences: world.repos.userPreferencesRepository,
             purchases: world.repos.installmentPurchaseRepository,
             notifications: world.repos.notificationRepository,
             now,
         }),
     );
     await worker.start();
-    const scheduler = new ScheduleCardCutoffReminders(world.repos.accountRepository, queue, {
-        leadDays: 3,
-        batch: 200,
-        enqueueTimeoutMs: 200,
-    });
+    const scheduler = new ScheduleCardCutoffReminders(
+        world.repos.accountRepository,
+        queue,
+        {
+            batch: 200,
+            enqueueTimeoutMs: 200,
+        },
+        world.repos.userPreferencesRepository,
+    );
     return {
         ...world,
         queue,

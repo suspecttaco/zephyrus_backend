@@ -23,8 +23,38 @@ void test("R8: registerJobHandlers registra notification.settlement, notificatio
         notifications: repos.notificationRepository,
         users: repos.userRepository,
         accounts: repos.accountRepository,
+        preferences: repos.userPreferencesRepository,
         purchases: repos.installmentPurchaseRepository,
         charge: noCharge,
     });
     assert.deepEqual(registered, ["notification.settlement", "notification.card-cutoff", "installment.charge"]);
+    registered.length = 0;
+    registerJobHandlers(worker, {
+        zones: fixedTimeZoneResolver(),
+        history: repos.settlementHistoryRepository,
+        settlements: repos.settlementRepository,
+        notifications: repos.notificationRepository,
+        users: repos.userRepository,
+        accounts: repos.accountRepository,
+        preferences: repos.userPreferencesRepository,
+        purchases: repos.installmentPurchaseRepository,
+        charge: noCharge,
+        paymentReminders: {
+            users: repos.userRepository,
+            accounts: repos.accountRepository,
+            movements: repos.movementRepository,
+            purchases: repos.installmentPurchaseRepository,
+            recurringPayments: repos.recurringPaymentRepository,
+            notifications: repos.notificationRepository,
+            preferences: repos.userPreferencesRepository,
+            zones: fixedTimeZoneResolver(),
+            personalDebts: repos.personalDebtRepository,
+            contacts: repos.contactRepository,
+            householdDebts: repos.householdDebtRepository,
+            memberships: repos.groupMembershipRepository,
+            groups: repos.groupRepository,
+            unitOfWork: repos.unitOfWork,
+        },
+    });
+    assert.ok(registered.includes("notification.payment-reminders"));
 });

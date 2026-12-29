@@ -58,6 +58,8 @@ void test("R14: createNotificationBackground barre cortes y recuperacion y se de
         notifications: world.repos.notificationRepository,
         accounts: world.repos.accountRepository,
         purchases: world.repos.installmentPurchaseRepository,
+        users: world.repos.userRepository,
+        preferences: world.repos.userPreferencesRepository,
         enqueueTimeoutMs: 200,
         now: () => new Date("2026-12-13T18:00:00Z"),
         log: (message) => logs.push(message),
@@ -79,7 +81,14 @@ void test("R14: createNotificationBackground barre cortes y recuperacion y se de
         }),
         logs.join("\n"),
     );
-    assert.equal((await queue.stats()).waiting, 1);
+    assert.ok(
+        logs.some((line) => {
+            const entry = JSON.parse(line) as Record<string, unknown>;
+            return entry.sweep === "payment-reminders" && entry.found === 2 && entry.enqueued === 2;
+        }),
+        logs.join("\n"),
+    );
+    assert.equal((await queue.stats()).waiting, 3);
 });
 
 void test("R14: un error de lectura de cuentas lo registra el barrido y no detiene el de recuperacion", async () => {
@@ -99,6 +108,8 @@ void test("R14: un error de lectura de cuentas lo registra el barrido y no detie
         notifications: world.repos.notificationRepository,
         accounts,
         purchases: world.repos.installmentPurchaseRepository,
+        users: world.repos.userRepository,
+        preferences: world.repos.userPreferencesRepository,
         enqueueTimeoutMs: 200,
         log: (message) => logs.push(message),
     });
@@ -156,6 +167,8 @@ void test("R7: el tercer barrido encola las mensualidades vencidas al arrancar y
         notifications: world.repos.notificationRepository,
         accounts: world.repos.accountRepository,
         purchases: world.repos.installmentPurchaseRepository,
+        users: world.repos.userRepository,
+        preferences: world.repos.userPreferencesRepository,
         enqueueTimeoutMs: 200,
         now: () => new Date(Date.now() + 60 * 86_400_000),
         log: (message) => logs.push(message),

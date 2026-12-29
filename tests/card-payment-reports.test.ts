@@ -106,6 +106,7 @@ void test("R9: el aviso de corte ya emitido no se retira y el pago total evita e
             createCardCutoffReminderHandler({
                 zones: fixedTimeZoneResolver(),
                 accounts: app.repos.accountRepository,
+                preferences: app.repos.userPreferencesRepository,
                 purchases: app.repos.installmentPurchaseRepository,
                 notifications: app.repos.notificationRepository,
                 now: () => new Date(now),

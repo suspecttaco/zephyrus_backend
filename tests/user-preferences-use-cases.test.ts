@@ -1,3 +1,4 @@
+import { DEFAULT_REMINDER_SETTINGS } from "../src/domain/entities/user-preferences.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -64,6 +65,7 @@ function spyOn(repository: IUserPreferencesRepository) {
             return repository.lockForUpdate(id);
         },
         findTimeZones: (ids) => repository.findTimeZones(ids),
+        findReminderSettings: (ids) => repository.findReminderSettings(ids),
         save: (preferences) => {
             calls.push("save");
             return repository.save(preferences);
@@ -85,6 +87,7 @@ void test("R1: un usuario sin fila lee los valores por defecto y la lectura no p
         locale: "es-MX",
         timeZone: "America/Mexico_City",
         palette: "BOSQUE",
+        ...DEFAULT_REMINDER_SETTINGS,
     });
     assert.equal(preferences.updatedAt, null);
     assert.equal((await repos.eventRepository.readAfter(0, 10)).length, 0);
@@ -171,6 +174,7 @@ void test("R12: el cambio registra user_preferences.updated como último efecto 
         locale: "es-MX",
         timeZone: "America/Mexico_City",
         palette: "BOSQUE",
+        ...DEFAULT_REMINDER_SETTINGS,
     });
     assert.deepEqual(event.after, {
         userId: user.id,
@@ -179,6 +183,7 @@ void test("R12: el cambio registra user_preferences.updated como último efecto 
         locale: "es-MX",
         timeZone: "America/Mexico_City",
         palette: "BOSQUE",
+        ...DEFAULT_REMINDER_SETTINGS,
     });
 });
 
@@ -260,6 +265,7 @@ void test("R10: un valor guardado que ya no es válido se lee como el defecto y 
         locale: "es-MX",
         timeZone: "America/Mexico_City",
         palette: "BOSQUE",
+        ...DEFAULT_REMINDER_SETTINGS,
     });
     const saved = await update.execute({ context, userId: user.id, changes: { locale: "en-US" } });
     assert.deepEqual(saved.explicit, { theme: "DARK", locale: "en-US" });

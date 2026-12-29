@@ -171,7 +171,7 @@ void test("E2E deudas paso 4: el ajeno y el anonimo no ven ni tocan", async () =
     assert.equal((await call(who("ana"), "GET", `${DEBTS}/no-es-uuid`)).status, 404);
 });
 
-void test("E2E deudas: las siete rutas estan documentadas", () => {
+void test("E2E deudas: las ocho rutas estan documentadas", () => {
     const documented = OPENAPI_OPERATIONS.filter((operation) => operation.path.startsWith("/deudas-personales"));
-    assert.equal(documented.length, 7);
+    assert.equal(documented.length, 8);
 });

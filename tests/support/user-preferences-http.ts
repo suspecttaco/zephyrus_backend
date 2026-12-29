@@ -19,6 +19,12 @@ export const DEFAULT_BODY = {
     locale: "es-MX",
     timeZone: "America/Mexico_City",
     palette: "BOSQUE",
+    reminderLeadDays: 3,
+    cardCutOffReminders: true,
+    cardPaymentReminders: true,
+    installmentChargeReminders: true,
+    recurringPaymentReminders: true,
+    debtReminders: true,
     updatedAt: null,
 } as const;
 

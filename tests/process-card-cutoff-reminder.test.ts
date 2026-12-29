@@ -31,6 +31,7 @@ async function setup(now = at("2026-12-12")) {
     const handler = createCardCutoffReminderHandler({
         zones: fixedTimeZoneResolver(),
         accounts: world.repos.accountRepository,
+        preferences: world.repos.userPreferencesRepository,
         purchases: world.repos.installmentPurchaseRepository,
         notifications: world.repos.notificationRepository,
         now: () => now,
@@ -93,6 +94,9 @@ void test("R6: si el dia de corte cambio el aviso de la fecha antigua se descart
     const account = await card(15, { spent: 5_000 });
     const changed = account.update({ name: account.name, cutOffDay: 20 });
     await repos.accountRepository.save(changed);
+    await repos.userPreferencesRepository.save(
+        UserPreferences.empty(account.userId).apply({ reminderLeadDays: 8 }, at("2026-12-01")).preferences,
+    );
     assert.deepEqual(await handler(jobOf({ accountId: account.id, cutOffDate: "2026-12-15" })), ACK);
     assert.equal((await inbox()).length, 0);
     assert.deepEqual(await handler(jobOf({ accountId: account.id, cutOffDate: "2026-12-20" })), ACK);
@@ -157,6 +161,7 @@ void test("R6: un fallo de persistencia se propaga para que la cola reintente", 
     const handler = createCardCutoffReminderHandler({
         zones: fixedTimeZoneResolver(),
         accounts: world.repos.accountRepository,
+        preferences: world.repos.userPreferencesRepository,
         purchases: world.repos.installmentPurchaseRepository,
         notifications: flaky,
         now: () => at("2026-12-12"),
@@ -327,6 +332,7 @@ void test("N81 R11, R14: un job encolado se revalida con la zona vigente: el mis
     const instant = new Date("2026-12-16T06:30:00Z");
     const handler = createCardCutoffReminderHandler({
         accounts: world.repos.accountRepository,
+        preferences: world.repos.userPreferencesRepository,
         purchases: world.repos.installmentPurchaseRepository,
         notifications: world.repos.notificationRepository,
         now: () => instant,
@@ -353,6 +359,7 @@ void test("N81 R11: los dias que faltan salen del dia civil del dueno en los bor
     let current = new Date("2026-12-14T06:59:00Z");
     const handler = createCardCutoffReminderHandler({
         accounts: world.repos.accountRepository,
+        preferences: world.repos.userPreferencesRepository,
         purchases: world.repos.installmentPurchaseRepository,
         notifications: world.repos.notificationRepository,
         now: () => current,
@@ -380,4 +387,23 @@ void test("N87: el aviso de corte de una cuenta que ya no existe se descarta sin
     const { handler, inbox } = await setup();
     assert.deepEqual(await handler(jobOf({ accountId: randomUUID(), cutOffDate: "2026-12-15" })), ACK);
     assert.deepEqual(await inbox(), []);
+});
+
+void test("N65 R2, R3: el aviso de corte obedece el interruptor y la antelación del dueño", async () => {
+    const { repos, card, handler, inbox, DEMO_USER_ID } = await setup(at("2026-12-12"));
+    const account = await card(15, { spent: 5_000 });
+    const job = jobOf({ accountId: account.id, cutOffDate: "2026-12-15" });
+    const save = (patch: Parameters<UserPreferences["apply"]>[0]) =>
+        repos.userPreferencesRepository.save(
+            UserPreferences.empty(DEMO_USER_ID).apply(patch, at("2026-12-01")).preferences,
+        );
+
+    await save({ cardCutOffReminders: false });
+    assert.deepEqual(await handler(job), ACK);
+    await save({ reminderLeadDays: 2 });
+    assert.deepEqual(await handler(job), ACK);
+    assert.equal((await inbox()).length, 0);
+    await save({ reminderLeadDays: 3 });
+    await handler(job);
+    assert.equal((await inbox()).length, 1);
 });

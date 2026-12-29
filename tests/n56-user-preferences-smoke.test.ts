@@ -1,3 +1,4 @@
+import { DEFAULT_REMINDER_SETTINGS } from "../src/domain/entities/user-preferences.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { errorCode, rows } from "./support/entities-support.js";
@@ -37,6 +38,7 @@ void test("R19, N94 R13: el recorrido completo de las preferencias sobre el serv
                 locale: "en-US",
                 timeZone: "America/Mexico_City",
                 palette: "BOSQUE",
+                ...DEFAULT_REMINDER_SETTINGS,
                 updatedAt: "2026-12-11T15:01:00.000Z",
             });
             assert.deepEqual((await world.mine(world.ana)).body, saved.body);
