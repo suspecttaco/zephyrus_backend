@@ -165,6 +165,7 @@ const WITH_QUERY_SCHEMA = [
     "GET /grupos/{id}/resumen",
     "GET /reportes/balance",
     "GET /reportes/distribucion-gastos",
+    "GET /reportes/personal/distribucion-gastos",
     "GET /reportes/gasto-vs-presupuesto",
     "GET /reportes/analitica",
     "GET /reportes/mensual",

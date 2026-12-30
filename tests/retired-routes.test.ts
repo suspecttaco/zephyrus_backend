@@ -111,6 +111,7 @@ const SPANISH_SEGMENTS = [
     "pagos-recurrentes",
     "participaciongastos",
     "pdf",
+    "personal",
     "prestamos",
     "presupuestos",
     "rendimiento",

@@ -106,6 +106,14 @@ function personalFinanceRows(): BolaRow[] {
             expect: AUTHENTICATED_OK,
             write: false,
         },
+        ...["balance", "distribucion-gastos"].map((report): BolaRow => ({
+            operation: `GET /reportes/personal/${report}`,
+            family: "personal",
+            carriers: [],
+            request: () => ({ path: `/reportes/personal/${report}` }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        })),
         {
             operation: "POST /cuentas",
             family: "personal",

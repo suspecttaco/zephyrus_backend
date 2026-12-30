@@ -187,6 +187,8 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/reportes/exportar/pdf",
         "/api/v1/reportes/gasto-vs-presupuesto",
         "/api/v1/reportes/mensual",
+        "/api/v1/reportes/personal/balance",
+        "/api/v1/reportes/personal/distribucion-gastos",
         "/api/v1/soporte/solicitudes",
         "/api/v1/soporte/solicitudes/:id",
         "/api/v1/soporte/usuarios/:id",

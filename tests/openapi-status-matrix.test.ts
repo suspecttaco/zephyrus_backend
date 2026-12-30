@@ -28,6 +28,7 @@ import type { DocumentedOperation } from "../src/presentation/openapi/openapi.js
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
 import { recordEntitiesTranscript } from "./contracts/entities-http-parity.js";
 import { seedFixtures } from "./contracts/fixtures.js";
+import { addAccount, addMovement } from "./support/report-facts.js";
 import { seedInstallmentPurchase } from "./helpers.js";
 import { accountFlow } from "./support/account-flow.js";
 import { supportHttpFlow } from "./support/account-support-http-flow.js";
@@ -1090,6 +1091,23 @@ void test("cada código que declara una operación nueva se observa en las prueb
             poolMode = "ok";
             // home acumula varios gastos y el tope inyectado es 1
             await ask(home.id);
+
+            const personalReports = ["balance", "distribucion-gastos"].map(
+                (report) => `/api/v1/reportes/personal/${report}`,
+            );
+            const askPersonal = async (who: Actor): Promise<void> => {
+                for (const path of personalReports) await record("GET", path, who);
+            };
+            const spender = await app.actor();
+            const spentFrom = await addAccount(app.repos, { userId: spender.user.id, name: "Gasto" });
+            for (const amountInCents of [100, 200]) await addMovement(app.repos, spentFrom.id, { amountInCents });
+            await askPersonal(ana);
+            await record("GET", "/api/v1/reportes/personal/distribucion-gastos?mes=2026-11", spender);
+            poolMode = "saturated";
+            await askPersonal(ana);
+            poolMode = "timeout";
+            await askPersonal(ana);
+            poolMode = "ok";
 
             const monthly = "/api/v1/reportes/mensual";
             await record("GET", `${monthly}?mes=2026-11`, ana);

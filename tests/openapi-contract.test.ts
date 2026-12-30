@@ -216,6 +216,14 @@ async function exportsFlow(): Promise<void> {
             await world.download(format);
             await world.download(format, world.ana, "mes=2026-13");
         }
+        for (const report of ["balance", "distribucion-gastos?mes=2026-11"]) {
+            const path = `/api/v1/reportes/personal/${report}`;
+            await app.call("GET", path, world.ana);
+            await app.call("GET", path, world.lector);
+            await app.call("GET", path);
+            await app.call("POST", path, world.ana, {});
+        }
+        await app.call("GET", "/api/v1/reportes/personal/distribucion-gastos?mes=2026-13", world.ana);
         const monthly = "/api/v1/reportes/mensual";
         const debit = await world.account(world.ana, { name: "Nomina", balanceInCents: 5_000 });
         const card = await world.account(world.ana, { name: "Visa", type: AccountType.CREDIT, balanceInCents: 700 });

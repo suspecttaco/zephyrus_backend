@@ -1137,6 +1137,22 @@ export async function assertListings(harness: BolaHarness): Promise<void> {
         assert.deepEqual([empty.byAccount, empty.cards, empty.byPerson], [[], [], []], actor);
     }
 
+    const personalOf = async (report: string, actor: Authenticated): Promise<Json> => {
+        const seen = await send(world, "GET", `/reportes/personal/${report}`, world.tokens[actor]);
+        assert.equal(seen.status, 200, `/reportes/personal/${report} ${actor}`);
+        return ((seen.json as Json).data as Json).personal as Json;
+    };
+    for (const actor of AUTHENTICATED) {
+        const listed = await send(world, "GET", "/cuentas", world.tokens[actor]);
+        const rows = listed.json as Json | Json[];
+        const own = (Array.isArray(rows) ? rows : dataOf(rows)).map((row) => String(row.id));
+        const balance = await personalOf("balance", actor);
+        assert.deepEqual((balance.accounts as Json[]).map((row) => String(row.id)).sort(), [...own].sort(), actor);
+        const spent = await personalOf("distribucion-gastos", actor);
+        for (const row of spent.byAccount as Json[]) assert.ok(own.includes(String(row.accountId)), actor);
+        assert.equal(Number(spent.totalInCents) > 0, actor === "owner" || actor === "stranger", actor);
+    }
+
     const inbox = async (actor: Authenticated) => {
         const seen = await send(world, "GET", "/notificaciones", world.tokens[actor]);
         const count = await send(world, "GET", "/notificaciones/no-leidas", world.tokens[actor]);

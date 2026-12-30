@@ -307,6 +307,43 @@ void test("R13: la respuesta real de cada exportación coincide con el tipo y la
     });
 });
 
+const PERSONAL_OPERATIONS = [
+    ["/reportes/personal/balance", "getPersonalBalanceReport", "PersonalBalanceReport", [], ["503", "504"]],
+    [
+        "/reportes/personal/distribucion-gastos",
+        "getPersonalDistributionReport",
+        "PersonalDistributionReport",
+        ["from", "mes", "to"],
+        ["422", "503", "504"],
+    ],
+] as const;
+
+void test("R15: las rutas personales estan documentadas sin grupo, sin 403 ni 404 y con su esquema", () => {
+    for (const [path, operationId, schema, parameters, extra] of PERSONAL_OPERATIONS) {
+        const operation = at(doc, "paths", path, "get");
+        assert.deepEqual(Object.keys(at(doc, "paths", path) as object), ["get"]);
+        assert.equal(at(operation, "operationId"), operationId);
+        assert.deepEqual(at(operation, "tags"), ["Reportes"]);
+        assert.deepEqual(at(operation, "security"), [{ bearerAuth: [] }]);
+        assert.equal(
+            at(operation, "responses", "200", "content", "application/json", "schema", "$ref"),
+            `#/components/schemas/${schema}`,
+        );
+        assert.deepEqual(at(operation, "responses", "200", "headers", "Cache-Control", "schema", "enum"), ["no-store"]);
+        assert.deepEqual(
+            Object.keys(at(operation, "responses") as object).sort(),
+            ["200", "400", "401", "405", ...extra, "default"].sort(),
+        );
+        const list = (at(operation, "parameters") ?? []) as Parameter[];
+        assert.deepEqual(list.map((param) => param.name).sort(), [...parameters]);
+        assert.ok(list.every((param) => !param.required && param.description));
+    }
+    const personal = (name: string) =>
+        at(doc, "components", "schemas", name, "properties", "data", "properties", "personal");
+    assert.deepEqual(personal("PersonalBalanceReport"), personal("BalanceReport"));
+    assert.deepEqual(personal("PersonalDistributionReport"), personal("DistributionReport"));
+});
+
 void test("R14: GET /reportes/mensual esta documentado con parametros mes y grupo opcionales, esquema cerrado y sin 503 ni 504", () => {
     const operation = at(doc, "paths", "/reportes/mensual", "get");
     assert.deepEqual(Object.keys(at(doc, "paths", "/reportes/mensual") as object), ["get"]);
