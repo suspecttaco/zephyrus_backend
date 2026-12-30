@@ -180,7 +180,7 @@ Frenos, con `0` para desactivarlos (un valor inválido impide el arranque):
 
 | Variable                      | Defecto | Efecto                                                                                                                                                          |
 | ----------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `USER_WRITE_QUOTA_PER_DAY`    | 500     | `POST`, `PUT`, `PATCH` y `DELETE` por usuario en 24 horas; después, `429 write_quota_exceeded`. No cuentan `/auth/*`, borrar un usuario, las vistas previas de compras a plazos ni marcar notificaciones leídas |
+| `USER_WRITE_QUOTA_PER_DAY`    | 500     | `POST`, `PUT`, `PATCH` y `DELETE` por usuario en 24 horas; después, `429 write_quota_exceeded`. No cuentan `/auth/*`, borrar un usuario, las vistas previas de compras a plazos (alta, fecha de asiento y edición) ni marcar notificaciones leídas |
 | `REGISTER_RATE_LIMIT_IP_HOUR` | 10      | Registros con contraseña por IP y hora (`429 too_many_requests`)                                                                                                |
 | `REGISTER_RATE_LIMIT_IP_DAY`  | 30      | Registros con contraseña por IP cada 24 horas                                                                                                                    |
 | `INVITATION_RATE_LIMIT_USER_HOUR` | 20  | Intentos de consultar o aceptar una invitación por usuario y hora, sumados (`429 too_many_requests`)                                                               |
@@ -207,6 +207,44 @@ Con más de 15 filas, los hogares conservan todas pero no pueden crear ni restau
 ### Marcha atrás
 
 **Primero** `npm run db:rollback` (en el contenedor, `node dist/infrastructure/postgres/cli/db.js rollback`) y después despliega la versión anterior: volver solo el código la deja sin conocer las categorías propias.
+
+La migración `1793789220000-installment-purchase-edit` añade la categoría a las compras a plazos y el evento `installment_purchase.updated`. Revertirla borra esos eventos, sus filas de `audit_logs` y la categoría de las compras; los movimientos conservan la suya. Se revierte antes que `editable-categories`.
+
+Antes de revertirla, guarda la categoría de las compras fuera de la base (la reversión no deja respaldo):
+
+```sql
+SELECT id, category, categoria_propia_id FROM installment_purchases WHERE category IS NOT NULL;
+```
+
+Si se vuelve a subir, todas las compras quedan sin categoría: sus cargos futuros nacen sin ella y sus cargos antiguos conservan la que tenían. Enviar `category: null` no los limpia, porque la compra ya está sin categoría. Para recuperar, con la aplicación detenida, restaura cada fila guardada con `UPDATE installment_purchases SET category = '<category>', categoria_propia_id = <categoria_propia_id> WHERE id = '<id>';`. Una categoría propia solo se puede restaurar si `categorias_propias` todavía la tiene, así que va antes de revertir `editable-categories`.
+
+Desde esta versión `PATCH /api/v1/compras-plazos/{id}` también corrige total y mensualidades, y reescribe los cargos ya hechos, también de cortes cerrados: la reversión no deshace esas correcciones, que se deshacen editando de nuevo la compra antes de volver a la versión anterior.
+
+Con la categoría de una compra liquidada ya archivada, `PUT /api/v1/compras-plazos/{id}/fecha-asiento` y la edición de importes responden `422 category_archived` si la reactivarían; antes hay que asignarle una categoría activa o quitarla.
+
+### Comprobación previa a la edición de importes
+
+Las compras cuyos cargos y adelantos no suman `mensualidad * (cargadas + adelantadas) + abono parcial`, o cuyo número de cargos no coincide con las mensualidades cargadas, admiten descripción y categoría pero no importes (409). Para contarlas, en solo lectura:
+
+```sql
+WITH gastos AS (
+    SELECT installment_purchase_id AS compra,
+           SUM(amount_cents) AS gastado,
+           COUNT(*) FILTER (
+               WHERE installment_number IS NOT NULL OR description !~ '^Adelanto (de |por monto: )'
+           ) AS cargos
+    FROM movements
+    WHERE type = 'EXPENSE' AND installment_purchase_id IS NOT NULL
+    GROUP BY installment_purchase_id
+)
+SELECT count(*)
+FROM installment_purchases p
+LEFT JOIN gastos g ON g.compra = p.id
+WHERE (p.active OR p.paid_installments + p.advanced_installments = p.total_installments)
+  AND (COALESCE(g.gastado, 0) <> p.monthly_payment_cents * (p.paid_installments + p.advanced_installments)
+           + p.partial_paid_cents
+       OR COALESCE(g.cargos, 0) <> p.paid_installments);
+```
 
 La reversión de `1793789160000-editable-categories` devuelve a «Otro»/«Otros» lo que usaba una propia, sin perder importes ni filas, y guarda categorías y asignaciones en `respaldo_categorias_propias` y `respaldo_categorias_asignadas`. Volver a migrar restaura lo que siga existiendo y siga en «Otro»/«Otros», y borra el respaldo.
 
