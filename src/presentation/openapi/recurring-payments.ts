@@ -1,4 +1,5 @@
-import { MovementCategory, RecurringFrequency } from "../../domain/enums.js";
+import { CATEGORY_ASSIGNMENT_NOTE, PERSONAL_CATEGORY } from "./personal-category.js";
+import { RecurringFrequency } from "../../domain/enums.js";
 import {
     confirmRecurringPaymentSchema,
     occurrencesQuerySchema,
@@ -58,9 +59,9 @@ export function recurringPaymentOperations(): DocumentedOperation[] {
             path: BASE,
             operationId: "createRecurringPayment",
             summary: "Dar de alta un pago recurrente",
-            description: `${REMINDER_NOTE} \`WEEKLY\` usa \`payDay\` 1 (lunes) a 7 (domingo); \`MONTHLY\` el día 1 a 31 de cada mes, ajustado al último día en meses cortos; \`YEARLY\` exige \`payMonth\` y un día válido para ese mes (29 de febrero cae el 28 en años no bisiestos). \`startDate\` es hoy por omisión. \`processingDays\` (0 a 10) es la demora entre el pago y el asiento en el banco. Superar 100 pagos por usuario responde 409. ${NOT_FOUND_NOTE}`,
+            description: `${REMINDER_NOTE} \`WEEKLY\` usa \`payDay\` 1 (lunes) a 7 (domingo); \`MONTHLY\` el día 1 a 31 de cada mes, ajustado al último día en meses cortos; \`YEARLY\` exige \`payMonth\` y un día válido para ese mes (29 de febrero cae el 28 en años no bisiestos). \`startDate\` es hoy por omisión. \`processingDays\` (0 a 10) es la demora entre el pago y el asiento en el banco. Superar 100 pagos por usuario responde 409. ${CATEGORY_ASSIGNMENT_NOTE} ${NOT_FOUND_NOTE}`,
             success: { status: 201, schema: "RecurringPayment", description: "Pago creado", headers: NO_STORE },
-            errors: [400, 401, 403, 404, 405, 409, 413, 415],
+            errors: [400, 401, 403, 404, 405, 409, 413, 415, 422],
             body: { $ref: "#/components/schemas/RecurringPaymentRequest" },
         },
         {
@@ -96,9 +97,9 @@ export function recurringPaymentOperations(): DocumentedOperation[] {
             path: `${BASE}/{id}`,
             operationId: "updateRecurringPayment",
             summary: "Reemplazar un pago recurrente propio",
-            description: `Reemplazo completo: \`category\` y \`processingDays\` omitidos quedan en null y 0; \`startDate\` omitida conserva la actual. Los movimientos ya confirmados no cambian. ${NOT_FOUND_NOTE}`,
+            description: `Reemplazo completo: \`category\` y \`processingDays\` omitidos quedan en null y 0; \`startDate\` omitida conserva la actual. Los movimientos ya confirmados no cambian. ${CATEGORY_ASSIGNMENT_NOTE} Repetir la categoría actual no la vuelve a validar. ${NOT_FOUND_NOTE}`,
             success: { status: 200, schema: "RecurringPayment", description: "Pago actualizado", headers: NO_STORE },
-            errors: [400, 401, 403, 404, 405, 413, 415],
+            errors: [400, 401, 403, 404, 405, 413, 415, 422],
             pathParams: ["id"],
             body: { $ref: "#/components/schemas/RecurringPaymentRequest" },
         },
@@ -160,7 +161,7 @@ export function recurringPaymentSchemas(): Record<string, Json> {
             payMonth: { type: "integer", minimum: 1, maximum: 12, nullable: true },
             startDate: CIVIL_DATE,
             accountId: UUID,
-            category: { type: "string", enum: [...Object.values(MovementCategory), null], nullable: true },
+            category: { ...PERSONAL_CATEGORY, nullable: true },
             processingDays: { type: "integer", minimum: 0, maximum: 10 },
             nextDueDate: { ...CIVIL_DATE, description: "Primera ocurrencia sin confirmar desde hoy." },
             createdAt: DATE_TIME,
@@ -186,7 +187,7 @@ export function recurringPaymentSchemas(): Record<string, Json> {
             date: CIVIL_DATE,
             amountInCents: { type: "integer", minimum: 1 },
             accountId: UUID,
-            category: { type: "string", enum: [...Object.values(MovementCategory), null], nullable: true },
+            category: { ...PERSONAL_CATEGORY, nullable: true },
             status: { type: "string", enum: ["CONFIRMED", "OVERDUE", "UPCOMING"] },
             movementId: { ...UUID, nullable: true },
             posting: { ...posting, nullable: true },

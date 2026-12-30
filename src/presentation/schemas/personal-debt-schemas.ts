@@ -1,8 +1,15 @@
 import { z } from "zod";
 import { DEBT_CONCEPT_MAX_LENGTH } from "../../domain/entities/personal-debt.js";
 import { COLLECTION_NOTE_MAX_LENGTH } from "../../domain/entities/debt-collection.js";
-import { MovementCategory, PersonalDebtStatus } from "../../domain/enums.js";
-import { TEXT_MAX_LENGTH, amountField, dateField, pageShape, uuidField } from "./entity-fields.js";
+import { PersonalDebtStatus } from "../../domain/enums.js";
+import {
+    TEXT_MAX_LENGTH,
+    amountField,
+    dateField,
+    pageShape,
+    personalCategoryField,
+    uuidField,
+} from "./entity-fields.js";
 import { sortFields } from "./search-fields.js";
 
 export const PERSONAL_DEBT_SORTABLE = ["createdAt", "date", "amountInCents", "remainingInCents"] as const;
@@ -17,7 +24,7 @@ const sourceSchema = z.discriminatedUnion("type", [
         type: z.literal("NEW_EXPENSE"),
         accountId: uuidField,
         spentInCents: amountField,
-        category: z.enum(MovementCategory).optional(),
+        category: personalCategoryField.optional(),
         description: z.string().trim().min(1).max(TEXT_MAX_LENGTH),
         date: dateField.optional(),
     }),

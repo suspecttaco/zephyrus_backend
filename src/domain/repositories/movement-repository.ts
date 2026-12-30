@@ -1,5 +1,5 @@
 import type { Movement } from "../entities/movement.js";
-import type { MovementCategory, MovementType } from "../enums.js";
+import type { MovementType } from "../enums.js";
 import type { Page, PageQuery, SortQuery } from "./pagination.js";
 
 export type MovementSortField = "id" | "date" | "amountInCents" | "createdAt";
@@ -7,7 +7,7 @@ export type MovementSortField = "id" | "date" | "amountInCents" | "createdAt";
 // Filtros compartidos por el listado de una cuenta y el de varias; las extensiones se agregan aquí.
 export interface MovementListFilter {
     type?: MovementType;
-    category?: MovementCategory;
+    category?: string;
     from?: Date;
     to?: Date;
     // Subcadena literal de la descripción, sin distinguir mayúsculas ni acentos (la ñ sí); ya viene validada por la capa de presentación.

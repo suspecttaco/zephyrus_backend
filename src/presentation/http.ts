@@ -5,6 +5,8 @@ import {
     AccountRejectedError,
     type AccountRejectionReason,
     BusinessConflictError,
+    CategoryConflictError,
+    type CategoryConflictReason,
     ComputeError,
     ComputeTimeoutError,
     ComputeUnavailableError,
@@ -76,9 +78,12 @@ export interface ErrorDetail {
         | ExpenseRejectionReason
         | AccountRejectionReason
         | AccountDeletionBlockReason
+        | CategoryConflictReason
         | "limit_reached"
         | "write_quota_exceeded";
     groupId?: string;
+    categoryId?: string;
+    count?: number;
     resource?: LimitedResource;
     limit?: number;
 }
@@ -181,6 +186,7 @@ const EXPENSE_REJECTION_MESSAGES: Record<ExpenseRejectionReason, string> = {
     unknown_shopping_list: "The shopping list does not exist in this household.",
     split_required: "Changing the amount requires a new split.",
     share_below_minimum: "Every share must be at least one cent.",
+    category_archived: "The category is archived.",
 };
 
 function expenseRejection(reason: ExpenseRejectionReason, field: string): ErrorResponse {
@@ -213,6 +219,18 @@ function deletionBlocked({ reason, groupIds }: AccountDeletionBlockedError): Err
             ? [{ field: "account", reason, message }]
             : groupIds.map((groupId) => ({ field: "account", reason, message, groupId }));
     return build(409, "conflict", details);
+}
+
+const CATEGORY_CONFLICT_MESSAGES: Record<CategoryConflictReason, string> = {
+    name_taken: "There is already a category with that name.",
+    name_archived: "There is an archived category with that name. Restore it instead.",
+    category_protected: "This category cannot be removed.",
+    category_in_use: "The category is used by current or future budgets or by recurring payments.",
+};
+
+function categoryConflict({ reason, detail }: CategoryConflictError): ErrorResponse {
+    const field = reason === "name_taken" || reason === "name_archived" ? "name" : "categoryId";
+    return build(409, "conflict", [{ field, reason, message: CATEGORY_CONFLICT_MESSAGES[reason], ...detail }]);
 }
 
 function resourceLimit({ resource, limit }: ResourceLimitError): ErrorResponse {
@@ -296,6 +314,7 @@ export function errorToResponse(error: unknown): ErrorResponse {
     }
 
     if (error instanceof ResourceLimitError) return resourceLimit(error);
+    if (error instanceof CategoryConflictError) return categoryConflict(error);
     if (error instanceof AccountDeletionBlockedError) return deletionBlocked(error);
     if (error instanceof InstallmentCycleChargedError || error instanceof InstallmentRescheduleError) {
         return build(409, "conflict", [{ field: "installmentPurchase", message: error.message }]);

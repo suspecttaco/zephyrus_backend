@@ -1,9 +1,9 @@
 import type { Budget } from "../../../domain/entities/budget.js";
 import type { IBudgetRepository } from "../../../domain/repositories/budget-repository.js";
-import type { IExpenseCategoryRepository } from "../../../domain/repositories/expense-category-repository.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { IReportDataRepository } from "../../../domain/repositories/report-data-repository.js";
+import type { CategoryResolver } from "../../category-resolver.js";
 import type { ComputePool, ComputeOutput } from "../../compute-pool.js";
 import { authorizeReportAccess } from "../../guards/authorize-report-access.js";
 import { passThroughReportCache } from "../../report-cache.js";
@@ -12,7 +12,7 @@ import { MAX_REPORT_FACTS } from "../../report-period.js";
 import type { ReportPeriod } from "../../report-period.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { BudgetReport } from "./report-types.js";
-import { assertWithinFactLimit, categoryNames, factLimit } from "./report-support.js";
+import { assertWithinFactLimit, factLimit } from "./report-support.js";
 
 const BUDGET_PAGE_SIZE = 200;
 
@@ -21,7 +21,7 @@ export interface GetBudgetReportDependencies {
     memberships: IGroupMembershipRepository;
     reportData: IReportDataRepository;
     budgets: IBudgetRepository;
-    categories: IExpenseCategoryRepository;
+    categories: CategoryResolver;
     computePool: ComputePool;
     reportCache?: ReportCache;
     maxFacts?: number;
@@ -52,11 +52,11 @@ export class GetBudgetReport {
         const core = await this.reportCache.read({ groupId: group.id, report: "budget", period: input.period }, () =>
             this.compute(group.id, input.period),
         );
-        const names = await categoryNames(this.deps.categories, [
+        const names = await this.deps.categories.namesFor({ groupId: group.id }, [
             ...core.rows.map((row) => row.categoryId),
             ...core.unbudgeted.map((row) => row.categoryId),
         ]);
-        const nameOf = (categoryId: string): string => names.get(categoryId) ?? "";
+        const nameOf = (categoryId: string): string => names.get(categoryId) ?? "Unknown";
         return {
             groupId: group.id,
             period: { from: input.period.from, to: input.period.to },

@@ -37,7 +37,9 @@ export class PostgresBudgetRepository extends PostgresRepository implements IBud
                 .createQueryBuilder("p")
                 .where("p.grupo_id = :groupId", { groupId: query.groupId });
             if (query.categoryId !== undefined) {
-                builder.andWhere("p.categoria_id = :categoryId", { categoryId: query.categoryId });
+                builder.andWhere("COALESCE(p.categoria_propia_id, p.categoria_id) = :categoryId", {
+                    categoryId: query.categoryId,
+                });
             }
             if (query.to !== undefined) builder.andWhere("p.periodo_inicio < :to", { to: query.to });
             if (query.from !== undefined) builder.andWhere("p.periodo_fin > :from", { from: query.from });
@@ -52,24 +54,13 @@ export class PostgresBudgetRepository extends PostgresRepository implements IBud
             const rows = await this.manager
                 .getRepository(budgetSchema)
                 .createQueryBuilder("p")
-                .where("p.grupo_id = :groupId AND p.categoria_id = :categoryId", { groupId, categoryId })
+                .where("p.grupo_id = :groupId AND COALESCE(p.categoria_propia_id, p.categoria_id) = :categoryId", {
+                    groupId,
+                    categoryId,
+                })
                 .andWhere("p.periodo_inicio < :to AND p.periodo_fin > :from", { from, to })
                 .getMany();
             return rows.map(toBudget);
-        });
-    }
-
-    existsForCategory(categoryId: string): Promise<boolean> {
-        if (!isUuid(categoryId)) return Promise.resolve(false);
-        return this.guard(async () => {
-            const row = await this.manager
-                .getRepository(budgetSchema)
-                .createQueryBuilder("p")
-                .select("p.id")
-                .where("p.categoria_id = :categoryId", { categoryId })
-                .limit(1)
-                .getOne();
-            return row !== null;
         });
     }
 
@@ -91,7 +82,14 @@ export class PostgresBudgetRepository extends PostgresRepository implements IBud
                 .into(budgetSchema)
                 .values(toBudgetRow(budget))
                 .orUpdate(
-                    ["grupo_id", "categoria_id", "monto_limite_centavos", "periodo_inicio", "periodo_fin"],
+                    [
+                        "grupo_id",
+                        "categoria_id",
+                        "categoria_propia_id",
+                        "monto_limite_centavos",
+                        "periodo_inicio",
+                        "periodo_fin",
+                    ],
                     ["id"],
                 )
                 .updateEntity(false)

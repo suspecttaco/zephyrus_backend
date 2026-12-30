@@ -1,4 +1,3 @@
-import type { MovementCategory } from "../../../domain/enums.js";
 import { AccountType } from "../../../domain/enums.js";
 import { DomainValidationError } from "../../../domain/errors.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
@@ -6,6 +5,7 @@ import type { IGroupMembershipRepository } from "../../../domain/repositories/gr
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import type { IReportDataRepository } from "../../../domain/repositories/report-data-repository.js";
+import { predefinedCategoriesOnly, type CategoryResolver } from "../../category-resolver.js";
 import { authorizeReportAccess } from "../../guards/authorize-report-access.js";
 import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../../time-zone-resolver.js";
@@ -32,7 +32,7 @@ export interface MonthlyReport {
     loanRepaymentsInCents: number;
     netAfterReimbursementsInCents: number;
     netCashInCents: number;
-    byCategory: { category: MovementCategory; totalInCents: number }[];
+    byCategory: { category: string; categoryName: string; totalInCents: number }[];
     byAccount: MonthlyAggregation["byAccount"];
     byPerson: PersonShare[];
     cardPayments: {
@@ -60,6 +60,7 @@ export interface GetMonthlyReportDependencies {
     maxFacts?: number;
     now?: () => Date;
     zones?: TimeZoneResolver;
+    categories?: CategoryResolver;
 }
 
 function safeSum(values: number[]): number {
@@ -148,7 +149,7 @@ export class GetMonthlyReport {
                 -totals.cashLoansInCents,
                 totals.loanRepaymentsInCents,
             ]),
-            byCategory: totals.byCategory,
+            byCategory: await this.named(input.context.ownerUserId, totals.byCategory),
             byAccount: totals.byAccount,
             byPerson: group ? await this.byPerson(group.id, range) : [],
             cardPayments: {
@@ -157,6 +158,18 @@ export class GetMonthlyReport {
             },
             cards,
         };
+    }
+
+    private async named(userId: string, rows: MonthlyAggregation["byCategory"]): Promise<MonthlyReport["byCategory"]> {
+        const names = await (this.deps.categories ?? predefinedCategoriesOnly).namesFor(
+            { userId },
+            rows.map((row) => row.category),
+        );
+        return rows.map(({ category, totalInCents }) => ({
+            category,
+            categoryName: names.get(category) ?? "Unknown",
+            totalInCents,
+        }));
     }
 
     private async byPerson(groupId: string, range: { from: Date; to: Date }): Promise<PersonShare[]> {

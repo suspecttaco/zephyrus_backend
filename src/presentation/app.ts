@@ -99,6 +99,7 @@ import type { IUserPreferencesRepository } from "../domain/repositories/user-pre
 import { createProtectedRouter, createPublicRouter } from "./route-access.js";
 import { addBudgetRoutes } from "./routes/budget-routes.js";
 import { addCategoryRoutes } from "./routes/category-routes.js";
+import { addHouseholdCategoryRoutes, addPersonalCategoryRoutes } from "./routes/scoped-category-routes.js";
 import { addPublicCatalogRoutes } from "./routes/catalog-routes.js";
 import { addExpenseRoutes } from "./routes/expense-routes.js";
 import { addGroupBalanceRoutes } from "./routes/group-balance-routes.js";
@@ -226,6 +227,7 @@ import { addSettlementRoutes } from "./routes/settlement-routes.js";
 import type { IBudgetRepository } from "../domain/repositories/budget-repository.js";
 import type { ICrossBalanceRepository } from "../domain/repositories/cross-balance-repository.js";
 import type { IExpenseCategoryRepository } from "../domain/repositories/expense-category-repository.js";
+import type { IOwnCategoryRepository } from "../domain/repositories/own-category-repository.js";
 import type { IExpenseParticipationRepository } from "../domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../domain/repositories/expense-repository.js";
 import type { IExpenseRequestRepository } from "../domain/repositories/expense-request-repository.js";
@@ -250,16 +252,23 @@ import { CrossBalanceLedger } from "../application/cross-balance-ledger.js";
 import { CreateExpense } from "../application/use-cases/create-expense.js";
 import { CreateBudget } from "../application/use-cases/budgets/create-budget.js";
 import { ListBudgets } from "../application/use-cases/budgets/list-budgets.js";
-import { CreateCategory } from "../application/use-cases/categories/create-category.js";
-import { DeleteCategory } from "../application/use-cases/categories/delete-category.js";
+import { ArchiveScopedCategory } from "../application/use-cases/categories/archive-scoped-category.js";
+import {
+    HouseholdCategoryAccess,
+    PersonalCategoryAccess,
+    type CategoryAccess,
+} from "../application/use-cases/categories/category-access.js";
+import { CreateScopedCategory } from "../application/use-cases/categories/create-scoped-category.js";
+import { ListScopedCategories } from "../application/use-cases/categories/list-scoped-categories.js";
+import { RenameScopedCategory } from "../application/use-cases/categories/rename-scoped-category.js";
+import { RestoreScopedCategory } from "../application/use-cases/categories/restore-scoped-category.js";
+import { CategoryResolver } from "../application/category-resolver.js";
 import { GetCategory } from "../application/use-cases/categories/get-category.js";
 import { ListCategories } from "../application/use-cases/categories/list-categories.js";
 import { ListPublicCatalog } from "../application/use-cases/categories/list-public-catalog.js";
-import { RenameCategory } from "../application/use-cases/categories/rename-category.js";
 import { SplitExpense } from "../application/use-cases/expenses/split-expense.js";
 import { CreateExpenseForGroup } from "../application/use-cases/expenses/create-expense-for-group.js";
 import { DeleteExpense } from "../application/use-cases/expenses/delete-expense.js";
-import { ExpenseCategoryViews } from "../application/use-cases/expenses/expense-category-views.js";
 import { GetExpense } from "../application/use-cases/expenses/get-expense.js";
 import { ListExpenses } from "../application/use-cases/expenses/list-expenses.js";
 import { UpdateExpense } from "../application/use-cases/expenses/update-expense.js";
@@ -385,6 +394,7 @@ export interface AppDependencies {
     groupMembershipRepository: IGroupMembershipRepository;
     householdInvitationRepository: IHouseholdInvitationRepository;
     expenseCategoryRepository: IExpenseCategoryRepository;
+    ownCategoryRepository: IOwnCategoryRepository;
     expenseRepository: IExpenseRepository;
     expenseParticipationRepository: IExpenseParticipationRepository;
     expenseRequestRepository: IExpenseRequestRepository;
@@ -563,12 +573,14 @@ export function createApp(deps: AppDependencies): Express {
         ),
         unitOfWork,
     };
+    const categoryResolver = new CategoryResolver(deps.ownCategoryRepository, deps.expenseCategoryRepository);
     const registerMovement = new RegisterMovement(
         deps.movementRepository,
         deps.accountRepository,
         unitOfWork,
         domainEvents,
         zones,
+        categoryResolver,
     );
     const debtSync = new SyncDebtsForPurchase(deps.personalDebtRepository, domainEvents, deps.now);
     const debtViews = new PersonalDebtViewBuilder(deps.contactRepository, deps.accountRepository);
@@ -589,6 +601,7 @@ export function createApp(deps: AppDependencies): Express {
             deps.personalDebtRepository,
             deps.recurringPaymentRepository,
             zones,
+            categoryResolver,
         ),
         deleteMovement: new DeleteMovement(
             deps.movementRepository,
@@ -846,6 +859,7 @@ export function createApp(deps: AppDependencies): Express {
             sessions: refreshSessions,
             accountTokens,
             expenseRequests: deps.expenseRequestRepository,
+            categories: deps.ownCategoryRepository,
             events: deps.eventRepository,
             auditLogs: deps.auditLogRepository,
         },
@@ -1088,6 +1102,7 @@ export function createApp(deps: AppDependencies): Express {
             deps.now,
             zones,
             limits,
+            categoryResolver,
         ),
         updateRecurringPayment: new UpdateRecurringPayment(
             deps.recurringPaymentRepository,
@@ -1096,6 +1111,7 @@ export function createApp(deps: AppDependencies): Express {
             domainEvents,
             deps.now,
             zones,
+            categoryResolver,
         ),
         deleteRecurringPayment: new DeleteRecurringPayment(deps.recurringPaymentRepository, unitOfWork, domainEvents),
         listOccurrences: new ListRecurringPaymentOccurrences(
@@ -1296,15 +1312,28 @@ export function createApp(deps: AppDependencies): Express {
     addCategoryRoutes(protectedRouter, {
         listCategories: new ListCategories(categories),
         getCategory: new GetCategory(categories),
-        createCategory: new CreateCategory(categories, unitOfWork),
-        renameCategory: new RenameCategory(categories, unitOfWork),
-        deleteCategory: new DeleteCategory(categories, expenses, budgets, unitOfWork),
     });
+    const ownCategories = deps.ownCategoryRepository;
+    const scopedCategoryUseCases = (access: CategoryAccess) => ({
+        list: new ListScopedCategories(access, categoryResolver, limits),
+        create: new CreateScopedCategory(access, categoryResolver, ownCategories, unitOfWork, deps.now, limits),
+        rename: new RenameScopedCategory(access, categoryResolver, ownCategories, unitOfWork, deps.now),
+        archive: new ArchiveScopedCategory(access, categoryResolver, ownCategories, unitOfWork, deps.now),
+        restore: new RestoreScopedCategory(access, categoryResolver, ownCategories, unitOfWork, deps.now, limits),
+    });
+    addHouseholdCategoryRoutes(
+        protectedRouter,
+        scopedCategoryUseCases(new HouseholdCategoryAccess(groups, memberships, budgets)),
+    );
+    addPersonalCategoryRoutes(
+        protectedRouter,
+        scopedCategoryUseCases(new PersonalCategoryAccess(userRepository, deps.recurringPaymentRepository)),
+    );
     const expenseAccess = { groups, memberships, expenses, debts: householdDebts, shoppingLists };
     const createExpense = new CreateExpenseForGroup(
         groups,
         memberships,
-        categories,
+        categoryResolver,
         new CreateExpense(expenses, participations, ledger, unitOfWork),
         unitOfWork,
         domainEvents,
@@ -1316,10 +1345,17 @@ export function createApp(deps: AppDependencies): Express {
         getExpense: new GetExpense(expenseAccess, participations),
         createExpense,
         splitExpense: new SplitExpense(createExpense),
-        updateExpense: new UpdateExpense(expenseAccess, categories, participations, ledger, unitOfWork, domainEvents),
+        updateExpense: new UpdateExpense(
+            expenseAccess,
+            categoryResolver,
+            participations,
+            ledger,
+            unitOfWork,
+            domainEvents,
+        ),
         deleteExpense: new DeleteExpense(expenseAccess, participations, ledger, unitOfWork, domainEvents),
         expenseDebts: new ExpenseDebtViews(memberships, householdDebts),
-        expenseCategories: new ExpenseCategoryViews(categories),
+        categories: categoryResolver,
     });
     addHouseholdDebtRoutes(protectedRouter, {
         createHouseholdDebt: new CreateHouseholdDebt(
@@ -1419,11 +1455,12 @@ export function createApp(deps: AppDependencies): Express {
             deps.householdProjectionRepository,
             deps.eventRepository,
         ),
+        categories: categoryResolver,
     });
     addAuditLogRoutes(protectedRouter, { listAuditLogs: new ListAuditLogs(deps.auditLogRepository, memberships) });
     addBudgetRoutes(protectedRouter, {
         listBudgets: new ListBudgets(groups, memberships, budgets, deps.now, zones),
-        createBudget: new CreateBudget(groups, memberships, categories, budgets, unitOfWork, deps.now, limits),
+        createBudget: new CreateBudget(groups, memberships, categoryResolver, budgets, unitOfWork, deps.now, limits),
     });
     const reportAccess = {
         groups,
@@ -1445,9 +1482,9 @@ export function createApp(deps: AppDependencies): Express {
     const getDistributionReport = new GetDistributionReport({
         ...reportAccess,
         accounts: deps.accountRepository,
-        categories,
+        categories: categoryResolver,
     });
-    const getBudgetReport = new GetBudgetReport({ ...reportAccess, budgets, categories });
+    const getBudgetReport = new GetBudgetReport({ ...reportAccess, budgets, categories: categoryResolver });
     const getAnalyticsReport = new GetAnalyticsReport({ ...reportAccess, crossBalances, now: deps.now, zones });
     addReportRoutes(protectedRouter, {
         getBalanceReport,
@@ -1463,6 +1500,7 @@ export function createApp(deps: AppDependencies): Express {
             maxFacts: deps.reportMaxFacts,
             now: deps.now,
             zones,
+            categories: categoryResolver,
         }),
         exportExecutiveReport: new ExportExecutiveReport({
             groups,
@@ -1489,10 +1527,14 @@ export function createApp(deps: AppDependencies): Express {
             contacts: deps.contactRepository,
             recurringPayments: deps.recurringPaymentRepository,
             personalDebts: deps.personalDebtRepository,
+            categories: categoryResolver,
+            ownCategories: deps.ownCategoryRepository,
             writeQuota: deps.writeQuota,
             limits,
         }),
         getHouseholdLimits: new GetHouseholdLimits({
+            categories: categoryResolver,
+            ownCategories,
             groups,
             memberships,
             users: userRepository,

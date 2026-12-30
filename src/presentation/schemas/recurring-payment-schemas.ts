@@ -1,10 +1,18 @@
 import { z } from "zod";
 import { daysBetween, daysInMonth } from "../../domain/civil-date.js";
-import { MovementCategory, RecurringFrequency } from "../../domain/enums.js";
+import { RecurringFrequency } from "../../domain/enums.js";
 import { normalizeId } from "../../domain/identifiers.js";
 import { MAX_OCCURRENCE_RANGE_DAYS } from "../../application/use-cases/recurring-payments/list-recurring-payment-occurrences.js";
 import { RECURRING_MAX_PROCESSING_DAYS } from "../../domain/entities/recurring-payment.js";
-import { amountField, civilDateField, dateField, nameField, pageShape, textField } from "./entity-fields.js";
+import {
+    amountField,
+    civilDateField,
+    dateField,
+    nameField,
+    pageShape,
+    personalCategoryField,
+    textField,
+} from "./entity-fields.js";
 import { sortFields } from "./search-fields.js";
 
 export const RECURRING_PAYMENT_SORTABLE = ["name", "amountInCents", "createdAt", "id"] as const;
@@ -24,7 +32,7 @@ export const recurringPaymentSchema = z
         payMonth: z.int().min(1).max(12).nullable().optional(),
         startDate: civilDateField.optional(),
         accountId: idField,
-        category: z.enum(MovementCategory).nullable().optional(),
+        category: personalCategoryField.nullable().optional(),
         processingDays: z.int().min(0).max(RECURRING_MAX_PROCESSING_DAYS).optional(),
     })
     .superRefine((value, ctx) => {
@@ -55,7 +63,7 @@ export const recurringPaymentListQuerySchema = z.strictObject({
     ...pageShape,
     accountId: idField.optional(),
     frequency: z.enum(RecurringFrequency).optional(),
-    category: z.enum(MovementCategory).optional(),
+    category: personalCategoryField.optional(),
     ...sortFields(RECURRING_PAYMENT_SORTABLE, { sortBy: "name", order: "asc" }),
 });
 

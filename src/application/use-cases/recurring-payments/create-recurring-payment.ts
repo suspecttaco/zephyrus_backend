@@ -1,11 +1,13 @@
+import { OTHER_PERSONAL_CATEGORY } from "../../../domain/category-list.js";
 import { randomUUID } from "node:crypto";
 import type { CivilDate } from "../../../domain/civil-date.js";
 import { DomainEventType } from "../../../domain/domain-event-types.js";
 import { RecurringPayment } from "../../../domain/entities/recurring-payment.js";
-import type { MovementCategory, RecurringFrequency } from "../../../domain/enums.js";
+import type { RecurringFrequency } from "../../../domain/enums.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IRecurringPaymentRepository } from "../../../domain/repositories/recurring-payment-repository.js";
 import { todayIn } from "../../business-date.js";
+import { predefinedCategoriesOnly, type CategoryResolver } from "../../category-resolver.js";
 import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
@@ -29,7 +31,7 @@ export interface RecurringPaymentInput {
     payMonth?: number | null;
     startDate?: CivilDate;
     accountId: string;
-    category?: MovementCategory | null;
+    category?: string | null;
     processingDays?: number;
 }
 
@@ -42,6 +44,7 @@ export class CreateRecurringPayment {
         private readonly now: () => Date = () => new Date(),
         private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
         private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
+        private readonly categories: CategoryResolver = predefinedCategoriesOnly,
     ) {}
 
     async execute(input: { context: RequestContext; payment: RecurringPaymentInput }): Promise<RecurringPaymentView> {
@@ -70,6 +73,9 @@ export class CreateRecurringPayment {
                 processingDays: fields.processingDays ?? 0,
                 now,
             });
+            if (payment.category !== null && payment.category !== OTHER_PERSONAL_CATEGORY) {
+                await this.categories.assertAssignable({ userId: context.ownerUserId }, payment.category);
+            }
             await this.payments.save(payment);
             await this.domainEvents.record({
                 type: DomainEventType.RECURRING_PAYMENT_CREATED,

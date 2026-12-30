@@ -1,4 +1,4 @@
-import type { MovementCategory, MovementType } from "../../domain/enums.js";
+import type { MovementType } from "../../domain/enums.js";
 import type {
     ExpenseFact,
     IReportDataRepository,
@@ -11,7 +11,7 @@ import { PostgresRepository } from "./postgres-repository.js";
 import { isUuid } from "./uuid.js";
 import { centsTransformer } from "./value-transformers.js";
 
-const EXPENSE_FACTS = `SELECT "id", "categoria_id", "pagado_por", "monto_centavos", "fecha"
+const EXPENSE_FACTS = `SELECT "id", COALESCE("categoria_propia_id", "categoria_id") AS "categoria_id", "pagado_por", "monto_centavos", "fecha"
 FROM "gastos"
 WHERE "grupo_id" = $1 AND "eliminado_en" IS NULL AND "fecha" >= $2 AND "fecha" < $3
 ORDER BY "fecha"
@@ -24,12 +24,13 @@ WHERE g."grupo_id" = $1 AND g."eliminado_en" IS NULL AND p."eliminado_en" IS NUL
   AND g."fecha" >= $2 AND g."fecha" < $3
 LIMIT $4`;
 
-const MOVEMENT_FACTS = `SELECT "account_id", "category", "amount_cents"
+const MOVEMENT_FACTS = `SELECT "account_id", COALESCE("categoria_propia_id"::text, "category") AS "category", "amount_cents"
 FROM "movements"
 WHERE "account_id" = ANY($1::uuid[]) AND "type" = 'EXPENSE' AND NOT "es_prestamo_efectivo" AND "date" >= $2 AND "date" < $3
 LIMIT $4`;
 
-const MONTHLY_MOVEMENT_FACTS = `SELECT m."id", m."account_id", m."destination_account_id", m."type", m."category", m."amount_cents",
+const MONTHLY_MOVEMENT_FACTS = `SELECT m."id", m."account_id", m."destination_account_id", m."type",
+  COALESCE(m."categoria_propia_id"::text, m."category") AS "category", m."amount_cents",
   m."es_prestamo_efectivo" AS "cash_loan", d."origen" AS "debt_origin"
 FROM "movements" m
 LEFT JOIN "cobros_deuda_personal" c ON c."id" = m."cobro_deuda_personal_id"
@@ -44,7 +45,7 @@ interface RawMonthlyMovementFact {
     account_id: string;
     destination_account_id: string | null;
     type: MovementType;
-    category: MovementCategory | null;
+    category: string | null;
     amount_cents: string;
     cash_loan: boolean;
     debt_origin: string | null;

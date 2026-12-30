@@ -1,3 +1,4 @@
+import { MAX_ACTIVE_CATEGORIES, MAX_OWN_CATEGORY_ROWS } from "../domain/category-list.js";
 import { ResourceLimitError } from "../domain/errors.js";
 import type { LimitedResource } from "../domain/errors.js";
 
@@ -22,6 +23,10 @@ export const DEFAULT_RESOURCE_LIMITS: ResourceLimits = {
     household_debts_per_creditor: 100,
     personal_debt_collections: 200,
     household_debt_collections: 100,
+    household_categories: MAX_ACTIVE_CATEGORIES,
+    household_categories_total: MAX_OWN_CATEGORY_ROWS,
+    personal_categories: MAX_ACTIVE_CATEGORIES,
+    personal_categories_total: MAX_OWN_CATEGORY_ROWS,
 };
 
 export function assertWithinLimit(resource: LimitedResource, used: number, limits: ResourceLimits): void {

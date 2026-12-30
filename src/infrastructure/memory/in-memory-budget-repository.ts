@@ -50,7 +50,7 @@ export class InMemoryBudgetRepository implements IBudgetRepository, SnapshotCapa
         );
     }
 
-    existsForCategory(categoryId: string): Promise<boolean> {
+    existsWithCategory(categoryId: string): Promise<boolean> {
         return Promise.resolve(this.store.values().some((budget) => budget.categoryId === categoryId));
     }
 

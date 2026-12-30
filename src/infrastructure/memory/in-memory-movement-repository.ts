@@ -34,6 +34,10 @@ function matchesFilter(movement: Movement, filter: MovementListFilter): boolean 
 export class InMemoryMovementRepository implements IMovementRepository, SnapshotCapable {
     private readonly store = new MemoryStore<Movement>();
 
+    existsWithCategory(categoryId: string): Promise<boolean> {
+        return Promise.resolve(this.store.values().some((movement) => movement.category === categoryId));
+    }
+
     findById(id: string): Promise<Movement | null> {
         return Promise.resolve(this.store.get(id) ?? null);
     }

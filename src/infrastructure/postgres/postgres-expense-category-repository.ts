@@ -59,6 +59,18 @@ export class PostgresExpenseCategoryRepository extends PostgresRepository implem
         });
     }
 
+    listAll(): Promise<ExpenseCategory[]> {
+        return this.guard(async () => {
+            const rows = await this.manager
+                .getRepository(expenseCategorySchema)
+                .createQueryBuilder("c")
+                .orderBy(SORT_COLUMNS.createdAt, "ASC")
+                .addOrderBy("c.seq", "ASC")
+                .getMany();
+            return rows.map(toExpenseCategory);
+        });
+    }
+
     list(query: CategoryListQuery): Promise<Page<ExpenseCategory>> {
         return this.guard(async () => {
             const builder = this.manager.getRepository(expenseCategorySchema).createQueryBuilder("c");

@@ -1,8 +1,10 @@
+import { OTHER_PERSONAL_CATEGORY } from "../../../domain/category-list.js";
 import { DomainEventType } from "../../../domain/domain-event-types.js";
 import { NotFoundError } from "../../../domain/errors.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IRecurringPaymentRepository } from "../../../domain/repositories/recurring-payment-repository.js";
 import { todayIn } from "../../business-date.js";
+import { predefinedCategoriesOnly, type CategoryResolver } from "../../category-resolver.js";
 import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
@@ -25,6 +27,7 @@ export class UpdateRecurringPayment {
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly now: () => Date = () => new Date(),
         private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
+        private readonly categories: CategoryResolver = predefinedCategoriesOnly,
     ) {}
 
     async execute(input: {
@@ -36,6 +39,8 @@ export class UpdateRecurringPayment {
         const zone = await this.zones.forUser(context.ownerUserId);
         return this.unitOfWork.run(async () => {
             await requireOwnedRecurringPayment(this.payments, input.paymentId, context.ownerUserId);
+            // Quitar una categoría toma este mismo bloqueo: no puede colarse entre la validación y el guardado.
+            await this.payments.lockOwner(context.ownerUserId);
             // El pago se bloquea antes que las cuentas, igual que al confirmar, y se relee: otra edición o baja pudo
             // ganar la espera.
             const current = await this.payments.findByIdForUpdate(input.paymentId);
@@ -59,6 +64,10 @@ export class UpdateRecurringPayment {
                 },
                 now,
             );
+            const { category } = updated;
+            if (category !== null && category !== current.category && category !== OTHER_PERSONAL_CATEGORY) {
+                await this.categories.assertAssignable({ userId: context.ownerUserId }, category);
+            }
             await this.payments.save(updated);
             await this.domainEvents.record({
                 type: DomainEventType.RECURRING_PAYMENT_UPDATED,

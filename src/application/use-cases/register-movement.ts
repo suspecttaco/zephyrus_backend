@@ -1,14 +1,15 @@
+import { OTHER_PERSONAL_CATEGORY } from "../../domain/category-list.js";
 import { randomUUID } from "node:crypto";
 import type { CivilDate } from "../../domain/civil-date.js";
 import type { Account } from "../../domain/entities/account.js";
 import { Movement } from "../../domain/entities/movement.js";
 import { InvalidTransferError, NotFoundError } from "../../domain/errors.js";
 import { MovementType } from "../../domain/enums.js";
-import type { MovementCategory } from "../../domain/enums.js";
 import type { IMovementRepository } from "../../domain/repositories/movement-repository.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import { DomainEventType } from "../../domain/domain-event-types.js";
 import { DEFAULT_TIME_ZONE } from "../../domain/time-zone-catalog.js";
+import { predefinedCategoriesOnly, type CategoryResolver } from "../category-resolver.js";
 import { lockAccounts } from "../guards/lock-accounts.js";
 import { noopDomainEventRecorder } from "../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../domain-event-recorder.js";
@@ -27,13 +28,14 @@ export class RegisterMovement {
         private readonly unitOfWork: UnitOfWork = directUnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
         private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
+        private readonly categories: CategoryResolver = predefinedCategoriesOnly,
     ) {}
 
     async execute(input: {
         accountId: string;
         type: MovementType;
         amountInCents: number;
-        category?: MovementCategory;
+        category?: string;
         description: string;
         destinationAccountId?: string; // obligatorio solo si type = TRANSFER
         date?: Date;
@@ -67,6 +69,10 @@ export class RegisterMovement {
                 recurringPaymentId: recurring?.paymentId ?? null,
                 occurrenceDate: recurring?.occurrenceDate ?? null,
             });
+            // La de un pago recurrente se validó al asignarla y confirmar no vuelve a exigirla. «Otro» no se quita.
+            if (!recurring && movement.category !== null && movement.category !== OTHER_PERSONAL_CATEGORY) {
+                await this.categories.assertAssignable({ userId: seen.userId }, movement.category);
+            }
             const isTransfer = movement.type === MovementType.TRANSFER && movement.destinationAccountId !== null;
 
             if (isTransfer) {

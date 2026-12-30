@@ -51,7 +51,18 @@ export function projectionSchemas(): Record<string, Json> {
                 expenses: object({
                     count: COUNT,
                     totalInCents: CENTS,
-                    byCategory: { type: "array", items: bucket("categoryId") },
+                    byCategory: {
+                        type: "array",
+                        items: object({
+                            categoryId: UUID,
+                            categoryName: {
+                                type: "string",
+                                description: "Nombre vigente en el hogar; `Unknown` si no se puede resolver.",
+                            },
+                            count: COUNT,
+                            totalInCents: CENTS,
+                        }),
+                    },
                     byPayer: { type: "array", items: bucket("userId") },
                 }),
                 settlements: object({

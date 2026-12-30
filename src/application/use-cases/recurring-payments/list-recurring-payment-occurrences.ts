@@ -1,7 +1,6 @@
 import { civilToIso, daysBetween, type CivilDate } from "../../../domain/civil-date.js";
 import type { Account } from "../../../domain/entities/account.js";
 import type { RecurringPayment } from "../../../domain/entities/recurring-payment.js";
-import type { MovementCategory } from "../../../domain/enums.js";
 import { DomainValidationError } from "../../../domain/errors.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { Page } from "../../../domain/repositories/pagination.js";
@@ -26,7 +25,7 @@ export interface RecurringOccurrence {
     date: CivilDate;
     amountInCents: number;
     accountId: string;
-    category: MovementCategory | null;
+    category: string | null;
     status: OccurrenceStatus;
     movementId: string | null;
     posting: Posting | null;

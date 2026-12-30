@@ -1,6 +1,14 @@
 import { z } from "zod";
-import { MovementCategory, MovementType } from "../../domain/enums.js";
-import { TEXT_MAX_LENGTH, amountField, civilDateField, dateField, pageShape, uuidField } from "./entity-fields.js";
+import { MovementType } from "../../domain/enums.js";
+import {
+    TEXT_MAX_LENGTH,
+    amountField,
+    civilDateField,
+    dateField,
+    pageShape,
+    personalCategoryField,
+    uuidField,
+} from "./entity-fields.js";
 import { booleanQueryField, searchTextField, sortFields } from "./search-fields.js";
 
 // La descripción puede ir vacía: así la aceptaba el contrato vigente de movimientos.
@@ -10,7 +18,7 @@ export const createMovementSchema = z.strictObject({
     type: z.enum(MovementType),
     amountInCents: amountField,
     description: descriptionField,
-    category: z.enum(MovementCategory).nullable().optional(),
+    category: personalCategoryField.nullable().optional(),
     destinationAccountId: uuidField.nullable().optional(),
     date: dateField.nullable().optional(),
     postedDate: civilDateField.nullable().optional(),
@@ -22,7 +30,7 @@ export const updateMovementSchema = z.strictObject({
     accountId: uuidField,
     description: descriptionField,
     date: dateField,
-    category: z.enum(MovementCategory).nullable().optional(),
+    category: personalCategoryField.nullable().optional(),
     destinationAccountId: uuidField.nullable().optional(),
     postedDate: civilDateField.nullable().optional(),
 });
@@ -33,7 +41,7 @@ export const movementListQuerySchema = z
     .strictObject({
         ...pageShape,
         type: z.enum(MovementType).optional(),
-        category: z.enum(MovementCategory).optional(),
+        category: personalCategoryField.optional(),
         from: dateField.optional(),
         to: dateField.optional(),
         q: searchTextField.optional(),

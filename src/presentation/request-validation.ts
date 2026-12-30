@@ -11,6 +11,7 @@ const CUSTOM_MESSAGES: Record<string, string> = {
     password_max_bytes: "Must be at most 72 bytes long.",
     password_letter: "Must contain at least one letter.",
     password_digit: "Must contain at least one digit.",
+    personal_category: "Invalid value.",
     at_least_one_field: "At least one field is required.",
     user_id_or_email: "Provide exactly one of userId or email.",
     split_duplicate_user: "Each user may appear only once.",

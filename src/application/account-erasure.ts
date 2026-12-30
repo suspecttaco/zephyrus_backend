@@ -24,6 +24,7 @@ import type { IHouseholdDebtRepository } from "../domain/repositories/household-
 import type { IInstallmentPurchaseRepository } from "../domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../domain/repositories/movement-repository.js";
 import type { INotificationRepository } from "../domain/repositories/notification-repository.js";
+import type { IOwnCategoryRepository } from "../domain/repositories/own-category-repository.js";
 import type { IPersonalDebtRepository } from "../domain/repositories/personal-debt-repository.js";
 import type { IRecurringPaymentRepository } from "../domain/repositories/recurring-payment-repository.js";
 import type { IRefreshSessionRepository } from "../domain/repositories/refresh-session-repository.js";
@@ -97,6 +98,7 @@ export interface AccountErasureRepositories extends MemberDependencyRepositories
     sessions: Pick<IRefreshSessionRepository, "deleteByUser">;
     accountTokens: Pick<IAccountTokenRepository, "deleteByUser">;
     expenseRequests: Pick<IExpenseRequestRepository, "deleteByUser">;
+    categories: Pick<IOwnCategoryRepository, "deleteByUser">;
     events: Pick<IEventRepository, "eraseActor">;
     auditLogs: Pick<IAuditLogRepository, "eraseActor">;
 }
@@ -229,6 +231,7 @@ export class AccountErasure {
         await repos.personalDebts.deleteByCreditor(userId);
         await repos.movements.deleteByAccounts(accountIds, "all");
         await repos.recurringPayments.deleteByUser(userId);
+        await repos.categories.deleteByUser(userId);
         await repos.purchases.deleteByAccounts(accountIds);
         await repos.contacts.deleteByUser(userId);
         await repos.accounts.deleteByUser(userId);

@@ -14,6 +14,8 @@ export interface IExpenseCategoryRepository {
     findByIds(ids: readonly string[]): Promise<ExpenseCategory[]>;
     findByName(name: string): Promise<ExpenseCategory | null>;
     list(query: CategoryListQuery): Promise<Page<ExpenseCategory>>;
+    // El catálogo completo en orden de alta, sin caché.
+    listAll(): Promise<ExpenseCategory[]>;
     save(category: ExpenseCategory): Promise<void>;
     delete(id: string): Promise<void>;
 }

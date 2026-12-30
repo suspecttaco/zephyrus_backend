@@ -97,10 +97,6 @@ export class InvalidatingBudgetRepository implements IBudgetRepository {
         return this.inner.findOverlapping(groupId, categoryId, from, to);
     }
 
-    existsForCategory(categoryId: string): Promise<boolean> {
-        return this.inner.existsForCategory(categoryId);
-    }
-
     lockForCreation(groupId: string, categoryId: string): Promise<void> {
         return this.inner.lockForCreation(groupId, categoryId);
     }

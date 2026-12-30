@@ -1,14 +1,15 @@
+import { OTHER_PERSONAL_CATEGORY } from "../../domain/category-list.js";
 import type { CivilDate } from "../../domain/civil-date.js";
 import type { Account } from "../../domain/entities/account.js";
 import { Movement } from "../../domain/entities/movement.js";
 import { MovementType } from "../../domain/enums.js";
-import type { MovementCategory } from "../../domain/enums.js";
 import { BusinessConflictError, NotFoundError } from "../../domain/errors.js";
 import type { IAccountRepository } from "../../domain/repositories/account-repository.js";
 import type { IMovementRepository } from "../../domain/repositories/movement-repository.js";
 import type { IPersonalDebtRepository } from "../../domain/repositories/personal-debt-repository.js";
 import type { IRecurringPaymentRepository } from "../../domain/repositories/recurring-payment-repository.js";
 import { PersonalDebtStatus } from "../../domain/enums.js";
+import { predefinedCategoriesOnly, type CategoryResolver } from "../category-resolver.js";
 import { lockAccounts } from "../guards/lock-accounts.js";
 import { requireOwnedAccount } from "../require-owned-account.js";
 import { DomainEventType } from "../../domain/domain-event-types.js";
@@ -29,7 +30,7 @@ export interface MovementEditInput {
     destinationAccountId?: string | null;
     date: Date;
     postedDate?: CivilDate | null;
-    category?: MovementCategory | null;
+    category?: string | null;
     description: string;
 }
 
@@ -42,6 +43,7 @@ export class UpdateMovement {
         private readonly debts: Pick<IPersonalDebtRepository, "findByMovementIds">,
         private readonly recurringPayments?: Pick<IRecurringPaymentRepository, "findByIdForUpdate">,
         private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
+        private readonly categories: CategoryResolver = predefinedCategoriesOnly,
     ) {}
 
     async execute(input: {
@@ -135,6 +137,11 @@ export class UpdateMovement {
             }
             const updated = movement.recurringPaymentId === draft.recurringPaymentId ? draft : rebuild(movement);
             await this.assertDebtGuards(movement, updated);
+            // Repetir la categoría actual no la vuelve a validar: puede estar archivada.
+            const { category } = updated;
+            if (category !== null && category !== movement.category && category !== OTHER_PERSONAL_CATEGORY) {
+                await this.categories.assertAssignable({ userId: input.context.ownerUserId }, category);
+            }
             const missing = [movement.accountId, movement.destinationAccountId].filter(
                 (id): id is string => id !== null && !affected.has(id),
             );

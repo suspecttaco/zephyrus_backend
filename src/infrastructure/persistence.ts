@@ -37,6 +37,7 @@ import type { IMovementRepository } from "../domain/repositories/movement-reposi
 import type { INotificationRepository } from "../domain/repositories/notification-repository.js";
 import type { ISecurityAuditRepository } from "../domain/repositories/security-audit-repository.js";
 import type { ISettlementHistoryRepository } from "../domain/repositories/settlement-history-repository.js";
+import type { IOwnCategoryRepository } from "../domain/repositories/own-category-repository.js";
 import type { ISettlementRepository } from "../domain/repositories/settlement-repository.js";
 import type { IUserRepository } from "../domain/repositories/user-repository.js";
 import type { PoolStats } from "../application/persistence-metrics.js";
@@ -58,6 +59,7 @@ export interface Persistence {
     groupMembershipRepository: IGroupMembershipRepository;
     householdInvitationRepository: IHouseholdInvitationRepository;
     expenseCategoryRepository: IExpenseCategoryRepository;
+    ownCategoryRepository: IOwnCategoryRepository;
     expenseRepository: IExpenseRepository;
     expenseParticipationRepository: IExpenseParticipationRepository;
     expenseRequestRepository: IExpenseRequestRepository;

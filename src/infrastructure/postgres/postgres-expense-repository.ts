@@ -118,6 +118,7 @@ export class PostgresExpenseRepository extends PostgresRepository implements IEx
                         "grupo_id",
                         "pagado_por",
                         "categoria_id",
+                        "categoria_propia_id",
                         "lista_compras_id",
                         "descripcion",
                         "notas",
@@ -154,7 +155,11 @@ export class PostgresExpenseRepository extends PostgresRepository implements IEx
         if (!filter.includeDeleted) builder.andWhere("e.eliminado_en IS NULL");
         if (filter.groupId !== undefined) builder.andWhere("e.grupo_id = :groupId", { groupId: filter.groupId });
         if (filter.categoryId !== undefined) {
-            builder.andWhere("e.categoria_id = :categoryId", { categoryId: filter.categoryId });
+            // En dos ramas y no con COALESCE: así siguen sirviendo los índices de cada columna.
+            builder.andWhere(
+                "(e.categoria_propia_id = :categoryId OR (e.categoria_propia_id IS NULL AND e.categoria_id = :categoryId))",
+                { categoryId: filter.categoryId },
+            );
         }
         if (filter.paidBy !== undefined) builder.andWhere("e.pagado_por = :paidBy", { paidBy: filter.paidBy });
         if (filter.from !== undefined) builder.andWhere("e.fecha >= :from", { from: filter.from });

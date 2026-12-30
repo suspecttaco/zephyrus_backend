@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { MovementCategory, MovementType } from "../../domain/enums.js";
+import { MovementType } from "../../domain/enums.js";
 import { normalizeId } from "../../domain/identifiers.js";
-import { dateField } from "./entity-fields.js";
+import { dateField, personalCategoryField } from "./entity-fields.js";
 import { MOVEMENT_SORTABLE } from "./movement-schemas.js";
 import { queryInteger } from "./query-schemas.js";
 import { booleanQueryField, searchTextField, sortFields } from "./search-fields.js";
@@ -27,7 +27,7 @@ export const globalMovementListQuerySchema = z
         page: queryInteger({ min: 1, max: GLOBAL_MOVEMENTS_MAX_PAGE }).default(1),
         limit: queryInteger({ min: 1, max: GLOBAL_MOVEMENTS_MAX_LIMIT }).default(GLOBAL_MOVEMENTS_DEFAULT_LIMIT),
         type: z.enum(MovementType).optional(),
-        category: z.enum(MovementCategory).optional(),
+        category: personalCategoryField.optional(),
         from: dateField.optional(),
         to: dateField.optional(),
         accountIds: accountIdsField.optional(),

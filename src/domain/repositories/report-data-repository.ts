@@ -1,4 +1,4 @@
-import type { MovementCategory, MovementType } from "../enums.js";
+import type { MovementType } from "../enums.js";
 
 export interface ReportRange {
     from: Date;
@@ -30,7 +30,7 @@ export interface MonthlyMovementFact {
     accountId: string;
     destinationAccountId: string | null;
     type: MovementType;
-    category: MovementCategory | null;
+    category: string | null;
     amountInCents: number;
     cashLoan?: boolean;
     // Solo INCOME de un cobro de deuda personal: de qué tipo de deuda viene.

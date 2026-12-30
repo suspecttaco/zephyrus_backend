@@ -29,6 +29,10 @@ export class CachedExpenseCategoryRepository implements IExpenseCategoryReposito
         return this.inner.findByName(name);
     }
 
+    listAll(): Promise<ExpenseCategory[]> {
+        return this.inner.listAll();
+    }
+
     list(query: CategoryListQuery): Promise<Page<ExpenseCategory>> {
         return this.reader.read({
             entity: "category",

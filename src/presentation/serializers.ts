@@ -1233,7 +1233,7 @@ export interface HouseholdSummaryDto {
     expenses: {
         count: number;
         totalInCents: number;
-        byCategory: { categoryId: string; count: number; totalInCents: number }[];
+        byCategory: { categoryId: string; categoryName: string; count: number; totalInCents: number }[];
         byPayer: { userId: string; count: number; totalInCents: number }[];
     };
     settlements: {
@@ -1245,13 +1245,19 @@ export interface HouseholdSummaryDto {
 }
 
 // Solo agregados y ids: la proyección no guarda descripciones ni notas, y el DTO no expone secuencias del log.
-export function serializeHouseholdSummary({ groupId, summary, stale }: HouseholdSummaryResult): HouseholdSummaryDto {
+export function serializeHouseholdSummary(
+    { groupId, summary, stale }: HouseholdSummaryResult,
+    categoryNames: ReadonlyMap<string, string>,
+): HouseholdSummaryDto {
     return {
         groupId,
         expenses: {
             count: summary.expenses.count,
             totalInCents: summary.expenses.totalInCents,
-            byCategory: summary.expenses.byCategory.map((bucket) => ({ ...bucket })),
+            byCategory: summary.expenses.byCategory.map((bucket) => ({
+                ...bucket,
+                categoryName: categoryNames.get(bucket.categoryId) ?? "Unknown",
+            })),
             byPayer: summary.expenses.byPayer.map((bucket) => ({ ...bucket })),
         },
         settlements: {

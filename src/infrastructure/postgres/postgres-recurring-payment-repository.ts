@@ -8,6 +8,7 @@ import type {
     RecurringPaymentSortField,
 } from "../../domain/repositories/recurring-payment-repository.js";
 import { applyOrder, pageWithTotal } from "./pagination.js";
+import { applyCategoryFilter } from "./personal-category-filter.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toMovement, toRecurringPayment, toRecurringPaymentRow } from "./row-mappers.js";
 import { movementSchema, recurringPaymentSchema } from "./schemas/index.js";
@@ -59,7 +60,7 @@ export class PostgresRecurringPaymentRepository extends PostgresRepository imple
             if (query.frequency !== undefined) {
                 builder.andWhere("p.frequency = :frequency", { frequency: query.frequency });
             }
-            if (query.category !== undefined) builder.andWhere("p.category = :category", { category: query.category });
+            if (query.category !== undefined) applyCategoryFilter(builder, "p", query.category);
             applyOrder(builder, SORT_COLUMNS[query.sortBy ?? "name"], "p.id", query.order ?? "asc");
             return pageWithTotal(builder, query, toRecurringPayment);
         });
@@ -137,6 +138,7 @@ export class PostgresRecurringPaymentRepository extends PostgresRepository imple
                         "pay_month",
                         "start_date",
                         "category",
+                        "categoria_propia_id",
                         "processing_days",
                         "updated_at",
                     ],

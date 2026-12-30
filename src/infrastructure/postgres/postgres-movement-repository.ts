@@ -16,6 +16,7 @@ import type { SelectQueryBuilder } from "typeorm";
 import { foldedSql } from "./accent-folding.js";
 import { containsPattern } from "./like.js";
 import { applyOrder, pageWithTotal } from "./pagination.js";
+import { applyCategoryFilter } from "./personal-category-filter.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toMovement, toMovementRow } from "./row-mappers.js";
 import { toSafeInteger } from "./safe-integer.js";
@@ -31,7 +32,7 @@ const SORT_COLUMNS: Record<MovementSortField, string> = {
 
 function applyFilter(builder: SelectQueryBuilder<MovementRow>, filter: MovementListFilter): void {
     if (filter.type !== undefined) builder.andWhere("movement.type = :type", { type: filter.type });
-    if (filter.category !== undefined) builder.andWhere("movement.category = :category", { category: filter.category });
+    if (filter.category !== undefined) applyCategoryFilter(builder, "movement", filter.category);
     if (filter.from !== undefined) builder.andWhere("movement.date >= :from", { from: filter.from });
     if (filter.to !== undefined) builder.andWhere("movement.date < :to", { to: filter.to });
     if (filter.q !== undefined) applyTextFilter(builder, filter.q);

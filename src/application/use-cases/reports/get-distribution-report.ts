@@ -1,8 +1,8 @@
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
-import type { IExpenseCategoryRepository } from "../../../domain/repositories/expense-category-repository.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { IReportDataRepository } from "../../../domain/repositories/report-data-repository.js";
+import type { CategoryResolver } from "../../category-resolver.js";
 import type { ComputePool, ComputeOutput } from "../../compute-pool.js";
 import { authorizeReportAccess } from "../../guards/authorize-report-access.js";
 import { passThroughReportCache } from "../../report-cache.js";
@@ -11,14 +11,14 @@ import { MAX_REPORT_FACTS } from "../../report-period.js";
 import type { ReportPeriod } from "../../report-period.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { DistributionReport } from "./report-types.js";
-import { assertWithinFactLimit, categoryNames, factLimit } from "./report-support.js";
+import { assertWithinFactLimit, factLimit } from "./report-support.js";
 
 export interface GetDistributionReportDependencies {
     groups: IGroupRepository;
     memberships: IGroupMembershipRepository;
     reportData: IReportDataRepository;
     accounts: IAccountRepository;
-    categories: IExpenseCategoryRepository;
+    categories: CategoryResolver;
     computePool: ComputePool;
     reportCache?: ReportCache;
     maxFacts?: number;
@@ -43,7 +43,10 @@ export class GetDistributionReport {
             this.cachedHousehold(group.id, input.period),
             this.personal(input.context.ownerUserId, input.period),
         ]);
-        return { ...(await this.assemble(group.id, household, input.period)), personal };
+        return {
+            ...(await this.assemble(group.id, household, input.period)),
+            personal: await this.named(input.context.ownerUserId, personal),
+        };
     }
 
     // Sin leer cuentas ni movimientos del solicitante: para consumidores que solo necesitan el hogar.
@@ -54,6 +57,25 @@ export class GetDistributionReport {
     }): Promise<Omit<DistributionReport, "personal">> {
         const { group } = await authorizeReportAccess(this.deps, input.context, input.groupId);
         return this.assemble(group.id, await this.cachedHousehold(group.id, input.period), input.period);
+    }
+
+    private async named(
+        userId: string,
+        personal: ComputeOutput<"reports.personal-distribution">,
+    ): Promise<DistributionReport["personal"]> {
+        const names = await this.deps.categories.namesFor(
+            { userId },
+            personal.byCategory.map((row) => row.category),
+        );
+        return {
+            ...personal,
+            byCategory: personal.byCategory.map((row) => ({
+                category: row.category,
+                categoryName: names.get(row.category) ?? "Unknown",
+                totalInCents: row.totalInCents,
+                percent: row.percent,
+            })),
+        };
     }
 
     private cachedHousehold(
@@ -70,8 +92,8 @@ export class GetDistributionReport {
         household: ComputeOutput<"reports.household-distribution">,
         period: ReportPeriod,
     ): Promise<Omit<DistributionReport, "personal">> {
-        const names = await categoryNames(
-            this.deps.categories,
+        const names = await this.deps.categories.namesFor(
+            { groupId },
             household.byCategory.map((row) => row.categoryId),
         );
         return {
@@ -81,7 +103,7 @@ export class GetDistributionReport {
                 ...household,
                 byCategory: household.byCategory.map((row) => ({
                     categoryId: row.categoryId,
-                    categoryName: names.get(row.categoryId) ?? "",
+                    categoryName: names.get(row.categoryId) ?? "Unknown",
                     count: row.count,
                     totalInCents: row.totalInCents,
                     percent: row.percent,

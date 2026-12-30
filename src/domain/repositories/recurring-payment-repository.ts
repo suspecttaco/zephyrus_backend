@@ -1,7 +1,7 @@
 import type { CivilDate } from "../civil-date.js";
 import type { Movement } from "../entities/movement.js";
 import type { RecurringPayment } from "../entities/recurring-payment.js";
-import type { MovementCategory, RecurringFrequency } from "../enums.js";
+import type { RecurringFrequency } from "../enums.js";
 import type { Page, PageQuery, SortQuery } from "./pagination.js";
 
 export type RecurringPaymentSortField = "name" | "amountInCents" | "createdAt" | "id";
@@ -10,7 +10,7 @@ export interface RecurringPaymentSearchQuery extends PageQuery, SortQuery<Recurr
     userId: string;
     accountId?: string;
     frequency?: RecurringFrequency;
-    category?: MovementCategory;
+    category?: string;
 }
 
 export interface ConfirmedOccurrence {

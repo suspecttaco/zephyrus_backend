@@ -12,6 +12,11 @@ export const groupMemberParams = z.strictObject({ id: idParam, usuarioId: idPara
 export const groupInvitationParams = z.strictObject({ id: idParam, invitationId: idParam });
 export const shoppingItemParams = z.strictObject({ id: idParam, itemId: idParam });
 
+export const categoryParams = z.strictObject({ categoryId: idParam });
+export const scopedCategoryParams = z.strictObject({ id: idParam, categoryId: idParam });
+
+export type CategoryParams = z.infer<typeof categoryParams>;
+export type ScopedCategoryParams = z.infer<typeof scopedCategoryParams>;
 export type IdParams = z.infer<typeof idParams>;
 export type AccountParams = z.infer<typeof accountParams>;
 export type AccountMovementParams = z.infer<typeof accountMovementParams>;

@@ -32,6 +32,7 @@ import { InMemorySupportRequestRepository } from "./in-memory-support-request-re
 import { InMemoryShoppingListRepository } from "./in-memory-shopping-list-repository.js";
 import { InMemoryLoanPaymentRepository } from "./in-memory-loan-payment-repository.js";
 import { InMemoryLoanRepository } from "./in-memory-loan-repository.js";
+import { InMemoryOwnCategoryRepository } from "./in-memory-own-category-repository.js";
 import { InMemoryNotificationRepository } from "./in-memory-notification-repository.js";
 import { InMemoryMovementRepository } from "./in-memory-movement-repository.js";
 import { InMemoryReportDataRepository } from "./in-memory-report-data-repository.js";
@@ -84,6 +85,13 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     });
     const budgetRepository = new InMemoryBudgetRepository();
     const crossBalanceRepository = new InMemoryCrossBalanceRepository();
+    const ownCategoryRepository = new InMemoryOwnCategoryRepository([
+        async (categoryId) =>
+            (await expenseRepository.search({ categoryId, includeDeleted: true, page: 1, limit: 1 })).total > 0,
+        (categoryId) => budgetRepository.existsWithCategory(categoryId),
+        (categoryId) => movementRepository.existsWithCategory(categoryId),
+        (categoryId) => recurringPaymentRepository.existsWithCategory(categoryId),
+    ]);
     const loanRepository = new InMemoryLoanRepository();
     const loanPaymentRepository = new InMemoryLoanPaymentRepository();
     const investmentRepository = new InMemoryInvestmentRepository();
@@ -129,6 +137,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         groupMembershipRepository,
         householdInvitationRepository,
         expenseCategoryRepository,
+        ownCategoryRepository,
         expenseRepository,
         expenseParticipationRepository,
         expenseRequestRepository,
@@ -168,6 +177,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         groupMembershipRepository,
         householdInvitationRepository,
         expenseCategoryRepository,
+        ownCategoryRepository,
         expenseRepository,
         expenseParticipationRepository,
         expenseRequestRepository,

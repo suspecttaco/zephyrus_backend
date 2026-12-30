@@ -11,7 +11,7 @@ export interface MonthlyAccount {
 export interface MonthlyAggregation {
     totalIncomeInCents: number;
     totalExpensesInCents: number;
-    byCategory: { category: MovementCategory; totalInCents: number }[];
+    byCategory: { category: string; totalInCents: number }[];
     reimbursementsInCents: number;
     cashLoansInCents: number;
     loanRepaymentsInCents: number;
@@ -58,7 +58,7 @@ export function aggregateMonthly(input: {
     let reimbursementsInCents = 0;
     let cashLoansInCents = 0;
     let loanRepaymentsInCents = 0;
-    const categories = new Map<MovementCategory, number>();
+    const categories = new Map<string, number>();
     const perAccount = new Map<string, AccountTotals>();
     const payments = new Map<string, { name: string; totalInCents: number; count: number }>();
     const cardCharges = new Map<string, number>();

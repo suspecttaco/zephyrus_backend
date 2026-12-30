@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DomainEventType } from "../../../domain/domain-event-types.js";
 import { PersonalDebt } from "../../../domain/entities/personal-debt.js";
-import type { MovementCategory } from "../../../domain/enums.js";
 import { AccountType, MovementType, PersonalDebtOrigin } from "../../../domain/enums.js";
 import {
     BusinessConflictError,
@@ -45,7 +44,7 @@ export type CreatePersonalDebtSource =
           type: "NEW_EXPENSE";
           accountId: string;
           spentInCents: number;
-          category?: MovementCategory;
+          category?: string;
           description: string;
           date?: Date;
       }

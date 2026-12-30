@@ -7,6 +7,7 @@ import {
     ACCOUNT_REJECTION_REASONS,
     EXPENSE_REJECTION_REASONS,
     LIMITED_RESOURCES,
+    CATEGORY_CONFLICT_REASONS,
 } from "../../domain/errors.js";
 import { IDEMPOTENCY_KEY_PATTERN } from "../schemas/personal-debt-schemas.js";
 import { REQUEST_ID_PATTERN } from "../../application/logging/request-scope.js";
@@ -20,7 +21,7 @@ import {
     revokeSchema,
 } from "../schemas/auth-schemas.js";
 import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT, MAX_PAGE } from "../schemas/query-schemas.js";
-import { categoryBodySchema, categoryListQuerySchema } from "../schemas/category-schemas.js";
+import { categoryListQuerySchema } from "../schemas/category-schemas.js";
 import {
     createExpenseSchema,
     expenseListQuerySchema,
@@ -59,6 +60,7 @@ import { personalFinanceOperations, personalFinanceSchemas } from "./personal-fi
 import { contactOperations, contactSchemas } from "./contacts.js";
 import { feedbackOperations, feedbackSchemas } from "./feedback.js";
 import { invitationOperations, invitationSchemas } from "./invitations.js";
+import { categoryOperations, scopedCategorySchemas } from "./categories.js";
 import { limitsOperations, limitsSchemas } from "./limits.js";
 import { supportOperations, supportSchemas } from "./support.js";
 import { recurringPaymentOperations, recurringPaymentSchemas } from "./recurring-payments.js";
@@ -228,7 +230,7 @@ const QUERY_DESCRIPTIONS: Record<string, string> = {
     from: "Inicio del rango de fechas (incluido), ISO 8601 con zona.",
     to: "Fin del rango de fechas (excluido), ISO 8601 con zona.",
     type: "Tipo de movimiento: INCOME, EXPENSE o TRANSFER.",
-    category: "Categoría del movimiento.",
+    category: "Categoría personal: código predeterminado o uuid de una propia (GET /categorias).",
     leida: "true: solo las leídas; false: solo las no leídas.",
     tipo: "Tipo (del catálogo del recurso).",
     agregado: "Agregado al que pertenece el evento.",
@@ -453,23 +455,32 @@ const SPLIT_EXPENSE_OPERATION: DocumentedOperation = {
 const CATEGORY_SEARCH_NOTE =
     "`q` es una subcadena del nombre que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n).";
 
-const CATEGORY_RESOURCE: ResourceSpec = {
-    tag: "Categorías",
-    path: "/categoriagastos",
-    singular: "Category",
-    plural: "Categories",
-    label: "categoría de gasto",
-    cached: true,
-    listQuery: categoryListQuerySchema,
-    listDescription: CATEGORY_SEARCH_NOTE,
-    createBody: categoryBodySchema,
-    updateBody: categoryBodySchema,
-    listErrors: [400, 401, 405],
-    createErrors: [400, 401, 403, 405, 409, 413, 415],
-    getErrors: [401, 404, 405],
-    updateErrors: [400, 401, 403, 404, 405, 409, 413, 415],
-    deleteErrors: [401, 403, 404, 405, 409],
-};
+// La escritura se retiró: cada usuario y cada hogar edita su propia lista.
+const CATEGORY_OPERATIONS: DocumentedOperation[] = [
+    {
+        method: "get",
+        path: "/categoriagastos",
+        operationId: "listCategories",
+        tag: "Categorías",
+        summary: "Listar las categorías predeterminadas con paginación",
+        description: CATEGORY_SEARCH_NOTE,
+        public: false,
+        success: { status: 200, schema: "CategoryPage", description: "Página de resultados", headers: X_CACHE_HEADERS },
+        errors: [400, 401, 405],
+        query: toOpenApiSchema(categoryListQuerySchema),
+    },
+    {
+        method: "get",
+        path: "/categoriagastos/{id}",
+        operationId: "getCategory",
+        tag: "Categorías",
+        summary: "Obtener una categoría predeterminada por id",
+        public: false,
+        success: { status: 200, schema: "Category", description: "Recurso" },
+        errors: [401, 404, 405],
+        pathParams: ["id"],
+    },
+];
 
 function budgetOperations(path: string): DocumentedOperation[] {
     return [
@@ -573,7 +584,7 @@ export const REALTIME_OPERATION: DocumentedOperation = {
     tag: "Tiempo real",
     summary: "Abrir el canal WebSocket de eventos en tiempo real",
     description:
-        'Canal WebSocket de solo servidor a cliente (OpenAPI 3 no modela WebSockets: esta operacion documenta el handshake y el catalogo de mensajes). Solo existe con WS_ENABLED distinto de false; sin el, un Upgrade recibe 404. Conexion: new WebSocket("wss://host/api/v1/ws", ["bearer", "<jwt>"]) en el navegador, o la cabecera Authorization: Bearer <jwt> desde Node, k6 o curl. El token nunca se acepta en la query string. El servidor negocia solo el subprotocolo bearer (nunca devuelve el token). Una peticion HTTP normal sin Upgrade responde 426; sin credencial valida, 401 sin motivo; con WS_ALLOWED_ORIGINS configurada y un Origin ausente o no listado, 403; al superar WS_MAX_CONNECTIONS_PER_USER (defecto 5), 429. Al abrir, el servidor envia {"type":"connection.ready","data":{"userId","heartbeatIntervalMs"}}. Cada evento llega como un mensaje de texto JSON {"id","type","occurredAt","groupId","data"}: expense.created {expenseId, categoryId, amountInCents, paidBy, participantCount} y balance.changed {cause} a los miembros actuales del hogar (la pertenencia se consulta al emitir; el administrador del sistema recibe solo lo de sus hogares); budget.exceeded {budgetId, categoryId, limitAmountInCents, spentAmountInCents} a los miembros cuando el gasto acumulado de una categoria pasa de no superar a superar el limite de un presupuesto del periodo; installment.created|paid|advanced|cancelled|charged|rescheduled {purchaseId, accountId, paidInstallments, totalInstallments} solo al dueno de la cuenta. Los mensajes no se persisten ni se reenvian: tras una desconexion el cliente se pone al dia con GET /eventos. Latidos: ping del servidor cada WS_HEARTBEAT_INTERVAL_MS (defecto 30000); la conexion que no responde pong se termina en el ciclo siguiente. Codigos de cierre: 1001 apagado del servidor, 1003 mensaje binario, 1009 mensaje del cliente mayor de 1 KiB, 1013 cliente lento, 4401 token expirado o revocado con POST /auth/logout. Los mensajes del cliente se ignoran. Con varias replicas o con npm run cluster solo recibe el cliente conectado al proceso que atendio la escritura.',
+        'Canal WebSocket de solo servidor a cliente (OpenAPI 3 no modela WebSockets: esta operacion documenta el handshake y el catalogo de mensajes). Solo existe con WS_ENABLED distinto de false; sin el, un Upgrade recibe 404. Conexion: new WebSocket("wss://host/api/v1/ws", ["bearer", "<jwt>"]) en el navegador, o la cabecera Authorization: Bearer <jwt> desde Node, k6 o curl. El token nunca se acepta en la query string. El servidor negocia solo el subprotocolo bearer (nunca devuelve el token). Una peticion HTTP normal sin Upgrade responde 426; sin credencial valida, 401 sin motivo; con WS_ALLOWED_ORIGINS configurada y un Origin ausente o no listado, 403; al superar WS_MAX_CONNECTIONS_PER_USER (defecto 5), 429. Al abrir, el servidor envia {"type":"connection.ready","data":{"userId","heartbeatIntervalMs"}}. Cada evento llega como un mensaje de texto JSON {"id","type","occurredAt","groupId","data"}: expense.created {expenseId, categoryId, amountInCents, paidBy, participantCount} y balance.changed {cause} a los miembros actuales del hogar (la pertenencia se consulta al emitir; el administrador del sistema recibe solo lo de sus hogares); budget.exceeded {budgetId, categoryId, categoryName, limitAmountInCents, spentAmountInCents} a los miembros cuando el gasto acumulado de una categoria pasa de no superar a superar el limite de un presupuesto del periodo; installment.created|paid|advanced|cancelled|charged|rescheduled {purchaseId, accountId, paidInstallments, totalInstallments} solo al dueno de la cuenta. Los mensajes no se persisten ni se reenvian: tras una desconexion el cliente se pone al dia con GET /eventos. Latidos: ping del servidor cada WS_HEARTBEAT_INTERVAL_MS (defecto 30000); la conexion que no responde pong se termina en el ciclo siguiente. Codigos de cierre: 1001 apagado del servidor, 1003 mensaje binario, 1009 mensaje del cliente mayor de 1 KiB, 1013 cliente lento, 4401 token expirado o revocado con POST /auth/logout. Los mensajes del cliente se ignoran. Con varias replicas o con npm run cluster solo recibe el cliente conectado al proceso que atendio la escritura.',
     public: false,
     success: {
         status: 101,
@@ -1155,7 +1166,8 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
         errors: [400, 401, 403, 405, 409, 413, 415, 422],
         body: { $ref: "#/components/schemas/SettleDebtRequest" },
     },
-    ...resourceOperations(CATEGORY_RESOURCE),
+    ...CATEGORY_OPERATIONS,
+    ...categoryOperations(),
     ...resourceOperations(EXPENSE_RESOURCE),
     ...resourceOperations({
         tag: "Participaciones",
@@ -1498,6 +1510,7 @@ function buildEntitySchemas(): Record<string, Json> {
         ...contactSchemas(),
         ...feedbackSchemas(),
         ...limitsSchemas(),
+        ...scopedCategorySchemas(),
         ...invitationSchemas(),
         ...supportSchemas(),
         ...recurringPaymentSchemas(),
@@ -1770,6 +1783,15 @@ function buildComponents(): OpenApiDocument["components"] {
                                         message: { type: "string" },
                                         availableInCents: { type: "integer", minimum: 0 },
                                         groupId: { type: "string", format: "uuid" },
+                                        categoryId: {
+                                            type: "string",
+                                            description: "Categoría que provoca el 409 de categorías.",
+                                        },
+                                        count: {
+                                            type: "integer",
+                                            minimum: 0,
+                                            description: "Registros que impiden quitar la categoría.",
+                                        },
                                         resource: {
                                             type: "string",
                                             enum: [...LIMITED_RESOURCES],
@@ -1786,11 +1808,12 @@ function buildComponents(): OpenApiDocument["components"] {
                                                 ...EXPENSE_REJECTION_REASONS,
                                                 ...ACCOUNT_REJECTION_REASONS,
                                                 ...ACCOUNT_DELETION_BLOCK_REASONS,
+                                                ...CATEGORY_CONFLICT_REASONS,
                                                 "limit_reached",
                                                 "write_quota_exceeded",
                                             ],
                                             description:
-                                                "Causa del 422 en las escrituras de gastos y en los flujos de la cuenta; en el 409 del borrado de cuenta, qué lo impide.",
+                                                "Causa del 422 en las escrituras de gastos, en la asignación de categoría y en los flujos de la cuenta; en el 409 del borrado de cuenta y en los de categorías, qué lo impide.",
                                         },
                                     },
                                 },
@@ -1880,7 +1903,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
             title: "Zaldeo API",
             version,
             description:
-                "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones). Roles: el rol global (SYSTEM_ADMIN, MEMBER, READER) es independiente del rol dentro de cada hogar (GROUP_ADMIN, MEMBER, READER). El administrador del sistema gestiona cuentas, categorías y bitácora, y accede a un hogar solo si es miembro, con el rol que tenga en él. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). Cuentas, movimientos y compras a meses (/cuentas, /cuentas/cortes, /cuentas/{id}/resumen, /cuentas/{accountId}/movimientos, /compras-plazos) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador del sistema. Fuera de /api/v1 solo existe esta documentación (/api/docs y /api/docs-json). Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Límites: cada recurso tiene un tope (GET /limites y GET /grupos/{id}/limites) y rebasarlo responde 409 limit_reached; cada usuario admite 500 escrituras (POST, PUT, PATCH, DELETE fuera de /auth) cada 24 horas y después responde 429 write_quota_exceeded con Retry-After; POST /auth/register admite 10 altas por IP y hora y 30 cada 24 horas (429 too_many_requests). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
+                "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones). Roles: el rol global (SYSTEM_ADMIN, MEMBER, READER) es independiente del rol dentro de cada hogar (GROUP_ADMIN, MEMBER, READER). El administrador del sistema gestiona cuentas y bitácora, y accede a un hogar solo si es miembro, con el rol que tenga en él. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). Cuentas, movimientos y compras a meses (/cuentas, /cuentas/cortes, /cuentas/{id}/resumen, /cuentas/{accountId}/movimientos, /compras-plazos) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador del sistema. Fuera de /api/v1 solo existe esta documentación (/api/docs y /api/docs-json). Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Límites: cada recurso tiene un tope (GET /limites y GET /grupos/{id}/limites) y rebasarlo responde 409 limit_reached; cada usuario admite 500 escrituras (POST, PUT, PATCH, DELETE fuera de /auth) cada 24 horas y después responde 429 write_quota_exceeded con Retry-After; POST /auth/register admite 10 altas por IP y hora y 30 cada 24 horas (429 too_many_requests). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
         },
         servers: [{ url: "/api/v1" }],
         tags: [
@@ -1890,7 +1913,7 @@ export function buildOpenApiDocument(): OpenApiDocument {
             { name: "Hogares", description: "Hogares compartidos (GrupoHogar)" },
             { name: "Miembros", description: "Membresía y rol de cada usuario en un hogar" },
             { name: "Invitaciones", description: "Entrar a un hogar con un código de un solo uso" },
-            { name: "Categorías", description: "Catálogo de categorías de gasto" },
+            { name: "Categorías", description: "Categorías predeterminadas y las de cada hogar" },
             { name: "Cuentas", description: "Cuentas personales del usuario autenticado" },
             { name: "Movimientos", description: "Ingresos, gastos y transferencias de una cuenta propia" },
             {

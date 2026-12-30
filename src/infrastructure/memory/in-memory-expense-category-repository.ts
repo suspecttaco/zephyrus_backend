@@ -59,6 +59,10 @@ export class InMemoryExpenseCategoryRepository implements IExpenseCategoryReposi
         return Promise.resolve({ items: page.items.map(copy), total: page.total });
     }
 
+    listAll(): Promise<ExpenseCategory[]> {
+        return Promise.resolve(sortedBy(this.store.values(), SORT_KEYS.createdAt, "asc").map(copy));
+    }
+
     save(category: ExpenseCategory): Promise<void> {
         const lowered = category.name.toLowerCase();
         const duplicate = this.store

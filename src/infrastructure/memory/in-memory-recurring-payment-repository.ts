@@ -27,6 +27,10 @@ export class InMemoryRecurringPaymentRepository implements IRecurringPaymentRepo
     // Los movimientos viven en su propio repositorio: el vínculo se lee y se desvincula a través de él.
     constructor(private readonly movements: IMovementRepository) {}
 
+    existsWithCategory(categoryId: string): Promise<boolean> {
+        return Promise.resolve(this.store.values().some((payment) => payment.category === categoryId));
+    }
+
     findById(id: string): Promise<RecurringPayment | null> {
         return Promise.resolve(this.store.get(id.toLowerCase()) ?? null);
     }

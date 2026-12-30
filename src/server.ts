@@ -64,6 +64,7 @@ import {
     createNotificationBackground,
 } from "./infrastructure/notifications/notification-runtime.js";
 import { loadRealtimeConfig } from "./infrastructure/realtime/realtime-config.js";
+import { CategoryResolver } from "./application/category-resolver.js";
 import { BudgetExceededDetector } from "./application/realtime/budget-exceeded-detector.js";
 import { RealtimeEventForwarder } from "./application/realtime/realtime-event-forwarder.js";
 import { RealtimeHub } from "./application/realtime/realtime-hub.js";
@@ -188,7 +189,11 @@ async function main(): Promise<void> {
             new RealtimeEventForwarder(
                 realtimeHub,
                 persistence.accountRepository,
-                new BudgetExceededDetector(persistence.budgetRepository, persistence.expenseRepository),
+                new BudgetExceededDetector(
+                    persistence.budgetRepository,
+                    persistence.expenseRepository,
+                    new CategoryResolver(persistence.ownCategoryRepository, persistence.expenseCategoryRepository),
+                ),
             ),
         );
     }
@@ -203,6 +208,7 @@ async function main(): Promise<void> {
         groupMembershipRepository: cache.repositories.groupMembershipRepository,
         householdInvitationRepository: persistence.householdInvitationRepository,
         expenseCategoryRepository: cache.repositories.expenseCategoryRepository,
+        ownCategoryRepository: persistence.ownCategoryRepository,
         expenseRepository: cache.repositories.expenseRepository,
         expenseParticipationRepository: cache.repositories.expenseParticipationRepository,
         expenseRequestRepository: persistence.expenseRequestRepository,

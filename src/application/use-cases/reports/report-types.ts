@@ -55,7 +55,7 @@ export interface DistributionReport {
     personal: {
         totalInCents: number;
         byAccount: { accountId: string; name: string; totalInCents: number; percent: number }[];
-        byCategory: { category: string; totalInCents: number; percent: number }[];
+        byCategory: { category: string; categoryName: string; totalInCents: number; percent: number }[];
     };
 }
 

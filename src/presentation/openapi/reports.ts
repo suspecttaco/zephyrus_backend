@@ -1,3 +1,4 @@
+import { CATEGORY_NAME, PERSONAL_CATEGORY } from "./personal-category.js";
 import {
     ANALYTICS_DEFAULT_MONTHS,
     MAX_EXPORT_BYTES,
@@ -103,7 +104,7 @@ const MONTHLY_DESCRIPTION =
     "El mes es el calendario de la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto), intervalo semiabierto [`from`, `to`) devuelto en UTC junto con `timeZone`. " +
     "Solo cuentas propias del solicitante, también para el administrador del sistema y el lector global; sin cuentas devuelve ceros y arreglos vacíos. " +
     "`totalIncomeInCents` suma los INCOME (salvo los cobros de deudas personales) y `totalExpensesInCents` los EXPENSE (salvo las salidas de préstamos de efectivo; incluidas las mensualidades de compras a plazos); las transferencias no suman a ninguno y `netInCents` es ingresos menos gastos. Un INCOME sobre una tarjeta cuenta como ingreso. Los cobros de deudas personales no son ingresos: el cobro de un gasto suma a `reimbursementsInCents` y la devolución de un préstamo de efectivo a `loanRepaymentsInCents`; la salida de un préstamo no es gasto y suma a `cashLoansInCents`; `netAfterReimbursementsInCents = netInCents + reimbursementsInCents` y `netCashInCents = netAfterReimbursementsInCents - cashLoansInCents + loanRepaymentsInCents` (la caja real). " +
-    "`byCategory`: gastos por categoría de movimiento (sin categoría = OTHER), de mayor a menor. `byAccount`: ingresos y gastos de cada cuenta con actividad. " +
+    "`byCategory`: gastos por categoría personal (sin categoría = OTHER; cada propia por separado, con su nombre vigente), de mayor a menor. `byAccount`: ingresos y gastos de cada cuenta con actividad. " +
     "`byPerson`: solo con `grupo`, pagado y debido por persona en los gastos del hogar del mes (misma definición que distribucion-gastos); sin `grupo` es `[]`, y las cifras personales no dependen de `grupo`. " +
     "`cardPayments`: abonos del mes, es decir transferencias hacia una tarjeta propia (no son ingreso ni gasto), con total y desglose por tarjeta. " +
     "`cards`: una fila por tarjeta propia, con cargos y abonos del mes y la deuda al momento de la consulta (`balanceInCents` saldo usado, `installmentDebtInCents` deuda restante de compras a plazos activas y `totalDebtInCents` su suma, igual que /cuentas/{id}/resumen), no al cierre del mes. " +
@@ -257,10 +258,8 @@ export function reportSchemas(): Record<string, Json> {
                 netCashInCents: { type: "integer" },
                 byCategory: list(
                     closed({
-                        category: {
-                            type: "string",
-                            description: "Categoría de movimiento (enum MovementCategory; sin categoría es OTHER).",
-                        },
+                        category: PERSONAL_CATEGORY,
+                        categoryName: CATEGORY_NAME,
                         totalInCents: CENTS,
                     }),
                 ),
@@ -411,11 +410,8 @@ export function reportSchemas(): Record<string, Json> {
                     ),
                     byCategory: list(
                         object({
-                            category: {
-                                type: "string",
-                                description:
-                                    "Categoría de movimiento personal (enum MovementCategory; sin categoría es OTHER).",
-                            },
+                            category: PERSONAL_CATEGORY,
+                            categoryName: CATEGORY_NAME,
                             totalInCents: CENTS,
                             percent: PERCENT,
                         }),

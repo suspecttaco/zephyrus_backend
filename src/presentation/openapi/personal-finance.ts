@@ -1,4 +1,5 @@
-import { AccountType, MovementCategory, MovementType } from "../../domain/enums.js";
+import { CATEGORY_ASSIGNMENT_NOTE, PERSONAL_CATEGORY } from "./personal-category.js";
+import { AccountType, MovementType } from "../../domain/enums.js";
 import { createAccountSchema, updateAccountSchema } from "../schemas/account-schemas.js";
 import { cardPaymentListQuerySchema, createCardPaymentSchema } from "../schemas/card-payment-schemas.js";
 import { createMovementSchema, movementListQuerySchema, updateMovementSchema } from "../schemas/movement-schemas.js";
@@ -228,9 +229,9 @@ export function personalFinanceOperations(): DocumentedOperation[] {
             path: MOVEMENTS,
             operationId: "createMovement",
             summary: "Registrar un ingreso, gasto o transferencia en una cuenta propia",
-            description: `La cuenta destino de una transferencia también debe ser propia; una ajena responde 404. Saldo insuficiente en una cuenta que no es de crédito: 409 \`insufficient_funds\`; cargo que supera el límite de una tarjeta: 409 \`credit_limit_exceeded\`; ambos con \`details[0] = { field: "amountInCents", message, availableInCents }\` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 \`invalid_request\` con \`details\` de un campo (\`destinationAccountId\` o \`category\`), antes del 404 y de todo 409. ${NOT_FOUND_NOTE}`,
+            description: `La cuenta destino de una transferencia también debe ser propia; una ajena responde 404. Saldo insuficiente en una cuenta que no es de crédito: 409 \`insufficient_funds\`; cargo que supera el límite de una tarjeta: 409 \`credit_limit_exceeded\`; ambos con \`details[0] = { field: "amountInCents", message, availableInCents }\` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 \`invalid_request\` con \`details\` de un campo (\`destinationAccountId\` o \`category\`), antes del 404 y de todo 409. ${CATEGORY_ASSIGNMENT_NOTE} ${NOT_FOUND_NOTE}`,
             success: { status: 201, schema: "Movement", description: "Movimiento registrado" },
-            errors: WRITE_ERRORS,
+            errors: [...WRITE_ERRORS, 422],
             pathParams: ["accountId"],
             body: { $ref: "#/components/schemas/CreateMovementRequest" },
         },
@@ -251,9 +252,9 @@ export function personalFinanceOperations(): DocumentedOperation[] {
             path: MOVEMENT,
             operationId: "updateMovement",
             summary: "Reemplazar un movimiento de una cuenta propia",
-            description: `Reaplica los saldos de las cuentas afectadas (los abonos antes que los cargos; el disponible reportado es el del paso que falla). Saldo insuficiente en una cuenta que no es de crédito: 409 \`insufficient_funds\`; cargo que supera el límite de una tarjeta: 409 \`credit_limit_exceeded\`; ambos con \`details[0] = { field: "amountInCents", message, availableInCents }\` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 \`invalid_request\` con \`details\` de un campo (\`destinationAccountId\` o \`category\`), antes del 404 y de todo 409. ${NOT_FOUND_NOTE}`,
+            description: `Reaplica los saldos de las cuentas afectadas (los abonos antes que los cargos; el disponible reportado es el del paso que falla). Saldo insuficiente en una cuenta que no es de crédito: 409 \`insufficient_funds\`; cargo que supera el límite de una tarjeta: 409 \`credit_limit_exceeded\`; ambos con \`details[0] = { field: "amountInCents", message, availableInCents }\` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 \`invalid_request\` con \`details\` de un campo (\`destinationAccountId\` o \`category\`), antes del 404 y de todo 409. ${CATEGORY_ASSIGNMENT_NOTE} ${NOT_FOUND_NOTE}`,
             success: { status: 200, schema: "Movement", description: "Movimiento actualizado" },
-            errors: WRITE_ERRORS,
+            errors: [...WRITE_ERRORS, 422],
             pathParams: ["accountId", "movementId"],
             body: { $ref: "#/components/schemas/UpdateMovementRequest" },
         },
@@ -303,7 +304,7 @@ export function personalFinanceSchemas(): Record<string, Json> {
         destinationAccountId: { ...UUID, nullable: true },
         type: { type: "string", enum: Object.values(MovementType) },
         amountInCents: { type: "integer", minimum: 1 },
-        category: { type: "string", enum: [...Object.values(MovementCategory), null], nullable: true },
+        category: { ...PERSONAL_CATEGORY, nullable: true },
         description: { type: "string" },
         date: DATE_TIME,
         createdAt: DATE_TIME,

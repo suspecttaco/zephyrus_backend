@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isPersonalCategoryKey } from "../../domain/category-list.js";
+import { normalizeId } from "../../domain/identifiers.js";
 import { parseCivilIso, type CivilDate } from "../../domain/civil-date.js";
 import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT, MAX_PAGE, queryInteger } from "./query-schemas.js";
 
@@ -7,6 +9,12 @@ export const TEXT_MAX_LENGTH = 1000;
 export const MAX_SPLIT_ENTRIES = 200;
 
 export const uuidField = z.uuid().transform((value) => value.toLowerCase());
+
+// Código predeterminado o uuid de una categoría propia; que exista y sea del solicitante lo decide el caso de uso.
+export const personalCategoryField = z
+    .string()
+    .transform(normalizeId)
+    .refine(isPersonalCategoryKey, { params: { reason: "personal_category" } });
 
 export const nameField = z.string().trim().min(1).max(NAME_MAX_LENGTH);
 
