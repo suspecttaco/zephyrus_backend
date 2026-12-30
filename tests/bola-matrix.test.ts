@@ -99,7 +99,7 @@ void test("el mundo sembrado tiene los seis actores con sus roles y dos mundos n
         HOUSEHOLD_ID_FIELDS.flatMap((field) => [world.ids[field], world.foreign[field]]);
     const own = new Set(idsOf(first));
     for (const id of idsOf(second)) {
-        if (id === first.ids.category || id === first.ids.spareCategory) continue;
+        if (id === first.ids.category) continue;
         assert.ok(!own.has(id), id);
     }
 });
@@ -109,7 +109,7 @@ void test("las filas de la matriz coinciden con las operaciones del documento y 
     assert.equal(new Set(rows).size, rows.length, "filas duplicadas");
     // La ruta de metricas se monta solo con METRICS_TOKEN y tiene su propia credencial: queda fuera de la matriz.
     const documented = OPENAPI_OPERATIONS.filter((operation) => !operation.metricsToken).map(label);
-    assert.equal(documented.length, 191);
+    assert.equal(documented.length, 198);
     assert.deepEqual(difference(documented, rows), [], "operaciones del documento sin fila");
     assert.deepEqual(difference(rows, documented), [], "filas huerfanas respecto del documento");
     const routed = routeKeys(app).filter((key) => !key.startsWith("HEAD "));
@@ -131,7 +131,7 @@ void test("los portadores de id de cada fila coinciden con los derivados del doc
         }
         assert.equal(row.family === "public", operation.public || row.operation === "GET /health", row.operation);
     }
-    assert.equal(BOLA_ROWS.filter((row) => row.carriers.length > 0).length, 139);
+    assert.equal(BOLA_ROWS.filter((row) => row.carriers.length > 0).length, 145);
 });
 
 void test("la huella del hogar detecta las escrituras que si tienen exito", async () => {

@@ -70,8 +70,8 @@ void test("R1/R3/R4/R5/R7/R8: responde 200 con envelope data, no-store y la form
         assert.equal(report.totalExpensesInCents, 4_000);
         assert.equal(report.netInCents, 16_000);
         assert.deepEqual(report.byCategory, [
-            { category: "OTHER", totalInCents: 2_500 },
-            { category: "GROCERIES", totalInCents: 1_500 },
+            { category: "OTHER", categoryName: "Otro", totalInCents: 2_500 },
+            { category: "GROCERIES", categoryName: "Supermercado", totalInCents: 1_500 },
         ]);
         assert.deepEqual(report.byAccount, [
             {

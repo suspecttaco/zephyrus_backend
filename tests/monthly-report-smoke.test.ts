@@ -98,10 +98,10 @@ void test("R17: el reporte mensual completo sobre el servidor real en memoria co
             [100_000, 37_500, 62_500],
         );
         assert.deepEqual(report.byCategory, [
-            { category: "ENTERTAINMENT", totalInCents: 20_000 },
-            { category: "GROCERIES", totalInCents: 12_000 },
-            { category: "OTHER", totalInCents: 3_000 },
-            { category: "TRANSPORT", totalInCents: 2_500 },
+            { category: "ENTERTAINMENT", categoryName: "Entretenimiento", totalInCents: 20_000 },
+            { category: "GROCERIES", categoryName: "Supermercado", totalInCents: 12_000 },
+            { category: "OTHER", categoryName: "Otro", totalInCents: 3_000 },
+            { category: "TRANSPORT", categoryName: "Transporte", totalInCents: 2_500 },
         ]);
         assert.deepEqual(report.byAccount, [
             {

@@ -13,6 +13,7 @@ import { Money } from "../../src/domain/value-objects/money.js";
 import { InlineComputePool } from "../../src/infrastructure/compute/inline-compute-pool.js";
 import { createMemoryRepositories } from "../../src/infrastructure/memory/index.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, OTHER_USER_ID, seedFixtures } from "../contracts/fixtures.js";
+import { categoryResolver } from "./category-resolver.js";
 
 export const NOW = new Date("2026-11-24T18:00:00Z");
 
@@ -59,12 +60,12 @@ export async function reportsWorld(options: ReportsWorldOptions = {}) {
     const distribution = new GetDistributionReport({
         ...shared,
         accounts: repos.accountRepository,
-        categories: repos.expenseCategoryRepository,
+        categories: categoryResolver(repos),
     });
     const budget = new GetBudgetReport({
         ...shared,
         budgets: repos.budgetRepository,
-        categories: repos.expenseCategoryRepository,
+        categories: categoryResolver(repos),
     });
     const analytics = new GetAnalyticsReport({
         ...shared,

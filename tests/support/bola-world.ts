@@ -23,6 +23,8 @@ import type { IFeedbackRepository } from "../../src/domain/repositories/feedback
 import type { INotificationRepository } from "../../src/domain/repositories/notification-repository.js";
 import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 import { GroupMembership } from "../../src/domain/entities/group-membership.js";
+import type { IOwnCategoryRepository } from "../../src/domain/repositories/own-category-repository.js";
+import { BASE_EXPENSE_CATEGORIES } from "../../src/domain/expense-category-catalog.js";
 
 export const ACTORS = ["owner", "member", "reader", "stranger", "admin", "anonymous"] as const;
 export type Actor = (typeof ACTORS)[number];
@@ -46,6 +48,7 @@ export interface BolaHarness {
         accountRepository: IAccountRepository;
         movementRepository: IMovementRepository;
         installmentPurchaseRepository: IInstallmentPurchaseRepository;
+        ownCategoryRepository: IOwnCategoryRepository;
     };
 }
 
@@ -65,7 +68,8 @@ export interface HouseholdIds {
     spare: string;
     loner: string;
     category: string;
-    spareCategory: string;
+    ownCategory: string;
+    personalCategory: string;
     account: string;
     spareAccount: string;
     movement: string;
@@ -98,7 +102,8 @@ export const HOUSEHOLD_ID_FIELDS = [
     "spare",
     "loner",
     "category",
-    "spareCategory",
+    "ownCategory",
+    "personalCategory",
     "account",
     "spareAccount",
     "movement",
@@ -168,7 +173,6 @@ async function seedHousehold(
     harness: BolaHarness,
     cast: Cast,
     category: string,
-    spareCategory: string,
     extraMembers: { user: User; role: string }[],
     budgetMonth: string,
 ): Promise<HouseholdIds> {
@@ -190,6 +194,12 @@ async function seedHousehold(
     });
     await harness.repos.householdInvitationRepository.insert(invitation);
     const emptyGroup = text((await ok(harness, 201, "POST", "/api/v1/grupohogares", token, { name: "Vacio" })).id);
+    const ownCategory = text(
+        (await ok(harness, 201, "POST", `/api/v1/grupos/${group}/categorias`, token, { name: "Mascotas" })).id,
+    );
+    const personalCategory = text(
+        (await ok(harness, 201, "POST", "/api/v1/categorias", token, { name: "Gimnasio" })).id,
+    );
     const expense = text(
         (
             await ok(harness, 201, "POST", "/api/v1/gastos", token, {
@@ -412,7 +422,8 @@ async function seedHousehold(
         spare: spare.id,
         loner: loner.id,
         category,
-        spareCategory,
+        ownCategory,
+        personalCategory,
         account,
         spareAccount,
         movement,
@@ -446,17 +457,11 @@ export async function seedWorld(harness: BolaHarness): Promise<World> {
     const bLoner = await person("bloner");
     const admin = await person("admin", UserRole.SYSTEM_ADMIN);
 
-    const category = text(
-        (await ok(harness, 201, "POST", "/api/v1/categoriagastos", admin.token, { name: `Cat ${tag}` })).id,
-    );
-    const spareCategory = text(
-        (await ok(harness, 201, "POST", "/api/v1/categoriagastos", admin.token, { name: `Spare ${tag}` })).id,
-    );
+    const category = BASE_EXPENSE_CATEGORIES[1].id;
     const ids = await seedHousehold(
         harness,
         { owner: owner.user, member: member.user, spare: spare.user, loner: loner.user, token: owner.token },
         category,
-        spareCategory,
         [{ user: reader.user, role: "READER" }],
         "2026-01",
     );
@@ -464,7 +469,6 @@ export async function seedWorld(harness: BolaHarness): Promise<World> {
         harness,
         { owner: stranger.user, member: bMember.user, spare: bSpare.user, loner: bLoner.user, token: stranger.token },
         category,
-        spareCategory,
         [],
         "2026-01",
     );

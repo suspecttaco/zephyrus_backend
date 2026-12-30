@@ -352,16 +352,3 @@ void test("rutas de presupuestos: métodos no admitidos dan 405 con Allow y no h
         }
     });
 });
-
-void test("R6: borrar una categoría con presupuestos asociados da 409 y se puede borrar sin ellos", async () => {
-    await withWorld(async ({ app, ana, admin, body }) => {
-        const fresh = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Solo para presupuesto" });
-        const categoryId = String(fresh.body.id);
-        assert.equal((await app.call("POST", PATHS[0], ana, body({ categoryId }))).status, 201);
-        const blocked = await app.call("DELETE", `/api/v1/categoriagastos/${categoryId}`, admin);
-        assert.equal(blocked.status, 409);
-        assert.equal(errorCode(blocked), "conflict");
-        const free = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Libre" });
-        assert.equal((await app.call("DELETE", `/api/v1/categoriagastos/${String(free.body.id)}`, admin)).status, 204);
-    });
-});

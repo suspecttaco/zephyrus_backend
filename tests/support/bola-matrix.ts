@@ -1,3 +1,4 @@
+import type { CategoryScope } from "../../src/domain/category-list.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { todayIn } from "../../src/application/business-date.js";
 import { addDays, civilToIso } from "../../src/domain/civil-date.js";
@@ -925,14 +926,6 @@ function categoryRows(prefix: "categoriagastos"): BolaRow[] {
             write: false,
         },
         {
-            operation: `POST /${prefix}`,
-            family: "catalog",
-            carriers: [],
-            request: () => ({ path: `/${prefix}`, body: { name: `Nueva ${unique()}` } }),
-            expect: ONLY_ADMIN_201,
-            write: true,
-        },
-        {
             operation: `GET /${prefix}/{id}`,
             family: "catalog",
             carriers: ["path"],
@@ -941,23 +934,87 @@ function categoryRows(prefix: "categoriagastos"): BolaRow[] {
             write: false,
             primary: "category",
         },
+    ];
+}
+
+// Restaurar una categoría activa no escribe nada y la huella no lo vería.
+async function archiveCategory(world: World, scope: CategoryScope, id: string): Promise<void> {
+    const repo = world.harness.repos.ownCategoryRepository;
+    for (const row of (await repo.listByScope(scope)).filter((entry) => entry.id === id)) {
+        await repo.save({ ...row, archivedAt: new Date() });
+    }
+}
+
+const archiveOwnCategory = (world: World) =>
+    archiveCategory(world, { groupId: world.ids.group }, world.ids.ownCategory);
+
+function personalCategoryRows(): BolaRow[] {
+    const item = (ids: HouseholdIds): string => `/categorias/${ids.personalCategory}`;
+    const managed = { family: "personal", carriers: ["path"], write: true, primary: "personalCategory" } as const;
+    return [
         {
-            operation: `PATCH /${prefix}/{id}`,
-            family: "catalog",
-            carriers: ["path"],
-            request: (ids) => ({ path: `/${prefix}/${ids.spareCategory}`, body: { name: `Renombrada ${unique()}` } }),
-            expect: ONLY_ADMIN_200,
-            write: true,
-            primary: "spareCategory",
+            operation: "GET /categorias",
+            family: "personal",
+            carriers: [],
+            request: () => ({ path: "/categorias" }),
+            expect: AUTHENTICATED_OK,
+            write: false,
         },
         {
-            operation: `DELETE /${prefix}/{id}`,
-            family: "catalog",
-            carriers: ["path"],
-            request: read((ids) => `/${prefix}/${ids.spareCategory}`),
-            expect: ONLY_ADMIN_204,
+            operation: "POST /categorias",
+            family: "personal",
+            carriers: [],
+            request: () => ({ path: "/categorias", body: { name: `Nueva ${unique()}` } }),
+            expect: EVERYONE_CREATES,
             write: true,
-            primary: "spareCategory",
+        },
+        {
+            ...managed,
+            operation: "PATCH /categorias/{categoryId}",
+            request: (ids) => ({ path: item(ids), body: { name: `Renombrada ${unique()}` } }),
+            expect: OWN_ONLY(200),
+        },
+        { ...managed, operation: "DELETE /categorias/{categoryId}", request: read(item), expect: OWN_ONLY(204) },
+        {
+            ...managed,
+            operation: "POST /categorias/{categoryId}/restaurar",
+            request: read((ids) => `${item(ids)}/restaurar`),
+            prepare: (world) => archiveCategory(world, { userId: world.userIds.owner }, world.ids.personalCategory),
+            expect: OWN_ONLY(200),
+        },
+    ];
+}
+
+function householdCategoryRows(): BolaRow[] {
+    const list = (ids: HouseholdIds): string => `/grupos/${ids.group}/categorias`;
+    const item = (ids: HouseholdIds): string => `${list(ids)}/${ids.ownCategory}`;
+    const managed = { family: "household", carriers: ["path"], write: true, primary: "group" } as const;
+    return [
+        groupRead("GET /grupos/{id}/categorias", list),
+        {
+            ...managed,
+            operation: "POST /grupos/{id}/categorias",
+            request: (ids) => ({ path: list(ids), body: { name: `Nueva ${unique()}` } }),
+            expect: MANAGER_ONLY_201,
+        },
+        {
+            ...managed,
+            operation: "PATCH /grupos/{id}/categorias/{categoryId}",
+            request: (ids) => ({ path: item(ids), body: { name: `Renombrada ${unique()}` } }),
+            expect: MANAGER_ONLY_200,
+        },
+        {
+            ...managed,
+            operation: "DELETE /grupos/{id}/categorias/{categoryId}",
+            request: read(item),
+            expect: MANAGER_ONLY_204,
+        },
+        {
+            ...managed,
+            operation: "POST /grupos/{id}/categorias/{categoryId}/restaurar",
+            request: read((ids) => `${item(ids)}/restaurar`),
+            prepare: archiveOwnCategory,
+            expect: MANAGER_ONLY_200,
         },
     ];
 }
@@ -1780,6 +1837,8 @@ export const BOLA_ROWS: readonly BolaRow[] = [
         primary: "group",
     },
     ...categoryRows("categoriagastos"),
+    ...householdCategoryRows(),
+    ...personalCategoryRows(),
     ...expenseRows("gastos", "repartir"),
     {
         operation: "GET /participaciongastos",

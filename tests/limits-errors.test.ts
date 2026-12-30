@@ -12,6 +12,8 @@ void test("N99 R1: los topes por defecto son los de la tabla", () => {
         household_members: 20,
         household_invitations: 10,
         budgets: 100,
+        household_categories: 15,
+        household_categories_total: 100,
         shopping_lists: 100,
         shopping_list_items: 200,
         loans: 100,
@@ -24,6 +26,8 @@ void test("N99 R1: los topes por defecto son los de la tabla", () => {
         household_debts_per_creditor: 100,
         personal_debt_collections: 200,
         household_debt_collections: 100,
+        personal_categories: 15,
+        personal_categories_total: 100,
     });
     assert.deepEqual(Object.keys(DEFAULT_RESOURCE_LIMITS), [...LIMITED_RESOURCES]);
 });

@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { ZodType } from "zod";
 import { RequestValidationError } from "../src/presentation/http.js";
 import { parseBody, parseQuery } from "../src/presentation/request-validation.js";
-import { categoryBodySchema, categoryListQuerySchema } from "../src/presentation/schemas/category-schemas.js";
+import { categoryListQuerySchema, scopedCategoryBodySchema } from "../src/presentation/schemas/category-schemas.js";
 import {
     createExpenseSchema,
     expenseListQuerySchema,
@@ -80,9 +80,9 @@ const BODY_CASES: Case[] = [
     },
     {
         name: "categoría",
-        schema: categoryBodySchema,
-        valid: [{ name: "Viajes" }],
-        invalid: [{}, { name: "" }, { name: "x".repeat(201) }, { name: "a", y: 1 }],
+        schema: scopedCategoryBodySchema,
+        valid: [{ name: "Viajes" }, { name: "x".repeat(40) }],
+        invalid: [{}, { name: "  " }, { name: "x".repeat(41) }, { name: "a", y: 1 }],
     },
     {
         name: "usuario nuevo",

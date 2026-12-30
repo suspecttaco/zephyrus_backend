@@ -214,7 +214,10 @@ export async function fingerprint(world: World): Promise<string> {
         [tokens.admin, `/usuarios/${ids.loner}`],
         [tokens.admin, `/usuarios?limit=1`],
         [tokens.admin, `/categoriagastos/${ids.category}`],
-        [tokens.admin, `/categoriagastos/${ids.spareCategory}`],
+        [tokens.owner, `/grupos/${group}/categorias`],
+        [tokens.owner, `/categorias`],
+        [tokens.stranger, `/categorias`],
+        [tokens.stranger, `/grupos/${foreign.group}/categorias`],
         [tokens.admin, `/categoriagastos?limit=1`],
         [tokens.admin, `/comentarios?limit=100`],
     ];

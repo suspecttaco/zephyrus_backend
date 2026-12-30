@@ -34,6 +34,7 @@ const NAME = "AccountDeletion1793788560000";
 const COLUMNS: Record<string, "delete" | "keep" | "anonymize"> = {
     "users.id": "anonymize",
     "accounts.user_id": "delete",
+    "categorias_propias.usuario_id": "delete",
     "contactos.usuario_id": "delete",
     "comentarios_usuario.usuario_id": "delete",
     "solicitudes_soporte.user_id": "delete",
@@ -192,6 +193,16 @@ void test("R7, R9, R10, R14: en PostgreSQL se borra lo privado, lo compartido no
             }),
         );
         await repos.supportRequestRepository.insert(supportChange(ana.id, 0, beto.id));
+        await repos.ownCategoryRepository.save({
+            id: randomUUID(),
+            userId: ana.id,
+            groupId: null,
+            base: null,
+            name: "Mascotas",
+            archivedAt: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
         const before = await sharedFigures(api, world);
         const owned = await rowsOwnedBy(ana.id);
         assert.deepEqual(

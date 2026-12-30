@@ -22,8 +22,20 @@ const E12_RESOURCES = [
 // Las listas de gastos, participaciones y liquidaciones exigen groupId o expenseId: sin él, con token, responden 400.
 const REQUIRED_FILTER_LISTS = new Set<string>(["gastos", "participaciongastos", "liquidaciones"]);
 
+// Las categorías globales quedaron de solo lectura.
+const READ_ONLY_RESOURCES = new Set<string>(["categoriagastos"]);
+
 function resourceLines(resource: string): AllowedRouteLine[] {
     const base = `/api/v1/${resource}`;
+    if (READ_ONLY_RESOURCES.has(resource)) {
+        return [
+            { method: "GET", path: base, allowed: [200, 401, 403] },
+            { method: "POST", path: base, body: {}, allowed: [401, 405] },
+            { method: "GET", path: `${base}/1`, allowed: [200, 401, 403, 404] },
+            { method: "PATCH", path: `${base}/1`, body: {}, allowed: [401, 405] },
+            { method: "DELETE", path: `${base}/1`, allowed: [401, 405] },
+        ];
+    }
     const list = REQUIRED_FILTER_LISTS.has(resource) ? [200, 400, 401, 403] : [200, 401, 403];
     return [
         { method: "GET", path: base, allowed: list },

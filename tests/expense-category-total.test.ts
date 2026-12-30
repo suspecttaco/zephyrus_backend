@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { GroupRole, UserRole } from "../src/domain/enums.js";
+import { GroupRole } from "../src/domain/enums.js";
 import { startCachedApp } from "./support/cache-http-support.js";
 import { rows, withEntities } from "./support/entities-support.js";
 import type { Body, EntitiesApp } from "./support/entities-support.js";
@@ -11,9 +11,8 @@ const GASTOS = "/api/v1/gastos";
 async function household(app: EntitiesApp) {
     const ana = await app.actor();
     const beto = await app.actor();
-    const admin = await app.actor(UserRole.SYSTEM_ADMIN);
     const group = await app.seedGroup(ana.user, [[beto.user, GroupRole.MEMBER]]);
-    const category = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Mascotas" });
+    const category = await app.call("POST", `/api/v1/grupos/${group.id}/categorias`, ana, { name: "Mascotas" });
     assert.equal(category.status, 201);
     const categoryId = String(category.body.id);
     const body = (overrides: Body = {}): Body => ({
@@ -24,7 +23,7 @@ async function household(app: EntitiesApp) {
         split: [{ userId: ana.user.id, amountInCents: (overrides.amountInCents as number | undefined) ?? 1000 }],
         ...overrides,
     });
-    return { ana, beto, admin, group, categoryId, body };
+    return { ana, beto, group, categoryId, body };
 }
 
 void test("R7: categoryName en alta, reparto, detalle, edición, lista", async () => {
@@ -61,11 +60,12 @@ void test("R7: categoryName en alta, reparto, detalle, edición, lista", async (
 void test("R7: con la caché activa, renombrar la categoría se refleja sin tocar el gasto", async () => {
     const app = await startCachedApp({ redis: true });
     try {
-        const { ana, admin, group, categoryId, body } = await household(app);
+        const { ana, group, categoryId, body } = await household(app);
         await app.call("POST", GASTOS, ana, body());
         const list = () => app.call("GET", `${GASTOS}?grupo=${group.id}`, ana);
         assert.equal(rows((await list()).body)[0].categoryName, "Mascotas");
-        const renamed = await app.call("PATCH", `/api/v1/categoriagastos/${categoryId}`, admin, { name: "Animales" });
+        const path = `/api/v1/grupos/${group.id}/categorias/${categoryId}`;
+        const renamed = await app.call("PATCH", path, ana, { name: "Animales" });
         assert.equal(renamed.status, 200);
         assert.equal(rows((await list()).body)[0].categoryName, "Animales");
     } finally {

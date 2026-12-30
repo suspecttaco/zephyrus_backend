@@ -11,6 +11,7 @@ import { ExpenseSplitMismatchError, ForbiddenError, UnprocessableEntityError } f
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
 import { counting } from "./support/counting-repositories.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, OTHER_USER_ID, seedFixtures } from "./contracts/fixtures.js";
+import { categoryResolver } from "./support/category-resolver.js";
 
 const ctx = (ownerUserId: string, role: UserRole = UserRole.MEMBER): AuthenticatedContext => ({ ownerUserId, role });
 const OUTSIDER_ID = "33333333-3333-4333-8333-333333333333";
@@ -31,7 +32,7 @@ async function setup() {
     const create = new CreateExpenseForGroup(
         repos.groupRepository,
         repos.groupMembershipRepository,
-        repos.expenseCategoryRepository,
+        categoryResolver(repos),
         new CreateExpense(expenses.repo, participations.repo, new CrossBalanceLedger(balances.repo), unitOfWork),
         unitOfWork,
     );

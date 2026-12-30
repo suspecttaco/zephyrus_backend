@@ -93,6 +93,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "AccountSupport1793788980000",
             "CreateHouseholdInvitations1793789040000",
             "PaymentReminders1793789100000",
+            "EditableCategories1793789160000",
         ],
     );
 });
@@ -181,9 +182,12 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
         "ix_eventos_dominio_ocurrido_en",
         "ix_eventos_dominio_tipo",
         "ix_gastos_categoria_id",
+        "ix_gastos_categoria_propia",
         "ix_gastos_grupo_fecha",
         "ix_gastos_lista_compras",
         "ix_gastos_pagado_por",
+        "ix_gastos_reporte",
+        "ix_gastos_reporte",
         "ix_gastos_reporte",
         "ix_grupos_hogar_creado_por",
         "ix_installment_purchases_account_id",
@@ -207,13 +211,17 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
         "ix_miembros_grupo_usuario_id",
         "ix_movements_account_date",
         "ix_movements_account_id",
+        "ix_movements_categoria_propia",
         "ix_movements_destination_account_id",
         "ix_movements_destination_date",
         "ix_movements_installment_purchase_id",
         "ix_movements_reporte",
+        "ix_movements_reporte",
+        "ix_movements_reporte",
         "ix_notificaciones_usuario",
         "ix_notificaciones_usuario_no_leidas",
         "ix_pagos_recurrentes_account_id",
+        "ix_pagos_recurrentes_categoria_propia",
         "ix_pagos_recurrentes_user_id",
         "ix_participaciones_gasto_usuario_id",
         "ix_prestamos_creado_por",
@@ -223,6 +231,7 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
         "ix_prestamos_prestamista_id",
         "ix_prestamos_prestatario_id",
         "ix_presupuestos_categoria_id",
+        "ix_presupuestos_categoria_propia",
         "ix_presupuestos_grupo_periodo",
         "ix_proy_gastos_grupo_categoria",
         "ix_proy_gastos_grupo_fecha",
@@ -244,7 +253,7 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
     ]);
 });
 
-void test("los índices únicos de las migraciones son los veinte del contrato", () => {
+void test("los índices únicos de las migraciones son los veinticuatro del contrato", () => {
     const created = files
         .flatMap((file) =>
             [
@@ -256,6 +265,10 @@ void test("los índices únicos de las migraciones son los veinte del contrato",
         .sort();
     assert.deepEqual(created, [
         "uq_categorias_gasto_nombre categorias_gasto",
+        "uq_categorias_propias_grupo_base categorias_propias",
+        "uq_categorias_propias_grupo_nombre categorias_propias",
+        "uq_categorias_propias_usuario_base categorias_propias",
+        "uq_categorias_propias_usuario_nombre categorias_propias",
         "uq_cobros_deuda_hogar_clave cobros_deuda_hogar",
         "uq_cobros_deuda_personal_clave cobros_deuda_personal",
         "uq_contactos_usuario_correo contactos",
@@ -284,6 +297,8 @@ void test("la lista de índices de expresión coincide con las migraciones que l
         EXPRESSION_INDEXES.map((index) => index.name),
         [
             "uq_categorias_gasto_nombre",
+            "uq_categorias_propias_usuario_nombre",
+            "uq_categorias_propias_grupo_nombre",
             "ix_notificaciones_usuario",
             "ix_gastos_reporte",
             "ix_movements_reporte",

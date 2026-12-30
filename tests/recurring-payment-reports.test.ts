@@ -23,7 +23,9 @@ void test("R18: el mensual cuenta el pago confirmado por fecha de pago y categor
 
             const december = data(await app.call("GET", `${MONTHLY}?mes=2026-12`, world.ana));
             assert.equal(december.totalExpensesInCents, 59_900);
-            assert.deepEqual(december.byCategory, [{ category: "UTILITIES", totalInCents: 59_900 }]);
+            assert.deepEqual(december.byCategory, [
+                { category: "UTILITIES", categoryName: "Servicios", totalInCents: 59_900 },
+            ]);
             const january = data(await app.call("GET", `${MONTHLY}?mes=2027-01`, world.ana));
             assert.equal(january.totalExpensesInCents, 0);
             assert.deepEqual(january.byCategory, []);

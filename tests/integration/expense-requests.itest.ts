@@ -16,6 +16,7 @@ import {
 import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, OTHER_USER_ID } from "../contracts/fixtures.js";
 import type { ContractRepositories } from "../contracts/repository-contract.js";
 import { createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
+import { categoryResolver } from "../support/category-resolver.js";
 
 const SECOND_GROUP = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const MISSING = "99999999-9999-4999-8999-999999999999";
@@ -36,7 +37,7 @@ function splitter(repos: ContractRepositories): SplitExpense {
         new CreateExpenseForGroup(
             repos.groupRepository,
             repos.groupMembershipRepository,
-            repos.expenseCategoryRepository,
+            categoryResolver(repos),
             new CreateExpense(
                 repos.expenseRepository,
                 repos.expenseParticipationRepository,

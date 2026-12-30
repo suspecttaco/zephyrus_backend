@@ -68,8 +68,13 @@ void test("R10: Budget, BudgetPage y CreateBudgetRequest están en components y 
     assert.deepEqual(ids, ["listBudgets", "createBudget"]);
 });
 
-void test("R10: /categoriagastos documenta las cinco operaciones y el parámetro q", () => {
-    assert.equal(OPENAPI_OPERATIONS.filter((operation) => operation.path.startsWith("/categoriagastos")).length, 5);
+void test("R10: /categoriagastos es de solo lectura y conserva el parámetro q", () => {
+    assert.deepEqual(
+        OPENAPI_OPERATIONS.filter((operation) => operation.path.startsWith("/categoriagastos")).map(
+            (operation) => operation.method,
+        ),
+        ["get", "get"],
+    );
     const q = parameters("/categoriagastos").q;
     assert.equal(q.required, false);
     assert.deepEqual([(q.schema as Json).minLength, (q.schema as Json).maxLength], [1, 100]);

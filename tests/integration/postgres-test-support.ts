@@ -185,3 +185,25 @@ export async function withReminderColumns<T>(dataSource: DataSource, seed: () =>
         await dataSource.query(`ALTER TABLE deudas_hogar DROP COLUMN fecha_vencimiento`);
     }
 }
+
+// Igual que las anteriores: la columna de categoría propia que escriben los adaptadores actuales.
+export async function withCategoryColumns<T>(dataSource: DataSource, seed: () => Promise<T>): Promise<T> {
+    const added: string[] = [];
+    for (const table of ["movements", "pagos_recurrentes", "gastos", "presupuestos"]) {
+        const [{ pending }] = await dataSource.query<{ pending: boolean }[]>(
+            `SELECT to_regclass($1) IS NOT NULL AND NOT EXISTS (
+                 SELECT 1 FROM information_schema.columns
+                 WHERE table_name = $1 AND column_name = 'categoria_propia_id' AND table_schema = current_schema()
+             ) AS pending`,
+            [table],
+        );
+        if (!pending) continue;
+        await dataSource.query(`ALTER TABLE ${table} ADD COLUMN categoria_propia_id uuid`);
+        added.push(table);
+    }
+    try {
+        return await seed();
+    } finally {
+        for (const table of added) await dataSource.query(`ALTER TABLE ${table} DROP COLUMN categoria_propia_id`);
+    }
+}

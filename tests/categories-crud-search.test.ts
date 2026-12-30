@@ -1,70 +1,40 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { ExpenseCategory } from "../src/domain/entities/expense-category.js";
 import { UserRole } from "../src/domain/enums.js";
 import { errorCode, rows, withEntities } from "./support/entities-support.js";
-import type { Actor, EntitiesApp } from "./support/entities-support.js";
+import type { EntitiesApp } from "./support/entities-support.js";
 
 const { SYSTEM_ADMIN, MEMBER, READER } = UserRole;
 const PATH = "/api/v1/categoriagastos";
 
-async function seedNames(app: EntitiesApp, admin: Actor, names: string[]): Promise<void> {
-    for (const name of names) assert.equal((await app.call("POST", PATH, admin, { name })).status, 201, name);
+async function seedNames(app: EntitiesApp, names: string[]): Promise<void> {
+    for (const name of names) {
+        await app.repos.expenseCategoryRepository.save(ExpenseCategory.create({ id: randomUUID(), name }));
+    }
 }
 
-void test("R1: listar, crear, duplicado, 400, 401, 403 y detalle", async () => {
-    const path = PATH;
+void test("R1: listar y detalle, 401 sin token y 404 para un id inexistente", async () => {
     await withEntities(async (app) => {
-        const admin = await app.actor(SYSTEM_ADMIN);
+        const id = await app.firstCategoryId();
         for (const role of [SYSTEM_ADMIN, MEMBER, READER]) {
-            const list = await app.call("GET", path, await app.actor(role));
+            const who = await app.actor(role);
+            const list = await app.call("GET", PATH, who);
             assert.equal(list.status, 200, role);
             assert.ok(rows(list.body).length > 0);
+            const detail = await app.call("GET", `${PATH}/${id}`, who);
+            assert.deepEqual([detail.status, detail.body.id], [200, id]);
         }
-        const created = await app.call("POST", path, admin, { name: " Nueva Cat " });
-        assert.equal(created.status, 201);
-        assert.deepEqual(Object.keys(created.body).sort(), ["createdAt", "id", "name", "updatedAt"]);
-        assert.equal(created.body.name, "Nueva Cat");
-        const duplicate = await app.call("POST", path, admin, { name: "NUEVA CAT" });
-        assert.equal(duplicate.status, 409);
-        assert.equal(errorCode(duplicate), "conflict");
-        assert.equal((await app.call("POST", path, admin, { name: "" })).status, 400);
-        assert.equal((await app.call("POST", path, admin, { name: "X", extra: 1 })).status, 400);
-        assert.equal((await app.call("GET", path)).status, 401);
-        assert.equal((await app.call("POST", path, await app.actor(MEMBER), { name: "Z" })).status, 403);
-        assert.equal((await app.call("POST", path, await app.actor(READER), { name: "Z" })).status, 403);
-        const item = `${path}/${String(created.body.id)}`;
-        const detail = await app.call("GET", item, await app.actor(READER));
-        assert.equal(detail.status, 200);
-        assert.equal(detail.body.id, created.body.id);
-        assert.equal((await app.call("GET", `${path}/${randomUUID()}`, admin)).status, 404);
+        assert.equal((await app.call("GET", PATH)).status, 401);
+        assert.equal((await app.call("GET", `${PATH}/${randomUUID()}`, await app.actor())).status, 404);
     });
 });
 
-void test("R1: 405 con Allow y PATCH y DELETE", async () => {
-    const path = PATH;
-    await withEntities(async (app) => {
-        const admin = await app.actor(SYSTEM_ADMIN);
-        const who = await app.actor(MEMBER);
-        const collection = await app.call("PUT", path, who, {});
-        assert.equal(collection.status, 405);
-        assert.equal(collection.headers.get("allow"), "GET, HEAD, POST");
-        const created = await app.call("POST", path, admin, { name: "Para editar" });
-        const item = `${path}/${String(created.body.id)}`;
-        const itemWrongMethod = await app.call("POST", item, who, {});
-        assert.equal(itemWrongMethod.status, 405);
-        assert.equal(itemWrongMethod.headers.get("allow"), "GET, HEAD, PATCH, DELETE");
-        const renamed = await app.call("PATCH", item, admin, { name: "Editada" });
-        assert.equal(renamed.status, 200);
-        assert.equal(renamed.body.name, "Editada");
-        assert.equal((await app.call("DELETE", item, admin)).status, 204);
-        assert.equal((await app.call("PUT", path)).status, 401);
-    });
-});
 void test("R8: q filtra por subcadena sin distinguir mayúsculas ni acentos, distingue la ñ, con total filtrado", async () => {
     await withEntities(async (app) => {
         const admin = await app.actor(SYSTEM_ADMIN);
-        await seedNames(app, admin, ["Cañería", "Cañerías del mes", "Zapatos", "Alimentación"]);
+        await seedNames(app, ["Cañería", "Cañerías del mes", "Zapatos", "Alimentación"]);
         const path = PATH;
         const names = async (query: string): Promise<unknown[]> =>
             rows((await app.call("GET", `${path}?sortBy=name&order=asc&${query}`, admin)).body).map((row) => row.name);
@@ -88,7 +58,7 @@ void test("R8: q filtra por subcadena sin distinguir mayúsculas ni acentos, dis
 void test("R8: los comodines % _ y \\ de q se tratan como texto literal", async () => {
     await withEntities(async (app) => {
         const admin = await app.actor(SYSTEM_ADMIN);
-        await seedNames(app, admin, ["100% real", "a_b", "axb", "ruta\\sub"]);
+        await seedNames(app, ["100% real", "a_b", "axb", "ruta\\sub"]);
         const names = async (q: string): Promise<unknown[]> =>
             rows((await app.call("GET", `${PATH}?q=${encodeURIComponent(q)}&sortBy=name`, admin)).body).map(
                 (row) => row.name,

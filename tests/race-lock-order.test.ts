@@ -58,6 +58,7 @@ import { DEMO_USER_ID, seedFixtures } from "./contracts/fixtures.js";
 import { testFolio } from "./support/folio.js";
 import { DEFAULT_TIME_ZONE } from "../src/domain/time-zone-catalog.js";
 import { fixedTimeZoneResolver } from "../src/application/time-zone-resolver.js";
+import { categoryResolver } from "./support/category-resolver.js";
 
 type Log = string[];
 
@@ -529,7 +530,7 @@ void test("saldar y tocar gastos y participaciones: un ajeno recibe 403 sin toma
             (actor) =>
                 new UpdateExpense(
                     access,
-                    repos.expenseCategoryRepository,
+                    categoryResolver(repos),
                     repos.expenseParticipationRepository,
                     ledger,
                     uow,

@@ -36,6 +36,7 @@ export function erasureFor(
             sessions: repos.refreshSessionRepository,
             accountTokens: repos.accountTokenRepository,
             expenseRequests: repos.expenseRequestRepository,
+            categories: repos.ownCategoryRepository,
             events: repos.eventRepository,
             auditLogs: repos.auditLogRepository,
         },

@@ -181,12 +181,10 @@ void test("las bajas físicas de usuarios, categorías y miembros no dejan rastr
         const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const { ana, beto, group } = await household(app);
         const extra = await app.actor();
-        const category = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Temporal" });
-        assert.equal(
-            (await app.call("DELETE", `/api/v1/categoriagastos/${String(category.body.id)}`, admin)).status,
-            204,
-        );
-        assert.equal(await app.repos.expenseCategoryRepository.findById(String(category.body.id)), null);
+        const categories = `/api/v1/grupos/${group.id}/categorias`;
+        const category = await app.call("POST", categories, ana, { name: "Temporal" });
+        assert.equal((await app.call("DELETE", `${categories}/${String(category.body.id)}`, ana)).status, 204);
+        assert.deepEqual(await app.repos.ownCategoryRepository.listByScope({ groupId: group.id }), []);
 
         assert.equal((await app.call("DELETE", `/api/v1/usuarios/${extra.user.id}`, admin)).status, 204);
         assert.equal((await app.repos.userRepository.findById(extra.user.id))?.isDeleted(), true);

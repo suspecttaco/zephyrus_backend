@@ -1,3 +1,4 @@
+import type { IExpenseCategoryRepository } from "../../src/domain/repositories/expense-category-repository.js";
 import assert from "node:assert/strict";
 import type { IExpenseRepository } from "../../src/domain/repositories/expense-repository.js";
 import type { IHouseholdProjectionRepository } from "../../src/domain/repositories/household-projection-repository.js";
@@ -33,6 +34,7 @@ export interface ScenarioEnv {
         expenseRepository: IExpenseRepository;
         settlementRepository: ISettlementRepository;
         householdProjectionRepository: IHouseholdProjectionRepository;
+        expenseCategoryRepository: IExpenseCategoryRepository;
     };
 }
 
@@ -139,7 +141,13 @@ export async function assertSummariesMatch(
             const reply = await env.call("GET", `/api/v1/grupos/${h.groupId}/resumen${query}`, h.ana);
             assert.equal(reply.status, 200, `${label} ${query}`);
             const data = reply.body.data as Record<string, unknown>;
-            assert.deepEqual(data.expenses, expected.expenses, `${label} http gastos ${query}`);
+            const catalog = await env.repos.expenseCategoryRepository.list({ page: 1, limit: 100 });
+            const names = new Map(catalog.items.map((category) => [category.id, category.name]));
+            const byCategory = expected.expenses.byCategory.map((row) => ({
+                ...row,
+                categoryName: names.get(row.categoryId) ?? "Unknown",
+            }));
+            assert.deepEqual(data.expenses, { ...expected.expenses, byCategory }, `${label} http gastos ${query}`);
             assert.deepEqual(data.settlements, expected.settlements, `${label} http liquidaciones ${query}`);
             assert.deepEqual(data.consistency, { mode: "eventual", stale: false }, `${label} consistency`);
             const sum = (items: { totalInCents: number }[]) => items.reduce((acc, item) => acc + item.totalInCents, 0);

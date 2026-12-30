@@ -61,8 +61,12 @@ interface Api {
     close: () => Promise<void>;
 }
 
-async function startApi(wrap: (inner: IBudgetRepository) => IBudgetRepository = (inner) => inner): Promise<Api> {
+async function startApi(
+    wrap: (inner: IBudgetRepository) => IBudgetRepository = (inner) => inner,
+    { householdLock = true } = {},
+): Promise<Api> {
     const repos = createPostgresRepositories(dataSource);
+    if (!householdLock) repos.groupRepository.lockForUpdate = () => Promise.resolve();
     const tokenService = createJwtTokenService(testJwtConfig({ expiresInSeconds: 3600 }), { now: fakeClock().now });
     const app = createApp({
         computePool: new InlineComputePool(),
@@ -112,7 +116,6 @@ function withBarrier(inner: IBudgetRepository, options: { lock: boolean; parties
     return {
         findById: (id) => inner.findById(id),
         search: (query) => inner.search(query),
-        existsForCategory: (categoryId) => inner.existsForCategory(categoryId),
         save: (budget: Budget) => inner.save(budget),
         lockForCreation: (groupId, categoryId) =>
             options.lock ? inner.lockForCreation(groupId, categoryId) : Promise.resolve(),
@@ -169,7 +172,9 @@ void test("R5: altas simultáneas de periodos que no se solapan o de otra catego
 });
 
 void test("control: sin el candado, la misma carrera deja dos presupuestos solapados", async () => {
-    const api = await startApi((inner) => withBarrier(inner, { lock: false, parties: 2 }));
+    const api = await startApi((inner) => withBarrier(inner, { lock: false, parties: 2 }), {
+        householdLock: false,
+    });
     try {
         const statuses = await Promise.all([api.post(budgetBody()), api.post(budgetBody())]);
         assert.deepEqual(statuses, [201, 201]);

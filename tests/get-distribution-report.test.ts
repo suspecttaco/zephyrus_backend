@@ -11,6 +11,7 @@ import { counting } from "./support/counting-repositories.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, OTHER_USER_ID } from "./contracts/fixtures.js";
 import { addAccount, addExpense, addMovement, addShare, REPORT_RANGE } from "./support/report-facts.js";
 import { reportsWorld } from "./support/reports-world.js";
+import { categoryResolver } from "./support/category-resolver.js";
 
 const period = REPORT_RANGE;
 const run = (w: Awaited<ReturnType<typeof reportsWorld>>, context = w.people.member) =>
@@ -72,8 +73,8 @@ void test("R2: personal agrupa EXPENSE de cuentas del solicitante por cuenta y c
         ],
     );
     assert.deepEqual(personal.byCategory, [
-        { category: "GROCERIES", totalInCents: 4000, percent: 80 },
-        { category: "OTHER", totalInCents: 1000, percent: 20 },
+        { category: "GROCERIES", categoryName: "Supermercado", totalInCents: 4000, percent: 80 },
+        { category: "OTHER", categoryName: "Otro", totalInCents: 1000, percent: 20 },
     ]);
 });
 
@@ -152,7 +153,7 @@ function countedDistribution(w: Awaited<ReturnType<typeof reportsWorld>>, maxFac
         memberships: w.repos.groupMembershipRepository,
         reportData: reportData.repo,
         accounts: accounts.repo,
-        categories: w.repos.expenseCategoryRepository,
+        categories: categoryResolver(w.repos),
         computePool: new InlineComputePool(),
         maxFacts,
     });

@@ -80,11 +80,14 @@ void test("R17: el esquema HouseholdSummary coincide con las llaves del DTO y co
         properties: { data: { required: string[]; properties: Record<string, unknown> } };
     };
     assert.deepEqual(schema.required, ["data"]);
-    const dto = serializeHouseholdSummary({
-        groupId: uid(1),
-        summary: assembleSummary({ count: 0, totalInCents: 0, byCategory: [], byPayer: [] }, []),
-        stale: false,
-    });
+    const dto = serializeHouseholdSummary(
+        {
+            groupId: uid(1),
+            summary: assembleSummary({ count: 0, totalInCents: 0, byCategory: [], byPayer: [] }, []),
+            stale: false,
+        },
+        new Map(),
+    );
     const data = schema.properties.data;
     assert.deepEqual(Object.keys(data.properties).sort(), Object.keys(dto).sort());
     assert.deepEqual([...data.required].sort(), Object.keys(dto).sort());

@@ -195,6 +195,7 @@ async function deletedHouseholdFlow(observed: Observed): Promise<void> {
 
         const home = `/api/v1/grupohogares/${gid}`;
         const views = [
+            "categorias",
             "balance",
             "balances",
             "deudas",
@@ -240,6 +241,7 @@ async function deletedHouseholdFlow(observed: Observed): Promise<void> {
         ];
         const writes: [string, string, unknown?][] = [
             ["PATCH", home, { name: "x" }],
+            ["POST", `/api/v1/grupos/${gid}/categorias`, { name: "x" }],
             ["DELETE", home],
             ["POST", `${home}/invitaciones`, {}],
             ["DELETE", `${home}/invitaciones/${randomUUID()}`],
@@ -467,7 +469,9 @@ void test("cada código que declara una operación nueva se observa en las prueb
             const stranger = randomUUID();
             const target = await app.actor();
             const categoryId = await app.firstCategoryId();
-            const rivalName = (await app.repos.expenseCategoryRepository.list({ page: 1, limit: 2 })).items[1].name;
+            const rival = (await app.repos.expenseCategoryRepository.list({ page: 1, limit: 2 })).items[1];
+            const rivalName = rival.name;
+            const rivalId = rival.id;
             const ana = await app.actor();
             const beto = await app.actor();
             const home = await app.seedGroup(ana.user, [[beto.user, GroupRole.MEMBER]]);
@@ -483,8 +487,6 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 ["PATCH", `/api/v1/grupohogares/${home.id}/miembros/${beto.user.id}`, ana, { role: "READER" }],
                 ["PATCH", `/api/v1/grupohogares/${home.id}/miembros/${stranger}`, ana, { role: "READER" }],
                 ["GET", `/api/v1/categoriagastos/${categoryId}`, actors.member],
-                ["PATCH", `/api/v1/categoriagastos/${stranger}`, actors.admin, { name: "Zeta" }],
-                ["PATCH", `/api/v1/categoriagastos/${categoryId}`, actors.admin, { name: rivalName.toUpperCase() }],
                 ["PATCH", `/api/v1/gastos/${stranger}`, actors.admin, { description: "x" }],
                 ["PATCH", `/api/v1/participaciongastos/${stranger}`, actors.admin, { amountInCents: 5 }],
                 ["PATCH", `/api/v1/liquidaciones/${stranger}`, actors.admin, { notes: "x" }],
@@ -496,21 +498,71 @@ void test("cada código que declara una operación nueva se observa en las prueb
             ];
             for (const [method, path, who, body] of extras) await record(method, path, who, body);
 
-            const temporary = await app.call("POST", "/api/v1/categoriagastos", actors.admin, {
-                name: "Categoria temporal",
-            });
-            observed.record("POST", "/api/v1/categoriagastos", temporary.status);
-            const temporaryId = String(temporary.body.id);
+            const categories = `/api/v1/grupos/${home.id}/categorias`;
+            const madeCategory = await app.call("POST", categories, ana, { name: "Temporal" });
+            observed.record("POST", categories, madeCategory.status);
+            const temporary = `${categories}/${String(madeCategory.body.id)}`;
             const categoryExtras: [string, string, Actor, unknown?][] = [
-                ["POST", "/api/v1/categoriagastos", actors.admin, { name: "CATEGORIA TEMPORAL" }],
+                ["GET", categories, ana],
+                ["POST", categories, ana, { name: "TEMPORAL" }],
                 ["GET", `/api/v1/categoriagastos/${categoryId}`, actors.member],
-                ["PATCH", `/api/v1/categoriagastos/${temporaryId}`, actors.admin, { name: "Categoria renombrada" }],
-                ["PATCH", `/api/v1/categoriagastos/${stranger}`, actors.admin, { name: "Zeta" }],
-                ["PATCH", `/api/v1/categoriagastos/${categoryId}`, actors.admin, { name: rivalName.toUpperCase() }],
-                ["DELETE", `/api/v1/categoriagastos/${categoryId}`, actors.admin],
-                ["DELETE", `/api/v1/categoriagastos/${temporaryId}`, actors.admin],
+                ["PATCH", temporary, ana, { name: "Categoria renombrada" }],
+                ["PATCH", temporary, ana, { name: rivalName.toUpperCase() }],
+                ["PATCH", `${categories}/${stranger}`, ana, { name: "Zeta" }],
+                ["DELETE", `${categories}/${stranger}`, ana],
+                ["POST", `${categories}/${stranger}/restaurar`, ana],
+                ["DELETE", `${categories}/c0000000-0000-4000-8000-000000000007`, ana],
+                ["DELETE", temporary, ana],
+                ["POST", `${categories}/${rivalId}/restaurar`, ana],
             ];
             for (const [method, path, who, body] of categoryExtras) await record(method, path, who, body);
+            for (let index = 0; index < 20; index += 1) {
+                await record("POST", categories, ana, { name: `Relleno ${String(index)}` });
+            }
+            await record("DELETE", `${categories}/${rivalId}`, ana);
+            await record("POST", categories, ana, { name: "Hueco" });
+            await record("POST", `${categories}/${rivalId}/restaurar`, ana);
+
+            const own = "/api/v1/categorias";
+            const ownMade = await app.call("POST", own, ana, { name: "Temporal" });
+            observed.record("POST", own, ownMade.status);
+            const ownItem = `${own}/${String(ownMade.body.id)}`;
+            const personalExtras: [string, string, Actor, unknown?][] = [
+                ["GET", own, ana],
+                ["POST", own, ana, { name: "TEMPORAL" }],
+                ["PATCH", ownItem, ana, { name: "Categoria renombrada" }],
+                ["PATCH", ownItem, ana, { name: "Renta" }],
+                ["PATCH", `${own}/${stranger}`, ana, { name: "Zeta" }],
+                ["DELETE", `${own}/${stranger}`, ana],
+                ["POST", `${own}/${stranger}/restaurar`, ana],
+                ["DELETE", `${own}/OTHER`, ana],
+                ["DELETE", ownItem, ana],
+                ["DELETE", `${own}/RENT`, ana],
+                ["POST", `${own}/RENT/restaurar`, ana],
+            ];
+            for (const [method, path, who, body] of personalExtras) await record(method, path, who, body);
+            for (let index = 0; index < 20; index += 1) {
+                await record("POST", own, ana, { name: `Relleno ${String(index)}` });
+            }
+            await record("DELETE", `${own}/RENT`, ana);
+            await record("POST", own, ana, { name: "Hueco" });
+            await record("POST", `${own}/RENT/restaurar`, ana);
+
+            const wallet = await app.call("POST", "/api/v1/cuentas", ana, { name: "Debito", type: "DEBIT" });
+            const movements = `/api/v1/cuentas/${String(wallet.body.id)}/movimientos`;
+            const deposit = { type: "INCOME", amountInCents: 1000, description: "Saldo" };
+            const earned = await app.call("POST", movements, ana, deposit);
+            await record("POST", movements, ana, { ...deposit, category: stranger });
+            await record("PUT", `${movements}/${String(earned.body.id)}`, ana, {
+                ...deposit,
+                accountId: wallet.body.id,
+                date: "2026-12-01T18:00:00.000Z",
+                category: stranger,
+            });
+            const recurring = paymentBody(String(wallet.body.id));
+            const scheduled = await app.call("POST", RECURRING, ana, recurring);
+            await record("POST", RECURRING, ana, { ...recurring, category: stranger });
+            await record("PUT", `${RECURRING}/${String(scheduled.body.id)}`, ana, { ...recurring, category: stranger });
 
             const budget = {
                 groupId: home.id,

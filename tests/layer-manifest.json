@@ -10,6 +10,13 @@
     "tests/google-sign-in-smoke.test.ts": "arranca src/server.ts en memoria con puerto efimero, buzon temporal y el doble de Google de la propia prueba"
   },
   "sharedContracts": {
+    "own-category-repository-contract": {
+      "files": [
+        "tests/own-category-repository-memory.test.ts",
+        "tests/integration/editable-categories-postgres.itest.ts"
+      ],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
     "admin-visibility-contract": {
       "files": [
         "tests/admin-visibility-repository-memory.test.ts",

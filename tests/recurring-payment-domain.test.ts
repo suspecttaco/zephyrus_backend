@@ -70,7 +70,7 @@ void test("R1: processingDays admite 0..10 y la categoria debe ser del catalogo"
     assert.throws(() => make({ processingDays: -1 }), DomainValidationError);
     assert.throws(() => make({ processingDays: 1.5 }), DomainValidationError);
     assert.equal(make({ processingDays: 10 }).processingDays, 10);
-    assert.throws(() => make({ category: "FOO" as never }), DomainValidationError);
+    assert.throws(() => make({ category: "FOO" }), DomainValidationError);
     assert.equal(make({ category: null }).category, null);
 });
 

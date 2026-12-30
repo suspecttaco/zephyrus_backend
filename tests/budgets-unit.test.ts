@@ -4,13 +4,16 @@ import { randomUUID } from "node:crypto";
 import type { AuthenticatedContext } from "../src/application/request-context.js";
 import { CreateBudget } from "../src/application/use-cases/budgets/create-budget.js";
 import { ListBudgets } from "../src/application/use-cases/budgets/list-budgets.js";
-import { DeleteCategory } from "../src/application/use-cases/categories/delete-category.js";
+import { ArchiveScopedCategory } from "../src/application/use-cases/categories/archive-scoped-category.js";
+import { HouseholdCategoryAccess } from "../src/application/use-cases/categories/category-access.js";
+import { categoryResolver } from "./support/category-resolver.js";
 import { Budget } from "../src/domain/entities/budget.js";
 import { GroupMembership } from "../src/domain/entities/group-membership.js";
 import { Group } from "../src/domain/entities/group.js";
 import { GroupRole, UserRole } from "../src/domain/enums.js";
 import {
     BusinessConflictError,
+    CategoryConflictError,
     ForbiddenError,
     InvalidBudgetPeriodError,
     UnprocessableEntityError,
@@ -71,7 +74,7 @@ async function setup() {
     const create = new CreateBudget(
         repos.groupRepository,
         repos.groupMembershipRepository,
-        repos.expenseCategoryRepository,
+        categoryResolver(repos),
         repos.budgetRepository,
         repos.unitOfWork,
     );
@@ -99,7 +102,7 @@ void test("R3: CreateBudget crea el presupuesto con el usuario autenticado como 
 });
 
 void test("R3: autorización en el hogar, categoría, periodo y solape producen el error de dominio esperado", async () => {
-    const { repos, admin, member, reader, outsider, category, create, input } = await setup();
+    const { repos, group, admin, member, reader, outsider, category, create, input } = await setup();
     await assert.rejects(create.execute(input(member)), ForbiddenError);
     await assert.rejects(create.execute(input(reader)), ForbiddenError);
     await assert.rejects(create.execute(input(outsider)), ForbiddenError);
@@ -113,7 +116,10 @@ void test("R3: autorización en el hogar, categoría, periodo y solape producen 
     await assert.rejects(create.execute(input(admin, { periodEnd: tooLong })), UnprocessableEntityError);
     const maxLong = new Date(start.getTime() + 366 * 24 * 60 * 60 * 1000);
     await create.execute(input(admin, { periodEnd: maxLong }));
-    assert.equal(await repos.budgetRepository.existsForCategory(category.id), true);
+    assert.equal(
+        (await repos.budgetRepository.search({ groupId: group.id, categoryId: category.id, page: 1, limit: 1 })).total,
+        1,
+    );
     await assert.rejects(create.execute(input(admin)), BusinessConflictError);
 });
 
@@ -165,16 +171,20 @@ void test("R4: ListBudgets deja leer a cualquier rol del hogar y rechaza a ajeno
     assert.deepEqual([inMarch.total, inApril.total], [1, 0]);
 });
 
-void test("R6: DeleteCategory se niega mientras la categoría tenga presupuestos", async () => {
-    const { repos, admin, category, create, input } = await setup();
+void test("N101 R13: quitar una categoría con presupuestos vigentes se rechaza y dice cuántos hay", async () => {
+    const { repos, group, admin, category, create, input } = await setup();
     await create.execute(input(admin));
-    const remove = new DeleteCategory(
-        repos.expenseCategoryRepository,
-        repos.expenseRepository,
-        repos.budgetRepository,
+    const remove = new ArchiveScopedCategory(
+        new HouseholdCategoryAccess(repos.groupRepository, repos.groupMembershipRepository, repos.budgetRepository),
+        categoryResolver(repos),
+        repos.ownCategoryRepository,
         repos.unitOfWork,
+        () => start,
     );
-    const context: AuthenticatedContext = { ownerUserId: randomUUID(), role: UserRole.SYSTEM_ADMIN };
-    await assert.rejects(remove.execute({ context, categoryId: category.id }), BusinessConflictError);
-    assert.notEqual(await repos.expenseCategoryRepository.findById(category.id), null);
+    await assert.rejects(
+        remove.execute({ context: admin, targetId: group.id, categoryId: category.id }),
+        (error: unknown) =>
+            error instanceof CategoryConflictError && error.reason === "category_in_use" && error.detail.count === 1,
+    );
+    assert.deepEqual(await repos.ownCategoryRepository.listByScope({ groupId: group.id }), []);
 });

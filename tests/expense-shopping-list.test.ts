@@ -15,6 +15,7 @@ import { NotFoundError, UnprocessableEntityError } from "../src/domain/errors.js
 import { createMemoryRepositories } from "../src/infrastructure/memory/index.js";
 import { counting } from "./support/counting-repositories.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, OTHER_USER_ID, seedFixtures } from "./contracts/fixtures.js";
+import { categoryResolver } from "./support/category-resolver.js";
 
 const ctx: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.MEMBER };
 const MISSING_LIST = "99999999-9999-4999-8999-999999999999";
@@ -37,7 +38,7 @@ async function setup() {
     const create = new CreateExpenseForGroup(
         repos.groupRepository,
         repos.groupMembershipRepository,
-        repos.expenseCategoryRepository,
+        categoryResolver(repos),
         new CreateExpense(expenses.repo, participations.repo, ledger, repos.unitOfWork),
         repos.unitOfWork,
         recorder,
@@ -51,7 +52,7 @@ async function setup() {
     };
     const update = new UpdateExpense(
         access,
-        repos.expenseCategoryRepository,
+        categoryResolver(repos),
         participations.repo,
         ledger,
         repos.unitOfWork,
@@ -128,7 +129,7 @@ void test("R18: without a list repository the link cannot be verified and is rej
     const bare = new CreateExpenseForGroup(
         env.repos.groupRepository,
         env.repos.groupMembershipRepository,
-        env.repos.expenseCategoryRepository,
+        categoryResolver(env.repos),
         new CreateExpense(
             env.repos.expenseRepository,
             env.repos.expenseParticipationRepository,

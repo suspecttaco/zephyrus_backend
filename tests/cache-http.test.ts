@@ -129,10 +129,9 @@ void test("R6/R7: crear, actualizar y borrar un gasto se reflejan en el siguient
     });
 });
 
-void test("R6: liquidaciones (ambas rutas) y categorías reflejan crear, editar y borrar", async () => {
+void test("R6: liquidaciones (ambas rutas) reflejan crear, editar y borrar", async () => {
     await withCachedApp({}, async (app) => {
         const { ana, beto, group } = await household(app);
-        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         for (const base of ["/api/v1/liquidaciones"]) {
             const list = () => app.call("GET", `${base}?grupo=${group.id}`, ana);
             const before = Number((await list()).body.total);
@@ -150,17 +149,6 @@ void test("R6: liquidaciones (ambas rutas) y categorías reflejan crear, editar 
             assert.equal((await app.call("DELETE", path, beto)).status, 204);
             assert.equal((await list()).body.total, before);
         }
-
-        const categories = () => app.call("GET", "/api/v1/categoriagastos?limit=100", ana);
-        const initial = Number((await categories()).body.total);
-        const created = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Temporal" });
-        assert.equal(created.status, 201);
-        assert.equal((await categories()).body.total, initial + 1);
-        const path = `/api/v1/categoriagastos/${String(created.body.id)}`;
-        await app.call("PATCH", path, admin, { name: "Renombrada" });
-        assert.ok(rows((await categories()).body).some((row) => row.name === "Renombrada"));
-        assert.equal((await app.call("DELETE", path, admin)).status, 204);
-        assert.equal((await categories()).body.total, initial);
     });
 });
 

@@ -23,6 +23,7 @@ import { createApp } from "../../src/presentation/app.js";
 import { createTokenAuthenticator } from "../../src/presentation/authenticate.js";
 import { attachRealtimeServer } from "../../src/presentation/realtime/realtime-server.js";
 import type { RealtimeServer } from "../../src/presentation/realtime/realtime-server.js";
+import { categoryResolver } from "../support/category-resolver.js";
 import { testJwtConfig } from "../support/auth-support.js";
 import { dormantProjection } from "../support/dormant-projection.js";
 import { fastPasswordHasher } from "../support/hasher-support.js";
@@ -89,7 +90,7 @@ void test("con PostgreSQL y Redis reales: entrega tras el commit, miembro retira
         new RealtimeEventForwarder(
             hub,
             repos.accountRepository,
-            new BudgetExceededDetector(repos.budgetRepository, repos.expenseRepository),
+            new BudgetExceededDetector(repos.budgetRepository, repos.expenseRepository, categoryResolver(repos)),
         ),
     );
     const auth = {

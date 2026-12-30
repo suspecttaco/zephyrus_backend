@@ -72,14 +72,8 @@ void test("el listado de movimientos documenta filtros opcionales, enums de domi
         assert.equal(movements[name].required, false, name);
     }
     assert.deepEqual((movements.type.schema as Json).enum, ["INCOME", "EXPENSE", "TRANSFER"]);
-    assert.deepEqual((movements.category.schema as Json).enum, [
-        "GROCERIES",
-        "RENT",
-        "TRANSPORT",
-        "UTILITIES",
-        "ENTERTAINMENT",
-        "OTHER",
-    ]);
+    assert.equal((movements.category.schema as Json).type, "string");
+    assert.match(String(movements.category.description), /predeterminado o uuid de una propia/);
     const operation = doc.paths[path].get as { responses: Record<string, Json>; description: string };
     const schema = (operation.responses["200"].content as Record<string, { schema: Json }>)["application/json"].schema;
     assert.equal(schema.$ref, "#/components/schemas/MovementPage");

@@ -26,6 +26,7 @@ import { TransactionContext } from "../src/infrastructure/postgres/transaction-c
 import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, OTHER_USER_ID, seedFixtures } from "./contracts/fixtures.js";
 import { errorCode, withEntities } from "./support/entities-support.js";
 import { GroupRole } from "../src/domain/enums.js";
+import { categoryResolver } from "./support/category-resolver.js";
 
 const ADMIN: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.SYSTEM_ADMIN };
 
@@ -347,7 +348,7 @@ void test("R2: si el gasto desaparece tras el bloqueo, borrar y editar responden
     await assert.rejects(
         new UpdateExpense(
             access(repos),
-            repos.expenseCategoryRepository,
+            categoryResolver(repos),
             repos.expenseParticipationRepository,
             ledger,
             repos.unitOfWork,

@@ -46,6 +46,7 @@ void test("R20: el documento declara las siete operaciones con tag, seguridad y 
         "409",
         "413",
         "415",
+        "422",
     ]);
     assert.deepEqual(codes(paths["/pagos-recurrentes/{id}"].delete), ["204", "400", "401", "403", "404", "405"]);
     assert.deepEqual(codes(paths["/pagos-recurrentes/{id}/confirmaciones"].post), [

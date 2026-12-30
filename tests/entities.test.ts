@@ -234,6 +234,7 @@ void test("restaurar un gasto conserva todos los campos", () => {
         folio: 9,
         paidBy: ID,
         categoryId: ID_B,
+        customCategory: true,
         shoppingListId: ID,
         description: "d",
         notes: "n",

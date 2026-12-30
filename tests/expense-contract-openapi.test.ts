@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+    CATEGORY_CONFLICT_REASONS,
     ACCOUNT_DELETION_BLOCK_REASONS,
     ACCOUNT_REJECTION_REASONS,
     EXPENSE_REJECTION_REASONS,
@@ -32,6 +33,7 @@ void test("R15: OpenAPI documenta cabecera, repetición, reason, categoryName y 
         ...EXPENSE_REJECTION_REASONS,
         ...ACCOUNT_REJECTION_REASONS,
         ...ACCOUNT_DELETION_BLOCK_REASONS,
+        ...CATEGORY_CONFLICT_REASONS,
         "limit_reached",
         "write_quota_exceeded",
     ]);

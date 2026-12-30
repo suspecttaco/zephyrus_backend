@@ -28,6 +28,7 @@ import {
     seedFixtures,
 } from "../contracts/fixtures.js";
 import { createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
+import { categoryResolver } from "../support/category-resolver.js";
 
 const DEMO: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.MEMBER };
 const PAYER: AuthenticatedContext = { ownerUserId: OTHER_USER_ID, role: UserRole.MEMBER };
@@ -53,6 +54,7 @@ type Backend = Pick<
     | "groupRepository"
     | "groupMembershipRepository"
     | "expenseCategoryRepository"
+    | "ownCategoryRepository"
     | "expenseRepository"
     | "expenseParticipationRepository"
     | "crossBalanceRepository"
@@ -71,7 +73,7 @@ function splitterFor(
         new CreateExpenseForGroup(
             backend.groupRepository,
             backend.groupMembershipRepository,
-            backend.expenseCategoryRepository,
+            categoryResolver(backend),
             new CreateExpense(
                 backend.expenseRepository,
                 overrides.participations ?? backend.expenseParticipationRepository,
@@ -190,7 +192,7 @@ void test("R5: repartir, saldar y POST /gastos concurrentes no se interbloquean 
     const direct = new CreateExpenseForGroup(
         repos.groupRepository,
         repos.groupMembershipRepository,
-        repos.expenseCategoryRepository,
+        categoryResolver(repos),
         new CreateExpense(
             repos.expenseRepository,
             repos.expenseParticipationRepository,

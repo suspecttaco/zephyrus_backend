@@ -240,14 +240,25 @@ async function aliasesFlow(): Promise<void> {
         const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         const member = await app.actor();
         const group = await app.seedGroup(admin.user, [[member.user, GroupRole.MEMBER]]);
-        for (const base of ["/api/v1/categoriagastos"]) {
-            const created = await app.call("POST", base, admin, { name: `Cat ${base}` });
-            const id = String(created.body.id);
-            await app.call("GET", `${base}/${id}`, member);
-            await app.call("PATCH", `${base}/${id}`, admin, { name: `Cat ${base} 2` });
-            await app.call("DELETE", `${base}/${id}`, admin);
-            await app.call("GET", `${base}/${id}`, member);
-        }
+        await app.call("GET", `/api/v1/categoriagastos/${await app.firstCategoryId()}`, member);
+        const categories = `/api/v1/grupos/${group.id}/categorias`;
+        const added = await app.call("POST", categories, admin, { name: "Mascotas" });
+        const one = `${categories}/${String(added.body.id)}`;
+        await app.call("GET", categories, member);
+        await app.call("POST", categories, admin, { name: "mascotas" });
+        await app.call("PATCH", one, admin, { name: "Animales" });
+        await app.call("DELETE", `${categories}/${await app.firstCategoryId()}`, admin);
+        await app.call("POST", `${categories}/${await app.firstCategoryId()}/restaurar`, admin);
+        await app.call("DELETE", one, admin);
+        const own = "/api/v1/categorias";
+        const personal = await app.call("POST", own, member, { name: "Gimnasio" });
+        const item = `${own}/${String(personal.body.id)}`;
+        await app.call("GET", own, member);
+        await app.call("POST", own, member, { name: "renta" });
+        await app.call("PATCH", item, member, { name: "Deporte" });
+        await app.call("DELETE", `${own}/RENT`, member);
+        await app.call("POST", `${own}/RENT/restaurar`, member);
+        await app.call("DELETE", item, member);
         const household = await app.seedGroup(admin.user, [[member.user, GroupRole.MEMBER]]);
         const categoryId = await app.firstCategoryId();
         const split = [{ userId: admin.user.id, amountInCents: 900 }];

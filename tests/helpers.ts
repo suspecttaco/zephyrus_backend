@@ -15,6 +15,7 @@ import { BudgetExceededDetector } from "../src/application/realtime/budget-excee
 import { RealtimeEventForwarder } from "../src/application/realtime/realtime-event-forwarder.js";
 import { RealtimeHub } from "../src/application/realtime/realtime-hub.js";
 import { createTokenAuthenticator } from "../src/presentation/authenticate.js";
+import { categoryResolver } from "./support/category-resolver.js";
 import { attachRealtimeServer, rejectRealtimeUpgrades } from "../src/presentation/realtime/realtime-server.js";
 import type { RealtimeServer, RealtimeServerConfig } from "../src/presentation/realtime/realtime-server.js";
 
@@ -123,7 +124,11 @@ export async function startTestAppWith(
                 new RealtimeEventForwarder(
                     hub,
                     repos.accountRepository,
-                    new BudgetExceededDetector(repos.budgetRepository, repos.expenseRepository),
+                    new BudgetExceededDetector(
+                        repos.budgetRepository,
+                        repos.expenseRepository,
+                        categoryResolver(repos),
+                    ),
                 ),
         );
         const authenticate = createTokenAuthenticator({

@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { ExpenseCategory } from "../../src/domain/entities/expense-category.js";
 import { User } from "../../src/domain/entities/user.js";
 import type { UserRole } from "../../src/domain/enums.js";
+import { BASE_CATALOG_CREATED_AT, BASE_EXPENSE_CATEGORIES } from "../../src/domain/expense-category-catalog.js";
 import { InlineComputePool } from "../../src/infrastructure/compute/inline-compute-pool.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
 import { createJwtTokenService } from "../../src/infrastructure/security/jose-token-service.js";
@@ -23,6 +25,15 @@ export async function openBolaPostgres(): Promise<BolaPostgres> {
     const dataSource = await openTestDataSource();
     await resetTables(dataSource);
     const repos = createPostgresRepositories(dataSource);
+    for (const category of BASE_EXPENSE_CATEGORIES) {
+        await repos.expenseCategoryRepository.save(
+            ExpenseCategory.restore({
+                ...category,
+                createdAt: BASE_CATALOG_CREATED_AT,
+                updatedAt: BASE_CATALOG_CREATED_AT,
+            }),
+        );
+    }
     const throttles = perCellAccountEmail();
     const running = await serve(
         createApp({

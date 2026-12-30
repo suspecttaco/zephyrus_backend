@@ -1,3 +1,4 @@
+import { ExpenseCategory } from "../src/domain/entities/expense-category.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -103,7 +104,7 @@ void test("categorías se ordenan por nombre en orden de punto de código y se p
     await withEntities(async (app) => {
         const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         for (const name of ["árbol", "Zorro", "avión", "zeta"]) {
-            assert.equal((await app.call("POST", "/api/v1/categoriagastos", admin, { name })).status, 201);
+            await app.repos.expenseCategoryRepository.save(ExpenseCategory.create({ id: randomUUID(), name }));
         }
         const all = (query: string) => app.call("GET", `/api/v1/categoriagastos?limit=100${query}`, admin);
         const ascending = names((await all("&sortBy=name&order=ASC")).body);

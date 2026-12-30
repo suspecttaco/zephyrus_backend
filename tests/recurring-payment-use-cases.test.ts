@@ -311,7 +311,14 @@ void test("R3: UpdateRecurringPayment bloquea el pago antes que la cuenta y emit
     const { payment } = await world.create.execute({ context: ctx(), payment: body({}, world.owned.id) });
     world.log.length = 0;
     await world.update.execute({ context: ctx(), paymentId: payment.id, payment: body({}, world.owned.id) });
-    assert.deepEqual(world.log, ["findById", "findByIdForUpdate", "save", "event", "findConfirmedOccurrences"]);
+    assert.deepEqual(world.log, [
+        "findById",
+        "lockOwner",
+        "findByIdForUpdate",
+        "save",
+        "event",
+        "findConfirmedOccurrences",
+    ]);
 });
 
 void test("R4: DeleteRecurringPayment borra el pago, desvincula y conserva sus movimientos y emite el evento", async () => {

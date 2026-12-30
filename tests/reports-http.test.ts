@@ -101,7 +101,7 @@ void test("R2: distribucion-gastos responde categoria con nombre, personas y blo
         assert.deepEqual(data.personal, {
             totalInCents: 700,
             byAccount: [{ accountId: debit.id, name: "Debito", totalInCents: 700, percent: 100 }],
-            byCategory: [{ category: "OTHER", totalInCents: 700, percent: 100 }],
+            byCategory: [{ category: "OTHER", categoryName: "Otro", totalInCents: 700, percent: 100 }],
         });
     });
 });

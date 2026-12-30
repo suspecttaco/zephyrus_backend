@@ -81,11 +81,11 @@ void test("R12: los DELETE con guardas transaccionales no llevan X-Cache y los l
 
 void test("R12: el DELETE de una categoría no lleva X-Cache", async () => {
     await withCachedApp({ withOutcomes: true }, async (app) => {
-        const admin = await app.actor(UserRole.SYSTEM_ADMIN);
-        const created = await app.call("POST", "/api/v1/categoriagastos", admin, { name: "Temporal" });
+        const { ana, group } = await fixture(app);
+        const path = `/api/v1/grupos/${group.id}/categorias`;
+        const created = await app.call("POST", path, ana, { name: "Temporal" });
         assert.equal(created.status, 201);
-        const id = (created.body as { id: string }).id;
-        const removed = await app.call("DELETE", `/api/v1/categoriagastos/${id}`, admin);
+        const removed = await app.call("DELETE", `${path}/${String(created.body.id)}`, ana);
         assert.equal(removed.status, 204);
         assert.equal(removed.headers.get("x-cache"), null);
     });

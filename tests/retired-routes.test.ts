@@ -59,6 +59,7 @@ const SPANISH_SEGMENTS = [
     "calculada_pendiente",
     "cancelar",
     "categoriagastos",
+    "categorias",
     "ciclos",
     "cobros",
     "comentarios",

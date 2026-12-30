@@ -1102,15 +1102,6 @@ export function defineEntityContract(withBackend: WithBackend): void {
                 );
             }));
 
-        void test("existsForCategory distingue categorías con y sin presupuesto", () =>
-            withBackend(async ({ budgetRepository }) => {
-                assert.equal(await budgetRepository.existsForCategory(FIXTURE_CATEGORY_ID), false);
-                await budgetRepository.save(newBudget());
-                assert.equal(await budgetRepository.existsForCategory(FIXTURE_CATEGORY_ID), true);
-                assert.equal(await budgetRepository.existsForCategory(randomUUID()), false);
-                assert.equal(await budgetRepository.existsForCategory(NOT_A_UUID), false);
-            }));
-
         void test("lockForCreation se resuelve dentro de la unidad de trabajo y un fallo revierte el presupuesto", () =>
             withBackend(async ({ budgetRepository, unitOfWork }) => {
                 const budget = newBudget();

@@ -13,6 +13,7 @@ import { UserRole } from "../../src/domain/enums.js";
 import { Money } from "../../src/domain/value-objects/money.js";
 import { DEMO_GROUP_ID, DEMO_USER_ID, FIXTURE_CATEGORY_ID, OTHER_USER_ID } from "./fixtures.js";
 import type { ContractBackend, ContractRepositories } from "./repository-contract.js";
+import { categoryResolver } from "../support/category-resolver.js";
 
 const cents = (value: number): Money => Money.fromCents(value);
 const ADMIN: AuthenticatedContext = { ownerUserId: DEMO_USER_ID, role: UserRole.SYSTEM_ADMIN };
@@ -253,7 +254,7 @@ export function defineCrossBalanceRollbackScenarios(
             const merged = { ...repos, ...overrides };
             return new UpdateExpense(
                 access(repos),
-                repos.expenseCategoryRepository,
+                categoryResolver(repos),
                 merged.expenseParticipationRepository,
                 new CrossBalanceLedger(merged.crossBalanceRepository),
                 repos.unitOfWork,

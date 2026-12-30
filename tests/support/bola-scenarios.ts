@@ -1226,7 +1226,8 @@ export async function assertAdminAsymmetry(harness: BolaHarness): Promise<void> 
         403,
     );
     assert.equal((await send(world, "DELETE", `/gastos/${world.foreign.expense}`, world.tokens.owner)).status, 403);
-    assert.equal((await send(world, "POST", "/categoriagastos", world.tokens.owner, { name: "Colada" })).status, 403);
+    const categories = `/grupos/${world.foreign.group}/categorias`;
+    assert.equal((await send(world, "POST", categories, world.tokens.owner, { name: "Colada" })).status, 403);
 }
 
 // Un metodo no declarado depende solo del permiso del rol de sistema sobre la ruta (no de pertenecer al hogar ni de que

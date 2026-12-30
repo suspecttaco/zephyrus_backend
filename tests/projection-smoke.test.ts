@@ -73,7 +73,7 @@ void test("R19: registro, login, hogar, gasto y liquidacion por HTTP real dan el
         assert.deepEqual(data.expenses, {
             count: 1,
             totalInCents: 900,
-            byCategory: [{ categoryId, count: 1, totalInCents: 900 }],
+            byCategory: [{ categoryId, categoryName: "Alimentos", count: 1, totalInCents: 900 }],
             byPayer: [{ userId: ana.id, count: 1, totalInCents: 900 }],
         });
         const settlements = data.settlements as { pendingCount: number; pendingInCents: number; byStatus: Body[] };
@@ -85,7 +85,11 @@ void test("R19: registro, login, hogar, gasto y liquidacion por HTTP real dan el
         );
         assert.deepEqual(data.consistency, { mode: "eventual", stale: false });
         const expected = await oracleSummary(app.repos, groupId);
-        assert.deepEqual(data.expenses, expected.expenses);
+        const [bucket] = expected.expenses.byCategory;
+        assert.deepEqual(data.expenses, {
+            ...expected.expenses,
+            byCategory: [{ ...bucket, categoryName: "Alimentos" }],
+        });
         assert.deepEqual(data.settlements, expected.settlements);
 
         assert.equal((await call("GET", `/api/v1/grupos/${groupId}/resumen`)).status, 401);

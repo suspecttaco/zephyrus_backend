@@ -4,6 +4,8 @@ import type { Server } from "node:http";
 import type { Express } from "express";
 import type { IExpenseParticipationRepository } from "../../src/domain/repositories/expense-participation-repository.js";
 import { User } from "../../src/domain/entities/user.js";
+import { ExpenseCategory } from "../../src/domain/entities/expense-category.js";
+import { BASE_CATALOG_CREATED_AT, OTHERS_CATEGORY_ID } from "../../src/domain/expense-category-catalog.js";
 import { UserRole } from "../../src/domain/enums.js";
 import { createJwtTokenService } from "../../src/infrastructure/security/jose-token-service.js";
 import { createApp } from "../../src/presentation/app.js";
@@ -151,6 +153,19 @@ function field(reply: Json, key: string): string {
     return String(reply[key]);
 }
 
+// Una categoría propia del hogar se guarda apoyada en «Otros», que en producción asegura la migración.
+async function seedOthersCategory({ repos }: ContractBackend): Promise<void> {
+    if (await repos.expenseCategoryRepository.findById(OTHERS_CATEGORY_ID)) return;
+    await repos.expenseCategoryRepository.save(
+        ExpenseCategory.restore({
+            id: OTHERS_CATEGORY_ID,
+            name: "Otros",
+            createdAt: BASE_CATALOG_CREATED_AT,
+            updatedAt: BASE_CATALOG_CREATED_AT,
+        }),
+    );
+}
+
 export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     const { call } = api;
     const expectStatus = async (promise: ReturnType<ParityApi["call"]>, status: number): Promise<Json> => {
@@ -158,6 +173,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
         assert.equal(reply.status, status, `${reply.label}: ${JSON.stringify(reply.body)}`);
         return reply.raw;
     };
+    await seedOthersCategory(api.backend);
     const group = await expectStatus(
         call("POST", "/api/v1/grupohogares", "ana", { name: "Depa", description: "d" }),
         201,
@@ -194,17 +210,16 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("PATCH", `${groupPath}/miembros/${IDS.ana}`, "ana", { role: "MEMBER" }), 409);
     await expectStatus(call("DELETE", `${groupPath}/miembros/${IDS.ana}`, "ana"), 409);
 
-    const catA = await expectStatus(call("POST", "/api/v1/categoriagastos", "admin", { name: "Cat Alfa" }), 201);
-    const catB = await expectStatus(call("POST", "/api/v1/categoriagastos", "admin", { name: "Cat Beta" }), 201);
+    const categoriesPath = `/api/v1/grupos/${field(group, "id")}/categorias`;
+    const catA = await expectStatus(call("POST", categoriesPath, "ana", { name: "Cat Alfa" }), 201);
+    const catB = await expectStatus(call("POST", categoriesPath, "ana", { name: "Cat Beta" }), 201);
     const category = [{ id: field(catA, "id") }, { id: field(catB, "id") }];
-    const pets = await expectStatus(call("POST", "/api/v1/categoriagastos", "admin", { name: "Mascotas" }), 201);
-    await expectStatus(call("POST", "/api/v1/categoriagastos", "admin", { name: "MASCOTAS" }), 409);
-    await expectStatus(call("POST", "/api/v1/categoriagastos", "beto", { name: "Otra" }), 403);
+    const pets = await expectStatus(call("POST", categoriesPath, "ana", { name: "Mascotas" }), 201);
+    await expectStatus(call("POST", categoriesPath, "ana", { name: "MASCOTAS" }), 409);
+    await expectStatus(call("POST", categoriesPath, "beto", { name: "Otra" }), 403);
     await expectStatus(call("GET", "/api/v1/categoriagastos?limit=3&page=2", "lector"), 200);
-    await expectStatus(
-        call("PATCH", `/api/v1/categoriagastos/${field(pets, "id")}`, "admin", { name: "Animales" }),
-        200,
-    );
+    await expectStatus(call("PATCH", `${categoriesPath}/${field(pets, "id")}`, "ana", { name: "Animales" }), 200);
+    await expectStatus(call("GET", categoriesPath, "lector"), 200);
 
     const split = (a: number, b: number) => [
         { userId: IDS.ana, amountInCents: a },
@@ -435,7 +450,7 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(call("GET", `/api/v1/liquidaciones/${field(alias, "id")}`, "beto"), 404);
 
     for (const name of ["árbol", "Zorro", "avión", "zeta"]) {
-        await expectStatus(call("POST", "/api/v1/categoriagastos", "admin", { name }), 201);
+        await expectStatus(call("POST", categoriesPath, "ana", { name }), 201);
     }
     await expectStatus(listing("categoriagastos", "sortBy=name&order=ASC"), 200);
     await expectStatus(listing("categoriagastos", "sortBy=name&order=DESC&limit=2&page=2"), 200);
@@ -510,22 +525,28 @@ export async function runEntitiesScenario(api: ParityApi): Promise<void> {
     await expectStatus(listing("presupuestos", `grupo=${MISSING}`, "admin"), 403);
     await expectStatus(call("GET", `/api/v1/presupuestos?grupo=${gid}`), 401);
     await expectStatus(call("PUT", "/api/v1/presupuestos", "ana", {}), 405);
-    const budgetOnly = await expectStatus(
-        call("POST", "/api/v1/categoriagastos", "admin", { name: "Solo presupuesto" }),
-        201,
-    );
+    const budgetOnly = await expectStatus(call("POST", categoriesPath, "ana", { name: "Solo presupuesto" }), 201);
     await expectStatus(
-        call("POST", "/api/v1/presupuestos", "ana", budgetBody({ categoryId: field(budgetOnly, "id") })),
+        call(
+            "POST",
+            "/api/v1/presupuestos",
+            "ana",
+            budgetBody({
+                categoryId: field(budgetOnly, "id"),
+                periodStart: "2030-11-01T06:00:00Z",
+                periodEnd: "2030-12-01T06:00:00Z",
+            }),
+        ),
         201,
     );
-    await expectStatus(call("DELETE", `/api/v1/categoriagastos/${field(budgetOnly, "id")}`, "admin"), 409);
+    await expectStatus(call("DELETE", `${categoriesPath}/${field(budgetOnly, "id")}`, "ana"), 409);
     await expectStatus(listing("categoriagastos", "q=PRESUPUESTO"), 200);
     await expectStatus(listing("categoriagastos", "q=%25"), 200);
     await expectStatus(listing("categoriagastos", "q="), 400);
     assert.ok(field(budget, "id"));
 
-    await expectStatus(call("DELETE", `/api/v1/categoriagastos/${field(pets, "id")}`, "admin"), 204);
-    await expectStatus(call("DELETE", `/api/v1/categoriagastos/${category[1].id}`, "admin"), 409);
+    await expectStatus(call("DELETE", `${categoriesPath}/${field(pets, "id")}`, "ana"), 204);
+    await expectStatus(call("DELETE", `${categoriesPath}/${category[1].id}`, "ana"), 204);
     await expectStatus(call("DELETE", `${groupPath}/miembros/${IDS.beto}`, "ana"), 409);
     await expectStatus(call("DELETE", groupPath, "ana"), 409);
     await expectStatus(call("DELETE", `/api/v1/usuarios/${IDS.admin}`, "admin"), 409);

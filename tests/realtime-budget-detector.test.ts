@@ -199,3 +199,19 @@ void test("un evento sin grupo o sin estado posterior no consulta nada", async (
     assert.deepEqual(await detector.detect({ sequence: 1, event: personal }), []);
     assert.deepEqual(await detector.detect({ sequence: 2, event: deleted }), []);
 });
+
+void test("N101 R19: el aviso lleva el nombre vigente de la categoría del hogar", async () => {
+    const { budgets, expenses } = await world(1000);
+    const crossing = expense(1100);
+    await expenses.save(crossing);
+    const detector = new BudgetExceededDetector(budgets, expenses, {
+        namesFor: (scope, ids) =>
+            Promise.resolve(
+                new Map("groupId" in scope && scope.groupId === GROUP ? [...ids].map((id) => [id, "Mascotas"]) : []),
+            ),
+    });
+
+    const [message] = await detector.detect(stored(DomainEventType.EXPENSE_CREATED, crossing));
+
+    assert.equal(message.data.categoryName, "Mascotas");
+});

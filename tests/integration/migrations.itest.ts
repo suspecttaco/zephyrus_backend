@@ -21,6 +21,7 @@ import {
     unexpectedChanges,
     type TestDataSourceOverrides,
     withAccountColumns,
+    withCategoryColumns,
     withReminderColumns,
 } from "./postgres-test-support.js";
 import { schemaSnapshot } from "./schema-snapshot.js";
@@ -94,6 +95,7 @@ const ALL_NAMES = [
     "AccountSupport1793788980000",
     "CreateHouseholdInvitations1793789040000",
     "PaymentReminders1793789100000",
+    "EditableCategories1793789160000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",
@@ -101,6 +103,7 @@ const DOMAIN_TABLES = [
     "aportes_inversion",
     "audit_logs",
     "categorias_gasto",
+    "categorias_propias",
     "cobros_deuda_hogar",
     "cobros_deuda_personal",
     "comentarios_usuario",
@@ -1051,17 +1054,20 @@ void test("el CHECK de acciones de la migración congelada coincide con el catá
     assert.deepEqual(entities.filter((name) => name !== "").sort(), [...ALL_AUDIT_ENTITIES].sort());
 });
 
-void test("el índice de expresión existe tras migrar y es el único índice de expresión de la base", async () => {
+void test("los índices de expresión existen tras migrar y no hay otros", async () => {
     const dataSource = await migrated();
     const rows = await dataSource.query<{ indexname: string; indexdef: string }[]>(
-        `SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' AND indexdef ~ '\\(lower\\(|\\(upper\\(|\\(btrim\\('`,
+        `SELECT indexname, indexdef FROM pg_indexes
+         WHERE schemaname = 'public' AND split_part(indexdef, ' WHERE ', 1) ~* '(lower|upper|btrim|coalesce)\\('`,
     );
     assert.deepEqual(
-        rows.map((row) => row.indexname),
-        EXPRESSION_INDEXES.filter((index) => index.kind === "expression").map((index) => index.name),
+        rows.map((row) => row.indexname).sort(),
+        EXPRESSION_INDEXES.filter((index) => index.kind === "expression")
+            .map((index) => index.name)
+            .sort(),
     );
     assert.match(
-        rows[0].indexdef,
+        rows.find((row) => row.indexname === "uq_categorias_gasto_nombre")?.indexdef ?? "",
         /UNIQUE INDEX uq_categorias_gasto_nombre ON public\.categorias_gasto USING btree \(lower\(nombre\)\)/,
     );
 });
@@ -1689,7 +1695,7 @@ void test("R22: la migracion de deudas del hogar crea tablas, CHECK e indices un
         await seedFixtures(repos);
         return seedDebtWorld(repos);
     });
-    const debt = world.debtOn((await world.expense()).id);
+    const debt = world.debtOn((await withCategoryColumns(dataSource, () => world.expense())).id);
     await withReminderColumns(dataSource, async () => {
         await repos.householdDebtRepository.save(debt);
         await repos.householdDebtCollectionRepository.save(
@@ -1787,8 +1793,10 @@ void test("R19: la migracion del vinculo gasto-lista agrega la columna, la FK RE
         description: "Despensa",
         amountInCents: 500,
     });
-    await repos.expenseRepository.save(linked);
-    assert.equal((await repos.expenseRepository.findById(linked.id))?.shoppingListId, listId);
+    await withCategoryColumns(dataSource, async () => {
+        await repos.expenseRepository.save(linked);
+        assert.equal((await repos.expenseRepository.findById(linked.id))?.shoppingListId, listId);
+    });
     await assert.rejects(
         dataSource.query(`DELETE FROM listas_compras WHERE id = $1`, [listId]),
         /fk_gastos_lista_compras/,
@@ -1850,7 +1858,7 @@ void test("R15: la migracion de pagos recurrentes crea la tabla, las columnas y 
         category: MovementCategory.UTILITIES,
         processingDays: 0,
     });
-    await repos.recurringPaymentRepository.save(payment);
+    await withCategoryColumns(dataSource, () => repos.recurringPaymentRepository.save(payment));
     const movement = Movement.create({
         id: crypto.randomUUID(),
         accountId: account.id,

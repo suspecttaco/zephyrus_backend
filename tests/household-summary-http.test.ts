@@ -50,8 +50,8 @@ void test("R10: la forma incluye totales, categorias y pagadores ordenados y liq
         assert.equal(expenses.count, 3);
         assert.equal(expenses.totalInCents, 2200);
         assert.deepEqual(expenses.byCategory, [
-            { categoryId: w.categoryId, count: 2, totalInCents: 1700 },
-            { categoryId: w.otherCategoryId, count: 1, totalInCents: 500 },
+            { categoryId: w.categoryId, categoryName: "Alimentos", count: 2, totalInCents: 1700 },
+            { categoryId: w.otherCategoryId, categoryName: "Renta", count: 1, totalInCents: 500 },
         ]);
         assert.deepEqual(expenses.byPayer, [
             { userId: w.carla.user.id, count: 2, totalInCents: 1500 },

@@ -24,6 +24,7 @@ import type { IBudgetRepository } from "../../src/domain/repositories/budget-rep
 import type { ICrossBalanceRepository } from "../../src/domain/repositories/cross-balance-repository.js";
 import type { IEventRepository } from "../../src/domain/repositories/event-repository.js";
 import type { IExpenseCategoryRepository } from "../../src/domain/repositories/expense-category-repository.js";
+import type { IOwnCategoryRepository } from "../../src/domain/repositories/own-category-repository.js";
 import type { IExpenseParticipationRepository } from "../../src/domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../../src/domain/repositories/expense-repository.js";
 import type { IFeedbackRepository } from "../../src/domain/repositories/feedback-repository.js";
@@ -66,6 +67,7 @@ export interface ContractRepositories {
     groupMembershipRepository: IGroupMembershipRepository;
     householdInvitationRepository: IHouseholdInvitationRepository;
     expenseCategoryRepository: IExpenseCategoryRepository;
+    ownCategoryRepository: IOwnCategoryRepository;
     expenseRepository: IExpenseRepository;
     expenseParticipationRepository: IExpenseParticipationRepository;
     expenseRequestRepository: IExpenseRequestRepository;

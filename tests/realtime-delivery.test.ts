@@ -215,6 +215,7 @@ void test("un presupuesto superado avisa solo al cruzar el limite, no al igualar
         assert.deepEqual(exceeded()[0].data, {
             budgetId,
             categoryId: world.categoryId,
+            categoryName: "Alimentos",
             limitAmountInCents: 1000,
             spentAmountInCents: 1001,
         });

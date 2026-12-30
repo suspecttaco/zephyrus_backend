@@ -11,6 +11,7 @@ import { counting } from "./counting-repositories.js";
 import { addAccount, addBudget, addExpense, addShare } from "./report-facts.js";
 import { NOW } from "./reports-world.js";
 import type { ReportsWorld } from "./reports-world.js";
+import { categoryResolver } from "./category-resolver.js";
 
 export interface RecordingPool extends ComputePool {
     exports: { task: ComputeTaskName; payload: ExecutiveReportData }[];
@@ -89,12 +90,12 @@ export function countedReports(w: ReportsWorld, computePool: ComputePool) {
         distribution: new GetDistributionReport({
             ...shared,
             accounts: accounts.repo,
-            categories: w.repos.expenseCategoryRepository,
+            categories: categoryResolver(w.repos),
         }),
         budget: new GetBudgetReport({
             ...shared,
             budgets: w.repos.budgetRepository,
-            categories: w.repos.expenseCategoryRepository,
+            categories: categoryResolver(w.repos),
         }),
         analytics: new GetAnalyticsReport({ ...shared, crossBalances: w.repos.crossBalanceRepository, now: () => NOW }),
     };

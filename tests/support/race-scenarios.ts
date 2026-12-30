@@ -748,14 +748,14 @@ const SCENARIOS: Scenario[] = [
             );
             assert.deepEqual(statuses(patches), [200, 409]);
 
-            const name = `Categoria ${email}`;
+            const { owner, group } = await household(h);
+            const name = `Categoria ${email}`.slice(0, 40);
             const categories = await many(6, () =>
-                h.send("POST", `${API}/categoriagastos`, { token: admin.token, body: { name } }),
+                h.send("POST", `${API}/grupos/${group}/categorias`, { token: owner.token, body: { name } }),
             );
             assert.deepEqual(statuses(categories), [201, 409, 409, 409, 409, 409]);
             assertOpaqueConflicts(categories);
 
-            const { owner, group } = await household(h);
             const category = await categoryId(h);
             const budget = () =>
                 h.send("POST", `${API}/presupuestos`, {
