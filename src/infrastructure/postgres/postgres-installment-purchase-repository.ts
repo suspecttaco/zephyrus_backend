@@ -10,6 +10,7 @@ import type {
 import { civilToIso } from "../../domain/civil-date.js";
 import type { Page } from "../../domain/repositories/pagination.js";
 import { applyOrder, pageWithTotal } from "./pagination.js";
+import { applyCategoryFilter } from "./personal-category-filter.js";
 import { PostgresRepository } from "./postgres-repository.js";
 import { toPurchase, toPurchaseRow } from "./row-mappers.js";
 import { installmentPurchaseSchema } from "./schemas/index.js";
@@ -111,6 +112,20 @@ export class PostgresInstallmentPurchaseRepository
                 .addGroupBy("p.active")
                 .getRawMany();
             return rows.map((row) => ({ accountId: row.account_id, active: row.active, count: Number(row.count) }));
+        });
+    }
+
+    countActiveByCategory(accountIds: readonly string[], category: string): Promise<number> {
+        const valid = accountIds.filter(isUuid);
+        if (valid.length === 0) return Promise.resolve(0);
+        return this.guard(async () => {
+            const builder = this.manager
+                .getRepository(installmentPurchaseSchema)
+                .createQueryBuilder("p")
+                .where("p.account_id = ANY(:accountIds::uuid[])", { accountIds: valid })
+                .andWhere("p.active = true");
+            applyCategoryFilter(builder, "p", category);
+            return builder.getCount();
         });
     }
 

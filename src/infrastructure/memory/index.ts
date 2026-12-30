@@ -91,6 +91,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         (categoryId) => budgetRepository.existsWithCategory(categoryId),
         (categoryId) => movementRepository.existsWithCategory(categoryId),
         (categoryId) => recurringPaymentRepository.existsWithCategory(categoryId),
+        (categoryId) => installmentPurchaseRepository.existsWithCategory(categoryId),
     ]);
     const loanRepository = new InMemoryLoanRepository();
     const loanPaymentRepository = new InMemoryLoanPaymentRepository();

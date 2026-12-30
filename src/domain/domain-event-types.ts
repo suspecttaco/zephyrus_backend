@@ -82,6 +82,7 @@ export const DomainEventType = {
     USER_SUPPORT_EMAIL_CHANGE_CANCELLED: "user.support_email_change_cancelled",
     USER_SUPPORT_EMAIL_CHANGE_APPLIED: "user.support_email_change_applied",
     USER_SUPPORT_EMAIL_CHANGE_FAILED: "user.support_email_change_failed",
+    INSTALLMENT_PURCHASE_UPDATED: "installment_purchase.updated",
 } as const;
 
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];

@@ -81,6 +81,16 @@ export class PostgresPersonalDebtRepository extends PostgresRepository implement
         });
     }
 
+    findByPurchase(purchaseId: string): Promise<PersonalDebt[]> {
+        if (!isUuid(purchaseId)) return Promise.resolve([]);
+        return this.guard(async () => {
+            const rows = await this.manager
+                .getRepository(personalDebtSchema)
+                .find({ where: { compra_plazos_id: purchaseId }, order: { id: "ASC" } });
+            return rows.map(toPersonalDebt);
+        });
+    }
+
     // Una a una y ascendente: un FOR UPDATE multifila no garantiza bloquear en el orden del ORDER BY.
     findByPurchaseForUpdate(purchaseId: string): Promise<PersonalDebt[]> {
         if (!isUuid(purchaseId)) return Promise.resolve([]);
@@ -209,7 +219,7 @@ export class PostgresPersonalDebtRepository extends PostgresRepository implement
         });
     }
 
-    // Acreedor, contacto, origen y monto son inmutables: solo lo que cambia con cobros, anulación y sincronía se reescribe.
+    // Acreedor, contacto y origen son inmutables; monto y cuotas cambian al corregir la compra a plazos.
     save(debt: PersonalDebt): Promise<void> {
         return this.guard(async () => {
             await this.manager
@@ -219,6 +229,8 @@ export class PostgresPersonalDebtRepository extends PostgresRepository implement
                 .values(toPersonalDebtRow(debt))
                 .orUpdate(
                     [
+                        "monto_centavos",
+                        "cuotas_total",
                         "cobrado_centavos",
                         "estado",
                         "cuotas_cargadas",

@@ -117,6 +117,21 @@ export class InMemoryInstallmentPurchaseRepository implements IInstallmentPurcha
         return Promise.resolve([...counts.values()]);
     }
 
+    countActiveByCategory(accountIds: readonly string[], category: string): Promise<number> {
+        const wanted = new Set(accountIds);
+        return Promise.resolve(
+            this.store
+                .values()
+                .filter(
+                    (purchase) => purchase.isActive && purchase.category === category && wanted.has(purchase.accountId),
+                ).length,
+        );
+    }
+
+    existsWithCategory(categoryId: string): Promise<boolean> {
+        return Promise.resolve(this.store.values().some((purchase) => purchase.category === categoryId));
+    }
+
     search(query: InstallmentPurchaseSearchQuery): Promise<Page<InstallmentPurchase>> {
         const wanted = new Set(query.accountIds);
         const matching = this.store

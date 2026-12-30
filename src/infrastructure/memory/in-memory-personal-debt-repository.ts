@@ -55,6 +55,10 @@ export class InMemoryPersonalDebtRepository implements IPersonalDebtRepository, 
     }
 
     findByPurchaseForUpdate(purchaseId: string): Promise<PersonalDebt[]> {
+        return this.findByPurchase(purchaseId);
+    }
+
+    findByPurchase(purchaseId: string): Promise<PersonalDebt[]> {
         return Promise.resolve(
             this.store
                 .values()

@@ -20,6 +20,7 @@ export interface IPersonalDebtRepository {
     findByMovementIds(movementIds: readonly string[]): Promise<PersonalDebt[]>;
     // Por id ascendente: el orden fijo de bloqueo entre deudas de una misma compra.
     findByPurchaseForUpdate(purchaseId: string): Promise<PersonalDebt[]>;
+    findByPurchase(purchaseId: string): Promise<PersonalDebt[]>;
     sumOpenByMovement(movementId: string): Promise<number>;
     sumOpenByPurchase(purchaseId: string): Promise<number>;
     findOpenByPurchaseAndContact(purchaseId: string, contactId: string): Promise<PersonalDebt | null>;

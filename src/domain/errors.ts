@@ -150,6 +150,20 @@ export class InstallmentCycleChargedError extends BusinessConflictError {
     }
 }
 export class InstallmentRescheduleError extends BusinessConflictError {}
+export const INSTALLMENT_EDIT_CONFLICT_REASONS = [
+    "advances_exceed_total",
+    "debts_exceed_total",
+    "amount_below_collected",
+] as const;
+export type InstallmentEditConflictReason = (typeof INSTALLMENT_EDIT_CONFLICT_REASONS)[number];
+export class InstallmentEditConflictError extends BusinessConflictError {
+    constructor(
+        readonly reason: InstallmentEditConflictReason,
+        readonly detail: { minimumTotalInCents?: number; debtId?: string } = {},
+    ) {
+        super(reason);
+    }
+}
 export class DisputeAlreadyResolvedError extends BusinessConflictError {}
 export class UnauthenticatedError extends DomainError {}
 export class ForbiddenError extends DomainError {
@@ -162,6 +176,7 @@ export class ForbiddenError extends DomainError {
     }
 }
 export class UnprocessableEntityError extends DomainError {}
+export class DebtAmountRejectedError extends UnprocessableEntityError {}
 export const ACCOUNT_REJECTION_REASONS = [
     "token_invalid_or_expired",
     "current_password_required",

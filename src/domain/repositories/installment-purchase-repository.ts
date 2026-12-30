@@ -36,6 +36,8 @@ export interface IInstallmentPurchaseRepository {
     findDueForCharge(query: DueChargeQuery): Promise<InstallmentPurchase[]>;
     // A lo sumo dos filas por cuenta (vigentes y terminadas); las cuentas sin compras no aparecen.
     countByAccounts(accountIds: readonly string[]): Promise<InstallmentPurchaseCount[]>;
+    // Compras activas de esas cuentas con la categoría: impiden archivarla.
+    countActiveByCategory(accountIds: readonly string[], category: string): Promise<number>;
     search(query: InstallmentPurchaseSearchQuery): Promise<Page<InstallmentPurchase>>;
     save(purchase: InstallmentPurchase): Promise<void>;
     deleteByAccounts(accountIds: readonly string[]): Promise<void>;

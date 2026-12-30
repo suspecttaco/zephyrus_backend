@@ -324,6 +324,43 @@ export class PersonalDebt {
         });
     }
 
+    // La compra cambió de calendario o el acreedor corrigió la parte del contacto; lo cobrado no se toca.
+    restatePurchase(
+        change: { installmentCount: number; charged: number; advanced: number; amountInCents?: number },
+        at: Date,
+    ): PersonalDebt {
+        if (!this.isInstallment || this.props.status === PersonalDebtStatus.CANCELLED) {
+            throw new BusinessConflictError("the debt does not belong to the purchase");
+        }
+        const amountInCents = validAmount(change.amountInCents ?? this.props.amountInCents);
+        const resized = amountInCents !== this.props.amountInCents;
+        if (resized && !this.isActive) throw new BusinessConflictError("only an active debt can change its amount");
+        if (amountInCents < this.props.collectedInCents) {
+            throw new BusinessConflictError("the debt amount is below what was already collected");
+        }
+        const { installmentCount, charged, advanced } = change;
+        if (
+            !resized &&
+            installmentCount === this.props.installmentCount &&
+            charged === this.props.chargedInstallments &&
+            advanced === this.props.advancedInstallments
+        ) {
+            return this;
+        }
+        PersonalDebt.assertInstallmentState(installmentCount, charged, advanced);
+        const next = {
+            ...this.props,
+            amountInCents,
+            installmentCount,
+            chargedInstallments: charged,
+            advancedInstallments: advanced,
+            updatedAt: at,
+        };
+        if (!this.isActive || amountInCents > this.props.collectedInCents) return new PersonalDebt(next);
+        assertTransition(this.props.status, PersonalDebtStatus.SETTLED);
+        return new PersonalDebt({ ...next, status: PersonalDebtStatus.SETTLED, settledAt: at });
+    }
+
     toProps(): PersonalDebtProps {
         return { ...this.props };
     }

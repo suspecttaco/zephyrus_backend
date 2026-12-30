@@ -323,6 +323,19 @@ export class Account {
         this.reserved = this.reserved.add(amount);
     }
 
+    // Reexpresa lo comprometido por una compra: saldo y reserva se ajustan juntos y solo un aumento exige cupo.
+    restateInstallments(change: { chargedDeltaInCents: number; reservedDeltaInCents: number }): void {
+        this.assertCreditAccount();
+        const balance = this.balance.add(Money.fromCents(change.chargedDeltaInCents));
+        const reserved = this.reserved.add(Money.fromCents(change.reservedDeltaInCents));
+        if (reserved.isNegative()) throw new DomainValidationError("amount exceeds the reserved installments");
+        if (change.chargedDeltaInCents + change.reservedDeltaInCents > 0) {
+            this.assertFitsLimit(balance.isNegative() ? Money.zero() : balance, reserved);
+        }
+        this.balance = balance;
+        this.reserved = reserved;
+    }
+
     refund(amount: Money): void {
         this.assertCreditAccount();
         assertPositiveAmount(amount);
