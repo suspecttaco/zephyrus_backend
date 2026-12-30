@@ -157,3 +157,47 @@ void test("R5: con un pool de hilos real y datos de Postgres el reporte responde
         await pool.close();
     }
 });
+
+void test("N103 R1/R3/R4: balance y distribucion personales sobre Postgres traen solo lo del solicitante", async () => {
+    const pool = new WorkerPoolComputePool({
+        driver: "workerpool",
+        minWorkers: 0,
+        maxWorkers: 1,
+        queueMax: 5,
+        taskTimeoutMs: 30_000,
+        shutdownTimeoutMs: 1000,
+    });
+    const api = await serve(pool);
+    const headers = { authorization: `Bearer ${api.token}`, "content-type": "application/json" };
+    const call = async (path: string, body?: unknown): Promise<Record<string, unknown>> => {
+        const response = await fetch(`${api.baseURL}/api/v1${path}`, {
+            method: body === undefined ? "GET" : "POST",
+            headers,
+            body: body === undefined ? undefined : JSON.stringify(body),
+        });
+        assert.ok(response.ok, `${path}: ${String(response.status)}`);
+        return (await response.json()) as Record<string, unknown>;
+    };
+    try {
+        const account = await call("/cuentas", { name: "Efectivo", type: "CASH" });
+        const movements = `/cuentas/${String(account.id)}/movimientos`;
+        await call(movements, { type: "INCOME", amountInCents: 1000, description: "a", date: "2026-11-02T15:00:00Z" });
+        await call(movements, { type: "EXPENSE", amountInCents: 300, description: "b", date: "2026-11-05T15:00:00Z" });
+        await call(movements, { type: "EXPENSE", amountInCents: 50, description: "c", date: "2026-10-05T15:00:00Z" });
+
+        const balance = (await call("/reportes/personal/balance")).data as { personal: Record<string, unknown> };
+        assert.equal(balance.personal.netWorthInCents, 650);
+        const distribution = (await call("/reportes/personal/distribucion-gastos?mes=2026-11")).data as {
+            period: unknown;
+            personal: { totalInCents: number; byAccount: unknown[] };
+        };
+        assert.deepEqual(distribution.period, { from: "2026-11-01T06:00:00.000Z", to: "2026-12-01T06:00:00.000Z" });
+        assert.equal(distribution.personal.totalInCents, 300);
+        assert.deepEqual(distribution.personal.byAccount, [
+            { accountId: account.id, name: "Efectivo", totalInCents: 300, percent: 100 },
+        ]);
+    } finally {
+        await api.close();
+        await pool.close();
+    }
+});

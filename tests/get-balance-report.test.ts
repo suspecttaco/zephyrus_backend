@@ -316,3 +316,41 @@ void test("R15, R25: una tarjeta con saldo a favor no suma credito usado, suma a
     assert.equal(personal.creditUtilizationPercent, 0);
     assert.equal(personal.netWorthInCents, 14_000);
 });
+
+function untouchable(name: string): never {
+    return new Proxy({} as never, {
+        get: (_target, property) => () => assert.fail(`no debe usarse ${name}.${String(property)}`),
+    });
+}
+
+void test("R1/R8/R9/R11: el balance personal no consulta hogares, membresias ni cache y solo trae lo propio", async () => {
+    const w = await reportsWorld();
+    await addAccount(w.repos, { userId: OTHER_USER_ID, name: "Propia", balanceInCents: 700 });
+    await addAccount(w.repos, { userId: DEMO_USER_ID, name: "Ajena", balanceInCents: 9999 });
+    const balance = new GetBalanceReport({
+        groups: untouchable("groups"),
+        memberships: untouchable("memberships"),
+        reportData: untouchable("reportData"),
+        crossBalances: untouchable("crossBalances"),
+        householdDebts: untouchable("householdDebts"),
+        reportCache: untouchable("reportCache"),
+        accounts: w.repos.accountRepository,
+        installments: w.repos.installmentPurchaseRepository,
+        computePool: new InlineComputePool(),
+        now: () => NOW,
+    });
+    const report = await balance.executePersonal({ context: w.people.member });
+    assert.equal(report.asOf.getTime(), NOW.getTime());
+    assert.deepEqual(
+        report.personal.accounts.map((account) => [account.name, account.balanceInCents]),
+        [["Propia", 700]],
+    );
+    assert.equal(report.personal.netWorthInCents, 700);
+    const scoped = await w.balance.execute({ context: w.people.member, groupId: DEMO_GROUP_ID, period });
+    assert.deepEqual(report.personal, scoped.personal);
+    for (const context of [w.people.outsider, w.people.globalAdmin]) {
+        const empty = await balance.executePersonal({ context });
+        assert.deepEqual(empty.personal.accounts, []);
+        assert.equal(empty.personal.netWorthInCents, 0);
+    }
+});

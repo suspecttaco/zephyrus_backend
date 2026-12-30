@@ -221,3 +221,52 @@ void test("R4: un exceso de movimientos personales no hace fallar a executeHouse
         );
     }
 });
+
+function untouchable(name: string): never {
+    return new Proxy({} as never, {
+        get: (_target, property) => () => assert.fail(`no debe usarse ${name}.${String(property)}`),
+    });
+}
+
+function personalOnly(w: Awaited<ReturnType<typeof reportsWorld>>, maxFacts?: number): GetDistributionReport {
+    return new GetDistributionReport({
+        groups: untouchable("groups"),
+        memberships: untouchable("memberships"),
+        reportCache: untouchable("reportCache"),
+        reportData: w.repos.reportDataRepository,
+        accounts: w.repos.accountRepository,
+        categories: categoryResolver(w.repos),
+        computePool: new InlineComputePool(),
+        maxFacts,
+    });
+}
+
+void test("R3/R7/R8/R9/R11: la distribucion personal no consulta hogares ni cache y solo trae lo propio", async () => {
+    const w = await reportsWorld();
+    const mine = await addAccount(w.repos, { userId: OTHER_USER_ID, name: "Propia", balanceInCents: 5000 });
+    const foreign = await addAccount(w.repos, { userId: DEMO_USER_ID, name: "Ajena", balanceInCents: 5000 });
+    await addMovement(w.repos, mine.id, { amountInCents: 300, category: MovementCategory.GROCERIES });
+    await addMovement(w.repos, foreign.id, { amountInCents: 4242 });
+    const distribution = personalOnly(w);
+    const report = await distribution.executePersonal({ context: w.people.member, period });
+    assert.deepEqual(report.period, period);
+    assert.deepEqual(report.personal, {
+        totalInCents: 300,
+        byAccount: [{ accountId: mine.id, name: "Propia", totalInCents: 300, percent: 100 }],
+        byCategory: [{ category: "GROCERIES", categoryName: "Supermercado", totalInCents: 300, percent: 100 }],
+    });
+    assert.deepEqual(report.personal, (await run(w)).personal);
+    for (const context of [w.people.outsider, w.people.globalAdmin]) {
+        const empty = await distribution.executePersonal({ context, period });
+        assert.deepEqual(empty.personal, { totalInCents: 0, byAccount: [], byCategory: [] });
+    }
+});
+
+void test("R6: la distribucion personal sobre el tope de hechos responde UnprocessableEntity; justo el tope vale", async () => {
+    const w = await reportsWorld();
+    const mine = await addAccount(w.repos, { userId: OTHER_USER_ID, name: "Propia", balanceInCents: 5000 });
+    for (const amountInCents of [100, 200]) await addMovement(w.repos, mine.id, { amountInCents });
+    const input = { context: w.people.member, period };
+    await assert.rejects(personalOnly(w, 1).executePersonal(input), UnprocessableEntityError);
+    assert.equal((await personalOnly(w, 2).executePersonal(input)).personal.totalInCents, 300);
+});
