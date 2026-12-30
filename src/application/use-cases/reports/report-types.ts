@@ -59,6 +59,16 @@ export interface DistributionReport {
     };
 }
 
+export interface PersonalBalanceReport {
+    asOf: Date;
+    personal: BalanceReport["personal"];
+}
+
+export interface PersonalDistributionReport {
+    period: { from: Date; to: Date };
+    personal: DistributionReport["personal"];
+}
+
 export interface BudgetReportRow {
     budgetId: string;
     categoryId: string;

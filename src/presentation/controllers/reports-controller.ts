@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import type { z } from "zod";
 import { resolveAnalyticsPeriod, resolveReportPeriod } from "../../application/report-period.js";
 import type { ReportPeriod } from "../../application/report-period.js";
 import type { TimeZoneResolver } from "../../application/time-zone-resolver.js";
@@ -14,13 +15,15 @@ import type { GetDistributionReport } from "../../application/use-cases/reports/
 import { getAuthenticatedContext } from "../authenticate.js";
 import { asyncHandler } from "../http.js";
 import { parseSearchQuery } from "../request-validation.js";
-import { monthlyReportQuerySchema, reportQuerySchema } from "../schemas/report-schemas.js";
+import { monthlyReportQuerySchema, personalPeriodQuerySchema, reportQuerySchema } from "../schemas/report-schemas.js";
 import {
     serializeAnalyticsReport,
     serializeBalanceReport,
     serializeBudgetReport,
     serializeDistributionReport,
     serializeMonthlyReport,
+    serializePersonalBalance,
+    serializePersonalDistribution,
 } from "../serializers.js";
 
 const CONTENT_TYPES: Record<ExportFormat, string> = {
@@ -53,6 +56,20 @@ export class ReportsController {
         const { context, groupId, period } = await this.parse(req);
         const report = await this.deps.getDistributionReport.execute({ context, groupId, period });
         res.status(200).json({ data: serializeDistributionReport(report) });
+    });
+
+    personalBalance = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const report = await this.deps.getBalanceReport.executePersonal({ context });
+        res.status(200).json({ data: serializePersonalBalance(report) });
+    });
+
+    personalDistribution = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const query = parseSearchQuery(personalPeriodQuerySchema, req.query);
+        const period = await this.periodFor(context.ownerUserId, query);
+        const report = await this.deps.getDistributionReport.executePersonal({ context, period });
+        res.status(200).json({ data: serializePersonalDistribution(report) });
     });
 
     budget = asyncHandler(async (req: Request, res: Response) => {
@@ -94,9 +111,17 @@ export class ReportsController {
 
     private async parse(req: Request, resolve: typeof resolveReportPeriod = resolveReportPeriod) {
         const context = getAuthenticatedContext(req);
-        const { grupo, mes, from, to } = parseSearchQuery(reportQuerySchema, req.query);
-        const zone = await this.deps.zones.forUser(context.ownerUserId);
-        const period: ReportPeriod = resolve({ month: mes, from, to }, (this.deps.now ?? (() => new Date()))(), zone);
+        const { grupo, ...query } = parseSearchQuery(reportQuerySchema, req.query);
+        const period = await this.periodFor(context.ownerUserId, query, resolve);
         return { context, groupId: grupo, period };
+    }
+
+    private async periodFor(
+        userId: string,
+        { mes, from, to }: z.output<typeof personalPeriodQuerySchema>,
+        resolve: typeof resolveReportPeriod = resolveReportPeriod,
+    ): Promise<ReportPeriod> {
+        const zone = await this.deps.zones.forUser(userId);
+        return resolve({ month: mes, from, to }, (this.deps.now ?? (() => new Date()))(), zone);
     }
 }

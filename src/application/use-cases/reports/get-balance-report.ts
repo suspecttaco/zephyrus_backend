@@ -15,7 +15,7 @@ import type { ReportCache } from "../../report-cache.js";
 import { MAX_REPORT_FACTS } from "../../report-period.js";
 import type { ReportPeriod } from "../../report-period.js";
 import type { AuthenticatedContext } from "../../request-context.js";
-import type { BalanceReport } from "./report-types.js";
+import type { BalanceReport, PersonalBalanceReport } from "./report-types.js";
 import { assertWithinFactLimit, factLimit } from "./report-support.js";
 
 export interface GetBalanceReportDependencies {
@@ -76,6 +76,11 @@ export class GetBalanceReport {
     }): Promise<Omit<BalanceReport, "personal">> {
         const { group } = await authorizeReportAccess(this.deps, input.context, input.groupId);
         return this.assemble(group.id, await this.cachedHousehold(group.id, input.period), input.period);
+    }
+
+    // Sin hogar ni caché: las cifras propias se leen siempre al momento.
+    async executePersonal(input: { context: AuthenticatedContext }): Promise<PersonalBalanceReport> {
+        return { asOf: this.now(), personal: await this.personal(input.context.ownerUserId) };
     }
 
     private cachedHousehold(groupId: string, period: ReportPeriod): Promise<HouseholdSnapshot> {

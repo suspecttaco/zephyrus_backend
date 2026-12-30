@@ -10,7 +10,7 @@ import type { ReportCache } from "../../report-cache.js";
 import { MAX_REPORT_FACTS } from "../../report-period.js";
 import type { ReportPeriod } from "../../report-period.js";
 import type { AuthenticatedContext } from "../../request-context.js";
-import type { DistributionReport } from "./report-types.js";
+import type { DistributionReport, PersonalDistributionReport } from "./report-types.js";
 import { assertWithinFactLimit, factLimit } from "./report-support.js";
 
 export interface GetDistributionReportDependencies {
@@ -57,6 +57,17 @@ export class GetDistributionReport {
     }): Promise<Omit<DistributionReport, "personal">> {
         const { group } = await authorizeReportAccess(this.deps, input.context, input.groupId);
         return this.assemble(group.id, await this.cachedHousehold(group.id, input.period), input.period);
+    }
+
+    async executePersonal(input: {
+        context: AuthenticatedContext;
+        period: ReportPeriod;
+    }): Promise<PersonalDistributionReport> {
+        const userId = input.context.ownerUserId;
+        return {
+            period: { from: input.period.from, to: input.period.to },
+            personal: await this.named(userId, await this.personal(userId, input.period)),
+        };
     }
 
     private async named(

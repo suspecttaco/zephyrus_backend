@@ -76,6 +76,8 @@ import type {
     BudgetReport,
     BudgetReportRow,
     DistributionReport,
+    PersonalBalanceReport,
+    PersonalDistributionReport,
 } from "../application/use-cases/reports/report-types.js";
 
 export interface AccountDto {
@@ -1315,6 +1317,27 @@ export function serializeDistributionReport(report: DistributionReport): Distrib
         groupId: report.groupId,
         period: { from: report.period.from.toISOString(), to: report.period.to.toISOString() },
         household: report.household,
+        personal: report.personal,
+    };
+}
+
+export interface PersonalBalanceDto {
+    asOf: string;
+    personal: PersonalBalanceReport["personal"];
+}
+
+export function serializePersonalBalance(report: PersonalBalanceReport): PersonalBalanceDto {
+    return { asOf: report.asOf.toISOString(), personal: report.personal };
+}
+
+export interface PersonalDistributionDto {
+    period: { from: string; to: string };
+    personal: PersonalDistributionReport["personal"];
+}
+
+export function serializePersonalDistribution(report: PersonalDistributionReport): PersonalDistributionDto {
+    return {
+        period: { from: report.period.from.toISOString(), to: report.period.to.toISOString() },
         personal: report.personal,
     };
 }

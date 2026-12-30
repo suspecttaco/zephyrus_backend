@@ -6,7 +6,7 @@ import {
     MAX_REPORT_FACTS,
     MAX_REPORT_RANGE_DAYS,
 } from "../../application/report-period.js";
-import { monthlyReportQuerySchema, reportQuerySchema } from "../schemas/report-schemas.js";
+import { monthlyReportQuerySchema, personalPeriodQuerySchema, reportQuerySchema } from "../schemas/report-schemas.js";
 import type { DocumentedOperation } from "./openapi.js";
 import { toOpenApiSchema } from "./openapi.js";
 
@@ -32,10 +32,12 @@ function list(items: Json): Json {
     return { type: "array", items };
 }
 
-const FILTERS =
-    "Filtros: `grupo` (UUID, obligatorio) y como máximo uno de `mes` (AAAA-MM o 1 a 12) o la pareja `from` + `to` (semiabierto [from, to), ISO 8601 con zona, máximo " +
+const PERIOD_FILTERS =
+    "como máximo uno de `mes` (AAAA-MM o 1 a 12) o la pareja `from` + `to` (semiabierto [from, to), ISO 8601 con zona, máximo " +
     String(MAX_REPORT_RANGE_DAYS) +
     " días). Sin `mes` ni rango el periodo es el mes en curso en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto).";
+
+const FILTERS = `Filtros: \`grupo\` (UUID, obligatorio) y ${PERIOD_FILTERS}`;
 
 const ANALYTICS_FILTERS = FILTERS.replace(
     "Sin `mes` ni rango el periodo es el mes en curso en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto).",
@@ -52,6 +54,15 @@ const PRIVACY =
     "Autorización: cualquier miembro del hogar (incluido el lector); sin sesión 401 antes de validar. El bloque `household` solo expone ids de usuario. El bloque `personal` contiene únicamente las cuentas y movimientos del solicitante, también para el administrador del sistema y los administradores del hogar. El cálculo del hogar se cachea en el servidor con invalidación al escribir; el cliente recibe siempre `Cache-Control: no-store`. Con más de " +
     MAX_REPORT_FACTS.toLocaleString("en-US") +
     " filas de hechos responde 422 (acotar el periodo); 503 si el pool de cómputo está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la tarea excede su tiempo límite.";
+
+const PERSONAL_PRIVACY =
+    "No pide ni consulta ningún hogar: sirve aunque el usuario no pertenezca a ninguno. " +
+    "Autorización: cualquier usuario autenticado (incluido el lector), solo con sus propios datos, también para el administrador del sistema; sin sesión 401 antes de validar. " +
+    "No se cachea en el servidor y el cliente recibe siempre `Cache-Control: no-store`. " +
+    "503 si el pool de cómputo está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la tarea excede su tiempo límite.";
+
+const BALANCE_PERSONAL_FIELDS =
+    "Solo las cuentas del solicitante; `assetsInCents` suma saldos DEBIT y CASH, `creditUsedInCents` la suma de max(saldo, 0) de las tarjetas (deuda ya cargada), `creditBalanceInFavorInCents` la de max(-saldo, 0) (saldo a favor, p. ej. por un reembolso), `netWorthInCents = assetsInCents + creditBalanceInFavorInCents - creditUsedInCents` e `installmentDebtInCents` es la reserva: la deuda restante de compras a plazos activas aún no cargada, que ya reduce `availableCreditInCents` (límite - usado - reserva) y cuenta en `creditUtilizationPercent` ((usado + reserva) / límite).";
 
 const SUCCESS_HEADERS = {
     "Cache-Control": {
@@ -97,6 +108,10 @@ const CSV_DESCRIPTION = `${EXPORT_FILTERS} CSV en UTF-8 con marca BOM (\`EF BB B
 
 const ERRORS = [400, 401, 403, 404, 405, 422, 503, 504] as const;
 
+const PERSONAL_BALANCE_ERRORS = [400, 401, 405, 503, 504] as const;
+
+const PERSONAL_DISTRIBUTION_ERRORS = [400, 401, 405, 422, 503, 504] as const;
+
 const MONTHLY_ERRORS = [400, 401, 403, 404, 405, 422] as const;
 
 const MONTHLY_DESCRIPTION =
@@ -134,6 +149,38 @@ export function reportOperations(): DocumentedOperation[] {
                 status: 200,
                 schema: "DistributionReport",
                 description: "Distribución",
+                headers: SUCCESS_HEADERS,
+            },
+        },
+        {
+            ...common,
+            method: "get",
+            path: "/reportes/personal/balance",
+            operationId: "getPersonalBalanceReport",
+            query: undefined,
+            errors: PERSONAL_BALANCE_ERRORS,
+            summary: "Balance patrimonial personal: cuentas, deudas y crédito del solicitante",
+            description: `Sin parámetros: cualquier parámetro responde 400. \`personal\` es igual al de /reportes/balance. ${BALANCE_PERSONAL_FIELDS} Los saldos son el estado vigente al instante \`asOf\`, no una fecha elegida. Importes en centavos. ${PERSONAL_PRIVACY}`,
+            success: {
+                status: 200,
+                schema: "PersonalBalanceReport",
+                description: "Balance personal",
+                headers: SUCCESS_HEADERS,
+            },
+        },
+        {
+            ...common,
+            method: "get",
+            path: "/reportes/personal/distribucion-gastos",
+            operationId: "getPersonalDistributionReport",
+            query: toOpenApiSchema(personalPeriodQuerySchema),
+            errors: PERSONAL_DISTRIBUTION_ERRORS,
+            summary: "Distribución de los gastos propios por cuenta y categoría",
+            description: `Filtros: ${PERIOD_FILTERS} \`personal\` es igual al de /reportes/distribucion-gastos: movimientos EXPENSE de las cuentas del solicitante por cuenta y por categoría (sin categoría = OTHER), de mayor a menor y solo con gasto; las salidas de préstamos de efectivo no cuentan. Sin gastos o sin cuentas responde total 0 y arreglos vacíos. Con más de ${MAX_REPORT_FACTS.toLocaleString("en-US")} filas de hechos responde 422 (acotar el periodo), sin respuesta parcial. Importes en centavos. ${PERSONAL_PRIVACY}`,
+            success: {
+                status: 200,
+                schema: "PersonalDistributionReport",
+                description: "Distribución personal",
                 headers: SUCCESS_HEADERS,
             },
         },
@@ -238,7 +285,37 @@ export function reportSchemas(): Record<string, Json> {
     const monthTotal = object({ month: { type: "string", pattern: "^\\d{4}-\\d{2}$" }, totalInCents: CENTS });
     const person = closed({ userId: UUID, paidInCents: CENTS, owedInCents: CENTS });
     const paymentRow = closed({ accountId: UUID, name: { type: "string" }, totalInCents: CENTS, count: COUNT });
+    const personalBalance = object({
+        accounts: list(accountBalance),
+        assetsInCents: CENTS,
+        creditUsedInCents: CENTS,
+        creditBalanceInFavorInCents: CENTS,
+        creditLimitInCents: CENTS,
+        availableCreditInCents: CENTS,
+        creditUtilizationPercent: NULLABLE_PERCENT,
+        installmentDebtInCents: CENTS,
+        netWorthInCents: CENTS,
+        receivableInCents: CENTS,
+        receivableDueNowInCents: CENTS,
+        cashLoanReceivableInCents: CENTS,
+    });
+    const personalDistribution = object({
+        totalInCents: CENTS,
+        byAccount: list(object({ accountId: UUID, name: { type: "string" }, totalInCents: CENTS, percent: PERCENT })),
+        byCategory: list(
+            object({
+                category: PERSONAL_CATEGORY,
+                categoryName: CATEGORY_NAME,
+                totalInCents: CENTS,
+                percent: PERCENT,
+            }),
+        ),
+    });
     return {
+        PersonalBalanceReport: object({ data: object({ asOf: DATE_TIME, personal: personalBalance }) }),
+        PersonalDistributionReport: object({
+            data: object({ period: object({ from: DATE_TIME, to: DATE_TIME }), personal: personalDistribution }),
+        }),
         MonthlyReport: closed({
             data: closed({
                 month: { type: "string", pattern: "^\\d{4}-\\d{2}$" },
@@ -369,20 +446,7 @@ export function reportSchemas(): Record<string, Json> {
                     openDebtsInCents: CENTS,
                     disputedDebtsInCents: CENTS,
                 }),
-                personal: object({
-                    accounts: list(accountBalance),
-                    assetsInCents: CENTS,
-                    creditUsedInCents: CENTS,
-                    creditBalanceInFavorInCents: CENTS,
-                    creditLimitInCents: CENTS,
-                    availableCreditInCents: CENTS,
-                    creditUtilizationPercent: NULLABLE_PERCENT,
-                    installmentDebtInCents: CENTS,
-                    netWorthInCents: CENTS,
-                    receivableInCents: CENTS,
-                    receivableDueNowInCents: CENTS,
-                    cashLoanReceivableInCents: CENTS,
-                }),
+                personal: personalBalance,
             }),
         }),
         DistributionReport: object({
@@ -403,20 +467,7 @@ export function reportSchemas(): Record<string, Json> {
                     ),
                     byPerson: list(object({ userId: UUID, paidInCents: CENTS, owedInCents: CENTS })),
                 }),
-                personal: object({
-                    totalInCents: CENTS,
-                    byAccount: list(
-                        object({ accountId: UUID, name: { type: "string" }, totalInCents: CENTS, percent: PERCENT }),
-                    ),
-                    byCategory: list(
-                        object({
-                            category: PERSONAL_CATEGORY,
-                            categoryName: CATEGORY_NAME,
-                            totalInCents: CENTS,
-                            percent: PERCENT,
-                        }),
-                    ),
-                }),
+                personal: personalDistribution,
             }),
         }),
         BudgetReport: object({
