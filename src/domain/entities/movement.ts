@@ -240,6 +240,37 @@ export class Movement {
         });
     }
 
+    // Conserva identidad, fecha, número y la marca de corte: cambia lo que se capturó, no cuándo se cargó.
+    revised(change: { amount?: Money; description?: string; category?: string | null }): Movement {
+        const amount = change.amount ?? this.amount;
+        if (amount.amountInCents <= 0) {
+            throw new InvalidMovementAmountError("movement amount must be greater than zero");
+        }
+        const category = change.category === undefined ? this.category : change.category;
+        if (category !== null && !isPersonalCategoryKey(category)) {
+            throw new DomainValidationError(`invalid movement category ${category}`);
+        }
+        return new Movement({
+            id: this.id,
+            accountId: this.accountId,
+            destinationAccountId: this.destinationAccountId,
+            type: this.type,
+            amount,
+            category,
+            description: change.description ?? this.description,
+            date: this.date,
+            createdAt: this.createdAt,
+            installmentPurchaseId: this.installmentPurchaseId,
+            installmentNumber: this.installmentNumber,
+            isCashLoan: this.isCashLoan,
+            debtCollectionId: this.debtCollectionId,
+            postedDate: this.postedDate,
+            recurringPaymentId: this.recurringPaymentId,
+            occurrenceDate: this.occurrenceDate,
+            billedAtCutOff: this.billedAtCutOff,
+        });
+    }
+
     static oppositeType(type: MovementType): MovementType {
         return type === MovementType.EXPENSE ? MovementType.INCOME : MovementType.EXPENSE;
     }

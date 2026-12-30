@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { OTHER_PERSONAL_CATEGORY } from "../domain/category-list.js";
 import type { CivilDate } from "../domain/civil-date.js";
 import type { Account } from "../domain/entities/account.js";
 import { InstallmentPurchase } from "../domain/entities/installment-purchase.js";
@@ -7,6 +8,7 @@ import { AccountType, PurchaseCycle } from "../domain/enums.js";
 import { UnprocessableEntityError } from "../domain/errors.js";
 import type { JsonObject } from "../domain/entities/domain-event.js";
 import { todayIn } from "./business-date.js";
+import type { CategoryResolver } from "./category-resolver.js";
 import { chargeDueInstallments } from "./charge-due-installments.js";
 import type { DomainEventDraft } from "./domain-event-recorder.js";
 import { installmentPurchaseSnapshot } from "./event-snapshots.js";
@@ -18,6 +20,7 @@ export interface InstallmentPurchaseFields {
     totalAmountInCents: number;
     totalInstallments: number;
     monthlyPaymentInCents: number;
+    category?: string | null;
     postedDate?: CivilDate | null;
 }
 
@@ -25,6 +28,27 @@ export function assertUsableCard(account: Account | null | undefined, ownerUserI
     if (account?.userId !== ownerUserId) throw new UnprocessableEntityError("the account does not exist");
     if (account.type !== AccountType.CREDIT) {
         throw new UnprocessableEntityError("installment purchases require a credit account");
+    }
+}
+
+export async function assertPurchaseCategory(
+    categories: CategoryResolver,
+    ownerUserId: string,
+    category: string | null | undefined,
+): Promise<void> {
+    if (category == null || category === OTHER_PERSONAL_CATEGORY) return;
+    await categories.assertAssignable({ userId: ownerUserId }, category);
+}
+
+// Archivar solo lo impiden las compras activas: reactivar una con la categoría archivada dejaría una.
+export async function assertReactivationCategory(
+    categories: CategoryResolver,
+    ownerUserId: string,
+    before: InstallmentPurchase,
+    after: InstallmentPurchase,
+): Promise<void> {
+    if (before.status === "SETTLED" && after.status === "ACTIVE") {
+        await assertPurchaseCategory(categories, ownerUserId, after.category);
     }
 }
 

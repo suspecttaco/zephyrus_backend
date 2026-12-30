@@ -1,5 +1,6 @@
 import { Money } from "../value-objects/money.js";
 import { daysBetween, type CivilDate } from "../civil-date.js";
+import { isPersonalCategoryKey } from "../category-list.js";
 import { PurchaseCycle } from "../enums.js";
 import { InstallmentRescheduleError, InvalidInstallmentPurchaseError } from "../errors.js";
 import { firstChargeDate } from "../installment-schedule.js";
@@ -25,16 +26,23 @@ function assertChargeDay(day: number): void {
     }
 }
 
+function assertCategory(category: string | null): void {
+    if (category !== null && !isPersonalCategoryKey(category)) {
+        throw new InvalidInstallmentPurchaseError(`invalid purchase category ${category}`);
+    }
+}
+
 export class InstallmentPurchase {
     readonly id: string;
     readonly accountId: string;
-    readonly description: string;
-    readonly totalAmount: Money;
-    readonly totalInstallments: number;
+    private _description: string;
+    private _category: string | null;
+    private _totalAmount: Money;
+    private _totalInstallments: number;
     private _paidInstallments: number;
     private _advancedInstallments: number;
     private _partialPaidInCents: number;
-    readonly monthlyPayment: Money;
+    private _monthlyPayment: Money;
     private active: boolean;
     readonly chargeDay: number;
     private _nextChargeDate: CivilDate | null;
@@ -46,6 +54,7 @@ export class InstallmentPurchase {
         id: string;
         accountId: string;
         description: string;
+        category: string | null;
         totalAmount: Money;
         totalInstallments: number;
         paidInstallments: number;
@@ -62,9 +71,11 @@ export class InstallmentPurchase {
         this._postedDate = props.postedDate;
         this.id = props.id;
         this.accountId = props.accountId;
-        this.description = props.description;
-        this.totalAmount = props.totalAmount;
-        this.totalInstallments = props.totalInstallments;
+        this._description = props.description;
+        assertCategory(props.category);
+        this._category = props.category;
+        this._totalAmount = props.totalAmount;
+        this._totalInstallments = props.totalInstallments;
         this._paidInstallments = props.paidInstallments;
         this._advancedInstallments = props.advancedInstallments;
         if (
@@ -75,7 +86,7 @@ export class InstallmentPurchase {
             throw new InvalidInstallmentPurchaseError("partialPaidInCents must be an integer in [0, monthlyPayment)");
         }
         this._partialPaidInCents = props.partialPaidInCents;
-        this.monthlyPayment = props.monthlyPayment;
+        this._monthlyPayment = props.monthlyPayment;
         this.active = props.active;
         this.chargeDay = props.chargeDay;
         this._nextChargeDate = props.nextChargeDate;
@@ -90,6 +101,7 @@ export class InstallmentPurchase {
         totalAmountInCents: number;
         totalInstallments: number;
         monthlyPaymentInCents: number;
+        category?: string | null;
         schedule?: ChargeSchedule;
         startDate?: Date;
     }): InstallmentPurchase {
@@ -110,6 +122,7 @@ export class InstallmentPurchase {
             id: props.id,
             accountId: props.accountId,
             description: props.description,
+            category: props.category ?? null,
             totalAmount: Money.fromCents(props.totalAmountInCents),
             totalInstallments: props.totalInstallments,
             paidInstallments: 0,
@@ -129,6 +142,7 @@ export class InstallmentPurchase {
         id: string;
         accountId: string;
         description: string;
+        category?: string | null;
         totalAmount: Money;
         totalInstallments: number;
         paidInstallments: number;
@@ -144,11 +158,41 @@ export class InstallmentPurchase {
     }): InstallmentPurchase {
         return new InstallmentPurchase({
             ...props,
+            category: props.category ?? null,
             postedDate: props.postedDate ?? null,
             partialPaidInCents: props.partialPaidInCents ?? 0,
             chargeDay: props.chargeDay ?? props.startDate.getUTCDate(),
             nextChargeDate: props.nextChargeDate ?? null,
         });
+    }
+
+    get totalAmount(): Money {
+        return this._totalAmount;
+    }
+
+    get totalInstallments(): number {
+        return this._totalInstallments;
+    }
+
+    get monthlyPayment(): Money {
+        return this._monthlyPayment;
+    }
+
+    get description(): string {
+        return this._description;
+    }
+
+    get category(): string | null {
+        return this._category;
+    }
+
+    describe(description: string): void {
+        this._description = description;
+    }
+
+    categorize(category: string | null): void {
+        assertCategory(category);
+        this._category = category;
     }
 
     get remainingInstallments(): number {
@@ -215,7 +259,8 @@ export class InstallmentPurchase {
         return new InstallmentPurchase({
             id: this.id,
             accountId: this.accountId,
-            description: this.description,
+            description: this._description,
+            category: this._category,
             totalAmount: this.totalAmount,
             totalInstallments: this.totalInstallments,
             paidInstallments: this._paidInstallments,
@@ -253,6 +298,43 @@ export class InstallmentPurchase {
         this._paidInstallments = paidInstallments;
         this._nextChargeDate = change.nextChargeDate;
         this.active = paidInstallments < this.totalInstallments;
+    }
+
+    // Corrección de lo capturado; el estado sale de los contadores nuevos.
+    restate(change: {
+        totalAmountInCents: number;
+        totalInstallments: number;
+        monthlyPaymentInCents: number;
+        paidInstallments: number;
+        advancedInstallments: number;
+        partialPaidInCents: number;
+        nextChargeDate: CivilDate | null;
+    }): void {
+        if (this.status === "CANCELLED") throw new InstallmentRescheduleError("the purchase is cancelled");
+        const { totalInstallments, monthlyPaymentInCents, paidInstallments, advancedInstallments } = change;
+        const remaining = totalInstallments - paidInstallments - advancedInstallments;
+        const counters = [totalInstallments, paidInstallments, advancedInstallments, change.partialPaidInCents];
+        if (
+            !counters.every(Number.isSafeInteger) ||
+            totalInstallments < 1 ||
+            paidInstallments < 0 ||
+            advancedInstallments < 0 ||
+            remaining < 0 ||
+            monthlyPaymentInCents < 1 ||
+            !Number.isSafeInteger(monthlyPaymentInCents * totalInstallments) ||
+            change.partialPaidInCents < 0 ||
+            change.partialPaidInCents >= monthlyPaymentInCents
+        ) {
+            throw new InvalidInstallmentPurchaseError("the restated installments are inconsistent");
+        }
+        this._totalAmount = Money.fromCents(change.totalAmountInCents);
+        this._totalInstallments = totalInstallments;
+        this._monthlyPayment = Money.fromCents(monthlyPaymentInCents);
+        this._paidInstallments = paidInstallments;
+        this._advancedInstallments = advancedInstallments;
+        this._partialPaidInCents = change.partialPaidInCents;
+        this.active = remaining > 0;
+        this._nextChargeDate = this.active ? change.nextChargeDate : null;
     }
 
     cancel(): void {

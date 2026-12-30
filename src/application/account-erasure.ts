@@ -231,8 +231,8 @@ export class AccountErasure {
         await repos.personalDebts.deleteByCreditor(userId);
         await repos.movements.deleteByAccounts(accountIds, "all");
         await repos.recurringPayments.deleteByUser(userId);
-        await repos.categories.deleteByUser(userId);
         await repos.purchases.deleteByAccounts(accountIds);
+        await repos.categories.deleteByUser(userId);
         await repos.contacts.deleteByUser(userId);
         await repos.accounts.deleteByUser(userId);
         await repos.preferences.deleteByUser(userId);

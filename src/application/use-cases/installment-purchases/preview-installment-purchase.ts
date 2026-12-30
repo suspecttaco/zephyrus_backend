@@ -3,7 +3,13 @@ import type { InstallmentPurchaseStatus } from "../../../domain/entities/install
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IMovementRepository } from "../../../domain/repositories/movement-repository.js";
 import { todayIn } from "../../business-date.js";
-import { assertUsableCard, registerPurchase, type InstallmentPurchaseFields } from "../../installment-registration.js";
+import {
+    assertPurchaseCategory,
+    assertUsableCard,
+    registerPurchase,
+    type InstallmentPurchaseFields,
+} from "../../installment-registration.js";
+import { predefinedCategoriesOnly, type CategoryResolver } from "../../category-resolver.js";
 import { statementWarnings, type InstallmentChanges, type StatementWarning } from "../../installment-reschedule.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import { hasStatementCycle } from "../../statement-activity.js";
@@ -25,6 +31,7 @@ export class PreviewInstallmentPurchase {
         private readonly movements: Pick<IMovementRepository, "findByAccountsInBand">,
         private readonly now: () => Date = () => new Date(),
         private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
+        private readonly categories: CategoryResolver = predefinedCategoriesOnly,
     ) {}
 
     async execute(
@@ -34,6 +41,7 @@ export class PreviewInstallmentPurchase {
         const zone = await this.zones.forUser(context.ownerUserId);
         const found = await this.accounts.findById(fields.accountId);
         assertUsableCard(found, context.ownerUserId);
+        await assertPurchaseCategory(this.categories, context.ownerUserId, fields.category);
         const account = found.clone();
         const now = this.now();
         const { purchase, movements } = registerPurchase({ account, fields, now, zone });

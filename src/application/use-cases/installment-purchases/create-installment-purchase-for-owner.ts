@@ -6,7 +6,8 @@ import type { IAccountRepository } from "../../../domain/repositories/account-re
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../../domain/repositories/movement-repository.js";
 import type { CivilDate } from "../../../domain/civil-date.js";
-import { assertUsableCard, registerPurchase } from "../../installment-registration.js";
+import { assertPurchaseCategory, assertUsableCard, registerPurchase } from "../../installment-registration.js";
+import { predefinedCategoriesOnly, type CategoryResolver } from "../../category-resolver.js";
 import { fixedTimeZoneResolver } from "../../time-zone-resolver.js";
 import type { TimeZoneResolver } from "../../time-zone-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
@@ -30,6 +31,7 @@ export class CreateInstallmentPurchaseForOwner {
         private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
         private readonly users?: Pick<IUserRepository, "findByIdForQuota">,
         private readonly limits: ResourceLimits = DEFAULT_RESOURCE_LIMITS,
+        private readonly categories: CategoryResolver = predefinedCategoriesOnly,
     ) {}
 
     async execute(input: {
@@ -39,6 +41,7 @@ export class CreateInstallmentPurchaseForOwner {
         totalAmountInCents: number;
         totalInstallments: number;
         monthlyPaymentInCents: number;
+        category?: string | null;
         postedDate?: CivilDate | null;
     }): Promise<InstallmentPurchase> {
         const { context, ...fields } = input;
@@ -54,6 +57,8 @@ export class CreateInstallmentPurchaseForOwner {
             // Misma fila que DeleteAccount bloquea antes de contar compras: o la alta o el borrado, nunca ambos.
             const account = await this.lockOwned(fields.accountId);
             assertUsableCard(account, context.ownerUserId);
+            // Bajo el bloqueo del usuario, el mismo que toma el archivado de una categoría.
+            await assertPurchaseCategory(this.categories, context.ownerUserId, fields.category);
 
             const { purchase, created, movements, events } = registerPurchase({
                 account,

@@ -8,7 +8,8 @@ import { isUuid } from "./uuid.js";
 const REFERENCED = `SELECT EXISTS (SELECT 1 FROM "gastos" WHERE "categoria_propia_id" = $1)
     OR EXISTS (SELECT 1 FROM "presupuestos" WHERE "categoria_propia_id" = $1)
     OR EXISTS (SELECT 1 FROM "movements" WHERE "categoria_propia_id" = $1)
-    OR EXISTS (SELECT 1 FROM "pagos_recurrentes" WHERE "categoria_propia_id" = $1) AS "referenced"`;
+    OR EXISTS (SELECT 1 FROM "pagos_recurrentes" WHERE "categoria_propia_id" = $1)
+    OR EXISTS (SELECT 1 FROM "installment_purchases" WHERE "categoria_propia_id" = $1) AS "referenced"`;
 
 export class PostgresOwnCategoryRepository extends PostgresRepository implements IOwnCategoryRepository {
     listByScope(scope: CategoryScope): Promise<OwnCategory[]> {

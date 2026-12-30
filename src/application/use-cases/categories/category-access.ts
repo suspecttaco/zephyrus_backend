@@ -1,9 +1,11 @@
 import type { CategoryScope } from "../../../domain/category-list.js";
 import type { LimitedResource } from "../../../domain/errors.js";
 import { assertPermission, Permission } from "../../../domain/permissions.js";
+import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IBudgetRepository } from "../../../domain/repositories/budget-repository.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
+import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import type { IRecurringPaymentRepository } from "../../../domain/repositories/recurring-payment-repository.js";
 import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
 import { authorizeInGroup, authorizeInGroupLocked } from "../../guards/authorize-in-group.js";
@@ -54,6 +56,8 @@ export class PersonalCategoryAccess implements CategoryAccess {
     constructor(
         private readonly users: Pick<IUserRepository, "findByIdForQuota">,
         private readonly payments: Pick<IRecurringPaymentRepository, "lockOwner" | "search">,
+        private readonly accounts: Pick<IAccountRepository, "findByUser">,
+        private readonly purchases: Pick<IInstallmentPurchaseRepository, "countActiveByCategory">,
     ) {}
 
     read(context: AuthenticatedContext): Promise<CategoryScope> {
@@ -72,6 +76,8 @@ export class PersonalCategoryAccess implements CategoryAccess {
     async blockingUses(scope: CategoryScope, categoryId: string): Promise<number> {
         if (!("userId" in scope)) return 0;
         const current = { userId: scope.userId, category: categoryId, page: 1, limit: 1 };
-        return (await this.payments.search(current)).total;
+        const cards = (await this.accounts.findByUser(scope.userId)).map((account) => account.id);
+        const purchases = await this.purchases.countActiveByCategory(cards, categoryId);
+        return (await this.payments.search(current)).total + purchases;
     }
 }

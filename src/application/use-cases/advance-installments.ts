@@ -103,6 +103,7 @@ export class AdvanceInstallments {
             accountId: purchase.accountId,
             type: MovementType.EXPENSE,
             amountInCents: input.amountInCents,
+            category: purchase.category,
             description: input.description,
             date: this.now(),
             installmentPurchaseId: purchase.id,

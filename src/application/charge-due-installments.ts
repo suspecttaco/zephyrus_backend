@@ -38,6 +38,7 @@ export function createInstallmentCharge({
         accountId: purchase.accountId,
         type: MovementType.EXPENSE,
         amountInCents,
+        category: purchase.category,
         description: `Cargo de mensualidad ${String(number)}/${String(purchase.totalInstallments)}: ${purchase.description}`,
         date: installmentChargeDate(chargeDate, zone),
         installmentPurchaseId: purchase.id,

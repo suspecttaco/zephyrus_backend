@@ -1,11 +1,16 @@
 import { EntitySchema } from "typeorm";
+import { MovementCategory } from "../../../domain/enums.js";
 import { centsTransformer } from "../value-transformers.js";
+import { restrictForeignKey } from "./foreign-key.js";
+import { sqlStringList } from "./sql-literals.js";
 
 export interface InstallmentPurchaseRow {
     id: string;
     seq?: string;
     account_id: string;
     description: string;
+    category: string | null;
+    categoria_propia_id: string | null;
     total_amount_cents: number;
     total_installments: number;
     paid_installments: number;
@@ -28,6 +33,8 @@ export const installmentPurchaseSchema = new EntitySchema<InstallmentPurchaseRow
         seq: { type: "bigint", generated: "increment", select: false, insert: false, update: false },
         account_id: { type: "uuid" },
         description: { type: "text" },
+        category: { type: "text", nullable: true },
+        categoria_propia_id: { type: "uuid", nullable: true },
         total_amount_cents: { type: "bigint", transformer: centsTransformer },
         total_installments: { type: "integer" },
         paid_installments: { type: "integer" },
@@ -50,9 +57,25 @@ export const installmentPurchaseSchema = new EntitySchema<InstallmentPurchaseRow
             onDelete: "RESTRICT",
             onUpdate: "NO ACTION",
         },
+        restrictForeignKey("fk_installment_purchases_categoria_propia", "categoria_propia_id", "categorias_propias"),
     ],
-    indices: [{ name: "ix_installment_purchases_account_id", columns: ["account_id"] }],
+    indices: [
+        { name: "ix_installment_purchases_account_id", columns: ["account_id"] },
+        {
+            name: "ix_installment_purchases_categoria_propia",
+            columns: ["categoria_propia_id"],
+            where: `"categoria_propia_id" IS NOT NULL`,
+        },
+    ],
     checks: [
+        {
+            name: "ck_installment_purchases_category",
+            expression: `"category" IS NULL OR "category" IN (${sqlStringList(Object.values(MovementCategory))})`,
+        },
+        {
+            name: "ck_installment_purchases_categoria_propia",
+            expression: `"categoria_propia_id" IS NULL OR ("category" IS NOT NULL AND "category" = 'OTHER')`,
+        },
         { name: "ck_installment_purchases_charge_day", expression: `"charge_day" BETWEEN 1 AND 31` },
         { name: "ck_installment_purchases_total_installments", expression: `"total_installments" > 0` },
         { name: "ck_installment_purchases_monthly_payment", expression: `"monthly_payment_cents" > 0` },
