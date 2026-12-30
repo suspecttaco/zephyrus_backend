@@ -9509,6 +9509,86 @@
           }
         },
         {
+          "id": "1cef1ba9-89c3-4cb5-8189-610fcb9f66cf",
+          "name": "Balance patrimonial personal: cuentas, deudas y crédito del solicitante",
+          "request": {
+            "description": "Sin parámetros: cualquier parámetro responde 400. `personal` es igual al de /reportes/balance. Solo las cuentas del solicitante; `assetsInCents` suma saldos DEBIT y CASH, `creditUsedInCents` la suma de max(saldo, 0) de las tarjetas (deuda ya cargada), `creditBalanceInFavorInCents` la de max(-saldo, 0) (saldo a favor, p. ej. por un reembolso), `netWorthInCents = assetsInCents + creditBalanceInFavorInCents - creditUsedInCents` e `installmentDebtInCents` es la reserva: la deuda restante de compras a plazos activas aún no cargada, que ya reduce `availableCreditInCents` (límite - usado - reserva) y cuenta en `creditUtilizationPercent` ((usado + reserva) / límite). Los saldos son el estado vigente al instante `asOf`, no una fecha elegida. Importes en centavos. No pide ni consulta ningún hogar: sirve aunque el usuario no pertenezca a ninguno. Autorización: cualquier usuario autenticado (incluido el lector), solo con sus propios datos, también para el administrador del sistema; sin sesión 401 antes de validar. No se cachea en el servidor y el cliente recibe siempre `Cache-Control: no-store`. 503 si el pool de cómputo está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la tarea excede su tiempo límite.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reportes/personal/balance",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reportes",
+                "personal",
+                "balance"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "8bcaae29-80e5-47f4-84ff-c729570adaf3",
+          "name": "Distribución de los gastos propios por cuenta y categoría",
+          "request": {
+            "description": "Filtros: como máximo uno de `mes` (AAAA-MM o 1 a 12) o la pareja `from` + `to` (semiabierto [from, to), ISO 8601 con zona, máximo 366 días). Sin `mes` ni rango el periodo es el mes en curso en la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto). `personal` es igual al de /reportes/distribucion-gastos: movimientos EXPENSE de las cuentas del solicitante por cuenta y por categoría (sin categoría = OTHER), de mayor a menor y solo con gasto; las salidas de préstamos de efectivo no cuentan. Sin gastos o sin cuentas responde total 0 y arreglos vacíos. Con más de 100,000 filas de hechos responde 422 (acotar el periodo), sin respuesta parcial. Importes en centavos. No pide ni consulta ningún hogar: sirve aunque el usuario no pertenezca a ninguno. Autorización: cualquier usuario autenticado (incluido el lector), solo con sus propios datos, también para el administrador del sistema; sin sesión 401 antes de validar. No se cachea en el servidor y el cliente recibe siempre `Cache-Control: no-store`. 503 si el pool de cómputo está saturado o cerrado (con Retry-After: 1 si está saturado) y 504 si la tarea excede su tiempo límite.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/reportes/personal/distribucion-gastos",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "reportes",
+                "personal",
+                "distribucion-gastos"
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "string",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "2026-01-01T00:00:00.000Z",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "2026-01-01T00:00:00.000Z",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
           "id": "351df6c5-a0b0-4d3e-8c58-37e4498d97a0",
           "name": "Gasto real contra presupuesto por categoría y periodo",
           "request": {
