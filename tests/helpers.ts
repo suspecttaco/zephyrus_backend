@@ -10,6 +10,7 @@ import type { AppDependencies } from "../src/presentation/app.js";
 import { defaultAuthDependencies } from "./support/app-auth-defaults.js";
 import { MemoryTokenRevocationStore } from "../src/application/memory-token-revocation-store.js";
 import { DomainEventBus } from "../src/application/domain-event-bus.js";
+import { HouseholdProjectionRunner } from "../src/application/projections/household-projection-runner.js";
 import type { DomainEventHandler } from "../src/application/domain-event-bus.js";
 import { BudgetExceededDetector } from "../src/application/realtime/budget-exceeded-detector.js";
 import { RealtimeEventForwarder } from "../src/application/realtime/realtime-event-forwarder.js";
@@ -105,12 +106,20 @@ export async function startTestAppWith(
     const eventBus = overrides?.eventBus ?? new DomainEventBus();
     const clockOffsetMs = offsetForRealDay(new Date());
     const hub = realtimeOn ? new RealtimeHub(repos.groupMembershipRepository) : undefined;
+    const projectionRunner =
+        overrides?.projectionRunner ??
+        new HouseholdProjectionRunner({
+            events: overrides?.eventRepository ?? repos.eventRepository,
+            projection: overrides?.householdProjectionRepository ?? repos.householdProjectionRepository,
+            unitOfWork: overrides?.unitOfWork ?? repos.unitOfWork,
+        });
     const app = createApp({
         computePool: new InlineComputePool(),
         ...repos,
         eventBus,
         now: () => new Date(Date.now() + clockOffsetMs),
         ...overrides,
+        projectionRunner,
         auth,
         ...(hub ? { realtime: hub } : {}),
     });
@@ -194,6 +203,8 @@ export async function startTestAppWith(
                     }
                 });
             });
+            // La proyección sigue tras la respuesta: sin esperarla, choca con el TRUNCATE de la prueba siguiente.
+            await projectionRunner.idle();
         },
     };
 }
