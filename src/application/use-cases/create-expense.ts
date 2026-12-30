@@ -12,6 +12,7 @@ export interface CreateExpenseInput {
     groupId: string;
     paidBy: string;
     categoryId: string;
+    customCategory?: boolean;
     shoppingListId?: string | null;
     amountInCents: number;
     description: string;
@@ -68,6 +69,7 @@ export class CreateExpense {
                 folio: await this.expenseRepository.nextFolio(input.groupId),
                 paidBy: input.paidBy,
                 categoryId: input.categoryId,
+                customCategory: input.customCategory,
                 shoppingListId: input.shoppingListId,
                 description: input.description,
                 notes: input.notes,

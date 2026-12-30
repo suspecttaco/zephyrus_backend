@@ -2,6 +2,7 @@ import type { Budget } from "../../domain/entities/budget.js";
 import type { JsonObject, StoredDomainEvent } from "../../domain/entities/domain-event.js";
 import type { IBudgetRepository } from "../../domain/repositories/budget-repository.js";
 import type { IExpenseRepository } from "../../domain/repositories/expense-repository.js";
+import type { CategoryResolver } from "../category-resolver.js";
 import type { RealtimeMessage } from "./realtime-types.js";
 
 interface ExpenseState {
@@ -27,6 +28,7 @@ export class BudgetExceededDetector {
     constructor(
         private readonly budgets: Pick<IBudgetRepository, "findOverlapping">,
         private readonly expenses: Pick<IExpenseRepository, "listByGroup">,
+        private readonly categories?: Pick<CategoryResolver, "namesFor">,
     ) {}
 
     // Corre tras el commit, así que el gasto acumulado ya incluye el cambio; el previo se reconstruye restándolo.
@@ -51,6 +53,8 @@ export class BudgetExceededDetector {
                 spent - after.amountInCents + (before && within(budget, before) ? before.amountInCents : 0);
             const limit = budget.limitAmount.amountInCents;
             if (previous <= limit && spent > limit) {
+                const names = await this.categories?.namesFor({ groupId }, [budget.categoryId]);
+                const categoryName = names?.get(budget.categoryId);
                 messages.push({
                     id: `${event.id}:${budget.id}`,
                     type: "budget.exceeded",
@@ -59,6 +63,7 @@ export class BudgetExceededDetector {
                     data: {
                         budgetId: budget.id,
                         categoryId: budget.categoryId,
+                        ...(categoryName === undefined ? {} : { categoryName }),
                         limitAmountInCents: limit,
                         spentAmountInCents: spent,
                     },

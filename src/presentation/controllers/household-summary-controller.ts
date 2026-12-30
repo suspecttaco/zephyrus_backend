@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import type { CategoryResolver } from "../../application/category-resolver.js";
 import type { GetHouseholdSummary } from "../../application/use-cases/projections/get-household-summary.js";
 import { getAuthenticatedContext } from "../authenticate.js";
 import { asyncHandler } from "../http.js";
@@ -10,6 +11,7 @@ import { idParams } from "../schemas/param-schemas.js";
 
 export interface HouseholdSummaryControllerDependencies {
     getHouseholdSummary: GetHouseholdSummary;
+    categories: CategoryResolver;
 }
 
 export class HouseholdSummaryController {
@@ -23,6 +25,10 @@ export class HouseholdSummaryController {
             groupId: routeParams(idParams, req).id,
             filter: { from: filter.from, to: filter.to },
         });
-        res.status(200).json({ data: serializeHouseholdSummary(result) });
+        const names = await this.deps.categories.namesFor(
+            { groupId: result.groupId },
+            result.summary.expenses.byCategory.map((bucket) => bucket.categoryId),
+        );
+        res.status(200).json({ data: serializeHouseholdSummary(result, names) });
     });
 }

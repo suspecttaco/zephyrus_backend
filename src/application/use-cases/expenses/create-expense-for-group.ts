@@ -8,7 +8,6 @@ import {
     UniqueConstraintViolationError,
 } from "../../../domain/errors.js";
 import { Permission, canInGroup } from "../../../domain/permissions.js";
-import type { IExpenseCategoryRepository } from "../../../domain/repositories/expense-category-repository.js";
 import type { IExpenseParticipationRepository } from "../../../domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../../../domain/repositories/expense-repository.js";
 import type {
@@ -18,8 +17,8 @@ import type {
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
 import type { IShoppingListRepository } from "../../../domain/repositories/shopping-list-repository.js";
-import { isUuid } from "../../../domain/identifiers.js";
 import { DomainEventType } from "../../../domain/domain-event-types.js";
+import type { CategoryResolver } from "../../category-resolver.js";
 import { authorizeInGroupLocked } from "../../guards/authorize-in-group.js";
 import { requireExpenseMembers } from "./expense-members.js";
 import { resolveShoppingListId } from "./expense-shopping-list.js";
@@ -71,7 +70,7 @@ export class CreateExpenseForGroup {
     constructor(
         private readonly groups: IGroupRepository,
         private readonly memberships: IGroupMembershipRepository,
-        private readonly categories: IExpenseCategoryRepository,
+        private readonly categories: CategoryResolver,
         private readonly createExpense: CreateExpense,
         private readonly unitOfWork: UnitOfWork,
         private readonly domainEvents: DomainEventRecorder = noopDomainEventRecorder,
@@ -109,9 +108,7 @@ export class CreateExpenseForGroup {
         const split = typeof input.split === "function" ? input.split() : input.split;
 
         const categoryId = input.categoryId.toLowerCase();
-        if (!isUuid(categoryId) || !(await this.categories.findById(categoryId))) {
-            throw new ExpenseRejectedError("unknown_category", "categoryId", "the category does not exist");
-        }
+        const { custom } = await this.categories.assertAssignable({ groupId: group.id }, categoryId);
         const shoppingListId = await resolveShoppingListId(this.shoppingLists, group.id, input.shoppingListId);
         await requireExpenseMembers(this.memberships, group.id, {
             paidBy,
@@ -123,6 +120,7 @@ export class CreateExpenseForGroup {
             groupId: group.id,
             paidBy,
             categoryId,
+            customCategory: custom,
             shoppingListId,
             description: input.description,
             notes: input.notes,

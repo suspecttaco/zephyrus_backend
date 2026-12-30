@@ -3,13 +3,14 @@ import type {
     CreateExpenseForGroup,
     ExpenseWithParticipations,
 } from "../../application/use-cases/expenses/create-expense-for-group.js";
-import type { ExpenseCategoryViews } from "../../application/use-cases/expenses/expense-category-views.js";
+import type { CategoryResolver } from "../../application/category-resolver.js";
 import type { DeleteExpense } from "../../application/use-cases/expenses/delete-expense.js";
 import type { GetExpense } from "../../application/use-cases/expenses/get-expense.js";
 import type { ListExpenses } from "../../application/use-cases/expenses/list-expenses.js";
 import type { SplitExpense } from "../../application/use-cases/expenses/split-expense.js";
 import type { UpdateExpense } from "../../application/use-cases/expenses/update-expense.js";
 import type { ExpenseDebtViews } from "../../application/use-cases/household-debts/expense-debt-views.js";
+import type { Expense } from "../../domain/entities/expense.js";
 import type { AuthenticatedContext } from "../../application/request-context.js";
 import { getAuthenticatedContext } from "../authenticate.js";
 import { asyncHandler } from "../http.js";
@@ -33,7 +34,7 @@ export interface ExpensesControllerDependencies {
     updateExpense: UpdateExpense;
     deleteExpense: DeleteExpense;
     expenseDebts: ExpenseDebtViews;
-    expenseCategories: ExpenseCategoryViews;
+    categories: CategoryResolver;
 }
 
 export class ExpensesController {
@@ -55,7 +56,7 @@ export class ExpensesController {
             query: { page, limit, sortBy, order },
         });
         const expenses = result.items.map((item) => item.expense);
-        const names = await this.deps.expenseCategories.namesFor(expenses);
+        const names = await this.categoryNames(expenses);
         const debts = await this.deps.expenseDebts.forExpenses(context, expenses);
         res.status(200).json({
             ...serializePage(result, { page, limit }, (item) =>
@@ -104,8 +105,18 @@ export class ExpensesController {
         res.status(204).end();
     });
 
+    // Una lectura por hogar: el número de consultas no depende de cuántas categorías aparezcan.
+    private async categoryNames(expenses: readonly Expense[]): Promise<Map<string, string>> {
+        const names = new Map<string, string>();
+        for (const groupId of new Set(expenses.map((expense) => expense.groupId))) {
+            const ids = expenses.filter((expense) => expense.groupId === groupId).map((expense) => expense.categoryId);
+            for (const [id, name] of await this.deps.categories.namesFor({ groupId }, ids)) names.set(id, name);
+        }
+        return names;
+    }
+
     private async view(context: AuthenticatedContext, result: ExpenseWithParticipations) {
-        const names = await this.deps.expenseCategories.namesFor([result.expense]);
+        const names = await this.categoryNames([result.expense]);
         const debts = await this.deps.expenseDebts.forExpenses(context, [result.expense]);
         return serializeExpense(result, names, debts.get(result.expense.id));
     }

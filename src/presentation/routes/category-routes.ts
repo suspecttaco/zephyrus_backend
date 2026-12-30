@@ -7,7 +7,7 @@ import { noStore } from "../http.js";
 import { methodNotAllowed } from "../method-not-allowed.js";
 import { rejectUnknownQuery } from "../query-guard.js";
 
-const { RESOURCE_READ, RESOURCE_MANAGE } = Permission;
+const { RESOURCE_READ } = Permission;
 
 export const CATEGORY_PATHS = ["/api/v1/categoriagastos"] as const;
 
@@ -17,13 +17,10 @@ export function addCategoryRoutes(router: Router, deps: CategoriesControllerDepe
         router
             .route(path)
             .get(requirePermission(RESOURCE_READ), noStore, controller.list)
-            .post(requirePermission(RESOURCE_MANAGE), noStore, rejectUnknownQuery, controller.create)
-            .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD", "POST"));
+            .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
         router
             .route(`${path}/:id`)
             .get(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, controller.get)
-            .patch(requirePermission(RESOURCE_MANAGE), noStore, rejectUnknownQuery, controller.rename)
-            .delete(requirePermission(RESOURCE_MANAGE), rejectUnknownQuery, controller.remove)
-            .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD", "PATCH", "DELETE"));
+            .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
     }
 }

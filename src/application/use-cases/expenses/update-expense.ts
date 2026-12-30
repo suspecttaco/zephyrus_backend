@@ -3,11 +3,10 @@ import { ExpenseParticipation } from "../../../domain/entities/expense-participa
 import type { Expense } from "../../../domain/entities/expense.js";
 import { BusinessConflictError, ExpenseRejectedError, ExpenseSplitMismatchError } from "../../../domain/errors.js";
 import { expenseDebtCapacity } from "../../../domain/expense-debt-capacity.js";
-import { isUuid } from "../../../domain/identifiers.js";
-import type { IExpenseCategoryRepository } from "../../../domain/repositories/expense-category-repository.js";
 import type { IExpenseParticipationRepository } from "../../../domain/repositories/expense-participation-repository.js";
 import { DomainEventType } from "../../../domain/domain-event-types.js";
 import { Money } from "../../../domain/value-objects/money.js";
+import type { CategoryResolver } from "../../category-resolver.js";
 import { noopDomainEventRecorder } from "../../domain-event-recorder.js";
 import type { DomainEventRecorder } from "../../domain-event-recorder.js";
 import { expenseSnapshot } from "../../event-snapshots.js";
@@ -37,7 +36,7 @@ export interface UpdateExpenseInput {
 export class UpdateExpense {
     constructor(
         private readonly access: ExpenseAccessRepositories,
-        private readonly categories: IExpenseCategoryRepository,
+        private readonly categories: CategoryResolver,
         private readonly participations: IExpenseParticipationRepository,
         private readonly ledger: CrossBalanceLedger,
         private readonly unitOfWork: UnitOfWork,
@@ -56,17 +55,22 @@ export class UpdateExpense {
             const { split, categoryId, shoppingListId, ...fields } = input.changes;
 
             const normalizedCategory = categoryId?.toLowerCase();
-            if (normalizedCategory !== undefined) {
-                if (!isUuid(normalizedCategory) || !(await this.categories.findById(normalizedCategory))) {
-                    throw new ExpenseRejectedError("unknown_category", "categoryId", "the category does not exist");
-                }
-            }
+            // Repetir la categoría actual no la vuelve a validar: puede estar archivada.
+            const assigned =
+                normalizedCategory === undefined || normalizedCategory === current.categoryId
+                    ? undefined
+                    : await this.categories.assertAssignable({ groupId: current.groupId }, normalizedCategory);
             const normalizedList = await resolveShoppingListId(
                 this.access.shoppingLists,
                 current.groupId,
                 shoppingListId,
             );
-            const updated = current.with({ ...fields, categoryId: normalizedCategory, shoppingListId: normalizedList });
+            const updated = current.with({
+                ...fields,
+                categoryId: assigned === undefined ? undefined : normalizedCategory,
+                customCategory: assigned?.custom,
+                shoppingListId: normalizedList,
+            });
 
             const existing = await this.participations.findByExpense(current.id);
             await this.assertDebtCapacity(

@@ -1,13 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { Budget } from "../../../domain/entities/budget.js";
 import { BusinessConflictError, UnprocessableEntityError } from "../../../domain/errors.js";
-import { isUuid } from "../../../domain/identifiers.js";
 import { Permission } from "../../../domain/permissions.js";
 import type { IBudgetRepository } from "../../../domain/repositories/budget-repository.js";
-import type { IExpenseCategoryRepository } from "../../../domain/repositories/expense-category-repository.js";
 import type { IGroupMembershipRepository } from "../../../domain/repositories/group-membership-repository.js";
 import type { IGroupRepository } from "../../../domain/repositories/group-repository.js";
-import { authorizeInGroup } from "../../guards/authorize-in-group.js";
+import type { CategoryResolver } from "../../category-resolver.js";
+import { authorizeInGroupLocked } from "../../guards/authorize-in-group.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
 import { DEFAULT_RESOURCE_LIMITS, assertWithinLimit } from "../../resource-limits.js";
@@ -30,7 +29,7 @@ export class CreateBudget {
     constructor(
         private readonly groups: IGroupRepository,
         private readonly memberships: IGroupMembershipRepository,
-        private readonly categories: IExpenseCategoryRepository,
+        private readonly categories: CategoryResolver,
         private readonly budgets: IBudgetRepository,
         private readonly unitOfWork: UnitOfWork,
         private readonly now: () => Date = () => new Date(),
@@ -39,7 +38,7 @@ export class CreateBudget {
 
     execute(input: CreateBudgetInput): Promise<Budget> {
         return this.unitOfWork.run(async () => {
-            const { group } = await authorizeInGroup({
+            const { group } = await authorizeInGroupLocked({
                 context: input.context,
                 groupId: input.groupId,
                 permission: Permission.RESOURCE_MANAGE,
@@ -48,9 +47,8 @@ export class CreateBudget {
             });
 
             const categoryId = input.categoryId.toLowerCase();
-            if (!isUuid(categoryId) || !(await this.categories.findById(categoryId))) {
-                throw new UnprocessableEntityError("the category does not exist");
-            }
+            // Con el hogar bloqueado, quitar la categoría no puede colarse entre esta comprobación y el alta.
+            const { custom } = await this.categories.assertAssignable({ groupId: group.id }, categoryId);
 
             const durationMs = input.periodEnd.getTime() - input.periodStart.getTime();
             if (durationMs <= 0) throw new UnprocessableEntityError("periodEnd must be after periodStart");
@@ -71,8 +69,6 @@ export class CreateBudget {
             const now = this.now();
             // Un periodo ya terminado no cuenta para el tope, así que tampoco lo frena.
             if (input.periodEnd > now) {
-                // El tope es del hogar: el bloqueo por categoría no frena altas de categorías distintas.
-                await this.groups.lockForUpdate(group.id);
                 assertWithinLimit("budgets", await countCurrentBudgets(this.budgets, group.id, now), this.limits);
             }
 
@@ -80,6 +76,7 @@ export class CreateBudget {
                 id: randomUUID(),
                 groupId: group.id,
                 categoryId,
+                customCategory: custom,
                 limitAmountInCents: input.limitAmountInCents,
                 periodStart: input.periodStart,
                 periodEnd: input.periodEnd,
