@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "d7887506-ccec-4416-8ad4-56ff8ddccc6d",
     "name": "Zaldeo API",
-    "description": "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones). Roles: el rol global (SYSTEM_ADMIN, MEMBER, READER) es independiente del rol dentro de cada hogar (GROUP_ADMIN, MEMBER, READER). El administrador del sistema gestiona cuentas, categorías y bitácora, y accede a un hogar solo si es miembro, con el rol que tenga en él. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). Cuentas, movimientos y compras a meses (/cuentas, /cuentas/cortes, /cuentas/{id}/resumen, /cuentas/{accountId}/movimientos, /compras-plazos) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador del sistema. Fuera de /api/v1 solo existe esta documentación (/api/docs y /api/docs-json). Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Límites: cada recurso tiene un tope (GET /limites y GET /grupos/{id}/limites) y rebasarlo responde 409 limit_reached; cada usuario admite 500 escrituras (POST, PUT, PATCH, DELETE fuera de /auth) cada 24 horas y después responde 429 write_quota_exceeded con Retry-After; POST /auth/register admite 10 altas por IP y hora y 30 cada 24 horas (429 too_many_requests). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
+    "description": "Documentación de la API v1. Validación estricta: toda operación (salvo GET /health) responde 400 ante propiedades de cuerpo o parámetros de consulta no declarados, tipos incompatibles y campos obligatorios omitidos. Sesión renovable: POST /auth/refresh-token canjea el refresh token (opaco, un solo uso, rotado en cada renovación) por un access token nuevo; la reutilización de uno consumido revoca toda la familia. Para el frontend: guarda el accessToken en memoria y el refresh token en la cookie zx_refresh (refreshTransport=cookie en register/login) o, sin cookie, en el almacenamiento propio del cliente; ante un 401 renueva una vez y reintenta; ante un 409 espera brevemente y usa el token que ganó. Control de acceso a objetos: un recurso de otro hogar o de otro usuario responde igual que uno inexistente (403 en hogares y usuarios, 404 en notificaciones). Roles: el rol global (SYSTEM_ADMIN, MEMBER, READER) es independiente del rol dentro de cada hogar (GROUP_ADMIN, MEMBER, READER). El administrador del sistema gestiona cuentas y bitácora, y accede a un hogar solo si es miembro, con el rol que tenga en él. Concurrencia: las escrituras que modifican saldos o estados se serializan por recurso; si dos peticiones simultáneas compiten, una se aplica y la otra recibe 409 (saldo insuficiente, estado ya cambiado o duplicado) o 404 (recurso ya eliminado), nunca un resultado intermedio. Sesiones: POST /auth/logout revoca el token presentado (lista negra en Redis con TTL igual a su vida restante, con respaldo en memoria); un token revocado responde 401 como cualquier token inválido, y si Redis no está disponible la comprobación degrada a no revocado (fail-open) con un aviso en el log. Endurecimiento HTTP: el cuerpo JSON no puede superar 100 KiB (102 400 bytes, configurable con HTTP_BODY_LIMIT_BYTES) y, si lo supera por cualquier vía (Content-Length, chunked o gzip inflado), responde 413 payload_too_large antes de autenticar; todas las respuestas, también las de error, llevan X-Content-Type-Options: nosniff y X-Frame-Options: DENY (CSP con frame-ancestors 'none') y ninguna X-Powered-By. Freno de login: tras 5 intentos fallidos desde el mismo correo e IP, POST /auth/login responde 429 con Retry-After (segundos restantes de una ventana fija de 900 s) incluso con la contraseña correcta; un login correcto reinicia el contador y el bloqueo se levanta solo al expirar la ventana. Gastos: cada gasto lleva un folio legible GAS-NNNNNN, consecutivo por hogar, sin huecos y sin reutilización (un alta fallida no lo consume ni borrar un gasto devuelve su número); es inmutable y 409 indica una colisión de folio o un estado incompatible, no un contenido repetido (dos gastos iguales son dos gastos). Cuentas, movimientos y compras a meses (/cuentas, /cuentas/cortes, /cuentas/{id}/resumen, /cuentas/{accountId}/movimientos, /compras-plazos) son personales: pertenecen al usuario del token (no al hogar), el rol READER no puede escribir (403) y un recurso de otro usuario, uno inexistente o un id mal formado responden el mismo 404, también al administrador del sistema. Fuera de /api/v1 solo existe esta documentación (/api/docs y /api/docs-json). Registro y correlación: toda respuesta, también las de error, lleva la cabecera X-Request-Id (visible a navegadores con Access-Control-Expose-Headers). Si la petición trae un X-Request-Id que cumple ^[A-Za-z0-9._-]{8,64}$ se devuelve igual; si no, se descarta y se genera un UUID v4. Cada línea de log JSON de esa petición (petición, errores 5xx, seguridad y revocación de tokens) lleva el mismo requestId, y los logs nunca contienen contraseñas, tokens, cabeceras, cuerpos ni consultas. El nivel mínimo se fija con LOG_LEVEL (debug, info, warn, error o silent; defecto info). Límites: cada recurso tiene un tope (GET /limites y GET /grupos/{id}/limites) y rebasarlo responde 409 limit_reached; cada usuario admite 500 escrituras (POST, PUT, PATCH, DELETE fuera de /auth) cada 24 horas y después responde 429 write_quota_exceeded con Retry-After; POST /auth/register admite 10 altas por IP y hora y 30 cada 24 horas (429 too_many_requests). Para probar rutas protegidas, llama a POST /auth/login, copia el accessToken y pégalo en Authorize (esquema bearerAuth).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -2399,7 +2399,7 @@
       "id": "c22c2826-a3dd-45d5-8bf5-f7ca0d07d2a0",
       "name": "Categorías",
       "description": {
-        "content": "Catálogo de categorías de gasto",
+        "content": "Categorías predeterminadas y las de cada hogar",
         "type": "text/plain"
       },
       "item": [
@@ -2464,7 +2464,7 @@
         },
         {
           "id": "c857bb56-6a6b-4da5-8880-2e1f0e5d9c40",
-          "name": "Listar categoría de gasto con paginación",
+          "name": "Listar las categorías predeterminadas con paginación",
           "request": {
             "description": "`q` es una subcadena del nombre que no distingue mayúsculas ni acentos (la ñ sí es distinta de la n).",
             "url": {
@@ -2519,53 +2519,10 @@
           }
         },
         {
-          "id": "e957dc53-c388-4279-83f2-02ca0970595f",
-          "name": "Crear categoría de gasto",
-          "request": {
-            "description": "Crear categoría de gasto",
-            "url": {
-              "raw": "{{baseUrl}}/api/v1/categoriagastos",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "categoriagastos"
-              ],
-              "query": [],
-              "variable": []
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Accept",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"string\"\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            }
-          },
-          "protocolProfileBehavior": {
-            "disableBodyPruning": true
-          }
-        },
-        {
           "id": "c1a05d74-390c-42a7-8330-021da821a756",
-          "name": "Obtener categoría de gasto por id",
+          "name": "Obtener una categoría predeterminada por id",
           "request": {
-            "description": "Obtener categoría de gasto por id",
+            "description": "Obtener una categoría predeterminada por id",
             "url": {
               "raw": "{{baseUrl}}/api/v1/categoriagastos/:id",
               "host": [
@@ -2598,25 +2555,98 @@
           }
         },
         {
-          "id": "e4cea4bf-7493-41c9-8bc6-b921428a5d89",
-          "name": "Editar categoría de gasto",
+          "id": "bbdda78c-942e-45c4-8f07-13e2d1e533e1",
+          "name": "Listar las categorías personales",
           "request": {
-            "description": "Editar categoría de gasto",
+            "description": "Siempre las del usuario del token. Sin paginar: primero las predeterminadas en su orden y después las propias por creación, activas y archivadas. `used` cuenta las activas y `limit` es su tope.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/categoriagastos/:id",
+              "raw": "{{baseUrl}}/api/v1/categorias",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "categoriagastos",
-                ":id"
+                "categorias"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "a576153f-36db-4944-808c-2989b89d3576",
+          "name": "Crear una categoría personal",
+          "request": {
+            "description": "Siempre las del usuario del token; el rol `READER` no puede escribir. El nombre tiene de 1 a 40 caracteres y es único en la lista sin distinguir mayúsculas ni acentos (la ñ sí). Un nombre activo responde 409 `name_taken` y uno de una categoría archivada 409 `name_archived`; ambos llevan `categoryId` en `details`. Con 15 activas (`personal_categories`) o 100 propias contando las archivadas (`personal_categories_total`) responde 409 `limit_reached`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categorias"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "7b182864-2ed3-4e2c-84d2-ea9fc38496b6",
+          "name": "Renombrar una categoría personal",
+          "request": {
+            "description": "Siempre las del usuario del token; el rol `READER` no puede escribir. El `id` no cambia. Devolver a una predeterminada su nombre original deshace el cambio. El nombre tiene de 1 a 40 caracteres y es único en la lista sin distinguir mayúsculas ni acentos (la ñ sí). Un nombre activo responde 409 `name_taken` y uno de una categoría archivada 409 `name_archived`; ambos llevan `categoryId` en `details`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categorias/:categoryId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categorias",
+                ":categoryId"
               ],
               "query": [],
               "variable": [
                 {
-                  "key": "id",
+                  "key": "categoryId",
                   "value": "00000000-0000-4000-8000-000000000001"
                 }
               ]
@@ -2647,20 +2677,94 @@
           }
         },
         {
-          "id": "cbe98409-2744-4e49-866c-876c1885c970",
-          "name": "Eliminar categoría de gasto",
+          "id": "5ae7a23e-4ab2-491d-8cbc-4a62750b43de",
+          "name": "Quitar una categoría personal",
           "request": {
-            "description": "Eliminar categoría de gasto",
+            "description": "Siempre las del usuario del token; el rol `READER` no puede escribir. Archiva la categoría si es predeterminada o algún movimiento o pago recurrente la usa, y la borra si es propia y sin uso; ningún registro cambia de categoría. `Otro` responde 409 `category_protected` y una con pagos recurrentes, 409 `category_in_use` con `count`. Repetir sobre una archivada responde 204.",
             "url": {
-              "raw": "{{baseUrl}}/api/v1/categoriagastos/:id",
+              "raw": "{{baseUrl}}/api/v1/categorias/:categoryId",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
                 "v1",
-                "categoriagastos",
-                ":id"
+                "categorias",
+                ":categoryId"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "categoryId",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "3955d773-0cf9-4299-813e-641364cfd420",
+          "name": "Restaurar una categoría archivada personal",
+          "request": {
+            "description": "Siempre las del usuario del token; el rol `READER` no puede escribir. Con 15 activas responde 409 `limit_reached`. Sobre una activa responde 200 sin cambios.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/categorias/:categoryId/restaurar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "categorias",
+                ":categoryId",
+                "restaurar"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "categoryId",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "f00c1a63-9932-4fa9-8dbf-eb8f09748f76",
+          "name": "Listar las categorías de un hogar",
+          "request": {
+            "description": "Cualquier miembro del hogar, con los mismos permisos y errores que leerlo. Sin paginar: primero las predeterminadas en su orden y después las propias por creación, activas y archivadas. `used` cuenta las activas y `limit` es su tope.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/grupos/:id/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grupos",
+                ":id",
+                "categorias"
               ],
               "query": [],
               "variable": [
@@ -2676,7 +2780,197 @@
                 "value": "application/json"
               }
             ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "af814daa-51b1-4b42-88ff-2c4d6eb4fc08",
+          "name": "Crear una categoría del hogar",
+          "request": {
+            "description": "Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora). El nombre tiene de 1 a 40 caracteres y es único en la lista sin distinguir mayúsculas ni acentos (la ñ sí). Un nombre activo responde 409 `name_taken` y uno de una categoría archivada 409 `name_archived`; ambos llevan `categoryId` en `details`. Con 15 activas (`household_categories`) o 100 propias contando las archivadas (`household_categories_total`) responde 409 `limit_reached`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/grupos/:id/categorias",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grupos",
+                ":id",
+                "categorias"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "9a2df217-a410-48ca-84c2-0d8e698ca314",
+          "name": "Renombrar una categoría del hogar",
+          "request": {
+            "description": "Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora). El `id` no cambia. Devolver a una predeterminada su nombre original deshace el cambio. El nombre tiene de 1 a 40 caracteres y es único en la lista sin distinguir mayúsculas ni acentos (la ñ sí). Un nombre activo responde 409 `name_taken` y uno de una categoría archivada 409 `name_archived`; ambos llevan `categoryId` en `details`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/grupos/:id/categorias/:categoryId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grupos",
+                ":id",
+                "categorias",
+                ":categoryId"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "9a5abeff-4098-4f19-830c-4d3c027123e8",
+          "name": "Quitar una categoría del hogar",
+          "request": {
+            "description": "Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora). Archiva la categoría si es predeterminada o algún gasto o presupuesto la usa, y la borra si es propia y sin uso; ningún registro cambia de categoría. `Otros` responde 409 `category_protected` y una con presupuestos vigentes o futuros, 409 `category_in_use` con `count`. Repetir sobre una archivada responde 204.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/grupos/:id/categorias/:categoryId",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grupos",
+                ":id",
+                "categorias",
+                ":categoryId"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
             "method": "DELETE"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "4e720281-bcc9-42e4-8c9b-72a6f7acf16b",
+          "name": "Restaurar una categoría archivada del hogar",
+          "request": {
+            "description": "Solo un administrador del hogar (`GROUP_ADMIN` con cuenta no Lectora). Con 15 activas responde 409 `limit_reached`. Sobre una activa responde 200 sin cambios.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/grupos/:id/categorias/:categoryId/restaurar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "grupos",
+                ":id",
+                "categorias",
+                ":categoryId",
+                "restaurar"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                },
+                {
+                  "key": "categoryId",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST"
           },
           "protocolProfileBehavior": {
             "disableBodyPruning": true
@@ -3178,7 +3472,7 @@
                 },
                 {
                   "key": "category",
-                  "value": "GROCERIES",
+                  "value": "string",
                   "disabled": true
                 },
                 {
@@ -3235,7 +3529,7 @@
           "id": "34d7abeb-8ef1-4bf1-8aff-7fd9d305262e",
           "name": "Registrar un ingreso, gasto o transferencia en una cuenta propia",
           "request": {
-            "description": "La cuenta destino de una transferencia también debe ser propia; una ajena responde 404. Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: \"amountInCents\", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador del sistema.",
+            "description": "La cuenta destino de una transferencia también debe ser propia; una ajena responde 404. Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: \"amountInCents\", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. `category` admite cualquier categoría personal activa propia: una inexistente o ajena responde 422 `unknown_category` y una archivada 422 `category_archived`. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador del sistema.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/cuentas/:accountId/movimientos",
               "host": [
@@ -3327,7 +3621,7 @@
           "id": "904d5a29-46d0-4bd5-8ab8-663b4d894169",
           "name": "Reemplazar un movimiento de una cuenta propia",
           "request": {
-            "description": "Reaplica los saldos de las cuentas afectadas (los abonos antes que los cargos; el disponible reportado es el del paso que falla). Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: \"amountInCents\", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador del sistema.",
+            "description": "Reaplica los saldos de las cuentas afectadas (los abonos antes que los cargos; el disponible reportado es el del paso que falla). Saldo insuficiente en una cuenta que no es de crédito: 409 `insufficient_funds`; cargo que supera el límite de una tarjeta: 409 `credit_limit_exceeded`; ambos con `details[0] = { field: \"amountInCents\", message, availableInCents }` del propio dueño (el saldo, o el crédito libre, en el paso que falla). TRANSFER sin destino, con la misma cuenta o con categoría, y destino en un ingreso o gasto, responden 400 `invalid_request` con `details` de un campo (`destinationAccountId` o `category`), antes del 404 y de todo 409. `category` admite cualquier categoría personal activa propia: una inexistente o ajena responde 422 `unknown_category` y una archivada 422 `category_archived`. Un recurso de otro usuario, uno inexistente y un id mal formado responden igual (404), también al administrador del sistema.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/cuentas/:accountId/movimientos/:movementId",
               "host": [
@@ -3453,7 +3747,7 @@
                 },
                 {
                   "key": "category",
-                  "value": "GROCERIES",
+                  "value": "string",
                   "disabled": true
                 },
                 {
@@ -6511,7 +6805,7 @@
           "id": "978493e0-6d3a-4f3f-8166-5933b4153b15",
           "name": "Consultar el uso y los topes propios",
           "request": {
-            "description": "Cualquier rol. `writes` es el cupo de escrituras de las últimas 24 horas (`null` si está desactivado); `resources` lleva los recursos de ámbito usuario. La consulta no consume cupo. Topes: `accounts` 30, `households` 10, `installment_purchases` 100, `household_members` 20, `household_invitations` 10, `budgets` 100, `shopping_lists` 100, `shopping_list_items` 200, `loans` 100, `investments` 50, `contacts_active` 200, `contacts_total` 1000, `recurring_payments` 100, `personal_debts` 500, `household_debts` 200, `household_debts_per_creditor` 100, `personal_debt_collections` 200, `household_debt_collections` 100. Al rebasar un tope, el alta responde 409 `limit_reached` con `resource` y `limit` en `details`; al agotar el cupo, cualquier POST, PUT, PATCH o DELETE (salvo `/auth/*`, el borrado de usuarios, las vistas previas de compras a plazos y el marcado de notificaciones leídas) responde 429 `write_quota_exceeded` con `Retry-After`.",
+            "description": "Cualquier rol. `writes` es el cupo de escrituras de las últimas 24 horas (`null` si está desactivado); `resources` lleva los recursos de ámbito usuario. La consulta no consume cupo. Topes: `accounts` 30, `households` 10, `installment_purchases` 100, `household_members` 20, `household_invitations` 10, `budgets` 100, `shopping_lists` 100, `shopping_list_items` 200, `loans` 100, `investments` 50, `contacts_active` 200, `contacts_total` 1000, `recurring_payments` 100, `personal_debts` 500, `household_debts` 200, `household_debts_per_creditor` 100, `personal_debt_collections` 200, `household_debt_collections` 100, `household_categories` 15, `household_categories_total` 100, `personal_categories` 15, `personal_categories_total` 100. Al rebasar un tope, el alta responde 409 `limit_reached` con `resource` y `limit` en `details`; al agotar el cupo, cualquier POST, PUT, PATCH o DELETE (salvo `/auth/*`, el borrado de usuarios, las vistas previas de compras a plazos y el marcado de notificaciones leídas) responde 429 `write_quota_exceeded` con `Retry-After`.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/limites",
               "host": [
@@ -7145,7 +7439,7 @@
           "id": "a2e4de36-5ee4-4e38-87b0-0a55b4b1e045",
           "name": "Registrar una deuda de un contacto: desde un gasto, una compra a plazos o un préstamo de efectivo",
           "request": {
-            "description": "`source.type`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera `spentInCents`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). El saldo insuficiente responde 409 `insufficient_funds` (con `details[0].availableInCents`); contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. `dueDate` es opcional y no puede ser anterior a hoy en la zona de quien registra (400); la repetición idempotente no se rechaza por fecha pasada. La repetición idempotente responde 200. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.",
+            "description": "`source.type`: MOVEMENT (gasto propio existente; varias deudas por movimiento, una por contacto, hasta el monto del gasto), NEW_EXPENSE (crea el gasto y la deuda en una sola transacción; el monto de la deuda no supera `spentInCents`), INSTALLMENT_PURCHASE (parte del contacto de una compra a plazos activa, repartida en cuotas) y CASH_LOAN (préstamo de efectivo: sale de una cuenta DEBIT o CASH propia como movimiento sin categoría que no cuenta como gasto). El acreedor necesita al menos una cuenta DEBIT o CASH (422 si no; un préstamo desde una tarjeta CREDIT también responde 422). El saldo insuficiente responde 409 `insufficient_funds` (con `details[0].availableInCents`); contacto archivado, exceso sobre el movimiento o la compra, y superar 500 deudas abiertas responden 409. `dueDate` es opcional y no puede ser anterior a hoy en la zona de quien registra (400); la repetición idempotente no se rechaza por fecha pasada. La repetición idempotente responde 200. En NEW_EXPENSE: `category` admite cualquier categoría personal activa propia: una inexistente o ajena responde 422 `unknown_category` y una archivada 422 `category_archived`. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/deudas-personales",
               "host": [
@@ -8164,7 +8458,7 @@
                 },
                 {
                   "key": "category",
-                  "value": "GROCERIES",
+                  "value": "string",
                   "disabled": true
                 },
                 {
@@ -8196,7 +8490,7 @@
           "id": "a604c6c7-7daa-429c-876c-0c3e99f3c1dd",
           "name": "Dar de alta un pago recurrente",
           "request": {
-            "description": "El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento. `WEEKLY` usa `payDay` 1 (lunes) a 7 (domingo); `MONTHLY` el día 1 a 31 de cada mes, ajustado al último día en meses cortos; `YEARLY` exige `payMonth` y un día válido para ese mes (29 de febrero cae el 28 en años no bisiestos). `startDate` es hoy por omisión. `processingDays` (0 a 10) es la demora entre el pago y el asiento en el banco. Superar 100 pagos por usuario responde 409. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.",
+            "description": "El pago recurrente es un recordatorio: no cobra solo ni avisa. El calendario se calcula y solo la confirmación crea un movimiento. `WEEKLY` usa `payDay` 1 (lunes) a 7 (domingo); `MONTHLY` el día 1 a 31 de cada mes, ajustado al último día en meses cortos; `YEARLY` exige `payMonth` y un día válido para ese mes (29 de febrero cae el 28 en años no bisiestos). `startDate` es hoy por omisión. `processingDays` (0 a 10) es la demora entre el pago y el asiento en el banco. Superar 100 pagos por usuario responde 409. `category` admite cualquier categoría personal activa propia: una inexistente o ajena responde 422 `unknown_category` y una archivada 422 `category_archived`. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/pagos-recurrentes",
               "host": [
@@ -8337,7 +8631,7 @@
           "id": "acdaef50-2ce9-4b78-8e22-b0ecedcf35ec",
           "name": "Reemplazar un pago recurrente propio",
           "request": {
-            "description": "Reemplazo completo: `category` y `processingDays` omitidos quedan en null y 0; `startDate` omitida conserva la actual. Los movimientos ya confirmados no cambian. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.",
+            "description": "Reemplazo completo: `category` y `processingDays` omitidos quedan en null y 0; `startDate` omitida conserva la actual. Los movimientos ya confirmados no cambian. `category` admite cualquier categoría personal activa propia: una inexistente o ajena responde 422 `unknown_category` y una archivada 422 `category_archived`. Repetir la categoría actual no la vuelve a validar. Un pago o una cuenta de otro usuario, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/pagos-recurrentes/:id",
               "host": [
@@ -9223,7 +9517,7 @@
           "id": "893c46f1-d6eb-49ee-844a-18916430d55e",
           "name": "Reporte mensual personal: ingresos y gastos sin transferencias, desglose, abonos y deuda por tarjeta",
           "request": {
-            "description": "Filtros: `mes` (AAAA-MM o 1 a 12; sin él, el mes en curso) y `grupo` (UUID, opcional); cualquier otro parámetro responde 400. El mes es el calendario de la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto), intervalo semiabierto [`from`, `to`) devuelto en UTC junto con `timeZone`. Solo cuentas propias del solicitante, también para el administrador del sistema y el lector global; sin cuentas devuelve ceros y arreglos vacíos. `totalIncomeInCents` suma los INCOME (salvo los cobros de deudas personales) y `totalExpensesInCents` los EXPENSE (salvo las salidas de préstamos de efectivo; incluidas las mensualidades de compras a plazos); las transferencias no suman a ninguno y `netInCents` es ingresos menos gastos. Un INCOME sobre una tarjeta cuenta como ingreso. Los cobros de deudas personales no son ingresos: el cobro de un gasto suma a `reimbursementsInCents` y la devolución de un préstamo de efectivo a `loanRepaymentsInCents`; la salida de un préstamo no es gasto y suma a `cashLoansInCents`; `netAfterReimbursementsInCents = netInCents + reimbursementsInCents` y `netCashInCents = netAfterReimbursementsInCents - cashLoansInCents + loanRepaymentsInCents` (la caja real). `byCategory`: gastos por categoría de movimiento (sin categoría = OTHER), de mayor a menor. `byAccount`: ingresos y gastos de cada cuenta con actividad. `byPerson`: solo con `grupo`, pagado y debido por persona en los gastos del hogar del mes (misma definición que distribucion-gastos); sin `grupo` es `[]`, y las cifras personales no dependen de `grupo`. `cardPayments`: abonos del mes, es decir transferencias hacia una tarjeta propia (no son ingreso ni gasto), con total y desglose por tarjeta. `cards`: una fila por tarjeta propia, con cargos y abonos del mes y la deuda al momento de la consulta (`balanceInCents` saldo usado, `installmentDebtInCents` deuda restante de compras a plazos activas y `totalDebtInCents` su suma, igual que /cuentas/{id}/resumen), no al cierre del mes. Con más de 100,000 filas de hechos responde 422 (acotar el mes). Un grupo inexistente, ajeno o mal formado responde como los demás reportes; sin sesión 401 antes de validar. Importes en centavos. El cliente recibe siempre `Cache-Control: no-store`.",
+            "description": "Filtros: `mes` (AAAA-MM o 1 a 12; sin él, el mes en curso) y `grupo` (UUID, opcional); cualquier otro parámetro responde 400. El mes es el calendario de la zona del usuario (`timeZone` de sus preferencias; `America/Mexico_City` por defecto), intervalo semiabierto [`from`, `to`) devuelto en UTC junto con `timeZone`. Solo cuentas propias del solicitante, también para el administrador del sistema y el lector global; sin cuentas devuelve ceros y arreglos vacíos. `totalIncomeInCents` suma los INCOME (salvo los cobros de deudas personales) y `totalExpensesInCents` los EXPENSE (salvo las salidas de préstamos de efectivo; incluidas las mensualidades de compras a plazos); las transferencias no suman a ninguno y `netInCents` es ingresos menos gastos. Un INCOME sobre una tarjeta cuenta como ingreso. Los cobros de deudas personales no son ingresos: el cobro de un gasto suma a `reimbursementsInCents` y la devolución de un préstamo de efectivo a `loanRepaymentsInCents`; la salida de un préstamo no es gasto y suma a `cashLoansInCents`; `netAfterReimbursementsInCents = netInCents + reimbursementsInCents` y `netCashInCents = netAfterReimbursementsInCents - cashLoansInCents + loanRepaymentsInCents` (la caja real). `byCategory`: gastos por categoría personal (sin categoría = OTHER; cada propia por separado, con su nombre vigente), de mayor a menor. `byAccount`: ingresos y gastos de cada cuenta con actividad. `byPerson`: solo con `grupo`, pagado y debido por persona en los gastos del hogar del mes (misma definición que distribucion-gastos); sin `grupo` es `[]`, y las cifras personales no dependen de `grupo`. `cardPayments`: abonos del mes, es decir transferencias hacia una tarjeta propia (no son ingreso ni gasto), con total y desglose por tarjeta. `cards`: una fila por tarjeta propia, con cargos y abonos del mes y la deuda al momento de la consulta (`balanceInCents` saldo usado, `installmentDebtInCents` deuda restante de compras a plazos activas y `totalDebtInCents` su suma, igual que /cuentas/{id}/resumen), no al cierre del mes. Con más de 100,000 filas de hechos responde 422 (acotar el mes). Un grupo inexistente, ajeno o mal formado responde como los demás reportes; sin sesión 401 antes de validar. Importes en centavos. El cliente recibe siempre `Cache-Control: no-store`.",
             "url": {
               "raw": "{{baseUrl}}/api/v1/reportes/mensual",
               "host": [

@@ -170,8 +170,8 @@ Topes de recursos vivos; rebasarlos responde `409 limit_reached` con `resource` 
 
 | Ámbito           | Topes                                                                                                                                                                                                        |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Usuario          | 30 cuentas, 10 hogares, 100 compras a plazos activas, 200 contactos activos y 1000 en total, 100 pagos recurrentes, 500 deudas personales abiertas                                                           |
-| Hogar            | 20 miembros, 10 invitaciones vigentes, 100 presupuestos con periodo sin terminar, 100 listas de compras abiertas, 100 préstamos sin liquidar, 50 inversiones activas, 200 deudas abiertas y 100 por acreedor |
+| Usuario          | 30 cuentas, 10 hogares, 100 compras a plazos activas, 200 contactos activos y 1000 en total, 100 pagos recurrentes, 500 deudas personales abiertas, 15 categorías activas y 100 propias contando las archivadas                                                           |
+| Hogar            | 20 miembros, 10 invitaciones vigentes, 100 presupuestos con periodo sin terminar, 100 listas de compras abiertas, 100 préstamos sin liquidar, 50 inversiones activas, 200 deudas abiertas y 100 por acreedor, 15 categorías activas y 100 propias contando las archivadas |
 | Lista o deuda    | 200 artículos por lista, 200 cobros por deuda personal y 100 por deuda del hogar                                                                                                                             |
 
 Movimientos, gastos, liquidaciones, cobros, aportes y rendimientos no tienen tope total. `GET /api/v1/limites` y `GET /api/v1/grupos/{id}/limites` informan del uso.
@@ -187,6 +187,30 @@ Frenos, con `0` para desactivarlos (un valor inválido impide el arranque):
 | `INVITATION_RATE_LIMIT_IP_HOUR`   | 60  | Los mismos intentos por IP (`/64` en IPv6) y hora                                                                                                                  |
 
 Los contadores viven en Redis (o en memoria) y, si fallan, la petición se permite. El freno por IP depende de `TRUST_PROXY`: mal ajustado, todos comparten IP. Las filas de seguridad de ruido (fallos de acceso, frenos y denegaciones) se limitan a 2000 al día por proceso. Las pruebas de carga y de extremo a extremo que registren muchos usuarios o acepten muchas invitaciones desde una IP deben poner estas variables a `0`.
+
+## Categorías
+
+Cada usuario (`/api/v1/categorias`) y cada hogar (`/api/v1/grupos/{id}/categorias`, escritura solo de `GROUP_ADMIN`) tienen su lista: las predeterminadas, que se pueden renombrar y quitar salvo «Otro»/«Otros», más las propias. Quitar una con registros la archiva; el historial no cambia. `/api/v1/categoriagastos` queda de solo lectura (`POST`, `PATCH` y `DELETE` responden `405`). Publicar backend y frontend a la vez: el contrato cambia.
+
+### Antes de publicar
+
+Con permiso y en solo lectura sobre producción:
+
+```sql
+SELECT count(*) FROM categorias_gasto;
+SELECT id, nombre FROM categorias_gasto WHERE id::text NOT LIKE 'c0000000-0000-4000-8000-00000000000%';
+SELECT id, nombre FROM categorias_gasto WHERE id IN ('c0000000-0000-4000-8000-000000000003', 'c0000000-0000-4000-8000-000000000007');
+```
+
+Con más de 15 filas, los hogares conservan todas pero no pueden crear ni restaurar hasta bajar de 15. La segunda consulta lista las no sembradas, que siguen como predeterminadas de todos los hogares y ya no se pueden editar por HTTP. La tercera confirma «Servicios» y «Otros»; si faltan, la migración las crea. Comprueba además que hay un respaldo restaurable.
+
+### Marcha atrás
+
+**Primero** `npm run db:rollback` (en el contenedor, `node dist/infrastructure/postgres/cli/db.js rollback`) y después despliega la versión anterior: volver solo el código la deja sin conocer las categorías propias.
+
+La reversión de `1793789160000-editable-categories` devuelve a «Otro»/«Otros» lo que usaba una propia, sin perder importes ni filas, y guarda categorías y asignaciones en `respaldo_categorias_propias` y `respaldo_categorias_asignadas`. Volver a migrar restaura lo que siga existiendo y siga en «Otro»/«Otros», y borra el respaldo.
+
+Mientras se esté en la versión anterior, los nombres propios siguen en `respaldo_categorias_propias`: su borrado de cuentas no los conoce y no los quita. La siguiente migración no restaura los de cuentas eliminadas. Si no se va a volver a la versión nueva, borra las dos tablas a mano.
 
 ## Recordatorios de pago
 
@@ -239,7 +263,7 @@ npm run data:purge                # borra
 
 ## Administrador del sistema y hogares
 
-El rol global `SYSTEM_ADMIN` gestiona cuentas, categorías y bitácora. No da acceso a ningún hogar: para eso hay que ser miembro, con el rol del hogar (`GROUP_ADMIN`, `MEMBER` o `READER`).
+El rol global `SYSTEM_ADMIN` gestiona cuentas y bitácora. No da acceso a ningún hogar: para eso hay que ser miembro, con el rol del hogar (`GROUP_ADMIN`, `MEMBER` o `READER`).
 
 No hay ruta HTTP, variable de entorno ni arranque que conceda el primer rol. Se usa la consola, solo con PostgreSQL y las migraciones al día:
 
