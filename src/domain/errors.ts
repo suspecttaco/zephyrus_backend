@@ -98,6 +98,10 @@ export const LIMITED_RESOURCES = [
     "household_debts_per_creditor",
     "personal_debt_collections",
     "household_debt_collections",
+    "household_categories",
+    "household_categories_total",
+    "personal_categories",
+    "personal_categories_total",
 ] as const;
 export type LimitedResource = (typeof LIMITED_RESOURCES)[number];
 export class ResourceLimitError extends BusinessConflictError {
@@ -106,6 +110,21 @@ export class ResourceLimitError extends BusinessConflictError {
         readonly limit: number,
     ) {
         super("resource limit reached");
+    }
+}
+export const CATEGORY_CONFLICT_REASONS = [
+    "name_taken",
+    "name_archived",
+    "category_protected",
+    "category_in_use",
+] as const;
+export type CategoryConflictReason = (typeof CATEGORY_CONFLICT_REASONS)[number];
+export class CategoryConflictError extends BusinessConflictError {
+    constructor(
+        readonly reason: CategoryConflictReason,
+        readonly detail: { categoryId?: string; count?: number } = {},
+    ) {
+        super(reason);
     }
 }
 export class NoBalanceToSettleError extends BusinessConflictError {}
@@ -180,6 +199,7 @@ export const EXPENSE_REJECTION_REASONS = [
     "unknown_shopping_list",
     "split_required",
     "share_below_minimum",
+    "category_archived",
 ] as const;
 export type ExpenseRejectionReason = (typeof EXPENSE_REJECTION_REASONS)[number];
 export class ExpenseRejectedError extends UnprocessableEntityError {

@@ -1,6 +1,7 @@
 import type { CivilDate } from "../civil-date.js";
 import { Money } from "../value-objects/money.js";
-import { MovementCategory, MovementType } from "../enums.js";
+import { isPersonalCategoryKey } from "../category-list.js";
+import { MovementType } from "../enums.js";
 import { DomainValidationError, InvalidMovementAmountError, InvalidTransferError } from "../errors.js";
 
 export class Movement {
@@ -9,7 +10,7 @@ export class Movement {
     readonly destinationAccountId: string | null; // solo TRANSFER: cuenta que recibe el dinero
     readonly type: MovementType;
     readonly amount: Money;
-    readonly category: MovementCategory | null;
+    readonly category: string | null;
     readonly description: string;
     readonly date: Date;
     readonly createdAt: Date;
@@ -33,7 +34,7 @@ export class Movement {
         destinationAccountId: string | null;
         type: MovementType;
         amount: Money;
-        category: MovementCategory | null;
+        category: string | null;
         description: string;
         date: Date;
         createdAt: Date;
@@ -71,7 +72,7 @@ export class Movement {
         destinationAccountId?: string | null;
         type: MovementType;
         amountInCents: number;
-        category?: MovementCategory | null;
+        category?: string | null;
         description: string;
         date?: Date;
         createdAt?: Date;
@@ -87,7 +88,7 @@ export class Movement {
             throw new InvalidMovementAmountError("movement amount must be greater than zero");
         }
 
-        if (props.category != null && !Object.values(MovementCategory).includes(props.category)) {
+        if (props.category != null && !isPersonalCategoryKey(props.category)) {
             throw new DomainValidationError(`invalid movement category ${props.category}`);
         }
 
@@ -169,7 +170,7 @@ export class Movement {
         destinationAccountId: string | null;
         type: MovementType;
         amount: Money;
-        category: MovementCategory | null;
+        category: string | null;
         description: string;
         date: Date;
         createdAt: Date;

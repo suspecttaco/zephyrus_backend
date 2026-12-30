@@ -15,6 +15,7 @@ export interface RecurringPaymentRow {
     pay_month: number | null;
     start_date: string;
     category: string | null;
+    categoria_propia_id: string | null;
     processing_days: number;
     created_at: Date;
     updated_at: Date;
@@ -34,6 +35,7 @@ export const recurringPaymentSchema = new EntitySchema<RecurringPaymentRow>({
         pay_month: { type: "integer", nullable: true },
         start_date: { type: "date" },
         category: { type: "text", nullable: true },
+        categoria_propia_id: { type: "uuid", nullable: true },
         processing_days: { type: "integer", default: 0 },
         created_at: { type: "timestamptz" },
         updated_at: { type: "timestamptz" },
@@ -41,10 +43,16 @@ export const recurringPaymentSchema = new EntitySchema<RecurringPaymentRow>({
     foreignKeys: [
         restrictForeignKey("fk_pagos_recurrentes_user", "user_id", "users"),
         restrictForeignKey("fk_pagos_recurrentes_account", "account_id", "accounts"),
+        restrictForeignKey("fk_pagos_recurrentes_categoria_propia", "categoria_propia_id", "categorias_propias"),
     ],
     indices: [
         { name: "ix_pagos_recurrentes_user_id", columns: ["user_id"] },
         { name: "ix_pagos_recurrentes_account_id", columns: ["account_id"] },
+        {
+            name: "ix_pagos_recurrentes_categoria_propia",
+            columns: ["categoria_propia_id"],
+            where: `"categoria_propia_id" IS NOT NULL`,
+        },
     ],
     checks: [
         { name: "ck_pagos_recurrentes_name", expression: `char_length(btrim("name")) BETWEEN 1 AND 200` },
@@ -65,5 +73,9 @@ export const recurringPaymentSchema = new EntitySchema<RecurringPaymentRow>({
             expression: `"category" IS NULL OR "category" IN (${sqlStringList(Object.values(MovementCategory))})`,
         },
         { name: "ck_pagos_recurrentes_updated", expression: `"updated_at" >= "created_at"` },
+        {
+            name: "ck_pagos_recurrentes_categoria_propia",
+            expression: `"categoria_propia_id" IS NULL OR ("category" IS NOT NULL AND "category" = 'OTHER')`,
+        },
     ],
 });

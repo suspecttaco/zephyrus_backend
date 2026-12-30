@@ -1,5 +1,6 @@
 import { daysInMonth, type CivilDate } from "../civil-date.js";
-import { MovementCategory, RecurringFrequency } from "../enums.js";
+import { isPersonalCategoryKey } from "../category-list.js";
+import { RecurringFrequency } from "../enums.js";
 import { DomainValidationError } from "../errors.js";
 import type { RecurringSchedule } from "../recurring-schedule.js";
 import { Money } from "../value-objects/money.js";
@@ -15,7 +16,7 @@ export interface RecurringPaymentFields {
     payMonth: number | null;
     startDate: CivilDate;
     accountId: string;
-    category: MovementCategory | null;
+    category: string | null;
     processingDays: number;
 }
 
@@ -29,7 +30,7 @@ interface RecurringPaymentProps {
     payMonth: number | null;
     startDate: CivilDate;
     accountId: string;
-    category: MovementCategory | null;
+    category: string | null;
     processingDays: number;
     createdAt: Date;
     updatedAt: Date;
@@ -46,7 +47,7 @@ function validate(fields: RecurringPaymentFields): RecurringPaymentFields {
     if (!Object.values(RecurringFrequency).includes(fields.frequency)) {
         throw new DomainValidationError("invalid recurring payment frequency");
     }
-    if (fields.category !== null && !Object.values(MovementCategory).includes(fields.category)) {
+    if (fields.category !== null && !isPersonalCategoryKey(fields.category)) {
         throw new DomainValidationError(`invalid movement category ${fields.category}`);
     }
     if (
@@ -108,7 +109,7 @@ export class RecurringPayment {
     readonly payMonth: number | null;
     readonly startDate: CivilDate;
     readonly accountId: string;
-    readonly category: MovementCategory | null;
+    readonly category: string | null;
     readonly processingDays: number;
     readonly createdAt: Date;
     readonly updatedAt: Date;

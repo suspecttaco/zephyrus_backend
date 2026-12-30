@@ -29,6 +29,7 @@ import { loanPaymentSchema } from "./loan-payment-schema.js";
 import { loanSchema } from "./loan-schema.js";
 import { movementSchema } from "./movement-schema.js";
 import { notificationSchema } from "./notification-schema.js";
+import { ownCategorySchema } from "./own-category-schema.js";
 import { projectedExpenseSchema, projectedSettlementSchema, projectionCheckpointSchema } from "./projection-schemas.js";
 import { settlementHistorySchema } from "./settlement-history-schema.js";
 import { settlementSchema } from "./settlement-schema.js";
@@ -66,6 +67,7 @@ export {
     loanSchema,
     movementSchema,
     notificationSchema,
+    ownCategorySchema,
     projectedExpenseSchema,
     projectedSettlementSchema,
     projectionCheckpointSchema,
@@ -104,6 +106,7 @@ export type { InvestmentRow } from "./investment-schema.js";
 export type { LoanPaymentRow } from "./loan-payment-schema.js";
 export type { LoanRow } from "./loan-schema.js";
 export type { MovementRow } from "./movement-schema.js";
+export type { OwnCategoryRow } from "./own-category-schema.js";
 export type { NotificationRow } from "./notification-schema.js";
 export type { ProjectedExpenseRow, ProjectedSettlementRow, ProjectionCheckpointRow } from "./projection-schemas.js";
 export type { SettlementHistoryRow } from "./settlement-history-schema.js";
@@ -155,4 +158,5 @@ export const entitySchemas = [
     projectionCheckpointSchema,
     supportRequestSchema,
     householdInvitationSchema,
+    ownCategorySchema,
 ];

@@ -43,6 +43,7 @@ import { CreateUserFeedback1793788920000 } from "./1793788920000-create-user-fee
 import { AccountSupport1793788980000 } from "./1793788980000-account-support.js";
 import { CreateHouseholdInvitations1793789040000 } from "./1793789040000-create-household-invitations.js";
 import { PaymentReminders1793789100000 } from "./1793789100000-payment-reminders.js";
+import { EditableCategories1793789160000 } from "./1793789160000-editable-categories.js";
 
 export const migrations = [
     CreateUsers1793786400000,
@@ -90,4 +91,5 @@ export const migrations = [
     AccountSupport1793788980000,
     CreateHouseholdInvitations1793789040000,
     PaymentReminders1793789100000,
+    EditableCategories1793789160000,
 ];

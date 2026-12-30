@@ -5,6 +5,7 @@ export interface BudgetProps {
     id: string;
     groupId: string;
     categoryId: string;
+    customCategory?: boolean;
     limitAmountInCents: number;
     periodStart: Date;
     periodEnd: Date;
@@ -15,6 +16,7 @@ export class Budget {
     readonly id: string;
     readonly groupId: string;
     readonly categoryId: string;
+    readonly customCategory: boolean;
     readonly limitAmount: Money;
     readonly periodStart: Date;
     readonly periodEnd: Date;
@@ -25,6 +27,7 @@ export class Budget {
         this.id = props.id;
         this.groupId = props.groupId;
         this.categoryId = props.categoryId;
+        this.customCategory = props.customCategory ?? false;
         this.limitAmount = props.limitAmount;
         this.periodStart = props.periodStart;
         this.periodEnd = props.periodEnd;
@@ -47,6 +50,7 @@ export class Budget {
             id: props.id,
             groupId: props.groupId,
             categoryId: props.categoryId,
+            customCategory: props.customCategory,
             limitAmount: Money.fromCents(props.limitAmountInCents),
             periodStart: props.periodStart,
             periodEnd: props.periodEnd,

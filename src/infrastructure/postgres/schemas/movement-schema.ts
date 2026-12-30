@@ -11,6 +11,7 @@ export interface MovementRow {
     type: string;
     amount_cents: number;
     category: string | null;
+    categoria_propia_id: string | null;
     description: string;
     date: Date;
     created_at: Date;
@@ -35,6 +36,7 @@ export const movementSchema = new EntitySchema<MovementRow>({
         type: { type: "text" },
         amount_cents: { type: "bigint", transformer: centsTransformer },
         category: { type: "text", nullable: true },
+        categoria_propia_id: { type: "uuid", nullable: true },
         description: { type: "text" },
         date: { type: "timestamptz" },
         created_at: { type: "timestamptz" },
@@ -88,6 +90,14 @@ export const movementSchema = new EntitySchema<MovementRow>({
             onDelete: "RESTRICT",
             onUpdate: "NO ACTION",
         },
+        {
+            name: "fk_movements_categoria_propia",
+            target: "categorias_propias",
+            columnNames: ["categoria_propia_id"],
+            referencedColumnNames: ["id"],
+            onDelete: "RESTRICT",
+            onUpdate: "NO ACTION",
+        },
     ],
     indices: [
         { name: "ix_movements_account_id", columns: ["account_id"] },
@@ -105,6 +115,11 @@ export const movementSchema = new EntitySchema<MovementRow>({
             columns: ["recurring_payment_id", "occurrence_date"],
             unique: true,
             where: `"recurring_payment_id" IS NOT NULL`,
+        },
+        {
+            name: "ix_movements_categoria_propia",
+            columns: ["categoria_propia_id"],
+            where: `"categoria_propia_id" IS NOT NULL`,
         },
     ],
     checks: [
@@ -143,6 +158,10 @@ export const movementSchema = new EntitySchema<MovementRow>({
         {
             name: "ck_movements_recurring_expense",
             expression: `"recurring_payment_id" IS NULL OR "type" = 'EXPENSE'`,
+        },
+        {
+            name: "ck_movements_categoria_propia",
+            expression: `"categoria_propia_id" IS NULL OR ("category" IS NOT NULL AND "category" = 'OTHER')`,
         },
     ],
 });

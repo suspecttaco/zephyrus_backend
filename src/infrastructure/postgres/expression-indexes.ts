@@ -17,6 +17,18 @@ export const EXPRESSION_INDEXES: readonly ExpressionIndex[] = [
         createSql: `CREATE UNIQUE INDEX "uq_categorias_gasto_nombre" ON "categorias_gasto" (lower("nombre"))`,
     },
     {
+        name: "uq_categorias_propias_usuario_nombre",
+        table: "categorias_propias",
+        kind: "expression",
+        createSql: `CREATE UNIQUE INDEX "uq_categorias_propias_usuario_nombre" ON "categorias_propias" ("usuario_id", lower("nombre")) WHERE "usuario_id" IS NOT NULL`,
+    },
+    {
+        name: "uq_categorias_propias_grupo_nombre",
+        table: "categorias_propias",
+        kind: "expression",
+        createSql: `CREATE UNIQUE INDEX "uq_categorias_propias_grupo_nombre" ON "categorias_propias" ("grupo_id", lower("nombre")) WHERE "grupo_id" IS NOT NULL`,
+    },
+    {
         name: "ix_notificaciones_usuario",
         table: "notificaciones",
         kind: "ordering",
@@ -26,13 +38,13 @@ export const EXPRESSION_INDEXES: readonly ExpressionIndex[] = [
         name: "ix_gastos_reporte",
         table: "gastos",
         kind: "partial",
-        createSql: `CREATE INDEX "ix_gastos_reporte" ON "gastos" ("grupo_id", "fecha") INCLUDE ("id", "categoria_id", "pagado_por", "monto_centavos") WHERE "eliminado_en" IS NULL`,
+        createSql: `CREATE INDEX "ix_gastos_reporte" ON "gastos" ("grupo_id", "fecha") INCLUDE ("id", "categoria_id", "categoria_propia_id", "pagado_por", "monto_centavos") WHERE "eliminado_en" IS NULL`,
     },
     {
         name: "ix_movements_reporte",
         table: "movements",
         kind: "partial",
-        createSql: `CREATE INDEX "ix_movements_reporte" ON "movements" ("account_id", "date") INCLUDE ("category", "amount_cents") WHERE "type" = 'EXPENSE'`,
+        createSql: `CREATE INDEX "ix_movements_reporte" ON "movements" ("account_id", "date") INCLUDE ("category", "categoria_propia_id", "amount_cents") WHERE "type" = 'EXPENSE'`,
     },
     {
         name: "ix_movements_destination_date",

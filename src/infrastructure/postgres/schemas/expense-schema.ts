@@ -9,6 +9,7 @@ export interface ExpenseRow {
     folio: number;
     pagado_por: string;
     categoria_id: string;
+    categoria_propia_id: string | null;
     lista_compras_id: string | null;
     descripcion: string;
     notas: string | null;
@@ -29,6 +30,7 @@ export const expenseSchema = new EntitySchema<ExpenseRow>({
         folio: { type: "integer" },
         pagado_por: { type: "uuid" },
         categoria_id: { type: "uuid" },
+        categoria_propia_id: { type: "uuid", nullable: true },
         lista_compras_id: { type: "uuid", nullable: true },
         descripcion: { type: "text" },
         notas: { type: "text", nullable: true },
@@ -43,6 +45,7 @@ export const expenseSchema = new EntitySchema<ExpenseRow>({
         restrictForeignKey("fk_gastos_pagador", "pagado_por", "users"),
         restrictForeignKey("fk_gastos_categoria", "categoria_id", "categorias_gasto"),
         restrictForeignKey("fk_gastos_lista_compras", "lista_compras_id", "listas_compras"),
+        restrictForeignKey("fk_gastos_categoria_propia", "categoria_propia_id", "categorias_propias"),
     ],
     indices: [
         { name: "ux_gastos_grupo_folio", columns: ["grupo_id", "folio"], unique: true },
@@ -50,6 +53,11 @@ export const expenseSchema = new EntitySchema<ExpenseRow>({
         { name: "ix_gastos_categoria_id", columns: ["categoria_id"] },
         { name: "ix_gastos_pagado_por", columns: ["pagado_por"] },
         { name: "ix_gastos_lista_compras", columns: ["lista_compras_id"], where: `"lista_compras_id" IS NOT NULL` },
+        {
+            name: "ix_gastos_categoria_propia",
+            columns: ["categoria_propia_id"],
+            where: `"categoria_propia_id" IS NOT NULL`,
+        },
     ],
     checks: [
         { name: "ck_gastos_folio", expression: `"folio" >= 1` },

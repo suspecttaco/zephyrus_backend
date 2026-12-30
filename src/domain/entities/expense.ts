@@ -9,6 +9,8 @@ export interface ExpenseProps {
     folio: number;
     paidBy: string;
     categoryId: string;
+    // `categoryId` es una categoría propia del hogar y no una predeterminada del catálogo.
+    customCategory?: boolean;
     shoppingListId: string | null;
     description: string;
     notes: string | null;
@@ -21,6 +23,7 @@ export interface ExpenseProps {
 
 export interface ExpenseChanges {
     categoryId?: string;
+    customCategory?: boolean;
     shoppingListId?: string | null;
     description?: string;
     notes?: string | null;
@@ -55,6 +58,7 @@ export class Expense {
     readonly folio: number;
     readonly paidBy: string;
     readonly categoryId: string;
+    readonly customCategory: boolean;
     readonly shoppingListId: string | null;
     readonly description: string;
     readonly notes: string | null;
@@ -70,6 +74,7 @@ export class Expense {
         this.folio = props.folio;
         this.paidBy = props.paidBy;
         this.categoryId = props.categoryId;
+        this.customCategory = props.customCategory ?? false;
         this.shoppingListId = props.shoppingListId;
         this.description = props.description;
         this.notes = props.notes;
@@ -91,6 +96,7 @@ export class Expense {
             folio: this.folio,
             paidBy: this.paidBy,
             categoryId: this.categoryId,
+            customCategory: this.customCategory,
             shoppingListId: this.shoppingListId,
             description: this.description,
             notes: this.notes,
@@ -107,6 +113,7 @@ export class Expense {
         return new Expense({
             ...this.toProps(),
             categoryId: changes.categoryId ?? this.categoryId,
+            customCategory: changes.categoryId === undefined ? this.customCategory : (changes.customCategory ?? false),
             shoppingListId: changes.shoppingListId === undefined ? this.shoppingListId : changes.shoppingListId,
             description:
                 changes.description === undefined
@@ -140,6 +147,7 @@ export class Expense {
             folio: number;
             paidBy: string;
             categoryId: string;
+            customCategory?: boolean;
             shoppingListId?: string | null;
         },
     ): Expense {
@@ -150,6 +158,7 @@ export class Expense {
             folio: assertFolio(props.folio),
             paidBy: props.paidBy,
             categoryId: props.categoryId,
+            customCategory: props.customCategory,
             shoppingListId: props.shoppingListId ?? null,
             ...Expense.validate(props, createdAt),
             createdAt,

@@ -33,7 +33,9 @@ import { PersonalDebt } from "../../domain/entities/personal-debt.js";
 import { CrossBalance } from "../../domain/entities/cross-balance.js";
 import { DomainEvent } from "../../domain/entities/domain-event.js";
 import type { JsonObject, StoredDomainEvent } from "../../domain/entities/domain-event.js";
+import { isCustomPersonalCategory, type OwnCategory } from "../../domain/category-list.js";
 import { ExpenseCategory } from "../../domain/entities/expense-category.js";
+import { OTHERS_CATEGORY_ID } from "../../domain/expense-category-catalog.js";
 import { ExpenseParticipation } from "../../domain/entities/expense-participation.js";
 import { Expense } from "../../domain/entities/expense.js";
 import { GroupMembership } from "../../domain/entities/group-membership.js";
@@ -90,6 +92,7 @@ import type {
     CrossBalanceRow,
     DomainEventRow,
     ExpenseCategoryRow,
+    OwnCategoryRow,
     ExpenseParticipationRow,
     ExpenseRow,
     GroupMembershipRow,
@@ -224,6 +227,21 @@ export function toAccount(row: AccountRow): Account {
     );
 }
 
+// Con categoría propia la columna antigua guarda OTHER, que la versión anterior sí entiende.
+function personalCategoryColumns(category: string | null): {
+    category: string | null;
+    categoria_propia_id: string | null;
+} {
+    return category !== null && isCustomPersonalCategory(category)
+        ? { category: MovementCategory.OTHER, categoria_propia_id: category }
+        : { category, categoria_propia_id: null };
+}
+
+function personalCategory(row: { category: string | null; categoria_propia_id: string | null }): string | null {
+    if (row.categoria_propia_id !== null) return row.categoria_propia_id;
+    return row.category === null ? null : enumValue(Object.values(MovementCategory), row.category);
+}
+
 export function toMovementRow(movement: Movement): MovementRow {
     return {
         id: movement.id,
@@ -231,7 +249,7 @@ export function toMovementRow(movement: Movement): MovementRow {
         destination_account_id: movement.destinationAccountId,
         type: movement.type,
         amount_cents: movement.amount.amountInCents,
-        category: movement.category,
+        ...personalCategoryColumns(movement.category),
         description: movement.description,
         date: movement.date,
         created_at: movement.createdAt,
@@ -254,7 +272,7 @@ export function toMovement(row: MovementRow): Movement {
             destinationAccountId: row.destination_account_id,
             type: enumValue(Object.values(MovementType), row.type),
             amount: cents(row.amount_cents),
-            category: row.category === null ? null : enumValue(Object.values(MovementCategory), row.category),
+            category: personalCategory(row),
             description: row.description,
             date: validDate(row.date),
             createdAt: validDate(row.created_at),
@@ -410,13 +428,40 @@ export function toExpenseCategory(row: ExpenseCategoryRow): ExpenseCategory {
     );
 }
 
+export function toOwnCategoryRow(category: OwnCategory): OwnCategoryRow {
+    return {
+        id: category.id,
+        usuario_id: category.userId,
+        grupo_id: category.groupId,
+        base: category.base,
+        nombre: category.name,
+        archivada_en: category.archivedAt,
+        creado_en: category.createdAt,
+        actualizado_en: category.updatedAt,
+    };
+}
+
+export function toOwnCategory(row: OwnCategoryRow): OwnCategory {
+    return rehydrate("categorias_propias", () => ({
+        id: row.id,
+        userId: row.usuario_id,
+        groupId: row.grupo_id,
+        base: row.base,
+        name: row.nombre,
+        archivedAt: optionalDate(row.archivada_en),
+        createdAt: validDate(row.creado_en),
+        updatedAt: validDate(row.actualizado_en),
+    }));
+}
+
 export function toExpenseRow(expense: Expense): ExpenseRow {
     return {
         id: expense.id,
         grupo_id: expense.groupId,
         folio: expense.folio,
         pagado_por: expense.paidBy,
-        categoria_id: expense.categoryId,
+        categoria_id: expense.customCategory ? OTHERS_CATEGORY_ID : expense.categoryId,
+        categoria_propia_id: expense.customCategory ? expense.categoryId : null,
         lista_compras_id: expense.shoppingListId,
         descripcion: expense.description,
         notas: expense.notes,
@@ -435,7 +480,8 @@ export function toExpense(row: ExpenseRow): Expense {
             groupId: row.grupo_id,
             folio: row.folio,
             paidBy: row.pagado_por,
-            categoryId: row.categoria_id,
+            categoryId: row.categoria_propia_id ?? row.categoria_id,
+            customCategory: row.categoria_propia_id !== null,
             shoppingListId: row.lista_compras_id,
             description: row.descripcion,
             notes: row.notas,
@@ -512,7 +558,8 @@ export function toBudgetRow(budget: Budget): BudgetRow {
     return {
         id: budget.id,
         grupo_id: budget.groupId,
-        categoria_id: budget.categoryId,
+        categoria_id: budget.customCategory ? OTHERS_CATEGORY_ID : budget.categoryId,
+        categoria_propia_id: budget.customCategory ? budget.categoryId : null,
         creado_por: budget.createdBy,
         monto_limite_centavos: budget.limitAmount.amountInCents,
         periodo_inicio: budget.periodStart,
@@ -526,7 +573,8 @@ export function toBudget(row: BudgetRow): Budget {
         Budget.restore({
             id: row.id,
             groupId: row.grupo_id,
-            categoryId: row.categoria_id,
+            categoryId: row.categoria_propia_id ?? row.categoria_id,
+            customCategory: row.categoria_propia_id !== null,
             createdBy: row.creado_por,
             limitAmountInCents: row.monto_limite_centavos,
             periodStart: validDate(row.periodo_inicio),
@@ -1201,7 +1249,7 @@ export function toRecurringPaymentRow(payment: RecurringPayment): RecurringPayme
         pay_day: payment.payDay,
         pay_month: payment.payMonth,
         start_date: civilToIso(payment.startDate),
-        category: payment.category,
+        ...personalCategoryColumns(payment.category),
         processing_days: payment.processingDays,
         created_at: payment.createdAt,
         updated_at: payment.updatedAt,
@@ -1220,7 +1268,7 @@ export function toRecurringPayment(row: RecurringPaymentRow): RecurringPayment {
             payDay: row.pay_day,
             payMonth: row.pay_month,
             startDate: civilDate(row.start_date),
-            category: row.category === null ? null : enumValue(Object.values(MovementCategory), row.category),
+            category: personalCategory(row),
             processingDays: row.processing_days,
             createdAt: validDate(row.created_at),
             updatedAt: validDate(row.updated_at),

@@ -32,6 +32,7 @@ import { PostgresShoppingListRepository } from "./postgres-shopping-list-reposit
 import { PostgresLoanPaymentRepository } from "./postgres-loan-payment-repository.js";
 import { PostgresLoanRepository } from "./postgres-loan-repository.js";
 import { PostgresMovementRepository } from "./postgres-movement-repository.js";
+import { PostgresOwnCategoryRepository } from "./postgres-own-category-repository.js";
 import { PostgresNotificationRepository } from "./postgres-notification-repository.js";
 import { PostgresReportDataRepository } from "./postgres-report-data-repository.js";
 import { PostgresSettlementHistoryRepository } from "./postgres-settlement-history-repository.js";
@@ -57,6 +58,7 @@ export function createPostgresRepositories(
         groupMembershipRepository: new PostgresGroupMembershipRepository(context),
         householdInvitationRepository: new PostgresHouseholdInvitationRepository(context),
         expenseCategoryRepository: new PostgresExpenseCategoryRepository(context),
+        ownCategoryRepository: new PostgresOwnCategoryRepository(context),
         expenseRepository: new PostgresExpenseRepository(context),
         expenseParticipationRepository: new PostgresExpenseParticipationRepository(context),
         expenseRequestRepository: new PostgresExpenseRequestRepository(context),
