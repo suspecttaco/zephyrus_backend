@@ -28,6 +28,7 @@ import type { AccountSummary } from "../application/use-cases/get-account-summar
 import type { GroupLedgerEntry } from "../application/use-cases/get-group-ledger.js";
 import type { CardCutoff } from "../application/use-cases/list-card-cutoffs.js";
 import type { PostingDateChange } from "../application/use-cases/installment-purchases/change-installment-posting-date.js";
+import type { InstallmentEditResult } from "../application/use-cases/installment-purchases/edit-installment-purchase.js";
 import type { InstallmentPurchase } from "../domain/entities/installment-purchase.js";
 import type { IssuedToken } from "../application/token-service.js";
 import type { IssuedSession } from "../application/session-issuer.js";
@@ -197,6 +198,7 @@ export interface InstallmentPurchaseDto {
     id: string;
     accountId: string;
     description: string;
+    category: string | null;
     totalAmountInCents: number;
     totalInstallments: number;
     paidInstallments: number;
@@ -215,6 +217,10 @@ export interface InstallmentPurchaseDto {
 }
 
 export interface PostingDateChangeDto extends Omit<PostingDateChange, "purchase"> {
+    purchase: InstallmentPurchaseDto;
+}
+
+export interface InstallmentEditResultDto extends Omit<InstallmentEditResult, "purchase"> {
     purchase: InstallmentPurchaseDto;
 }
 
@@ -517,6 +523,7 @@ export function serializeInstallmentPurchase(purchase: InstallmentPurchase): Ins
         id: purchase.id,
         accountId: purchase.accountId,
         description: purchase.description,
+        category: purchase.category,
         totalAmountInCents: purchase.totalAmount.amountInCents,
         totalInstallments: purchase.totalInstallments,
         paidInstallments: purchase.paidInstallments,
@@ -536,6 +543,10 @@ export function serializeInstallmentPurchase(purchase: InstallmentPurchase): Ins
 }
 
 export function serializePostingDateChange(result: PostingDateChange): PostingDateChangeDto {
+    return { ...result, purchase: serializeInstallmentPurchase(result.purchase) };
+}
+
+export function serializeInstallmentEdit(result: InstallmentEditResult): InstallmentEditResultDto {
     return { ...result, purchase: serializeInstallmentPurchase(result.purchase) };
 }
 

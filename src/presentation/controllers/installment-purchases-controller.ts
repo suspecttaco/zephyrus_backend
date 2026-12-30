@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import type { InstallmentPurchase } from "../../domain/entities/installment-purchase.js";
 import type { Movement } from "../../domain/entities/movement.js";
 import type { UnitOfWork } from "../../application/unit-of-work.js";
+import type { EditInstallmentPurchase } from "../../application/use-cases/installment-purchases/edit-installment-purchase.js";
 import type { CancelInstallmentPurchase } from "../../application/use-cases/cancel-installment-purchase.js";
 import type { AdvanceInstallmentsForOwner } from "../../application/use-cases/installment-purchases/advance-installments-for-owner.js";
 import type { ChangeInstallmentPostingDate } from "../../application/use-cases/installment-purchases/change-installment-posting-date.js";
@@ -16,11 +17,13 @@ import { parseBody, parseSearchQuery } from "../request-validation.js";
 import {
     advanceInstallmentsSchema,
     createInstallmentPurchaseSchema,
+    editInstallmentPurchaseSchema,
     installmentPostingDateSchema,
     installmentPurchaseListQuerySchema,
 } from "../schemas/installment-purchase-schemas.js";
 import { cancelPurchaseSchema } from "../schemas/movement-schemas.js";
 import {
+    serializeInstallmentEdit,
     serializeInstallmentPurchase,
     serializeInstallmentPurchaseListItem,
     serializeMovement,
@@ -35,6 +38,7 @@ export interface InstallmentPurchasesControllerDependencies {
     createInstallmentPurchase: CreateInstallmentPurchaseForOwner;
     previewInstallmentPurchase: PreviewInstallmentPurchase;
     changePostingDate: ChangeInstallmentPostingDate;
+    editInstallmentPurchase: EditInstallmentPurchase;
     advanceInstallments: AdvanceInstallmentsForOwner;
     getInstallmentPurchase: GetInstallmentPurchase;
     listInstallmentPurchases: ListInstallmentPurchases;
@@ -80,6 +84,22 @@ export class InstallmentPurchasesController {
         const purchaseId = routeParams(idParams, req).id;
         const result = await this.deps.changePostingDate.preview({ context, purchaseId, postedDate });
         res.status(200).json(serializePostingDateChange(result));
+    });
+
+    edit = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const body = parseBody(editInstallmentPurchaseSchema, req.body);
+        const purchaseId = routeParams(idParams, req).id;
+        const result = await this.deps.editInstallmentPurchase.execute({ context, purchaseId, ...body });
+        res.status(200).json(serializeInstallmentEdit(result));
+    });
+
+    previewEdit = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const body = parseBody(editInstallmentPurchaseSchema, req.body);
+        const purchaseId = routeParams(idParams, req).id;
+        const result = await this.deps.editInstallmentPurchase.preview({ context, purchaseId, ...body });
+        res.status(200).json(serializeInstallmentEdit(result));
     });
 
     list = asyncHandler(async (req: Request, res: Response) => {

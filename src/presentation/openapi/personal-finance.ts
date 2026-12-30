@@ -349,6 +349,12 @@ export function personalFinanceSchemas(): Record<string, Json> {
         id: UUID,
         accountId: UUID,
         description: { type: "string" },
+        category: {
+            type: "string",
+            nullable: true,
+            description:
+                "Código predeterminado o uuid de una categoría propia; null sin categoría. La llevan sus cargos y adelantos. El nombre se resuelve con `GET /categorias` (incluye archivadas).",
+        },
         totalAmountInCents: { type: "integer" },
         totalInstallments: { type: "integer" },
         paidInstallments: { type: "integer" },

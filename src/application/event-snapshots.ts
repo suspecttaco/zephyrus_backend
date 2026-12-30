@@ -167,6 +167,7 @@ export function installmentPurchaseSnapshot(purchase: InstallmentPurchase): Json
         id: purchase.id,
         accountId: purchase.accountId,
         description: purchase.description,
+        category: purchase.category,
         totalAmountInCents: purchase.totalAmount.amountInCents,
         totalInstallments: purchase.totalInstallments,
         paidInstallments: purchase.paidInstallments,

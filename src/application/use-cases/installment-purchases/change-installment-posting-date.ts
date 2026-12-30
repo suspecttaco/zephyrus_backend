@@ -6,11 +6,14 @@ import { NotFoundError } from "../../../domain/errors.js";
 import type { IAccountRepository } from "../../../domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../../domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../../domain/repositories/movement-repository.js";
+import type { IUserRepository } from "../../../domain/repositories/user-repository.js";
 import { todayIn } from "../../business-date.js";
+import { predefinedCategoriesOnly, type CategoryResolver } from "../../category-resolver.js";
 import { noopDomainEventRecorder, type DomainEventRecorder } from "../../domain-event-recorder.js";
 import { installmentPurchaseSnapshot } from "../../event-snapshots.js";
 import { lockAccounts } from "../../guards/lock-accounts.js";
 import { noInstallmentDebtSync, type InstallmentDebtSync } from "../../installment-debt-sync.js";
+import { assertReactivationCategory } from "../../installment-registration.js";
 import {
     planReschedule,
     statementWarnings,
@@ -50,11 +53,15 @@ export class ChangeInstallmentPostingDate {
         private readonly now: () => Date = () => new Date(),
         private readonly zones: TimeZoneResolver = fixedTimeZoneResolver(),
         private readonly debtSync: InstallmentDebtSync = noInstallmentDebtSync,
+        private readonly users?: Pick<IUserRepository, "findByIdForQuota">,
+        private readonly categories: CategoryResolver = predefinedCategoriesOnly,
     ) {}
 
     execute(input: ChangeInput): Promise<PostingDateChange> {
         return this.unitOfWork.run(async () => {
             const seen = await this.owned(input);
+            // El mismo bloqueo que toma el archivado de una categoría, por si la compra se reactiva.
+            await this.users?.findByIdForQuota(input.context.ownerUserId);
             const purchase = await this.purchases.findByIdForUpdate(seen.purchase.id);
             if (!purchase) throw new NotFoundError(NOT_FOUND);
             const account = (await lockAccounts(this.accounts, [purchase.accountId])).get(purchase.accountId);
@@ -121,6 +128,7 @@ export class ChangeInstallmentPostingDate {
             today,
             zone,
         });
+        await assertReactivationCategory(this.categories, input.context.ownerUserId, purchase, plan.purchase);
         const card = account.clone();
         const warnings = hasStatementCycle(card)
             ? await statementWarnings({ card, shifts: plan.shifts, movements: this.movements, today, zone })

@@ -57,8 +57,8 @@ const PERSONAL: CategoryScopeDoc = {
     resource: "personal_categories",
     totalResource: "personal_categories_total",
     protectedName: "Otro",
-    records: "algún movimiento o pago recurrente",
-    blocking: "pagos recurrentes",
+    records: "algún movimiento, pago recurrente o compra a plazos",
+    blocking: "pagos recurrentes o compras a plazos activas",
     listErrors: [400, 401, 405],
 };
 

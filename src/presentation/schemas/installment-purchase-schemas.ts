@@ -1,5 +1,13 @@
 import { z } from "zod";
-import { amountField, civilDateField, pageShape, textField, uuidField } from "./entity-fields.js";
+import {
+    amountField,
+    civilDateField,
+    MAX_SPLIT_ENTRIES,
+    pageShape,
+    personalCategoryField,
+    textField,
+    uuidField,
+} from "./entity-fields.js";
 import { pendingField, sortFields } from "./search-fields.js";
 
 export const INSTALLMENT_PURCHASE_SORTABLE = [
@@ -29,12 +37,36 @@ export const createInstallmentPurchaseSchema = z
         totalAmountInCents: amountField,
         totalInstallments: installmentsField,
         monthlyPaymentInCents: amountField,
+        category: personalCategoryField.nullable().optional(),
         postedDate: civilDateField.nullable().optional(),
     })
     .refine(
         (value) => isCeilingQuotient(value.totalAmountInCents, value.totalInstallments, value.monthlyPaymentInCents),
         { path: ["monthlyPaymentInCents"], params: { reason: "monthly_payment_mismatch" } },
     );
+
+const EDITABLE_PURCHASE_FIELDS = ["description", "category", "totalAmountInCents", "totalInstallments"] as const;
+
+const debtAmountsField = z
+    .array(z.strictObject({ debtId: uuidField, amountInCents: amountField }))
+    .min(1)
+    .max(MAX_SPLIT_ENTRIES)
+    .refine((entries) => new Set(entries.map((entry) => entry.debtId)).size === entries.length, {
+        params: { reason: "duplicate_debt" },
+    });
+
+export const editInstallmentPurchaseSchema = z
+    .strictObject({
+        description: textField.optional(),
+        category: personalCategoryField.nullable().optional(),
+        totalAmountInCents: amountField.optional(),
+        totalInstallments: installmentsField.optional(),
+        debtAmounts: debtAmountsField.optional(),
+    })
+    // debtAmounts solo acompaña a una edición de la compra: por sí solo no es un cambio de la compra.
+    .refine((value) => EDITABLE_PURCHASE_FIELDS.some((field) => value[field] !== undefined), {
+        params: { reason: "at_least_one_field" },
+    });
 
 export const installmentPostingDateSchema = z.strictObject({ postedDate: civilDateField.nullable() });
 

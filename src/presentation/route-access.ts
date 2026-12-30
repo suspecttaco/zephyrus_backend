@@ -16,6 +16,7 @@ const WRITE_QUOTA_EXEMPT: readonly (readonly [method: string | null, path: RegEx
     ["POST", /^\/api\/v1\/compras-plazos\/simular$/],
     ["POST", /^\/api\/v1\/invitaciones\/consultar$/],
     ["POST", /^\/api\/v1\/compras-plazos\/[^/]+\/fecha-asiento\/simular$/],
+    ["POST", /^\/api\/v1\/compras-plazos\/[^/]+\/simular$/],
     ["PATCH", /^\/api\/v1\/notificaciones\/leidas$/],
     ["PATCH", /^\/api\/v1\/notificaciones\/[^/]+\/leida$/],
 ];

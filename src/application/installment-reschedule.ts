@@ -39,6 +39,7 @@ export type StatementWarning = "CLOSED_STATEMENT_CHANGED" | "PAID_STATEMENT_CHAN
 export interface CycleShift {
     before: CivilDate | null;
     after: CivilDate | null;
+    amountChanged?: boolean;
 }
 
 export interface ReschedulePlan {
@@ -61,7 +62,7 @@ export function effectivePostingDate(purchase: InstallmentPurchase, postedDate: 
 }
 
 // Los cargos anteriores al número de mensualidad toman, en orden de fecha, los números que ninguno declara.
-function numberCharges(charges: readonly Movement[], paid: number): Map<number, Movement> {
+export function numberCharges(charges: readonly Movement[], paid: number): Map<number, Movement> {
     const numbered = new Map<number, Movement>();
     const unnumbered: Movement[] = [];
     for (const charge of charges) {
@@ -217,8 +218,9 @@ export async function statementWarnings(input: {
     const closed = closedStatementOf(card, today).cutOffDate;
     const isClosed = (cycle: CivilDate | null): boolean => cycle !== null && daysBetween(cycle, closed) >= 0;
     const touchesClosed = shifts.some(
-        ({ before, after }) =>
-            (before === null || after === null || !sameDay(before, after)) && (isClosed(before) || isClosed(after)),
+        ({ before, after, amountChanged }) =>
+            (amountChanged === true || before === null || after === null || !sameDay(before, after)) &&
+            (isClosed(before) || isClosed(after)),
     );
     if (!touchesClosed) return [];
     const activity = (await loadStatementActivity(input.movements, [card], today, zone))?.get(card.id);

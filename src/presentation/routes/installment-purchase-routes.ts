@@ -30,7 +30,12 @@ export function addInstallmentPurchaseRoutes(router: Router, deps: InstallmentPu
     router
         .route(`${INSTALLMENT_PURCHASE_PATH}/:id`)
         .get(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, controller.get)
-        .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
+        .patch(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.edit)
+        .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD", "PATCH"));
+    router
+        .route(`${INSTALLMENT_PURCHASE_PATH}/:id/simular`)
+        .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.previewEdit)
+        .all(requirePermission(RESOURCE_READ), methodNotAllowed("POST"));
     router
         .route(`${INSTALLMENT_PURCHASE_PATH}/:id/fecha-asiento`)
         .put(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.changePostingDate)

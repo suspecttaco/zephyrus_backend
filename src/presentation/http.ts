@@ -21,7 +21,10 @@ import {
     FieldValidationError,
     ForbiddenError,
     ForeignKeyViolationError,
+    DebtAmountRejectedError,
     InstallmentCycleChargedError,
+    InstallmentEditConflictError,
+    type InstallmentEditConflictReason,
     InstallmentRescheduleError,
     InvalidBudgetPeriodError,
     InvalidCredentialsError,
@@ -79,6 +82,7 @@ export interface ErrorDetail {
         | AccountRejectionReason
         | AccountDeletionBlockReason
         | CategoryConflictReason
+        | InstallmentEditConflictReason
         | "limit_reached"
         | "write_quota_exceeded";
     groupId?: string;
@@ -86,6 +90,8 @@ export interface ErrorDetail {
     count?: number;
     resource?: LimitedResource;
     limit?: number;
+    minimumTotalInCents?: number;
+    debtId?: string;
 }
 
 export interface ErrorBody {
@@ -225,12 +231,29 @@ const CATEGORY_CONFLICT_MESSAGES: Record<CategoryConflictReason, string> = {
     name_taken: "There is already a category with that name.",
     name_archived: "There is an archived category with that name. Restore it instead.",
     category_protected: "This category cannot be removed.",
-    category_in_use: "The category is used by current or future budgets or by recurring payments.",
+    category_in_use:
+        "The category is used by current or future budgets, recurring payments or active installment purchases.",
 };
 
 function categoryConflict({ reason, detail }: CategoryConflictError): ErrorResponse {
     const field = reason === "name_taken" || reason === "name_archived" ? "name" : "categoryId";
     return build(409, "conflict", [{ field, reason, message: CATEGORY_CONFLICT_MESSAGES[reason], ...detail }]);
+}
+
+const INSTALLMENT_EDIT_CONFLICTS: Record<InstallmentEditConflictReason, { field: string; message: string }> = {
+    advances_exceed_total: {
+        field: "totalAmountInCents",
+        message: "What was already paid in advance exceeds the new total.",
+    },
+    debts_exceed_total: { field: "debtAmounts", message: "The debts of the purchase exceed its new total." },
+    amount_below_collected: {
+        field: "debtAmounts",
+        message: "The debt amount is below what was already collected.",
+    },
+};
+
+function installmentEditConflict({ reason, detail }: InstallmentEditConflictError): ErrorResponse {
+    return build(409, "conflict", [{ ...INSTALLMENT_EDIT_CONFLICTS[reason], reason, ...detail }]);
 }
 
 function resourceLimit({ resource, limit }: ResourceLimitError): ErrorResponse {
@@ -309,12 +332,17 @@ export function errorToResponse(error: unknown): ErrorResponse {
     }
     if (error instanceof ExpenseRejectedError) return expenseRejection(error.reason, error.field);
     if (error instanceof ExpenseSplitMismatchError) return expenseRejection("split_mismatch", error.field);
+    if (error instanceof DebtAmountRejectedError) {
+        const message = "The debt is not an active debt of this purchase.";
+        return build(422, "unprocessable_entity", [{ field: "debtAmounts", message }]);
+    }
     if (error instanceof UnprocessableEntityError || error instanceof InvalidExpenseError) {
         return build(422, "unprocessable_entity");
     }
 
     if (error instanceof ResourceLimitError) return resourceLimit(error);
     if (error instanceof CategoryConflictError) return categoryConflict(error);
+    if (error instanceof InstallmentEditConflictError) return installmentEditConflict(error);
     if (error instanceof AccountDeletionBlockedError) return deletionBlocked(error);
     if (error instanceof InstallmentCycleChargedError || error instanceof InstallmentRescheduleError) {
         return build(409, "conflict", [{ field: "installmentPurchase", message: error.message }]);

@@ -20,6 +20,7 @@ import { CancelInstallmentPurchase } from "../application/use-cases/cancel-insta
 import { AdvanceInstallments } from "../application/use-cases/advance-installments.js";
 import { AdvanceInstallmentsForOwner } from "../application/use-cases/installment-purchases/advance-installments-for-owner.js";
 import { ChangeInstallmentPostingDate } from "../application/use-cases/installment-purchases/change-installment-posting-date.js";
+import { EditInstallmentPurchase } from "../application/use-cases/installment-purchases/edit-installment-purchase.js";
 import { PreviewInstallmentPurchase } from "../application/use-cases/installment-purchases/preview-installment-purchase.js";
 import { CreateInstallmentPurchaseForOwner } from "../application/use-cases/installment-purchases/create-installment-purchase-for-owner.js";
 import { GetInstallmentPurchasesSummary } from "../application/use-cases/installment-purchases/get-installment-purchases-summary.js";
@@ -624,12 +625,27 @@ export function createApp(deps: AppDependencies): Express {
             zones,
             deps.auth.userRepository,
             limits,
+            categoryResolver,
         ),
         previewInstallmentPurchase: new PreviewInstallmentPurchase(
             deps.accountRepository,
             deps.movementRepository,
             deps.now,
             zones,
+            categoryResolver,
+        ),
+        editInstallmentPurchase: new EditInstallmentPurchase(
+            deps.installmentPurchaseRepository,
+            deps.accountRepository,
+            deps.movementRepository,
+            deps.personalDebtRepository,
+            categoryResolver,
+            deps.auth.userRepository,
+            unitOfWork,
+            domainEvents,
+            deps.now,
+            zones,
+            limits,
         ),
         changePostingDate: new ChangeInstallmentPostingDate(
             deps.installmentPurchaseRepository,
@@ -640,6 +656,8 @@ export function createApp(deps: AppDependencies): Express {
             deps.now,
             zones,
             debtSync,
+            deps.auth.userRepository,
+            categoryResolver,
         ),
         advanceInstallments: new AdvanceInstallmentsForOwner(
             deps.installmentPurchaseRepository,
@@ -1327,7 +1345,14 @@ export function createApp(deps: AppDependencies): Express {
     );
     addPersonalCategoryRoutes(
         protectedRouter,
-        scopedCategoryUseCases(new PersonalCategoryAccess(userRepository, deps.recurringPaymentRepository)),
+        scopedCategoryUseCases(
+            new PersonalCategoryAccess(
+                userRepository,
+                deps.recurringPaymentRepository,
+                deps.accountRepository,
+                deps.installmentPurchaseRepository,
+            ),
+        ),
     );
     const expenseAccess = { groups, memberships, expenses, debts: householdDebts, shoppingLists };
     const createExpense = new CreateExpenseForGroup(
