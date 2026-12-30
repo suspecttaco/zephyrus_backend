@@ -34,6 +34,7 @@ void test("R1: el 201 de alta trae la forma exacta, no-store, no mueve el saldo 
             "accountId",
             "active",
             "advancedInstallments",
+            "category",
             "createdAt",
             "description",
             "id",
@@ -467,7 +468,8 @@ void test("R13: 405 con Allow correcto en las cuatro rutas, incluidos PUT, PATCH
         const id = String((await world.purchase(card.id)).id);
         const table: [string, string, string[]][] = [
             [INSTALLMENT_PURCHASES, "GET, HEAD, POST", ["PUT", "PATCH", "DELETE"]],
-            [`${INSTALLMENT_PURCHASES}/${id}`, "GET, HEAD", ["POST", "PUT", "PATCH", "DELETE"]],
+            [`${INSTALLMENT_PURCHASES}/${id}`, "GET, HEAD, PATCH", ["POST", "PUT", "DELETE"]],
+            [`${INSTALLMENT_PURCHASES}/${id}/simular`, "POST", ["GET", "PUT", "PATCH", "DELETE"]],
             [`${INSTALLMENT_PURCHASES}/${id}/adelantar`, "POST", ["GET", "PUT", "PATCH", "DELETE"]],
             [`${INSTALLMENT_PURCHASES}/${id}/cancelar`, "POST", ["GET", "PUT", "PATCH", "DELETE"]],
         ];

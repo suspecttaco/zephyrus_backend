@@ -54,7 +54,12 @@ void test("N101 R7: en PostgreSQL las altas simultáneas no superan el tope en n
             (await repos.expenseCategoryRepository.listAll()).length,
         ],
         [
-            new PersonalCategoryAccess(repos.userRepository, repos.recurringPaymentRepository),
+            new PersonalCategoryAccess(
+                repos.userRepository,
+                repos.recurringPaymentRepository,
+                repos.accountRepository,
+                repos.installmentPurchaseRepository,
+            ),
             context.ownerUserId,
             PERSONAL_BASE_CATEGORIES.length,
         ],

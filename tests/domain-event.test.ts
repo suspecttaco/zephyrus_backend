@@ -70,6 +70,7 @@ const EXPECTED_TYPES = [
     "user.support_email_change_cancelled",
     "user.support_email_change_applied",
     "user.support_email_change_failed",
+    "installment_purchase.updated",
 ];
 
 void test("R2: el catalogo contiene exactamente los 63 tipos y quince agregados", () => {

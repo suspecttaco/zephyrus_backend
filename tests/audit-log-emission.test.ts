@@ -633,6 +633,19 @@ void test("N93 R14: cambiar la fecha de asiento deja su entrada de auditoria", a
     });
 });
 
+void test("N102 R24: editar una compra deja su entrada de auditoria", async () => {
+    await withPostingDateWorld(async (world, app) => {
+        const card = await world.cycleCard();
+        const purchase = await world.purchase(card.id);
+        const path = `/api/v1/compras-plazos/${String(purchase.id)}`;
+        const entries = await audited(app, "installment_purchase.updated", () =>
+            app.call("PATCH", path, world.ana, { description: "Portatil" }),
+        );
+        assert.deepEqual(actions(entries), ["installment_purchase.updated"]);
+        assert.equal(entries[0].actorId, world.ana.user.id);
+    });
+});
+
 void test("N98 R24: cada paso de una solicitud de soporte deja su entrada de auditoria", async () => {
     const entries = await supportLifecycle();
     for (const entry of entries) observed.add(entry.action);

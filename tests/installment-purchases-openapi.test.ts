@@ -20,16 +20,18 @@ const codes = (method: string, path: string): string[] =>
         .filter((code) => code !== "default")
         .sort();
 
-void test("R16, N83 R10: el documento declara las nueve operaciones de /compras-plazos con seguridad Bearer sin la inglesa", () => {
+void test("R16, N83 R10: el documento declara las once operaciones de /compras-plazos con seguridad Bearer sin la inglesa", () => {
     assert.deepEqual(operations.map(key).sort(), [
         "GET /compras-plazos",
         "GET /compras-plazos/resumen",
         "GET /compras-plazos/{id}",
+        "PATCH /compras-plazos/{id}",
         "POST /compras-plazos",
         "POST /compras-plazos/simular",
         "POST /compras-plazos/{id}/adelantar",
         "POST /compras-plazos/{id}/cancelar",
         "POST /compras-plazos/{id}/fecha-asiento/simular",
+        "POST /compras-plazos/{id}/simular",
         "PUT /compras-plazos/{id}/fecha-asiento",
     ]);
     assert.ok(doc.tags.some((tag) => tag.name === "Compras a meses"));
@@ -48,10 +50,15 @@ void test("R16: en compras a plazos, los codigos documentados de cada operacion 
     assert.deepEqual(codes("get", "/compras-plazos/resumen"), ["200", "400", "401", "405"]);
     assert.deepEqual(codes("get", "/compras-plazos/{id}"), ["200", "400", "401", "404", "405"]);
     const errors = ["400", "401", "403", "404", "405", "409", "413", "415"];
-    for (const action of ["adelantar", "cancelar", "fecha-asiento/simular"]) {
+    for (const action of ["adelantar", "cancelar"]) {
         assert.deepEqual(codes("post", `/compras-plazos/{id}/${action}`), ["200", ...errors]);
     }
-    assert.deepEqual(codes("put", "/compras-plazos/{id}/fecha-asiento"), ["200", ...errors]);
+    const reschedule = ["200", ...errors, "422"];
+    assert.deepEqual(codes("post", "/compras-plazos/{id}/fecha-asiento/simular"), reschedule);
+    assert.deepEqual(codes("put", "/compras-plazos/{id}/fecha-asiento"), reschedule);
+    const edition = ["200", "400", "401", "403", "404", "405", "409", "413", "415", "422"];
+    assert.deepEqual(codes("patch", "/compras-plazos/{id}"), edition);
+    assert.deepEqual(codes("post", "/compras-plazos/{id}/simular"), edition);
     assert.deepEqual(codes("post", "/compras-plazos/simular"), [
         "200",
         "400",
@@ -147,6 +154,9 @@ void test("R16: las respuestas reales de cada ruta cumplen el contrato", async (
             const posting = `${INSTALLMENT_PURCHASES}/${id}/fecha-asiento`;
             await app.call("PUT", posting, world.ana, { postedDate: "2026-12-14" });
             await app.call("POST", `${posting}/simular`, world.ana, { postedDate: "2026-12-11" });
+            const change = { description: "Portatil", category: "RENT" };
+            await app.call("POST", `${INSTALLMENT_PURCHASES}/${id}/simular`, world.ana, change);
+            await app.call("PATCH", `${INSTALLMENT_PURCHASES}/${id}`, world.ana, change);
             await world.advance(world.ana, id, { count: 2 });
             await world.advance(world.ana, id, { amountInCents: 1_500 });
             await world.cancel(world.ana, id, {});

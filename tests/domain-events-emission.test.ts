@@ -1086,6 +1086,20 @@ void test("N93 R14: cambiar la fecha de asiento registra installment_purchase.re
     });
 });
 
+void test("N102 R24: editar una compra registra installment_purchase.updated personal y sin grupo", async () => {
+    await withPostingDateWorld(async (world, app) => {
+        const card = await world.cycleCard();
+        const purchase = await world.purchase(card.id);
+        const path = `/api/v1/compras-plazos/${String(purchase.id)}`;
+        const events = await emitted(app, async () => {
+            await app.call("PATCH", path, world.ana, { description: "Portatil" });
+        });
+        assert.deepEqual(typesOf(events), ["installment_purchase.updated"]);
+        assert.equal(events[0].groupId, null);
+        assert.equal(events[0].actorId, world.ana.user.id);
+    });
+});
+
 void test("N98 R24: cada paso de una solicitud de soporte emite su evento", async () => {
     const entries = await supportLifecycle();
     for (const entry of entries) observedTypes.add(entry.action);

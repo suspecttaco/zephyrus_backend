@@ -94,6 +94,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "CreateHouseholdInvitations1793789040000",
             "PaymentReminders1793789100000",
             "EditableCategories1793789160000",
+            "InstallmentPurchaseEdit1793789220000",
         ],
     );
 });
@@ -191,6 +192,7 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
         "ix_gastos_reporte",
         "ix_grupos_hogar_creado_por",
         "ix_installment_purchases_account_id",
+        "ix_installment_purchases_categoria_propia",
         "ix_installment_purchases_next_charge",
         "ix_inversiones_creado_por",
         "ix_inversiones_grupo",

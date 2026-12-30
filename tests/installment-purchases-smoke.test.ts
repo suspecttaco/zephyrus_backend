@@ -71,8 +71,19 @@ void test("R18: el flujo completo de compras a plazos sobre el servidor real en 
             [[1_000, "Reembolso: Laptop"]],
         );
 
+        const editable = String((await world.purchase(card.id)).id);
+        const body = { totalAmountInCents: 4_000, totalInstallments: 4, description: "Monitor" };
+        const simulated = await app.call("POST", `${INSTALLMENT_PURCHASES}/${editable}/simular`, world.ana, body);
+        const edited = await app.call("PATCH", `${INSTALLMENT_PURCHASES}/${editable}`, world.ana, body);
+        assert.equal(edited.status, 200, JSON.stringify(edited.body));
+        assert.deepEqual(simulated.body, edited.body);
+        assert.equal(edited.body.cardDebtChangeInCents, -2_000);
+        assert.equal((await world.account(world.ana, card.id)).body.installmentReservedInCents, 3_000);
+        assert.equal((await world.cancel(world.ana, editable, {})).status, 200);
+        assert.equal((await world.account(world.ana, card.id)).body.balanceInCents, 9_000);
+
         const listed = await world.list(world.ana, card.id, "activa=false");
-        assert.equal(listed.body.total, 2);
+        assert.equal(listed.body.total, 3);
         assert.equal((await world.list(world.beto, card.id)).status, 404);
     });
 });

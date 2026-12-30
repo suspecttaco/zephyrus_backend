@@ -731,6 +731,30 @@ void test("cada código que declara una operación nueva se observa en las prueb
                 await record(method, path.replace(String(planned.body.id), stranger), owner, { postedDate: null });
             }
             await record("GET", posting, owner);
+            const retired = await app.call("POST", "/api/v1/categorias", owner, { name: "Retirada" });
+            const settled = await app.call(
+                "POST",
+                "/api/v1/compras-plazos",
+                owner,
+                plan({ totalInstallments: 1, monthlyPaymentInCents: 2_000, category: retired.body.id }),
+            );
+            await app.call("DELETE", `/api/v1/categorias/${String(retired.body.id)}`, owner);
+            const reactivating = `/api/v1/compras-plazos/${String(settled.body.id)}/fecha-asiento`;
+            const afterStart = new Date(Date.parse(String(settled.body.startDate)) + 2 * 86_400_000)
+                .toISOString()
+                .slice(0, 10);
+            await record("PUT", reactivating, owner, { postedDate: afterStart });
+            await record("POST", `${reactivating}/simular`, owner, { postedDate: afterStart });
+            for (const [method, path] of [
+                ["PATCH", installments],
+                ["POST", `${installments}/simular`],
+            ]) {
+                await record(method, path, owner, { description: "Portatil" });
+                await record(method, path, owner, {});
+                await record(method, path, owner, { category: stranger });
+                await record(method, path, owner, { totalAmountInCents: 4_000_000 });
+                await record(method, path.replace(String(planned.body.id), stranger), owner, { description: "x" });
+            }
             const advanced = await app.call(
                 "POST",
                 "/api/v1/compras-plazos",

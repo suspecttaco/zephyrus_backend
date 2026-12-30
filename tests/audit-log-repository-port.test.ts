@@ -45,7 +45,7 @@ void test("R16: ningun archivo de src crea jobs de purga ni sentencias de borrad
             entry.isDirectory() ? walk(join(dir, entry.name)) : [join(dir, entry.name)],
         );
     // Los down de las migraciones que extienden el catalogo son las unicas excepciones declaradas: borran solo las filas
-    // de su propio catalogo (seguridad, prestamos, inversiones, listas de compras, contactos, deudas, pagos recurrentes, sesiones renovables, cuenta, códigos de cambio, fecha de asiento, acceso con Google), con el trigger deshabilitado, para poder estrechar el CHECK.
+    // de su propio catalogo (seguridad, prestamos, inversiones, listas de compras, contactos, deudas, pagos recurrentes, sesiones renovables, cuenta, códigos de cambio, fecha de asiento, acceso con Google, edicion de compras), con el trigger deshabilitado, para poder estrechar el CHECK.
     const reversibleCatalogMigrations = [
         "1793787240000-add-security-audit-to-audit-logs.ts",
         "1793787420000-create-loans.ts",
@@ -65,6 +65,7 @@ void test("R16: ningun archivo de src crea jobs de purga ni sentencias de borrad
         "1793788800000-google-sign-in.ts",
         "1793788980000-account-support.ts",
         "1793789100000-payment-reminders.ts",
+        "1793789220000-installment-purchase-edit.ts",
         // Borrar una cuenta anula sus datos personales en la bitácora, nunca la fila.
         "postgres-audit-log-repository.ts",
     ];

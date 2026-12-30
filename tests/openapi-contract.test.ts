@@ -391,6 +391,9 @@ async function installmentPurchasesFlow(): Promise<void> {
         await app.call("POST", `${INSTALLMENT_PURCHASES}/simular`, world.ana, world.purchaseBody(card.id));
         await app.call("PUT", `${INSTALLMENT_PURCHASES}/${id}/fecha-asiento`, world.ana, { postedDate: null });
         await app.call("POST", `${INSTALLMENT_PURCHASES}/${id}/fecha-asiento/simular`, world.ana, { postedDate: null });
+        const change = { description: "Portatil", category: "RENT" };
+        await app.call("POST", `${INSTALLMENT_PURCHASES}/${id}/simular`, world.ana, change);
+        await app.call("PATCH", `${INSTALLMENT_PURCHASES}/${id}`, world.ana, change);
         await world.advance(world.ana, id, { count: 2 });
         await world.advance(world.ana, id, { count: 99 });
         await world.advance(world.ana, id, { count: 0 });

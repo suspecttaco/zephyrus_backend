@@ -212,6 +212,13 @@
       "files": ["tests/integration/account-summary-concurrency.itest.ts", "tests/account-summary-concurrency.test.ts"],
       "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
     },
+    "installment-edit-contract": {
+      "files": [
+        "tests/installment-edit-contract.test.ts",
+        "tests/integration/installment-edit-contract-postgres.itest.ts"
+      ],
+      "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
+    },
     "installment-purchase-concurrency-contract": {
       "files": [
         "tests/integration/installment-purchases-concurrency.itest.ts",

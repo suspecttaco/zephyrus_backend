@@ -189,6 +189,7 @@ void test("R3: snapshots de cuenta, movimiento y compra MSI", () => {
         "accountId",
         "active",
         "advancedInstallments",
+        "category",
         "chargeDay",
         "createdAt",
         "description",

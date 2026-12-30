@@ -86,6 +86,7 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/compras-plazos/:id/cancelar",
         "/api/v1/compras-plazos/:id/fecha-asiento",
         "/api/v1/compras-plazos/:id/fecha-asiento/simular",
+        "/api/v1/compras-plazos/:id/simular",
         "/api/v1/compras-plazos/resumen",
         "/api/v1/compras-plazos/simular",
         "/api/v1/contactos",

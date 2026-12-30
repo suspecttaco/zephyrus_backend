@@ -10,6 +10,8 @@ import { AccountType, MovementType, PurchaseCycle } from "../../src/domain/enums
 import { UniqueConstraintViolationError } from "../../src/domain/errors.js";
 import { Money } from "../../src/domain/value-objects/money.js";
 import { DEMO_USER_ID } from "./fixtures.js";
+import { User } from "../../src/domain/entities/user.js";
+import { erasureFor } from "../support/account-erasure-support.js";
 import type { ContractBackend, ContractRepositories } from "./repository-contract.js";
 
 const NOT_A_UUID = "not-a-uuid";
@@ -400,6 +402,88 @@ export function defineInstallmentPurchaseRepositoryContract(
                     }),
                     [],
                 );
+            }));
+
+        const ownCategory = (userId: string) => ({
+            id: randomUUID(),
+            userId,
+            groupId: null,
+            base: null,
+            name: "Mascotas",
+            archivedAt: null,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+
+        void test("N102 R5, R8, R26: la categoria se guarda, cuenta solo en compras activas y referencia la propia", () =>
+            withRepos(async (repos) => {
+                const custom = ownCategory(DEMO_USER_ID);
+                await repos.ownCategoryRepository.save(custom);
+                const { card, purchases } = await seed(repos, [1_000, 2_000, 3_000]);
+                const [first, second, third] = purchases;
+                assert.equal((await repos.installmentPurchaseRepository.findById(first.id))?.category, null);
+                assert.equal(await repos.ownCategoryRepository.isReferenced(custom.id), false);
+                first.categorize(custom.id);
+                second.categorize("OTHER");
+                third.categorize(custom.id);
+                third.cancel();
+                for (const purchase of purchases) await repos.installmentPurchaseRepository.save(purchase);
+                const stored = await repos.installmentPurchaseRepository.findById(first.id);
+                assert.equal(stored?.category, custom.id);
+                const count = (ids: string[], category: string) =>
+                    repos.installmentPurchaseRepository.countActiveByCategory(ids, category);
+                assert.equal(await count([card.id], custom.id), 1);
+                assert.equal(await count([card.id], "OTHER"), 1);
+                assert.equal(await count([randomUUID(), NOT_A_UUID], custom.id), 0);
+                assert.equal(await count([], custom.id), 0);
+                assert.equal(await repos.ownCategoryRepository.isReferenced(custom.id), true);
+                first.categorize(null);
+                await repos.installmentPurchaseRepository.save(first);
+                assert.equal((await repos.installmentPurchaseRepository.findById(first.id))?.category, null);
+                assert.equal(await repos.ownCategoryRepository.isReferenced(custom.id), true);
+            }));
+
+        void test("N102 R26: borrar la cuenta con una compra de categoria propia deja sin compras ni categorias", () =>
+            withRepos(async (repos) => {
+                const user = User.create({
+                    id: randomUUID(),
+                    name: "Categorizada",
+                    email: "categorizada@example.com",
+                    passwordHash: "hash",
+                });
+                await repos.userRepository.save(user);
+                const custom = ownCategory(user.id);
+                await repos.ownCategoryRepository.save(custom);
+                const card = Account.create({
+                    id: randomUUID(),
+                    userId: user.id,
+                    name: "Tarjeta",
+                    type: AccountType.CREDIT,
+                    creditLimitInCents: 10_000_000,
+                    cutOffDay: 15,
+                });
+                await repos.accountRepository.save(card);
+                const purchase = newPurchase(card.id);
+                purchase.categorize(custom.id);
+                await repos.installmentPurchaseRepository.save(purchase);
+                await repos.movementRepository.save(
+                    Movement.create({
+                        id: randomUUID(),
+                        accountId: card.id,
+                        type: MovementType.EXPENSE,
+                        amountInCents: 1_000,
+                        category: custom.id,
+                        description: "cargo",
+                        installmentPurchaseId: purchase.id,
+                        installmentNumber: 1,
+                    }),
+                );
+
+                await erasureFor(repos).erase({ userId: user.id, actorId: user.id });
+
+                assert.equal(await repos.installmentPurchaseRepository.findById(purchase.id), null);
+                assert.deepEqual(await repos.ownCategoryRepository.listByScope({ userId: user.id }), []);
+                assert.deepEqual(await repos.movementRepository.findByInstallmentPurchase(purchase.id), []);
             }));
 
         void test("R6/R17: dos movimientos con el mismo numero de mensualidad de una compra se rechazan", () =>

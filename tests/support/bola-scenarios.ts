@@ -561,6 +561,21 @@ function installmentPurchaseCases(): BodyCase[] {
             expect: [422, 422, 422, 200, 422],
         },
         {
+            title: "PATCH /compras-plazos/{id}: compra de otro usuario",
+            method: "PATCH",
+            request: (_ids, foreign) => ({
+                path: `/compras-plazos/${foreign.purchase}`,
+                body: { description: "Ajena" },
+            }),
+            expect: [404, 404, 404, 200, 404],
+        },
+        {
+            title: "POST /compras-plazos/{id}/simular: compra de otro usuario",
+            method: "POST",
+            request: act("simular", { description: "Ajena" }),
+            expect: [404, 404, 404, 200, 404],
+        },
+        {
             title: "PUT /compras-plazos/{id}/fecha-asiento: compra de otro usuario",
             method: "PUT",
             request: act("fecha-asiento", { postedDate: null }),
