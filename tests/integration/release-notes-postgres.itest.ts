@@ -1,21 +1,25 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import type { DataSource } from "typeorm";
 import { CreateReleaseNote } from "../../src/application/use-cases/release-notes/create-release-note.js";
+import { DeleteReleaseNote } from "../../src/application/use-cases/release-notes/delete-release-note.js";
+import { MaterializeReleaseNotifications } from "../../src/application/use-cases/release-notes/materialize-release-notifications.js";
 import { ListPendingReleaseNotes } from "../../src/application/use-cases/release-notes/list-pending-release-notes.js";
 import { civilToIso } from "../../src/domain/civil-date.js";
-import { UserRole } from "../../src/domain/enums.js";
+import { ReleaseNoteStatus, UserRole } from "../../src/domain/enums.js";
 import { UnauthenticatedError } from "../../src/domain/errors.js";
 import { migrations } from "../../src/infrastructure/postgres/migrations/index.js";
 import { migrateToLatest, revertLastMigration } from "../../src/infrastructure/postgres/migrator.js";
 import { createPostgresRepositories } from "../../src/infrastructure/postgres/index.js";
 import { defineReleaseNoteRepositoryContract } from "../contracts/release-note-repository-contract.js";
 import { DEMO_USER_ID } from "../contracts/fixtures.js";
-import { day, newReleaseNote } from "../support/release-note-support.js";
+import { day, newReleaseNote, publishedNote } from "../support/release-note-support.js";
 import { connectTestDataSource, createPostgresBackend, openTestDataSource } from "./postgres-test-support.js";
 
 const TABLES = "CreateReleaseNotes1793789280000";
 const HISTORY = "LoadReleaseNotesHistory1793789340000";
+const NOTIFICATIONS = "ReleaseNoteNotifications1793789400000";
 
 const EXPECTED_HISTORY = [
     [
@@ -94,6 +98,78 @@ void test("R16: no se puede insertar la marca de una cuenta eliminada", async ()
     await dataSource.query(`UPDATE users SET deleted_at = now() WHERE id = $1`, [DEMO_USER_ID]);
     await assert.rejects(repos.releaseNoteRepository.advanceSeen(DEMO_USER_ID, new Date()), UnauthenticatedError);
     assert.equal(await repos.releaseNoteRepository.findSeen(DEMO_USER_ID), null);
+});
+
+const materializer = (repos: ReturnType<typeof createPostgresRepositories>) =>
+    new MaterializeReleaseNotifications({
+        notes: repos.releaseNoteRepository,
+        notifications: repos.notificationRepository,
+        users: repos.userRepository,
+        unitOfWork: repos.unitOfWork,
+    });
+
+void test("R21, R25: consultas simultáneas dejan un aviso y borrar el borrador lo elimina con él", async () => {
+    await createPostgresBackend(dataSource);
+    const repos = createPostgresRepositories(dataSource);
+    const note = publishedNote("2030-01-01T00:00:00.000Z");
+    await repos.releaseNoteRepository.create(note);
+    const materialize = materializer(repos);
+    await Promise.all([1, 2, 3, 4].map(() => materialize.execute(DEMO_USER_ID)));
+    assert.equal(await repos.notificationRepository.countUnread(DEMO_USER_ID), 1);
+
+    await repos.releaseNoteRepository.save(note.apply({ status: ReleaseNoteStatus.DRAFT }, new Date()));
+    const remove = new DeleteReleaseNote({
+        notes: repos.releaseNoteRepository,
+        notifications: repos.notificationRepository,
+        unitOfWork: repos.unitOfWork,
+    });
+    await remove.execute({ context: { ownerUserId: DEMO_USER_ID, role: UserRole.SYSTEM_ADMIN }, noteId: note.id });
+    assert.equal(await repos.releaseNoteRepository.findById(note.id), null);
+    assert.deepEqual(await dataSource.query(`SELECT id FROM notificaciones`), []);
+});
+
+void test("R28: una cuenta eliminada no recibe avisos", async () => {
+    await createPostgresBackend(dataSource);
+    const repos = createPostgresRepositories(dataSource);
+    await repos.releaseNoteRepository.create(publishedNote("2030-01-01T00:00:00.000Z"));
+    await dataSource.query(`UPDATE users SET deleted_at = now() WHERE id = $1`, [DEMO_USER_ID]);
+    await materializer(repos).execute(DEMO_USER_ID);
+    assert.deepEqual(await dataSource.query(`SELECT id FROM notificaciones`), []);
+});
+
+void test("R31: la migración de los avisos baja borrándolos y vuelve a subir con sus restricciones", async () => {
+    await createPostgresBackend(dataSource);
+    const current = await connectTestDataSource({ dropSchema: true });
+    try {
+        await migrateToLatest(current);
+        const repos = createPostgresRepositories(current);
+        const note = publishedNote("2030-01-01T00:00:00.000Z");
+        await repos.releaseNoteRepository.create(note);
+        await current.query(
+            `INSERT INTO users (id, email, password_hash, name, role, created_at)
+             VALUES ($1, 'aviso@example.test', 'h', 'A', 'MEMBER', '2026-11-01T00:00:00Z')`,
+            [DEMO_USER_ID],
+        );
+        await materializer(repos).execute(DEMO_USER_ID);
+        await assert.rejects(
+            current.query(`UPDATE notificaciones SET monto_centavos = 100`),
+            /ck_notificaciones_monto/,
+        );
+        await assert.rejects(current.query(`UPDATE notificaciones SET novedad_id = NULL`), /ck_notificaciones_/);
+        await assert.rejects(
+            current.query(
+                `INSERT INTO notificaciones (id, usuario_id, tipo, monto_centavos, mensaje, creado_en, cuenta_id, fecha_corte)
+                 VALUES ($1, $2, 'CARD_CUTOFF_REMINDER', NULL, 'x', now(), $1, '2030-01-01')`,
+                [randomUUID(), DEMO_USER_ID],
+            ),
+            /ck_notificaciones_monto/,
+        );
+        assert.equal(await revertLastMigration(current), NOTIFICATIONS);
+        assert.deepEqual(await current.query(`SELECT id FROM notificaciones`), []);
+        assert.deepEqual(await migrateToLatest(current), [NOTIFICATIONS]);
+    } finally {
+        await current.destroy();
+    }
 });
 
 void test("R13, R18: la migración carga el historial sin aviso, y baja y sube", async () => {

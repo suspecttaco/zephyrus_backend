@@ -2,7 +2,8 @@ import { randomUUID } from "node:crypto";
 import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { Notification } from "../../src/domain/entities/notification.js";
-import { NotificationType, SettlementStatus } from "../../src/domain/enums.js";
+import { NotificationType, ReleaseNoteStatus, SettlementStatus } from "../../src/domain/enums.js";
+import { publishedNote } from "../support/release-note-support.js";
 import { DEMO_USER_ID, OTHER_USER_ID } from "./fixtures.js";
 import { seedSettlement, transitionEntry } from "./settlement-history-contract.js";
 import type { ContractBackend, ContractRepositories } from "./repository-contract.js";
@@ -425,6 +426,41 @@ export function defineNotificationRepositoryContract(
                 });
                 assert.equal(found.total, 2);
                 assert.equal(found.items[0].recurringPaymentId, sourceId);
+            }));
+
+        void test("N104 R21, R23, R25: el aviso de novedad es único, no tiene monto y se oculta al retirarla", () =>
+            withBackend(async ({ notificationRepository: inbox, releaseNoteRepository: notes }) => {
+                const note = publishedNote(minutes(0).toISOString());
+                await notes.create(note);
+                const notice = (userId: string) =>
+                    Notification.createForReleaseNote({
+                        id: randomUUID(),
+                        userId,
+                        releaseNoteId: note.id,
+                        publishedAt: minutes(0),
+                    });
+                const mine = notice(DEMO_USER_ID);
+                assert.equal(await inbox.createMany([mine]), 1);
+                assert.equal(await inbox.createMany([notice(DEMO_USER_ID)]), 0);
+                assert.equal(await inbox.createMany([notice(OTHER_USER_ID)]), 1);
+                assert.deepEqual((await inbox.findOwned(mine.id, DEMO_USER_ID))?.toProps(), mine.toProps());
+
+                const withdrawn = note.apply({ status: ReleaseNoteStatus.DRAFT }, minutes(1));
+                await notes.save(withdrawn);
+                assert.equal((await inbox.search({ userId: DEMO_USER_ID, ...PAGE })).total, 0);
+                assert.equal(await inbox.countUnread(DEMO_USER_ID), 0);
+                assert.equal(await inbox.findOwned(mine.id, DEMO_USER_ID), null);
+                assert.equal(await inbox.markRead(mine.id, DEMO_USER_ID, minutes(2)), null);
+                assert.equal(await inbox.markAllRead(DEMO_USER_ID, minutes(2)), 0);
+
+                await notes.save(withdrawn.apply({ status: ReleaseNoteStatus.PUBLISHED }, minutes(3)));
+                assert.equal(await inbox.countUnread(DEMO_USER_ID), 1);
+                assert.equal((await inbox.markRead(mine.id, DEMO_USER_ID, minutes(4)))?.isRead(), true);
+                assert.equal(await inbox.markAllRead(OTHER_USER_ID, minutes(4)), 1);
+
+                await inbox.deleteByReleaseNote(note.id);
+                assert.equal((await inbox.search({ userId: DEMO_USER_ID, ...PAGE })).total, 0);
+                assert.equal((await inbox.search({ userId: OTHER_USER_ID, ...PAGE })).total, 0);
             }));
 
         void test("R2: las notificaciones creadas en una transaccion que falla se revierten y las confirmadas se conservan", () =>

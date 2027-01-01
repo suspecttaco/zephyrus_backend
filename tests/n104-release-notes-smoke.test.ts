@@ -18,8 +18,13 @@ void test("A1: el administrador publica una novedad, la cuenta la ve pendiente u
         const stored = (await history(ana)).body;
         assert.deepEqual(stored.data, waiting.data);
         assert.doesNotMatch(JSON.stringify(stored), /version/i);
-        // R17: publicar no genera eventos de dominio, bitácora ni notificaciones.
+        // R17: publicar no genera eventos de dominio ni bitácora.
         assert.deepEqual(await allEvents(app.repos.eventRepository), []);
         assert.deepEqual(await allRecords(app.repos.auditLogRepository), []);
-        assert.equal((await app.call("GET", "/api/v1/notificaciones", ana)).body.total, 0);
+
+        const inbox = (await app.call("GET", "/api/v1/notificaciones", ana)).body;
+        const [notice] = inbox.data as { id: string; type: string; read: boolean }[];
+        assert.deepEqual([inbox.total, notice.type, notice.read], [1, "RELEASE_NOTE", false]);
+        assert.equal((await app.call("PATCH", `/api/v1/notificaciones/${notice.id}/leida`, ana, {})).status, 200);
+        assert.deepEqual((await app.call("GET", "/api/v1/notificaciones/no-leidas", ana)).body, { unreadCount: 0 });
     }));

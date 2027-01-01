@@ -1156,7 +1156,15 @@ export async function assertListings(harness: BolaHarness): Promise<void> {
     const inbox = async (actor: Authenticated) => {
         const seen = await send(world, "GET", "/notificaciones", world.tokens[actor]);
         const count = await send(world, "GET", "/notificaciones/no-leidas", world.tokens[actor]);
-        return { ids: dataOf(seen.json as Json).map((item) => String(item.id)), count: JSON.stringify(count.json) };
+        const items = dataOf(seen.json as Json);
+        const own = items.filter((item) => item.type !== "RELEASE_NOTE");
+        // El mundo publica novedades con aviso: cada cuenta recibe además sus propios avisos.
+        const announced = items.length - own.length;
+        assert.ok(announced > 0, actor);
+        return {
+            ids: own.map((item) => String(item.id)),
+            count: String((count.json as { unreadCount: number }).unreadCount - announced),
+        };
     };
     assert.deepEqual((await inbox("owner")).ids, [ids.notification]);
     // La liquidacion y el aviso de la deuda del hogar que el propietario le registro.

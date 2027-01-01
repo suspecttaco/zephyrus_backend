@@ -335,7 +335,7 @@ void test("R14: sin token o con token invalido las cinco rutas dan 401 antes que
     });
 });
 
-void test("R14: el lector global lee (200) pero no puede marcar (403 antes que el 400); miembro y administrador global marcan lo propio", async () => {
+void test("R14, N104 R29: el lector global lee y marca solo lo propio; miembro y administrador global igual", async () => {
     await withNotifications(async (app) => {
         const w = await world(app);
         await w.settlement();
@@ -343,15 +343,10 @@ void test("R14: el lector global lee (200) pero no puede marcar (403 antes que e
         assert.equal((await w.list(w.lectorGlobal)).status, 200);
         assert.equal((await app.call("GET", `${BASE}/no-leidas`, w.lectorGlobal)).status, 200);
         assert.equal((await app.call("GET", `${BASE}/${String(mine.id)}`, w.lectorGlobal)).status, 404);
-        for (const [path, body] of [
-            [`${BASE}/${String(mine.id)}/leida`, undefined],
-            [`${BASE}/leidas`, undefined],
-            [`${BASE}/leidas`, { read: true }],
-        ] as const) {
-            const reply = await app.call("PATCH", path, w.lectorGlobal, body);
-            assert.equal(reply.status, 403, path);
-            assert.equal(errorCode(reply), "forbidden");
-        }
+        assert.equal((await app.call("PATCH", `${BASE}/${String(mine.id)}/leida`, w.lectorGlobal)).status, 404);
+        assert.deepEqual((await app.call("PATCH", `${BASE}/leidas`, w.lectorGlobal)).body, { updated: 0 });
+        const invalid = await app.call("PATCH", `${BASE}/leidas`, w.lectorGlobal, { read: true });
+        assert.equal(invalid.status, 400);
         assert.equal((await app.call("PATCH", `${BASE}/${String(mine.id)}/leida`, w.beto)).status, 200);
         const admin = await app.actor(UserRole.SYSTEM_ADMIN);
         assert.deepEqual((await app.call("PATCH", `${BASE}/leidas`, admin)).body, { updated: 0 });

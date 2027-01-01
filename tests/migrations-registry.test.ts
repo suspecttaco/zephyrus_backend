@@ -97,6 +97,7 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "InstallmentPurchaseEdit1793789220000",
             "CreateReleaseNotes1793789280000",
             "LoadReleaseNotesHistory1793789340000",
+            "ReleaseNoteNotifications1793789400000",
         ],
     );
 });
@@ -258,7 +259,7 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
     ]);
 });
 
-void test("los índices únicos de las migraciones son los veinticuatro del contrato", () => {
+void test("los índices únicos de las migraciones son los veinticinco del contrato", () => {
     const created = files
         .flatMap((file) =>
             [
@@ -288,6 +289,7 @@ void test("los índices únicos de las migraciones son los veinticuatro del cont
         "uq_movements_recurring_occurrence movements",
         "uq_notificaciones_corte_usuario notificaciones",
         "uq_notificaciones_deuda_hogar_origen notificaciones",
+        "uq_notificaciones_novedad notificaciones",
         "uq_notificaciones_recordatorio notificaciones",
         "uq_participaciones_gasto_gasto_usuario participaciones_gasto",
         "uq_sesiones_refresco_parent sesiones_refresco",

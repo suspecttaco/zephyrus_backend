@@ -230,3 +230,31 @@ void test("R7: cardCutOffMessage recorta un nombre largo para no pasar de 500 ca
     assert.ok(message.endsWith("Paga a tiempo para evitar intereses."));
     assert.doesNotThrow(() => Notification.createCardCutOffReminder({ ...REMINDER, message }));
 });
+
+void test("N104 R23: el aviso de novedad lleva mensaje fijo, sin monto ni referencias y con la fecha de publicación", () => {
+    const publishedAt = new Date("2030-01-02T00:00:00.000Z");
+    const notice = Notification.createForReleaseNote({ id: "n1", userId: "u1", releaseNoteId: "r1", publishedAt });
+    assert.equal(notice.type, NotificationType.RELEASE_NOTE);
+    assert.equal(notice.message, "Hay novedades en la app. Toca para verlas.");
+    assert.equal(notice.createdAt, publishedAt);
+    assert.equal(notice.isRead(), false);
+    assert.equal(notice.amountInCents, null);
+    const { releaseNoteId, id, userId, type, message, createdAt, ...rest } = notice.toProps();
+    assert.equal(releaseNoteId, "r1");
+    assert.deepEqual([id, userId, type, message, createdAt], ["n1", "u1", notice.type, notice.message, publishedAt]);
+    assert.deepEqual(
+        Object.values(rest).filter((value) => value !== null),
+        [],
+    );
+
+    const settlement = Notification.create(props()).toProps();
+    for (const row of [
+        { ...notice.toProps(), amountInCents: 100 },
+        { ...notice.toProps(), releaseNoteId: null },
+        { ...notice.toProps(), accountId: "a1" },
+        { ...settlement, releaseNoteId: "r1" },
+        { ...settlement, amountInCents: null },
+    ]) {
+        assert.throws(() => Notification.restore(row), DomainValidationError);
+    }
+});

@@ -111,6 +111,7 @@ void test("R4: la migración rellena los folios previos por hogar en orden de cr
         "InstallmentPurchaseEdit1793789220000",
         "CreateReleaseNotes1793789280000",
         "LoadReleaseNotesHistory1793789340000",
+        "ReleaseNoteNotifications1793789400000",
     ]);
     assert.deepEqual(await foliosOf(dataSource, GROUP_A), [1, 2, 3, 4]);
     assert.deepEqual(await foliosOf(dataSource, GROUP_B), [1]);
@@ -140,6 +141,7 @@ void test("R4: la migración rellena los folios previos por hogar en orden de cr
         /folio/,
     );
 
+    assert.equal(await revertLastMigration(dataSource), "ReleaseNoteNotifications1793789400000");
     assert.equal(await revertLastMigration(dataSource), "LoadReleaseNotesHistory1793789340000");
     assert.equal(await revertLastMigration(dataSource), "CreateReleaseNotes1793789280000");
     assert.equal(await revertLastMigration(dataSource), "InstallmentPurchaseEdit1793789220000");
@@ -212,6 +214,7 @@ void test("R4: la migración rellena los folios previos por hogar en orden de cr
         "InstallmentPurchaseEdit1793789220000",
         "CreateReleaseNotes1793789280000",
         "LoadReleaseNotesHistory1793789340000",
+        "ReleaseNoteNotifications1793789400000",
     ]);
     assert.deepEqual(await foliosOf(dataSource, GROUP_A), [1, 2, 3, 4]);
 });

@@ -33,7 +33,7 @@ function world() {
     const deps = { notes: repos.releaseNoteRepository, unitOfWork: repos.unitOfWork, now: () => clock.at };
     const create = new CreateReleaseNote(deps);
     const update = new UpdateReleaseNote(deps);
-    const remove = new DeleteReleaseNote(deps);
+    const remove = new DeleteReleaseNote({ ...deps, notifications: repos.notificationRepository });
     const list = new ListReleaseNotes(repos.releaseNoteRepository);
     const managed = new ListManagedReleaseNotes(repos.releaseNoteRepository);
     const pending = new ListPendingReleaseNotes(repos.releaseNoteRepository, repos.userRepository);

@@ -2,6 +2,7 @@ import { describe, test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { civilToIso } from "../../src/domain/civil-date.js";
+import { Notification } from "../../src/domain/entities/notification.js";
 import { ReleaseNoteStatus } from "../../src/domain/enums.js";
 import { UniqueConstraintViolationError } from "../../src/domain/errors.js";
 import { day, newReleaseNote, publishedNote } from "../support/release-note-support.js";
@@ -97,6 +98,30 @@ export function defineReleaseNoteRepositoryContract(
                 assert.deepEqual(await datesOf(at(1), 2), [["03", "02"], at(20)]);
                 assert.deepEqual(await datesOf(at(12), 10), [["03", "01"], at(20)]);
                 assert.deepEqual(await datesOf(at(20), 10), [[], null]);
+            }));
+
+        void test("R20, R26: sin notificación son las publicadas con aviso, posteriores y aún no avisadas a la cuenta", () =>
+            withRepos(async ({ releaseNoteRepository: notes, notificationRepository: inbox }) => {
+                const late = publishedNote(at(20), { date: day("2027-01-01") });
+                const early = publishedNote(at(12), { date: day("2027-01-02") });
+                await notes.create(late);
+                await notes.create(early);
+                await notes.create(publishedNote(at(25), { date: day("2027-01-04"), announce: false }));
+                await notes.create(newReleaseNote({ date: day("2027-01-05") }));
+                const idsOf = async (userId: string, after: string) =>
+                    (await notes.findUnnotified(userId, new Date(after))).map((note) => note.id);
+                assert.deepEqual(await idsOf(DEMO_USER_ID, at(1)), [early.id, late.id]);
+                assert.deepEqual(await idsOf(DEMO_USER_ID, at(12)), [late.id]);
+                await inbox.createMany([
+                    Notification.createForReleaseNote({
+                        id: randomUUID(),
+                        userId: DEMO_USER_ID,
+                        releaseNoteId: early.id,
+                        publishedAt: new Date(at(12)),
+                    }),
+                ]);
+                assert.deepEqual(await idsOf(DEMO_USER_ID, at(1)), [late.id]);
+                assert.deepEqual(await idsOf(OTHER_USER_ID, at(1)), [early.id, late.id]);
             }));
 
         void test("R11: la marca solo avanza, es por cuenta y se borra con ella", () =>

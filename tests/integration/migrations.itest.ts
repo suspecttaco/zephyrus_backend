@@ -99,6 +99,7 @@ const ALL_NAMES = [
     "InstallmentPurchaseEdit1793789220000",
     "CreateReleaseNotes1793789280000",
     "LoadReleaseNotesHistory1793789340000",
+    "ReleaseNoteNotifications1793789400000",
 ];
 const DOMAIN_TABLES = [
     "abonos_prestamo",

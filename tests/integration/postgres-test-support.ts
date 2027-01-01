@@ -172,7 +172,7 @@ export async function withAccountColumns<T>(dataSource: DataSource, seed: () => 
 export async function withReminderColumns<T>(dataSource: DataSource, seed: () => Promise<T>): Promise<T> {
     await dataSource.query(
         `ALTER TABLE notificaciones ADD COLUMN fecha_vencimiento date, ADD COLUMN pago_recurrente_id uuid,
-            ADD COLUMN deuda_personal_id uuid`,
+            ADD COLUMN deuda_personal_id uuid, ADD COLUMN novedad_id uuid`,
     );
     await dataSource.query(`ALTER TABLE deudas_hogar ADD COLUMN fecha_vencimiento date`);
     try {
@@ -180,7 +180,7 @@ export async function withReminderColumns<T>(dataSource: DataSource, seed: () =>
     } finally {
         await dataSource.query(
             `ALTER TABLE notificaciones DROP COLUMN fecha_vencimiento, DROP COLUMN pago_recurrente_id,
-                DROP COLUMN deuda_personal_id`,
+                DROP COLUMN deuda_personal_id, DROP COLUMN novedad_id`,
         );
         await dataSource.query(`ALTER TABLE deudas_hogar DROP COLUMN fecha_vencimiento`);
     }
