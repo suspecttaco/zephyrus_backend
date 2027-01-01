@@ -332,6 +332,9 @@ Las escribe el administrador del sistema desde Administración (`/api/v1/novedad
 - Publica la nota de una entrega después de desplegar el backend y el frontend, para no anunciar algo que todavía no está.
 - Para la 2.0: créala con la fecha del despliegue, déjala con aviso y publícala desde Administración.
 - El aviso solo se puede cambiar antes de la primera publicación. Corregir, retirar o republicar no vuelve a avisar.
+- Además del modal, cada entrada con aviso llega a la campana de las cuentas creadas antes de publicarla; se crea cuando la cuenta consulta sus notificaciones. Retirar la entrada oculta el aviso y borrar el borrador lo elimina.
+- Si la creación del aviso falla, la bandeja responde igual, queda el log `release_note_notification_failed` y la siguiente consulta lo reintenta.
+- Revertir la migración `release-note-notifications` borra esos avisos.
 - La migración `load-release-notes-history` carga las entradas anteriores ya publicadas y sin aviso; revertirla las borra, aunque se hayan corregido.
 - La limpieza de datos no borra novedades.
 

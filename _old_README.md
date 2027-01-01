@@ -1477,7 +1477,7 @@ La tabla `notificaciones` guarda una fila por (entrada del historial, destinatar
 
 ### Rutas
 
-Todas bajo `/api/v1/notificaciones`, con `Cache-Control: no-store`. Sin token o con token inválido responden `401` antes de cualquier validación; las lecturas piden `RESOURCE_READ` y las marcas `RESOURCE_WRITE_OWN` (el lector global lee pero recibe `403` al marcar). Otros métodos dan `405` con `Allow`.
+Todas bajo `/api/v1/notificaciones`, con `Cache-Control: no-store`. Sin token o con token inválido responden `401` antes de cualquier validación; las lecturas y las marcas piden `RESOURCE_READ`, así que el lector global también marca las suyas. El tipo `RELEASE_NOTE` avisa de una novedad publicada y es el único con `amountInCents` en `null`. Otros métodos dan `405` con `Allow`.
 
 | Ruta                              | Efecto                                                                                                                                                                                                                                                               |
 | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

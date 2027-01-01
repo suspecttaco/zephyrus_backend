@@ -7,6 +7,7 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 ### Agregado
 
 - Novedades de la app: `GET /api/v1/novedades` (historial), `GET /api/v1/novedades/pendientes` y `PUT /api/v1/novedades/vista` para cualquier cuenta, y `GET`, `POST`, `PATCH` y `DELETE /api/v1/novedades/gestion` para que el administrador del sistema las redacte, publique o retire. Cada entrada es una fecha, sin número de versión; el historial publicado se carga sin aviso. Responde `409` (`date_taken`, `published`, `announce_locked`). Aplica dos migraciones.
+- Aviso de novedades en las notificaciones: cada entrada con aviso llega como `RELEASE_NOTE` a las cuentas creadas antes de publicarla, aunque entren tarde y una sola vez. Se crea al consultar `GET /api/v1/notificaciones` o `/no-leidas`, se oculta mientras la entrada esté retirada (`404`) y se borra con el borrador. Aplica una migración reversible.
 - Invitaciones a hogares: `POST`, `GET` y `DELETE /api/v1/grupohogares/{id}/invitaciones` para quien administra el hogar, y `POST /api/v1/invitaciones/consultar` y `/aceptar` para quien recibe el código. El código es de un solo uso, vence a los 7 días y del código solo se guarda su hash SHA-256; cada hogar admite 10 invitaciones vigentes. Variables `INVITATION_RATE_LIMIT_USER_HOUR` (20) e `INVITATION_RATE_LIMIT_IP_HOUR` (60), 0 desactiva. Aplica una migración.
 - Limpieza automática de datos técnicos caducados (al arrancar y cada 6 horas): sesiones y códigos vencidos, claves de idempotencia de más de 30 días y cola muerta de más de 30 días. No borra datos de los usuarios ni filas de la bitácora. Comando `npm run data:purge` con `--dry-run` y variable `DATA_RETENTION_ENABLED`.
 - Límites por usuario: topes por recurso (cuentas, hogares, miembros, compras a plazos, presupuestos, listas y artículos, préstamos e inversiones), un cupo de 500 escrituras por usuario cada 24 horas (`429 write_quota_exceeded`), un freno de registro por IP y un tope diario para las filas de seguridad de ruido. `GET /api/v1/limites` y `GET /api/v1/grupos/{id}/limites` informan del uso. Variables `USER_WRITE_QUOTA_PER_DAY`, `REGISTER_RATE_LIMIT_IP_HOUR` y `REGISTER_RATE_LIMIT_IP_DAY`.
@@ -20,6 +21,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 ### Cambiado
 
 - Las cuentas `READER` pueden abandonar un hogar; lo registrado se conserva.
+- Las cuentas `READER` pueden marcar como leídas sus notificaciones: `PATCH /api/v1/notificaciones/{id}/leida` y `/leidas` ya no responden `403`.
+- `amountInCents` de una notificación puede ser `null`, solo en `RELEASE_NOTE`.
 - Cambio de compatibilidad: rebasar un tope que ya existía (contactos, pagos recurrentes, deudas y cobros) responde `409 limit_reached`, con `resource` y `limit` en `details`, en lugar de `409 conflict`.
 - Cambio de compatibilidad: el rol global `HOUSEHOLD_ADMIN` pasa a llamarse `SYSTEM_ADMIN` («Administrador del sistema»), con una migración reversible. No se acepta el valor anterior. El rol dentro de un hogar (`GROUP_ADMIN`) no cambia.
 - Cambio de compatibilidad: el administrador del sistema solo accede a los hogares de los que es miembro, con su rol en cada uno; `GET /api/v1/grupohogares`, `/eventos` y `/bitacora` quedan limitados en consecuencia y los recursos ajenos responden `403`.
