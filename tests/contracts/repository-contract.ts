@@ -27,6 +27,7 @@ import type { IExpenseCategoryRepository } from "../../src/domain/repositories/e
 import type { IOwnCategoryRepository } from "../../src/domain/repositories/own-category-repository.js";
 import type { IExpenseParticipationRepository } from "../../src/domain/repositories/expense-participation-repository.js";
 import type { IExpenseRepository } from "../../src/domain/repositories/expense-repository.js";
+import type { IReleaseNoteRepository } from "../../src/domain/repositories/release-note-repository.js";
 import type { IFeedbackRepository } from "../../src/domain/repositories/feedback-repository.js";
 import type { IExpenseRequestRepository } from "../../src/domain/repositories/expense-request-repository.js";
 import type { IHouseholdProjectionRepository } from "../../src/domain/repositories/household-projection-repository.js";
@@ -58,6 +59,7 @@ import type { IHouseholdInvitationRepository } from "../../src/domain/repositori
 
 export interface ContractRepositories {
     feedbackRepository: IFeedbackRepository;
+    releaseNoteRepository: IReleaseNoteRepository;
     supportRequestRepository: ISupportRequestRepository;
     accountRepository: IAccountRepository;
     movementRepository: IMovementRepository;

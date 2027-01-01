@@ -57,6 +57,8 @@ const ALL_NAMES = [
     "PaymentReminders1793789100000",
     "EditableCategories1793789160000",
     "InstallmentPurchaseEdit1793789220000",
+    "CreateReleaseNotes1793789280000",
+    "LoadReleaseNotesHistory1793789340000",
 ];
 
 let dataSource: DataSource;

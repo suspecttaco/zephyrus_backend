@@ -95,6 +95,8 @@ void test("las migraciones registradas siguen el orden de creación del esquema"
             "PaymentReminders1793789100000",
             "EditableCategories1793789160000",
             "InstallmentPurchaseEdit1793789220000",
+            "CreateReleaseNotes1793789280000",
+            "LoadReleaseNotesHistory1793789340000",
         ],
     );
 });
@@ -222,6 +224,7 @@ void test("los índices de las migraciones son exactamente los del contrato y ni
         "ix_movements_reporte",
         "ix_notificaciones_usuario",
         "ix_notificaciones_usuario_no_leidas",
+        "ix_novedades_estado_fecha",
         "ix_pagos_recurrentes_account_id",
         "ix_pagos_recurrentes_categoria_propia",
         "ix_pagos_recurrentes_user_id",

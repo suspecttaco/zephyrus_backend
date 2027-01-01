@@ -59,6 +59,7 @@ void test("no hay .query( en src/infrastructure fuera de la lista permitida", ()
         ["postgres-contact-repository.ts", 1],
         ["postgres-personal-debt-repository.ts", 1],
         ["postgres-recurring-payment-repository.ts", 1],
+        ["postgres-release-note-repository.ts", 1],
         ["postgres-cross-balance-repository.ts", 3],
         ["postgres-event-repository.ts", 1],
         ["postgres-household-projection-repository.ts", 10],

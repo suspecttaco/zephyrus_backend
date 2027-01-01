@@ -3,6 +3,7 @@ import type { ISupportRequestRepository } from "../../src/domain/repositories/su
 import { Feedback } from "../../src/domain/entities/feedback.js";
 import { FeedbackType, GroupRole } from "../../src/domain/enums.js";
 import { randomUUID } from "node:crypto";
+import { newReleaseNote, nextReleaseNoteDate, publishedNote } from "./release-note-support.js";
 import { Account } from "../../src/domain/entities/account.js";
 import { todayIn } from "../../src/application/business-date.js";
 import { addDays } from "../../src/domain/civil-date.js";
@@ -19,6 +20,7 @@ import type { IUserRepository } from "../../src/domain/repositories/user-reposit
 import type { IAccountRepository } from "../../src/domain/repositories/account-repository.js";
 import type { IInstallmentPurchaseRepository } from "../../src/domain/repositories/installment-purchase-repository.js";
 import type { IMovementRepository } from "../../src/domain/repositories/movement-repository.js";
+import type { IReleaseNoteRepository } from "../../src/domain/repositories/release-note-repository.js";
 import type { IFeedbackRepository } from "../../src/domain/repositories/feedback-repository.js";
 import type { INotificationRepository } from "../../src/domain/repositories/notification-repository.js";
 import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
@@ -44,6 +46,7 @@ export interface BolaHarness {
         householdInvitationRepository: IHouseholdInvitationRepository;
         notificationRepository: INotificationRepository;
         feedbackRepository: IFeedbackRepository;
+        releaseNoteRepository: IReleaseNoteRepository;
         supportRequestRepository: ISupportRequestRepository;
         accountRepository: IAccountRepository;
         movementRepository: IMovementRepository;
@@ -78,6 +81,7 @@ export interface HouseholdIds {
     contact: string;
     archivedContact: string;
     feedback: string;
+    releaseNote: string;
     supportRequest: string;
     debt: string;
     householdDebt: string;
@@ -112,6 +116,7 @@ export const HOUSEHOLD_ID_FIELDS = [
     "contact",
     "archivedContact",
     "feedback",
+    "releaseNote",
     "supportRequest",
     "debt",
     "householdDebt",
@@ -393,6 +398,12 @@ async function seedHousehold(
         now: new Date("2026-01-15T12:00:00.000Z"),
     });
     await harness.repos.feedbackRepository.create(feedback);
+    const releaseNote = newReleaseNote({ date: nextReleaseNoteDate() });
+    await harness.repos.releaseNoteRepository.create(releaseNote);
+    // Publicada tras crear las cuentas: sin ella, marcar la vista no cambiaría nada observable.
+    await harness.repos.releaseNoteRepository.create(
+        publishedNote(new Date().toISOString(), { date: nextReleaseNoteDate() }),
+    );
     const supportRequest = SupportRequest.emailChange({
         id: randomUUID(),
         userId: loner.id,
@@ -432,6 +443,7 @@ async function seedHousehold(
         contact,
         archivedContact,
         feedback: feedback.id,
+        releaseNote: releaseNote.id,
         supportRequest: supportRequest.id,
         debt,
         recurringPayment,

@@ -136,6 +136,10 @@ const SPANISH_SEGMENTS = [
     "enlace-contrasena",
     "cambio-correo",
     "vencimiento",
+    "novedades",
+    "pendientes",
+    "vista",
+    "gestion",
 ];
 
 const TECHNICAL_EXCEPTIONS = [

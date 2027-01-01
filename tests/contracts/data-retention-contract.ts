@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { RETENTION_DAYS, RunDataRetention } from "../../src/application/data-retention.js";
 import { createLogger } from "../../src/application/logging/logger.js";
 import { Feedback } from "../../src/domain/entities/feedback.js";
+import { publishedNote } from "../support/release-note-support.js";
 import { FeedbackStatus, FeedbackType } from "../../src/domain/enums.js";
 import { Notification } from "../../src/domain/entities/notification.js";
 import { Group } from "../../src/domain/entities/group.js";
@@ -224,6 +225,12 @@ const SEEDS: Record<StoredRetentionCategory, (repos: RetentionRepos, at: Date) =
     household_invitations: invitation,
 };
 
+async function releaseNote(repos: RetentionRepos, publishedAt: Date): Promise<Row["exists"]> {
+    const note = publishedNote(publishedAt.toISOString());
+    await repos.releaseNoteRepository.create(note);
+    return async () => (await repos.releaseNoteRepository.findById(note.id)) !== null;
+}
+
 // Filas muy antiguas que ninguna categoría puede tocar.
 async function untouchables(repos: RetentionRepos, now: Date): Promise<Row[]> {
     const old = daysBefore(now, 1000);
@@ -232,6 +239,7 @@ async function untouchables(repos: RetentionRepos, now: Date): Promise<Row[]> {
         ["notificación sin leer", notification(repos, old, false)],
         ["comentario resuelto", feedback(repos, old)],
         ["soporte cerrado", support(repos, old)],
+        ["novedad publicada", releaseNote(repos, old)],
         ["fila de ruido de la bitácora", securityRow(repos, "auth.login_failed", old)],
         ["fila de seguridad de la bitácora", securityRow(repos, "auth.login_succeeded", old)],
         ["auth.account_deleted", securityRow(repos, "auth.account_deleted", old)],

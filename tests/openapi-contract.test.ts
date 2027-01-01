@@ -21,6 +21,7 @@ import { seedCard, seedDebit } from "./support/card-payment-support.js";
 import { INSTALLMENT_PURCHASES, withInstallmentWorld } from "./support/installment-http.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
 import { withFeedbackWorld } from "./support/feedback-support.js";
+import { withReleaseNoteWorld } from "./support/release-note-support.js";
 import { RECURRING, paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
 import {
     CURRENCIES,
@@ -607,6 +608,24 @@ async function feedbackFlow(): Promise<void> {
     });
 }
 
+async function releaseNotesFlow(): Promise<void> {
+    await withReleaseNoteWorld(
+        async ({ ana, admin, create, update, remove, managed, history, pending, seen, publish }) => {
+            await publish("2027-01-05", "Con aviso");
+            const draft = String((await create(admin, { date: "2027-01-06", text: "Borrador" })).body.id);
+            await create(admin, { date: "2027-01-06", text: "Repetida" });
+            await update(admin, draft, { announce: false });
+            await managed(admin, "estado=DRAFT");
+            await history(ana);
+            const waiting = (await pending(ana)).body;
+            await seen(ana, { through: waiting.through });
+            await pending(ana);
+            await remove(admin, draft);
+            await remove(admin, draft);
+        },
+    );
+}
+
 async function recurringPaymentsFlow(): Promise<void> {
     await withRecurringWorld(async (world, app) => {
         const accountId = await world.account(world.ana);
@@ -736,6 +755,7 @@ before(async () => {
     await shoppingListsFlow();
     await contactsFlow();
     await feedbackFlow();
+    await releaseNotesFlow();
     await recurringPaymentsFlow();
     await userPreferencesFlow();
     await personalDebtsFlow();

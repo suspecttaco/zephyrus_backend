@@ -82,6 +82,9 @@ export async function deletionWorld(api: DeletionApi) {
     const b = beto.token;
     const today = new Date().toISOString().slice(0, 10);
     await ok(api, "POST", "/comentarios", a, { type: "IDEA", message: "Comentario de Ana" });
+    for (const token of [a, b]) {
+        await ok(api, "PUT", "/novedades/vista", token, { through: "2020-01-01T00:00:00.000Z" });
+    }
 
     const debit = await idOf(ok(api, "POST", "/cuentas", a, { name: "Débito", type: "DEBIT" }));
     const credit = await idOf(

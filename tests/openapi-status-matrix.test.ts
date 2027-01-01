@@ -38,6 +38,7 @@ import { metricsFlow } from "./support/metrics-flow.js";
 import { refreshFlow } from "./support/refresh-flow.js";
 import { CONTACTS, withContactWorld } from "./support/contact-http.js";
 import { FEEDBACK, withFeedbackWorld } from "./support/feedback-support.js";
+import { MANAGED, NOTES, withReleaseNoteWorld } from "./support/release-note-support.js";
 import { RECURRING, paymentBody, withRecurringWorld } from "./support/recurring-payment-http.js";
 import { CURRENCIES, LOCALES, preferencesPath, withPreferencesWorld } from "./support/user-preferences-http.js";
 import { RecurringPayment } from "../src/domain/entities/recurring-payment.js";
@@ -355,6 +356,38 @@ async function feedbackFlow(observed: Observed): Promise<void> {
     });
 }
 
+async function releaseNotesFlow(observed: Observed): Promise<void> {
+    const writeQuota = new WriteQuota(new MemoryLoginAttemptStore(), 9);
+    await withReleaseNoteWorld(
+        async ({ ana, admin, create, update, remove, managed, history, pending, seen }, app) => {
+            const record = (method: string, path: string, status: number): void => {
+                observed.record(method, path, status);
+            };
+            const draft = { date: "2027-01-05", text: "Borrador" };
+            const created = await create(admin, draft);
+            const id = String(created.body.id);
+            record("POST", MANAGED, created.status);
+            record("POST", MANAGED, (await create(admin, draft)).status);
+            record("PATCH", `${MANAGED}/${id}`, (await update(admin, id, { status: "PUBLISHED" })).status);
+            record("DELETE", `${MANAGED}/${id}`, (await remove(admin, id)).status);
+            record("PATCH", `${MANAGED}/${id}`, (await update(admin, id, { announce: false })).status);
+            record("PATCH", `${MANAGED}/${id}`, (await update(admin, id, { status: "DRAFT" })).status);
+            record("DELETE", `${MANAGED}/${id}`, (await remove(admin, id)).status);
+            record("DELETE", `${MANAGED}/${id}`, (await remove(admin, id)).status);
+            record("PATCH", `${MANAGED}/${id}`, (await update(admin, id, { text: "x" })).status);
+            record("POST", MANAGED, (await create(admin, draft)).status);
+            record("PATCH", `${MANAGED}/${id}`, (await update(admin, id, { text: "x" })).status);
+            record("DELETE", `${MANAGED}/${id}`, (await remove(admin, id)).status);
+            record("GET", MANAGED, (await managed(admin)).status);
+            record("GET", NOTES, (await history(ana)).status);
+            record("GET", `${NOTES}/pendientes`, (await pending(ana)).status);
+            record("PUT", `${NOTES}/vista`, (await seen(ana, { through: "2027-01-01T00:00:00Z" })).status);
+            record("GET", `${NOTES}/vista`, (await app.call("GET", `${NOTES}/vista`, ana)).status);
+        },
+        { writeQuota },
+    );
+}
+
 async function invitationFlow(observed: Observed): Promise<void> {
     const writeQuota = new WriteQuota(new MemoryLoginAttemptStore(), 16);
     const invitationThrottle = new InvitationThrottle(new MemoryLoginAttemptStore(), { maxPerUser: 3, maxPerIp: 60 });
@@ -407,6 +440,7 @@ void test("cada código que declara una operación nueva se observa en las prueb
     for (const step of await refreshFlow()) observed.record(step.method, step.path, step.status);
     await googleFlow(observed);
     await feedbackFlow(observed);
+    await releaseNotesFlow(observed);
     await supportHttpFlow((method, path, status) => {
         observed.record(method, path, status);
     });

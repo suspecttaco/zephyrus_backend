@@ -124,6 +124,10 @@
       "files": ["tests/integration/contacts-postgres.itest.ts", "tests/contact-repository-memory.test.ts"],
       "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"
     },
+    "release-note-repository-contract": {
+      "files": ["tests/integration/release-notes-postgres.itest.ts", "tests/release-notes-repository-memory.test.ts"],
+      "reason": "mismo contrato del puerto de novedades en memoria y en PostgreSQL"
+    },
     "feedback-repository-contract": {
       "files": ["tests/integration/feedback-postgres.itest.ts", "tests/feedback-repository-memory.test.ts"],
       "reason": "el contrato define los escenarios una vez y cada capa solo aporta el adaptador (memoria o servicio real)"

@@ -6,6 +6,7 @@ import { DEFAULT_TIME_ZONE } from "../../src/domain/time-zone-catalog.js";
 import { MovementType } from "../../src/domain/enums.js";
 import { Money } from "../../src/domain/value-objects/money.js";
 import { call } from "./bola-world.js";
+import { nextReleaseNoteDate } from "./release-note-support.js";
 import type { Actor, HouseholdIds, IdField, World } from "./bola-world.js";
 
 export type Family = "household" | "personal" | "user-self" | "user-admin" | "catalog" | "public" | "self";
@@ -673,6 +674,71 @@ function contactRows(): BolaRow[] {
             expect: OWN_ONLY(200),
             write: true,
             primary: "archivedContact",
+        },
+    ];
+}
+
+function releaseNoteRows(): BolaRow[] {
+    const managed = "/novedades/gestion";
+    const one = (ids: HouseholdIds): string => `${managed}/${ids.releaseNote}`;
+    return [
+        {
+            operation: "GET /novedades",
+            family: "self",
+            carriers: [],
+            request: () => ({ path: "/novedades" }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
+            operation: "GET /novedades/pendientes",
+            family: "self",
+            carriers: [],
+            request: () => ({ path: "/novedades/pendientes" }),
+            expect: AUTHENTICATED_OK,
+            write: false,
+        },
+        {
+            operation: "PUT /novedades/vista",
+            family: "self",
+            carriers: [],
+            request: () => ({ path: "/novedades/vista", body: { through: new Date().toISOString() } }),
+            expect: by(204, 204, 204, 204, 204, 401),
+            write: true,
+        },
+        {
+            operation: "GET /novedades/gestion",
+            family: "user-admin",
+            carriers: [],
+            request: () => ({ path: managed }),
+            expect: ONLY_ADMIN_200,
+            write: false,
+        },
+        {
+            operation: "POST /novedades/gestion",
+            family: "user-admin",
+            carriers: [],
+            request: () => ({ path: managed, body: { date: civilToIso(nextReleaseNoteDate()), text: "Nueva" } }),
+            expect: ONLY_ADMIN_201,
+            write: true,
+        },
+        {
+            operation: "PATCH /novedades/gestion/{id}",
+            family: "user-admin",
+            carriers: ["path"],
+            request: patch(one, { text: "Corregida" }),
+            expect: ONLY_ADMIN_200,
+            write: true,
+            primary: "releaseNote",
+        },
+        {
+            operation: "DELETE /novedades/gestion/{id}",
+            family: "user-admin",
+            carriers: ["path"],
+            request: read(one),
+            expect: ONLY_ADMIN_204,
+            write: true,
+            primary: "releaseNote",
         },
     ];
 }
@@ -1924,6 +1990,7 @@ export const BOLA_ROWS: readonly BolaRow[] = [
     ...personalFinanceRows(),
     ...contactRows(),
     ...feedbackRows(),
+    ...releaseNoteRows(),
     ...supportRows(),
     ...recurringPaymentRows(),
     ...userPreferencesRows(),

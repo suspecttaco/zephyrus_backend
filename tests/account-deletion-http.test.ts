@@ -527,3 +527,25 @@ void test("N65 R16, R18: se borran sus recordatorios y en los ajenos se sustituy
         await remindUser(deps, { userId: ana.id });
         assert.deepEqual(await reminderOf(ana.id), []);
     }, false));
+
+void test("N104 R16: al borrar la cuenta propia o por el administrador se va su marca de novedades vistas", () =>
+    withRig(async ({ rig, api, code, verify }) => {
+        const root = await systemAdmin(api, rig);
+        const ana = await signUp(api, "Ana");
+        const beto = await signUp(api, "Beto");
+        await rig.flush();
+        await verify(ana);
+        const body = { through: "2020-01-01T00:00:00.000Z" };
+        for (const member of [ana, beto]) {
+            assert.equal((await api("PUT", "/novedades/vista", member.token, body)).status, 204);
+        }
+        const markOf = (member: Member) => rig.repos.releaseNoteRepository.findSeen(member.id);
+
+        assert.equal((await deleteAccount(api, ana, await code(ana))).status, 204);
+        assert.equal(await markOf(ana), null);
+        assert.notEqual(await markOf(beto), null);
+        assert.equal((await api("PUT", "/novedades/vista", ana.token, body)).status, 401);
+
+        assert.equal((await api("DELETE", `/usuarios/${beto.id}`, root.token)).status, 204);
+        assert.equal(await markOf(beto), null);
+    }));
