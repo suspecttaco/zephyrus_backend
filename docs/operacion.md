@@ -325,6 +325,16 @@ La cuenta se elimina desde `POST /api/v1/auth/account-deletion` (la propia) o `D
 - Publica a la vez el backend y el frontend: los miembros de un hogar pueden llegar con `email: null` y `deleted: true`.
 - Revertir la migración `account-deletion` no recupera nada de lo borrado.
 
+## Novedades
+
+Las escribe el administrador del sistema desde Administración (`/api/v1/novedades/gestion`) y cada cuenta las ve una vez al entrar y en su historial. No salen solas con un despliegue.
+
+- Publica la nota de una entrega después de desplegar el backend y el frontend, para no anunciar algo que todavía no está.
+- Para la 2.0: créala con la fecha del despliegue, déjala con aviso y publícala desde Administración.
+- El aviso solo se puede cambiar antes de la primera publicación. Corregir, retirar o republicar no vuelve a avisar.
+- La migración `load-release-notes-history` carga las entradas anteriores ya publicadas y sin aviso; revertirla las borra, aunque se hayan corregido.
+- La limpieza de datos no borra novedades.
+
 ## Verificar
 
 Cada comando tiene un criterio de éxito. Los que usan servicios exigen `npm run db:up && npm run redis:up`; las suites con base real no se ejecutan a la vez entre sí: `test:integration` ya reparte sus archivos en paralelo con una base por archivo, y `test:e2e` usa la base compartida.

@@ -7130,6 +7130,321 @@
       "event": []
     },
     {
+      "id": "1808ab94-cf7e-43e9-8695-afa161a1c459",
+      "name": "Novedades",
+      "description": {
+        "content": "Notas de lo nuevo, una por fecha, que el administrador del sistema publica y cada usuario marca como vistas",
+        "type": "text/plain"
+      },
+      "item": [
+        {
+          "id": "9a3a926d-adcb-4f2f-898b-fa0df432f3ab",
+          "name": "Historial de novedades publicadas",
+          "request": {
+            "description": "Todas las publicadas, con o sin aviso y también las anteriores a la cuenta, por `date` (la más reciente primero; `order=asc` invierte). Los borradores no aparecen. Cada entrada se identifica por su fecha; no hay número de versión.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/novedades",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "novedades"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "order",
+                  "value": "ASC",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "05e5b4e0-b6ea-4ad7-8d49-e03d2f76e133",
+          "name": "Novedades que aún no se han visto",
+          "request": {
+            "description": "Publicadas con aviso cuya primera publicación es posterior a la creación de la cuenta y a la última marca. `data` trae 10 como máximo, la fecha más reciente primero; `through` es la primera publicación más reciente de todas las pendientes (o `null`) y es lo que se envía a `PUT /novedades/vista`.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/novedades/pendientes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "novedades",
+                "pendientes"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "23d90bbb-dd94-4aa7-8eb8-b4dfb1c8d55e",
+          "name": "Marcar las novedades como vistas",
+          "request": {
+            "description": "Guarda en la cuenta el mayor entre la marca actual y `through` (instante ISO 8601 en UTC, no futuro): repetir o enviar uno anterior no retrocede. No consume el cupo diario de escrituras.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/novedades/vista",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "novedades",
+                "vista"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"through\": \"2026-01-01T00:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "94d628e0-1eec-45ce-8297-5d7af10fad1b",
+          "name": "Listar borradores y publicadas (administrador del sistema)",
+          "request": {
+            "description": "Por `date`, la más reciente primero (`order=asc` invierte). `estado` filtra.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/novedades/gestion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "novedades",
+                "gestion"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1",
+                  "disabled": true
+                },
+                {
+                  "key": "limit",
+                  "value": "20",
+                  "disabled": true
+                },
+                {
+                  "key": "order",
+                  "value": "ASC",
+                  "disabled": true
+                },
+                {
+                  "key": "estado",
+                  "value": "DRAFT",
+                  "disabled": true
+                }
+              ],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "e0465f23-18dc-498d-867d-869d1d76229d",
+          "name": "Dar de alta una novedad (administrador del sistema)",
+          "request": {
+            "description": "Nace en `DRAFT`; `announce` es `true` si se omite. Hay como máximo una novedad por fecha (409 `date_taken`).",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/novedades/gestion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "novedades",
+                "gestion"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"date\": \"2026-01-01\",\n  \"text\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "7cc1accc-347d-4a70-89f3-c8142fc2787f",
+          "name": "Corregir, publicar o retirar una novedad (administrador del sistema)",
+          "request": {
+            "description": "Al menos un campo. `status` admite `PUBLISHED` y `DRAFT` (retirar). La primera publicación fija `firstPublishedAt`, que no cambia; después, cambiar `announce` responde 409. Corregir o republicar no vuelve a avisar. Sin cambios efectivos no escribe.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/novedades/gestion/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "novedades",
+                "gestion",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "PATCH",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "5ee55df0-6bcd-4b81-8811-7dacccfb3bb2",
+          "name": "Borrar un borrador (administrador del sistema)",
+          "request": {
+            "description": "Solo borradores: una publicada responde 409 y primero se retira.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/novedades/gestion/:id",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "novedades",
+                "gestion",
+                ":id"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "DELETE"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        }
+      ],
+      "event": []
+    },
+    {
       "id": "cd3c4f8b-ee9f-483d-83b2-4f2cbc787075",
       "name": "Soporte",
       "description": {
