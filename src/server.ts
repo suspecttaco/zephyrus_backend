@@ -226,6 +226,7 @@ async function main(): Promise<void> {
         shoppingListRepository: persistence.shoppingListRepository,
         contactRepository: persistence.contactRepository,
         feedbackRepository: persistence.feedbackRepository,
+        releaseNoteRepository: persistence.releaseNoteRepository,
         feedbackThrottle: new FeedbackThrottle(attemptStore),
         writeQuota:
             usageLimits.writeQuotaPerDay > 0 ? new WriteQuota(attemptStore, usageLimits.writeQuotaPerDay) : undefined,

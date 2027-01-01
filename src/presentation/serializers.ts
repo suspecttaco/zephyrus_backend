@@ -1,3 +1,5 @@
+import type { ReleaseNote } from "../domain/entities/release-note.js";
+import type { PendingReleaseNotes } from "../domain/repositories/release-note-repository.js";
 import type { HouseholdInvitation, InvitationRole } from "../domain/entities/household-invitation.js";
 import type { InvitationView } from "../application/use-cases/invitations/list-invitations.js";
 import type { InvitationPreview } from "../application/use-cases/invitations/preview-invitation.js";
@@ -1880,5 +1882,26 @@ export function serializeSupportAccount({ user, mailEnabled, blockedReason, open
         mailEnabled,
         blockedReason,
         openRequest: openRequest && serializeSupportRequest(openRequest),
+    };
+}
+
+export function serializeReleaseNote(note: ReleaseNote) {
+    return { date: civilToIso(note.date), text: note.text };
+}
+
+export function serializePendingReleaseNotes({ notes, through }: PendingReleaseNotes) {
+    return { data: notes.map(serializeReleaseNote), through: through?.toISOString() ?? null };
+}
+
+export function serializeManagedReleaseNote(note: ReleaseNote) {
+    return {
+        id: note.id,
+        date: civilToIso(note.date),
+        text: note.text,
+        status: note.status,
+        announce: note.announce,
+        createdAt: note.createdAt.toISOString(),
+        updatedAt: note.updatedAt.toISOString(),
+        firstPublishedAt: note.firstPublishedAt?.toISOString() ?? null,
     };
 }

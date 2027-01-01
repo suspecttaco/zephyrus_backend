@@ -39,6 +39,8 @@ import {
     NegativeBalanceError,
     NotFoundError,
     PersistenceUnavailableError,
+    ReleaseNoteConflictError,
+    type ReleaseNoteConflictReason,
     ResourceLimitError,
     SerializationFailureError,
     TooManyAttemptsError,
@@ -83,6 +85,7 @@ export interface ErrorDetail {
         | AccountDeletionBlockReason
         | CategoryConflictReason
         | InstallmentEditConflictReason
+        | ReleaseNoteConflictReason
         | "limit_reached"
         | "write_quota_exceeded";
     groupId?: string;
@@ -256,6 +259,19 @@ function installmentEditConflict({ reason, detail }: InstallmentEditConflictErro
     return build(409, "conflict", [{ ...INSTALLMENT_EDIT_CONFLICTS[reason], reason, ...detail }]);
 }
 
+const RELEASE_NOTE_CONFLICTS: Record<ReleaseNoteConflictReason, { field: string; message: string }> = {
+    date_taken: { field: "date", message: "There is already a release note for that date." },
+    published: { field: "status", message: "A published release note cannot be deleted. Withdraw it first." },
+    announce_locked: {
+        field: "announce",
+        message: "The announcement setting cannot change after the first publication.",
+    },
+};
+
+function releaseNoteConflict({ reason }: ReleaseNoteConflictError): ErrorResponse {
+    return build(409, "conflict", [{ ...RELEASE_NOTE_CONFLICTS[reason], reason }]);
+}
+
 function resourceLimit({ resource, limit }: ResourceLimitError): ErrorResponse {
     const message = ERROR_MESSAGES.limit_reached;
     return build(409, "limit_reached", [{ field: "limit", reason: "limit_reached", resource, limit, message }]);
@@ -344,6 +360,7 @@ export function errorToResponse(error: unknown): ErrorResponse {
     if (error instanceof CategoryConflictError) return categoryConflict(error);
     if (error instanceof InstallmentEditConflictError) return installmentEditConflict(error);
     if (error instanceof AccountDeletionBlockedError) return deletionBlocked(error);
+    if (error instanceof ReleaseNoteConflictError) return releaseNoteConflict(error);
     if (error instanceof InstallmentCycleChargedError || error instanceof InstallmentRescheduleError) {
         return build(409, "conflict", [{ field: "installmentPurchase", message: error.message }]);
     }

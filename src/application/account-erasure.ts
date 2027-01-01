@@ -27,6 +27,7 @@ import type { INotificationRepository } from "../domain/repositories/notificatio
 import type { IOwnCategoryRepository } from "../domain/repositories/own-category-repository.js";
 import type { IPersonalDebtRepository } from "../domain/repositories/personal-debt-repository.js";
 import type { IRecurringPaymentRepository } from "../domain/repositories/recurring-payment-repository.js";
+import type { IReleaseNoteRepository } from "../domain/repositories/release-note-repository.js";
 import type { IRefreshSessionRepository } from "../domain/repositories/refresh-session-repository.js";
 import type { ISupportRequestRepository } from "../domain/repositories/support-request-repository.js";
 import type { IUserPreferencesRepository } from "../domain/repositories/user-preferences-repository.js";
@@ -94,6 +95,7 @@ export interface AccountErasureRepositories extends MemberDependencyRepositories
     notifications: INotificationRepository;
     preferences: Pick<IUserPreferencesRepository, "deleteByUser">;
     feedback: Pick<IFeedbackRepository, "deleteByUser">;
+    releaseNotes: Pick<IReleaseNoteRepository, "deleteSeenByUser">;
     supportRequests: Pick<ISupportRequestRepository, "deleteByUser">;
     sessions: Pick<IRefreshSessionRepository, "deleteByUser">;
     accountTokens: Pick<IAccountTokenRepository, "deleteByUser">;
@@ -237,6 +239,7 @@ export class AccountErasure {
         await repos.accounts.deleteByUser(userId);
         await repos.preferences.deleteByUser(userId);
         await repos.feedback.deleteByUser(userId);
+        await repos.releaseNotes.deleteSeenByUser(userId);
         await repos.supportRequests.deleteByUser(userId);
         await repos.expenseRequests.deleteByUser(userId);
         await repos.sessions.deleteByUser(userId);

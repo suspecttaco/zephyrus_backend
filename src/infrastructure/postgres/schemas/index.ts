@@ -33,6 +33,7 @@ import { ownCategorySchema } from "./own-category-schema.js";
 import { projectedExpenseSchema, projectedSettlementSchema, projectionCheckpointSchema } from "./projection-schemas.js";
 import { settlementHistorySchema } from "./settlement-history-schema.js";
 import { settlementSchema } from "./settlement-schema.js";
+import { releaseNoteSchema, releaseNoteSeenSchema } from "./release-note-schema.js";
 import { supportRequestSchema } from "./support-request-schema.js";
 import { userPreferencesSchema } from "./user-preferences-schema.js";
 import { userSchema } from "./user-schema.js";
@@ -71,6 +72,8 @@ export {
     projectedExpenseSchema,
     projectedSettlementSchema,
     projectionCheckpointSchema,
+    releaseNoteSchema,
+    releaseNoteSeenSchema,
     settlementHistorySchema,
     settlementSchema,
     shoppingListItemSchema,
@@ -113,6 +116,7 @@ export type { SettlementHistoryRow } from "./settlement-history-schema.js";
 export type { SettlementRow } from "./settlement-schema.js";
 export type { ShoppingListItemRow } from "./shopping-list-item-schema.js";
 export type { ShoppingListRow } from "./shopping-list-schema.js";
+export type { ReleaseNoteRow, ReleaseNoteSeenRow } from "./release-note-schema.js";
 export type { SupportRequestRow } from "./support-request-schema.js";
 export type { RefreshSessionRow } from "./refresh-session-schema.js";
 export type { UserPreferencesRow } from "./user-preferences-schema.js";
@@ -159,4 +163,6 @@ export const entitySchemas = [
     supportRequestSchema,
     householdInvitationSchema,
     ownCategorySchema,
+    releaseNoteSchema,
+    releaseNoteSeenSchema,
 ];

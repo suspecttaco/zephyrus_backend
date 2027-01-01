@@ -58,6 +58,7 @@ export const LOG_EVENTS = [
     "google_sign_in_failed",
     "data_retention_swept",
     "data_retention_failed",
+    "release_note_changed",
 ] as const;
 
 export type LogEvent = (typeof LOG_EVENTS)[number];

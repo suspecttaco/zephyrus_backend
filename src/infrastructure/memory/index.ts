@@ -20,6 +20,7 @@ import { InMemoryExpenseParticipationRepository } from "./in-memory-expense-part
 import { InMemoryExpenseRepository } from "./in-memory-expense-repository.js";
 import { InMemoryExpenseRequestRepository } from "./in-memory-expense-request-repository.js";
 import { InMemoryFeedbackRepository } from "./in-memory-feedback-repository.js";
+import { InMemoryReleaseNoteRepository } from "./in-memory-release-note-repository.js";
 import { InMemoryGroupMembershipRepository } from "./in-memory-group-membership-repository.js";
 import { InMemoryHouseholdInvitationRepository } from "./in-memory-household-invitation-repository.js";
 import { InMemoryHouseholdProjectionRepository } from "./in-memory-household-projection-repository.js";
@@ -110,6 +111,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     const householdDebtCollectionRepository = new InMemoryHouseholdDebtCollectionRepository();
     const feedbackRepository = new InMemoryFeedbackRepository();
     const supportRequestRepository = new InMemorySupportRequestRepository();
+    const releaseNoteRepository = new InMemoryReleaseNoteRepository();
     const eventRepository = new InMemoryEventRepository();
     const auditLogRepository = new InMemoryAuditLogRepository();
     const householdProjectionRepository = new InMemoryHouseholdProjectionRepository();
@@ -155,6 +157,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         shoppingListRepository,
         contactRepository,
         feedbackRepository,
+        releaseNoteRepository,
         supportRequestRepository,
         recurringPaymentRepository,
         refreshSessionRepository,
@@ -195,6 +198,7 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
         shoppingListRepository,
         contactRepository,
         feedbackRepository,
+        releaseNoteRepository,
         supportRequestRepository,
         recurringPaymentRepository,
         refreshSessionRepository,

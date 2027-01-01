@@ -144,3 +144,8 @@ export enum RecurringFrequency {
     MONTHLY = "MONTHLY",
     YEARLY = "YEARLY",
 }
+
+export enum ReleaseNoteStatus {
+    DRAFT = "DRAFT",
+    PUBLISHED = "PUBLISHED",
+}

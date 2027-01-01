@@ -14,6 +14,8 @@ export const Permission = {
     FEEDBACK_SEND: "feedback:send",
     FEEDBACK_MANAGE: "feedback:manage",
     SUPPORT_MANAGE: "support:manage",
+    RELEASE_NOTES_READ: "release-notes:read",
+    RELEASE_NOTES_MANAGE: "release-notes:manage",
 } as const;
 
 export type Permission = (typeof Permission)[keyof typeof Permission];
@@ -23,6 +25,7 @@ const READER_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
     Permission.USERS_READ_SELF,
     Permission.RESOURCE_READ,
     Permission.FEEDBACK_SEND,
+    Permission.RELEASE_NOTES_READ,
 ]);
 
 const MEMBER_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
@@ -39,6 +42,7 @@ const SYSTEM_ADMIN_PERMISSIONS: ReadonlySet<Permission> = new Set<Permission>([
     Permission.AUDIT_READ,
     Permission.FEEDBACK_MANAGE,
     Permission.SUPPORT_MANAGE,
+    Permission.RELEASE_NOTES_MANAGE,
 ]);
 
 // Cada conjunto contiene al anterior por construcción, así que la jerarquía no depende de mantener tres listas a mano.

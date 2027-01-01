@@ -9,6 +9,7 @@ import {
     LIMITED_RESOURCES,
     CATEGORY_CONFLICT_REASONS,
     INSTALLMENT_EDIT_CONFLICT_REASONS,
+    RELEASE_NOTE_CONFLICT_REASONS,
 } from "../../domain/errors.js";
 import { IDEMPOTENCY_KEY_PATTERN } from "../schemas/personal-debt-schemas.js";
 import { REQUEST_ID_PATTERN } from "../../application/logging/request-scope.js";
@@ -60,6 +61,7 @@ import { installmentPurchaseOperations, installmentPurchaseSchemas } from "./ins
 import { personalFinanceOperations, personalFinanceSchemas } from "./personal-finance.js";
 import { contactOperations, contactSchemas } from "./contacts.js";
 import { feedbackOperations, feedbackSchemas } from "./feedback.js";
+import { releaseNoteOperations, releaseNoteSchemas } from "./release-notes.js";
 import { invitationOperations, invitationSchemas } from "./invitations.js";
 import { categoryOperations, scopedCategorySchemas } from "./categories.js";
 import { limitsOperations, limitsSchemas } from "./limits.js";
@@ -124,6 +126,7 @@ export type OperationTag =
     | "Listas de compras"
     | "Contactos"
     | "Comentarios"
+    | "Novedades"
     | "Límites"
     | "Soporte"
     | "DeudasPersonales"
@@ -1193,6 +1196,7 @@ const DECLARED_OPERATIONS: readonly DocumentedOperation[] = [
     ...shoppingListOperations(),
     ...contactOperations(),
     ...feedbackOperations(),
+    ...releaseNoteOperations(),
     ...limitsOperations(),
     ...supportOperations(),
     ...recurringPaymentOperations(),
@@ -1510,6 +1514,7 @@ function buildEntitySchemas(): Record<string, Json> {
         ...shoppingListSchemas(),
         ...contactSchemas(),
         ...feedbackSchemas(),
+        ...releaseNoteSchemas(),
         ...limitsSchemas(),
         ...scopedCategorySchemas(),
         ...invitationSchemas(),
@@ -1818,6 +1823,7 @@ function buildComponents(): OpenApiDocument["components"] {
                                                 ...ACCOUNT_DELETION_BLOCK_REASONS,
                                                 ...CATEGORY_CONFLICT_REASONS,
                                                 ...INSTALLMENT_EDIT_CONFLICT_REASONS,
+                                                ...RELEASE_NOTE_CONFLICT_REASONS,
                                                 "limit_reached",
                                                 "write_quota_exceeded",
                                             ],
@@ -1945,6 +1951,11 @@ export function buildOpenApiDocument(): OpenApiDocument {
             {
                 name: "Comentarios",
                 description: "Comentarios y reportes de los usuarios, que lee y marca el administrador del sistema",
+            },
+            {
+                name: "Novedades",
+                description:
+                    "Notas de lo nuevo, una por fecha, que el administrador del sistema publica y cada usuario marca como vistas",
             },
             {
                 name: "Soporte",

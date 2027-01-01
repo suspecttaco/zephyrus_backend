@@ -69,6 +69,13 @@ export class InvalidCredentialsError extends DomainError {
     }
 }
 export class BusinessConflictError extends DomainError {}
+export const RELEASE_NOTE_CONFLICT_REASONS = ["date_taken", "published", "announce_locked"] as const;
+export type ReleaseNoteConflictReason = (typeof RELEASE_NOTE_CONFLICT_REASONS)[number];
+export class ReleaseNoteConflictError extends BusinessConflictError {
+    constructor(readonly reason: ReleaseNoteConflictReason) {
+        super(reason);
+    }
+}
 export const ACCOUNT_DELETION_BLOCK_REASONS = ["last_system_admin", "last_group_admin"] as const;
 export type AccountDeletionBlockReason = (typeof ACCOUNT_DELETION_BLOCK_REASONS)[number];
 export class AccountDeletionBlockedError extends BusinessConflictError {

@@ -204,6 +204,16 @@ import { SendFeedback } from "../application/use-cases/feedback/send-feedback.js
 import { ListFeedback } from "../application/use-cases/feedback/list-feedback.js";
 import { UpdateFeedbackStatus } from "../application/use-cases/feedback/update-feedback-status.js";
 import type { IFeedbackRepository } from "../domain/repositories/feedback-repository.js";
+import { noStore } from "./http.js";
+import { addReleaseNoteRoutes, RELEASE_NOTES_PATH } from "./routes/release-note-routes.js";
+import { CreateReleaseNote } from "../application/use-cases/release-notes/create-release-note.js";
+import { DeleteReleaseNote } from "../application/use-cases/release-notes/delete-release-note.js";
+import { ListManagedReleaseNotes } from "../application/use-cases/release-notes/list-managed-release-notes.js";
+import { ListPendingReleaseNotes } from "../application/use-cases/release-notes/list-pending-release-notes.js";
+import { ListReleaseNotes } from "../application/use-cases/release-notes/list-release-notes.js";
+import { MarkReleaseNotesSeen } from "../application/use-cases/release-notes/mark-release-notes-seen.js";
+import { UpdateReleaseNote } from "../application/use-cases/release-notes/update-release-note.js";
+import type { IReleaseNoteRepository } from "../domain/repositories/release-note-repository.js";
 import { addRecurringPaymentRoutes } from "./routes/recurring-payment-routes.js";
 import { ConfirmRecurringPayment } from "../application/use-cases/recurring-payments/confirm-recurring-payment.js";
 import { CreateRecurringPayment } from "../application/use-cases/recurring-payments/create-recurring-payment.js";
@@ -424,6 +434,7 @@ export interface AppDependencies {
     shoppingListRepository: IShoppingListRepository;
     contactRepository: IContactRepository;
     feedbackRepository: IFeedbackRepository;
+    releaseNoteRepository: IReleaseNoteRepository;
     supportRequestRepository: ISupportRequestRepository;
     // Sin `mail` las acciones de soporte responden mail_disabled; `bind` entrega el procesador a quien lo programa.
     accountSupport?: { mail?: SupportMail; bind?: (processor: AccountSupportProcessor) => void };
@@ -509,6 +520,8 @@ export function createApp(deps: AppDependencies): Express {
     app.use(requestContext({ logging: requestLogging }));
 
     applyHttpHardening(app);
+    // Antes del parser y de la autenticación: sus rechazos tampoco deben guardarse en caché.
+    app.use(RELEASE_NOTES_PATH, noStore);
     // Las exportaciones de reportes fijan Content-Length exacto; comprimirlas lo quitaría (el CSV sí es comprimible).
     app.use(compression({ filter: (req, res) => !isReportDownload(req.path) && compression.filter(req, res) }));
 
@@ -873,6 +886,7 @@ export function createApp(deps: AppDependencies): Express {
             notifications: deps.notificationRepository,
             preferences: deps.userPreferencesRepository,
             feedback: deps.feedbackRepository,
+            releaseNotes: deps.releaseNoteRepository,
             supportRequests: deps.supportRequestRepository,
             sessions: refreshSessions,
             accountTokens,
@@ -1209,6 +1223,17 @@ export function createApp(deps: AppDependencies): Express {
             unitOfWork,
             now: feedbackClock,
         }),
+    });
+    const releaseNoteClock = deps.now ?? (() => new Date());
+    const releaseNotes = { notes: deps.releaseNoteRepository, unitOfWork, now: releaseNoteClock };
+    addReleaseNoteRoutes(protectedRouter, {
+        listReleaseNotes: new ListReleaseNotes(deps.releaseNoteRepository),
+        listPendingReleaseNotes: new ListPendingReleaseNotes(deps.releaseNoteRepository, userRepository),
+        markReleaseNotesSeen: new MarkReleaseNotesSeen({ ...releaseNotes, users: userRepository }),
+        listManagedReleaseNotes: new ListManagedReleaseNotes(deps.releaseNoteRepository),
+        createReleaseNote: new CreateReleaseNote(releaseNotes),
+        updateReleaseNote: new UpdateReleaseNote(releaseNotes),
+        deleteReleaseNote: new DeleteReleaseNote(releaseNotes),
     });
     addContactRoutes(protectedRouter, {
         listContacts: new ListContacts(deps.contactRepository),

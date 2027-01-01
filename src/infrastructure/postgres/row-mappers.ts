@@ -8,7 +8,7 @@ import {
 import { HouseholdInvitation, INVITATION_ROLES } from "../../domain/entities/household-invitation.js";
 import type { HouseholdInvitationRow } from "./schemas/index.js";
 import { AccountTokenPurpose, type AccountToken } from "../../domain/entities/account-token.js";
-import type { AccountTokenRow, FeedbackRow, SupportRequestRow } from "./schemas/index.js";
+import type { AccountTokenRow, FeedbackRow, ReleaseNoteRow, SupportRequestRow } from "./schemas/index.js";
 import { Account } from "../../domain/entities/account.js";
 import { AuditEntry } from "../../domain/entities/audit-entry.js";
 import { SecurityAuditEntry } from "../../domain/entities/security-audit-entry.js";
@@ -22,6 +22,7 @@ import {
 import { Budget } from "../../domain/entities/budget.js";
 import { Contact } from "../../domain/entities/contact.js";
 import { Feedback } from "../../domain/entities/feedback.js";
+import { ReleaseNote } from "../../domain/entities/release-note.js";
 import { RecurringPayment } from "../../domain/entities/recurring-payment.js";
 import { UserPreferences } from "../../domain/entities/user-preferences.js";
 import { RefreshRevocationReason, RefreshSession } from "../../domain/entities/refresh-session.js";
@@ -71,6 +72,7 @@ import {
     SettlementStatus,
     UserRole,
     FeedbackStatus,
+    ReleaseNoteStatus,
     FeedbackType,
 } from "../../domain/enums.js";
 import { DomainAggregate, DomainEventType } from "../../domain/domain-event-types.js";
@@ -1449,4 +1451,31 @@ export function toFeedback(row: FeedbackRow): Feedback {
             statusChangedAt: optionalDate(row.estado_cambiado_at),
         }),
     );
+}
+
+export function toReleaseNoteRow(note: ReleaseNote): ReleaseNoteRow {
+    const props = note.toProps();
+    return {
+        id: props.id,
+        fecha: civilToIso(props.date),
+        texto: props.text,
+        estado: props.status,
+        avisar: props.announce,
+        created_at: props.createdAt,
+        updated_at: props.updatedAt,
+        primera_publicacion_at: props.firstPublishedAt,
+    };
+}
+
+export function toReleaseNote(row: ReleaseNoteRow): ReleaseNote {
+    return ReleaseNote.restore({
+        id: row.id,
+        date: civilDate(row.fecha),
+        text: row.texto,
+        status: enumValue(Object.values(ReleaseNoteStatus), row.estado),
+        announce: row.avisar,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at,
+        firstPublishedAt: row.primera_publicacion_at,
+    });
 }
