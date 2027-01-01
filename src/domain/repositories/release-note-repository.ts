@@ -24,6 +24,8 @@ export interface IReleaseNoteRepository {
     search(query: ReleaseNoteSearchQuery): Promise<Page<ReleaseNote>>;
     // Publicadas con aviso posteriores a `after`; `through` cubre todas, no solo las `limit` devueltas.
     findPending(query: { after: Date; limit: number }): Promise<PendingReleaseNotes>;
+    // Publicadas con aviso, posteriores a `after` y sin notificación de esa cuenta, de la más antigua a la más nueva.
+    findUnnotified(userId: string, after: Date): Promise<ReleaseNote[]>;
     // Nunca retrocede la marca guardada.
     advanceSeen(userId: string, through: Date): Promise<void>;
     findSeen(userId: string): Promise<Date | null>;

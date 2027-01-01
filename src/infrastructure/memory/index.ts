@@ -1,4 +1,5 @@
 import { notificationRecipients } from "../../domain/notification-recipients.js";
+import { ReleaseNoteStatus } from "../../domain/enums.js";
 import { ExpenseCategory } from "../../domain/entities/expense-category.js";
 import { BASE_CATALOG_CREATED_AT, BASE_EXPENSE_CATEGORIES } from "../../domain/expense-category-catalog.js";
 import { InMemoryAccountTokenRepository } from "./in-memory-account-token-repository.js";
@@ -73,17 +74,24 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     const expenseRequestRepository = new InMemoryExpenseRequestRepository();
     const settlementRepository = new InMemorySettlementRepository();
     const settlementHistoryRepository = new InMemorySettlementHistoryRepository();
-    const notificationRepository = new InMemoryNotificationRepository(settlementHistoryRepository, async (entry) => {
-        const settlement = await settlementRepository.findById(entry.settlementId, { includeDeleted: true });
-        if (!settlement) return false;
-        const recipients = notificationRecipients({
-            debtorId: settlement.fromUserId,
-            creditorId: settlement.toUserId,
-            actorUserId: entry.actorUserId,
-        });
-        const users = await userRepository.findByIds(recipients);
-        return recipients.length > 0 && users.filter((user) => user.isDeleted()).length === recipients.length;
-    });
+    const notificationRepository: InMemoryNotificationRepository = new InMemoryNotificationRepository(
+        settlementHistoryRepository,
+        async (entry) => {
+            const settlement = await settlementRepository.findById(entry.settlementId, { includeDeleted: true });
+            if (!settlement) return false;
+            const recipients = notificationRecipients({
+                debtorId: settlement.fromUserId,
+                creditorId: settlement.toUserId,
+                actorUserId: entry.actorUserId,
+            });
+            const users = await userRepository.findByIds(recipients);
+            return recipients.length > 0 && users.filter((user) => user.isDeleted()).length === recipients.length;
+        },
+        async (releaseNoteId): Promise<boolean> => {
+            const note = await releaseNoteRepository.findById(releaseNoteId);
+            return note?.status !== ReleaseNoteStatus.PUBLISHED;
+        },
+    );
     const budgetRepository = new InMemoryBudgetRepository();
     const crossBalanceRepository = new InMemoryCrossBalanceRepository();
     const ownCategoryRepository = new InMemoryOwnCategoryRepository([
@@ -111,7 +119,9 @@ export function createMemoryRepositories(options: MemoryRepositoriesOptions = {}
     const householdDebtCollectionRepository = new InMemoryHouseholdDebtCollectionRepository();
     const feedbackRepository = new InMemoryFeedbackRepository();
     const supportRequestRepository = new InMemorySupportRequestRepository();
-    const releaseNoteRepository = new InMemoryReleaseNoteRepository();
+    const releaseNoteRepository: InMemoryReleaseNoteRepository = new InMemoryReleaseNoteRepository(
+        (userId, releaseNoteId): boolean => notificationRepository.hasReleaseNote(userId, releaseNoteId),
+    );
     const eventRepository = new InMemoryEventRepository();
     const auditLogRepository = new InMemoryAuditLogRepository();
     const householdProjectionRepository = new InMemoryHouseholdProjectionRepository();

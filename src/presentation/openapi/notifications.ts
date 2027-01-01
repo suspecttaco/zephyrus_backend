@@ -90,7 +90,7 @@ export function notificationOperations(): DocumentedOperation[] {
                 description: "Notificación leída",
                 headers: NO_STORE_HEADERS,
             },
-            errors: [400, 401, 403, 404, 405, 413, 415],
+            errors: [400, 401, 404, 405, 413, 415],
             pathParams: ["id"],
             body: EMPTY_BODY,
         },
@@ -106,7 +106,7 @@ export function notificationOperations(): DocumentedOperation[] {
                 description: "Cantidad marcada",
                 headers: NO_STORE_HEADERS,
             },
-            errors: [400, 401, 403, 405, 413, 415],
+            errors: [400, 401, 405, 413, 415],
             body: EMPTY_BODY,
         },
     ];
@@ -125,7 +125,11 @@ export function notificationSchemas(): Record<string, Json> {
                 description:
                     "Texto en español; solo los avisos de deuda del hogar nombran a la contraparte, sin concepto ni notas.",
             },
-            settlementId: { ...UUID, nullable: true, description: "null en los avisos de corte de tarjeta." },
+            settlementId: {
+                ...UUID,
+                nullable: true,
+                description: "null en los avisos de corte de tarjeta y en RELEASE_NOTE.",
+            },
             groupId: {
                 ...UUID,
                 nullable: true,
@@ -171,7 +175,12 @@ export function notificationSchemas(): Record<string, Json> {
                 nullable: true,
                 description: "Deuda personal del aviso DEBT_COLLECTION_REMINDER; null en los demás tipos.",
             },
-            amountInCents: { type: "integer", minimum: 1, description: "Monto en centavos." },
+            amountInCents: {
+                type: "integer",
+                minimum: 1,
+                nullable: true,
+                description: "Monto en centavos; solo es null en RELEASE_NOTE.",
+            },
             read: { type: "boolean" },
             readAt: { ...DATE_TIME, nullable: true },
             createdAt: { ...DATE_TIME, description: "Fecha del hecho que se notifica." },

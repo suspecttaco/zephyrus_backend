@@ -47,6 +47,7 @@ import { EditableCategories1793789160000 } from "./1793789160000-editable-catego
 import { InstallmentPurchaseEdit1793789220000 } from "./1793789220000-installment-purchase-edit.js";
 import { CreateReleaseNotes1793789280000 } from "./1793789280000-create-release-notes.js";
 import { LoadReleaseNotesHistory1793789340000 } from "./1793789340000-load-release-notes-history.js";
+import { ReleaseNoteNotifications1793789400000 } from "./1793789400000-release-note-notifications.js";
 
 export const migrations = [
     CreateUsers1793786400000,
@@ -98,4 +99,5 @@ export const migrations = [
     InstallmentPurchaseEdit1793789220000,
     CreateReleaseNotes1793789280000,
     LoadReleaseNotesHistory1793789340000,
+    ReleaseNoteNotifications1793789400000,
 ];

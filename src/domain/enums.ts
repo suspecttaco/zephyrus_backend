@@ -75,6 +75,7 @@ export enum NotificationType {
     RECURRING_PAYMENT_REMINDER = "RECURRING_PAYMENT_REMINDER",
     DEBT_PAYMENT_REMINDER = "DEBT_PAYMENT_REMINDER",
     DEBT_COLLECTION_REMINDER = "DEBT_COLLECTION_REMINDER",
+    RELEASE_NOTE = "RELEASE_NOTE",
 }
 
 export type HouseholdDebtNotificationType = Extract<NotificationType, `HOUSEHOLD_DEBT_${string}`>;
@@ -89,7 +90,10 @@ export type ReminderNotificationType =
 
 export type SettlementNotificationType = Exclude<
     NotificationType,
-    NotificationType.CARD_CUTOFF_REMINDER | HouseholdDebtNotificationType | ReminderNotificationType
+    | NotificationType.CARD_CUTOFF_REMINDER
+    | NotificationType.RELEASE_NOTE
+    | HouseholdDebtNotificationType
+    | ReminderNotificationType
 >;
 
 export enum PurchaseCycle {

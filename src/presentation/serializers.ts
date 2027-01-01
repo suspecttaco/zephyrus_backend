@@ -1129,7 +1129,7 @@ export interface NotificationDto {
     recurringPaymentId: string | null;
     personalDebtId: string | null;
     householdDebtId: string | null;
-    amountInCents: number;
+    amountInCents: number | null;
     read: boolean;
     readAt: string | null;
     createdAt: string;

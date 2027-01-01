@@ -93,6 +93,26 @@ export class PostgresReleaseNoteRepository extends PostgresRepository implements
         });
     }
 
+    findUnnotified(userId: string, after: Date): Promise<ReleaseNote[]> {
+        if (!isUuid(userId)) return Promise.resolve([]);
+        return this.guard(async () => {
+            const rows = await this.manager
+                .getRepository(releaseNoteSchema)
+                .createQueryBuilder("n")
+                .where("n.estado = :status AND n.avisar AND n.primera_publicacion_at > :after", {
+                    status: ReleaseNoteStatus.PUBLISHED,
+                    after,
+                })
+                .andWhere(
+                    `NOT EXISTS (SELECT 1 FROM "notificaciones" x WHERE x."usuario_id" = :userId AND x."novedad_id" = n."id")`,
+                    { userId: userId.toLowerCase() },
+                )
+                .orderBy("n.primera_publicacion_at", "ASC")
+                .getMany();
+            return rows.map(toReleaseNote);
+        });
+    }
+
     advanceSeen(userId: string, through: Date): Promise<void> {
         if (!isUuid(userId)) return Promise.resolve();
         return this.guard(async () => {

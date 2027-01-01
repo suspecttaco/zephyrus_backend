@@ -212,6 +212,7 @@ import { ListManagedReleaseNotes } from "../application/use-cases/release-notes/
 import { ListPendingReleaseNotes } from "../application/use-cases/release-notes/list-pending-release-notes.js";
 import { ListReleaseNotes } from "../application/use-cases/release-notes/list-release-notes.js";
 import { MarkReleaseNotesSeen } from "../application/use-cases/release-notes/mark-release-notes-seen.js";
+import { MaterializeReleaseNotifications } from "../application/use-cases/release-notes/materialize-release-notifications.js";
 import { UpdateReleaseNote } from "../application/use-cases/release-notes/update-release-note.js";
 import type { IReleaseNoteRepository } from "../domain/repositories/release-note-repository.js";
 import { addRecurringPaymentRoutes } from "./routes/recurring-payment-routes.js";
@@ -1233,7 +1234,7 @@ export function createApp(deps: AppDependencies): Express {
         listManagedReleaseNotes: new ListManagedReleaseNotes(deps.releaseNoteRepository),
         createReleaseNote: new CreateReleaseNote(releaseNotes),
         updateReleaseNote: new UpdateReleaseNote(releaseNotes),
-        deleteReleaseNote: new DeleteReleaseNote(releaseNotes),
+        deleteReleaseNote: new DeleteReleaseNote({ ...releaseNotes, notifications: deps.notificationRepository }),
     });
     addContactRoutes(protectedRouter, {
         listContacts: new ListContacts(deps.contactRepository),
@@ -1488,9 +1489,15 @@ export function createApp(deps: AppDependencies): Express {
         ),
         getSettlementHistory: new GetSettlementHistory(settlementAccess, settlementHistory),
     });
+    const releaseNotifications = new MaterializeReleaseNotifications({
+        notes: deps.releaseNoteRepository,
+        notifications: deps.notificationRepository,
+        users: userRepository,
+        unitOfWork,
+    });
     addNotificationRoutes(protectedRouter, {
-        listNotifications: new ListNotifications(deps.notificationRepository),
-        countUnreadNotifications: new CountUnreadNotifications(deps.notificationRepository),
+        listNotifications: new ListNotifications(deps.notificationRepository, releaseNotifications),
+        countUnreadNotifications: new CountUnreadNotifications(deps.notificationRepository, releaseNotifications),
         getNotification: new GetNotification(deps.notificationRepository),
         markNotificationRead: new MarkNotificationRead(deps.notificationRepository, deps.now),
         markAllNotificationsRead: new MarkAllNotificationsRead(deps.notificationRepository, deps.now),

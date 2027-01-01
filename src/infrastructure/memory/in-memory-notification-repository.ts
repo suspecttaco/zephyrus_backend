@@ -12,10 +12,11 @@ import type { SnapshotCapable } from "./memory-store.js";
 import { paginate, sortedBy } from "./paginate.js";
 
 // Recordatorio: (usuario, clave); liquidación: (historial, usuario); corte: (cuenta, fecha, usuario); deuda del hogar:
-// (deuda, hecho, usuario).
+// (deuda, hecho, usuario); novedad: (usuario, novedad).
 // Los nulos nunca se igualan entre sí.
 function sameNaturalKey(stored: Notification, candidate: Notification): boolean {
     if (stored.userId !== candidate.userId) return false;
+    if (candidate.releaseNoteId !== null) return stored.releaseNoteId === candidate.releaseNoteId;
     if (candidate.dueDate !== null) return stored.dueDate !== null && stored.originKey === candidate.originKey;
     if (candidate.householdDebtId !== null) {
         return stored.householdDebtId === candidate.householdDebtId && stored.originKey === candidate.originKey;
@@ -34,6 +35,7 @@ export class InMemoryNotificationRepository implements INotificationRepository, 
         private readonly history: Pick<ISettlementHistoryRepository, "findCreatedBetween">,
         // Una entrada cuyos destinatarios eliminaron su cuenta no tendrá aviso nunca: no debe ocupar el lote.
         private readonly unreachable: (entry: SettlementTransition) => Promise<boolean> = () => Promise.resolve(false),
+        private readonly withdrawn: (releaseNoteId: string) => Promise<boolean> = () => Promise.resolve(false),
     ) {}
 
     createMany(notifications: Notification[]): Promise<number> {
@@ -52,6 +54,17 @@ export class InMemoryNotificationRepository implements INotificationRepository, 
         return Promise.resolve();
     }
 
+    deleteByReleaseNote(releaseNoteId: string): Promise<void> {
+        this.notifications = this.notifications.filter((notification) => notification.releaseNoteId !== releaseNoteId);
+        return Promise.resolve();
+    }
+
+    hasReleaseNote(userId: string, releaseNoteId: string): boolean {
+        return this.notifications.some(
+            (notification) => notification.userId === userId && notification.releaseNoteId === releaseNoteId,
+        );
+    }
+
     findByHouseholdDebts(debtIds: readonly string[]): Promise<Notification[]> {
         const wanted = new Set(debtIds);
         return Promise.resolve(
@@ -67,49 +80,45 @@ export class InMemoryNotificationRepository implements INotificationRepository, 
         return Promise.resolve();
     }
 
-    search(query: NotificationSearchQuery): Promise<Page<Notification>> {
-        const matching = this.notifications.filter(
+    async search(query: NotificationSearchQuery): Promise<Page<Notification>> {
+        const matching = (await this.visible(query.userId)).filter(
             (notification) =>
-                notification.userId === query.userId &&
                 (query.read === undefined || notification.isRead() === query.read) &&
                 (query.type === undefined || notification.type === query.type),
         );
-        return Promise.resolve(
-            paginate(
-                sortedBy(matching, (notification) => notification.createdAt.getTime(), "desc"),
-                query,
-            ),
+        return paginate(
+            sortedBy(matching, (notification) => notification.createdAt.getTime(), "desc"),
+            query,
         );
     }
 
-    countUnread(userId: string): Promise<number> {
-        return Promise.resolve(
-            this.notifications.filter((notification) => notification.userId === userId && !notification.isRead())
-                .length,
-        );
+    async countUnread(userId: string): Promise<number> {
+        return (await this.visible(userId)).filter((notification) => !notification.isRead()).length;
     }
 
-    findOwned(id: string, userId: string): Promise<Notification | null> {
+    async findOwned(id: string, userId: string): Promise<Notification | null> {
         const index = this.indexOwned(id, userId);
-        return Promise.resolve(index === -1 ? null : this.notifications[index]);
+        if (index === -1 || (await this.isHidden(this.notifications[index]))) return null;
+        return this.notifications[index];
     }
 
-    markRead(id: string, userId: string, at: Date): Promise<Notification | null> {
+    async markRead(id: string, userId: string, at: Date): Promise<Notification | null> {
+        const found = await this.findOwned(id, userId);
+        if (!found) return null;
         const index = this.indexOwned(id, userId);
-        if (index === -1) return Promise.resolve(null);
         const read = this.notifications[index].markRead(at);
         this.notifications[index] = read;
-        return Promise.resolve(read);
+        return read;
     }
 
-    markAllRead(userId: string, at: Date): Promise<number> {
-        let updated = 0;
-        this.notifications = this.notifications.map((notification) => {
-            if (notification.userId !== userId || notification.isRead()) return notification;
-            updated += 1;
-            return notification.markRead(at);
-        });
-        return Promise.resolve(updated);
+    async markAllRead(userId: string, at: Date): Promise<number> {
+        const unread = new Set(
+            (await this.visible(userId)).filter((notification) => !notification.isRead()).map(({ id }) => id),
+        );
+        this.notifications = this.notifications.map((notification) =>
+            unread.has(notification.id) ? notification.markRead(at) : notification,
+        );
+        return unread.size;
     }
 
     async findUnnotifiedEntryIds(window: UnnotifiedWindow): Promise<string[]> {
@@ -133,6 +142,18 @@ export class InMemoryNotificationRepository implements INotificationRepository, 
             this.notifications = this.saved;
             this.saved = null;
         }
+    }
+
+    private async visible(userId: string): Promise<Notification[]> {
+        const owned = this.notifications.filter((notification) => notification.userId === userId);
+        const hidden = await Promise.all(owned.map((notification) => this.isHidden(notification)));
+        return owned.filter((_, index) => !hidden[index]);
+    }
+
+    private isHidden(notification: Notification): Promise<boolean> {
+        return notification.releaseNoteId === null
+            ? Promise.resolve(false)
+            : this.withdrawn(notification.releaseNoteId);
     }
 
     // Un id mal formado nunca coincide: el repositorio de Postgres lo resuelve igual, sin consultar.

@@ -59,6 +59,7 @@ export const LOG_EVENTS = [
     "data_retention_swept",
     "data_retention_failed",
     "release_note_changed",
+    "release_note_notification_failed",
 ] as const;
 
 export type LogEvent = (typeof LOG_EVENTS)[number];

@@ -7,10 +7,11 @@ import { noStore } from "../http.js";
 import { methodNotAllowed } from "../method-not-allowed.js";
 import { rejectUnknownQuery } from "../query-guard.js";
 
-const { RESOURCE_READ, RESOURCE_WRITE_OWN } = Permission;
+const { RESOURCE_READ } = Permission;
 
 export const NOTIFICATION_BASE = "/api/v1/notificaciones";
 
+// Marcar leída cambia estado de lectura, no datos financieros: por eso basta el permiso de lectura.
 // Las rutas estáticas van antes de `/:id`; de lo contrario `no-leidas` y `leidas` se interpretarían como un id.
 export function addNotificationRoutes(router: Router, deps: NotificationsControllerDependencies): void {
     const controller = new NotificationsController(deps);
@@ -24,7 +25,7 @@ export function addNotificationRoutes(router: Router, deps: NotificationsControl
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
     router
         .route(`${NOTIFICATION_BASE}/leidas`)
-        .patch(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.markAllRead)
+        .patch(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, controller.markAllRead)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("PATCH"));
     router
         .route(`${NOTIFICATION_BASE}/:id`)
@@ -32,6 +33,6 @@ export function addNotificationRoutes(router: Router, deps: NotificationsControl
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
     router
         .route(`${NOTIFICATION_BASE}/:id/leida`)
-        .patch(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.markRead)
+        .patch(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, controller.markRead)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("PATCH"));
 }

@@ -12,6 +12,10 @@ import { toNotification, toNotificationRow } from "./row-mappers.js";
 import { notificationSchema } from "./schemas/index.js";
 import { isUuid } from "./uuid.js";
 
+// `novedad_id` sin calificar resuelve a la tabla exterior: "novedades" no tiene esa columna. El OR impide que el
+// planificador lo convierta en un anti-join, que obligaría a ordenar la bandeja en vez de leerla del índice.
+const NOT_WITHDRAWN = `("novedad_id" IS NULL OR NOT EXISTS (SELECT 1 FROM "novedades" d WHERE d."id" = "novedad_id" AND d."estado" <> 'PUBLISHED'))`;
+
 export class PostgresNotificationRepository extends PostgresRepository implements INotificationRepository {
     createMany(notifications: Notification[]): Promise<number> {
         if (notifications.length === 0) return Promise.resolve(0);
@@ -34,6 +38,13 @@ export class PostgresNotificationRepository extends PostgresRepository implement
         if (!isUuid(userId)) return Promise.resolve();
         return this.guard(async () => {
             await this.manager.getRepository(notificationSchema).delete({ usuario_id: userId });
+        });
+    }
+
+    deleteByReleaseNote(releaseNoteId: string): Promise<void> {
+        if (!isUuid(releaseNoteId)) return Promise.resolve();
+        return this.guard(async () => {
+            await this.manager.getRepository(notificationSchema).delete({ novedad_id: releaseNoteId });
         });
     }
 
@@ -62,7 +73,8 @@ export class PostgresNotificationRepository extends PostgresRepository implement
             const builder = this.manager
                 .getRepository(notificationSchema)
                 .createQueryBuilder("n")
-                .where("n.usuario_id = :userId", { userId: query.userId });
+                .where("n.usuario_id = :userId", { userId: query.userId })
+                .andWhere(NOT_WITHDRAWN);
             if (query.read !== undefined) {
                 builder.andWhere(query.read ? "n.leida_en IS NOT NULL" : "n.leida_en IS NULL");
             }
@@ -79,18 +91,14 @@ export class PostgresNotificationRepository extends PostgresRepository implement
                 .getRepository(notificationSchema)
                 .createQueryBuilder("n")
                 .where("n.usuario_id = :userId AND n.leida_en IS NULL", { userId })
+                .andWhere(NOT_WITHDRAWN)
                 .getCount(),
         );
     }
 
     findOwned(id: string, userId: string): Promise<Notification | null> {
         if (!isUuid(id) || !isUuid(userId)) return Promise.resolve(null);
-        return this.guard(async () => {
-            const row = await this.manager
-                .getRepository(notificationSchema)
-                .findOne({ where: { id, usuario_id: userId } });
-            return row ? toNotification(row) : null;
-        });
+        return this.guard(() => this.loadVisible(id, userId));
     }
 
     markRead(id: string, userId: string, at: Date): Promise<Notification | null> {
@@ -102,12 +110,10 @@ export class PostgresNotificationRepository extends PostgresRepository implement
                 .update(notificationSchema)
                 .set({ leida_en: () => 'COALESCE("leida_en", :readAt)' })
                 .where("id = :id AND usuario_id = :userId", { id, userId })
+                .andWhere(NOT_WITHDRAWN)
                 .setParameter("readAt", at)
                 .execute();
-            const row = await this.manager
-                .getRepository(notificationSchema)
-                .findOne({ where: { id, usuario_id: userId } });
-            return row ? toNotification(row) : null;
+            return this.loadVisible(id, userId);
         });
     }
 
@@ -119,6 +125,7 @@ export class PostgresNotificationRepository extends PostgresRepository implement
                 .update(notificationSchema)
                 .set({ leida_en: at })
                 .where("usuario_id = :userId AND leida_en IS NULL", { userId })
+                .andWhere(NOT_WITHDRAWN)
                 .execute();
             return result.affected ?? 0;
         });
@@ -139,5 +146,15 @@ export class PostgresNotificationRepository extends PostgresRepository implement
             );
             return rows.map((row) => row.id);
         });
+    }
+
+    private async loadVisible(id: string, userId: string): Promise<Notification | null> {
+        const row = await this.manager
+            .getRepository(notificationSchema)
+            .createQueryBuilder("n")
+            .where("n.id = :id AND n.usuario_id = :userId", { id, userId })
+            .andWhere(NOT_WITHDRAWN)
+            .getOne();
+        return row ? toNotification(row) : null;
     }
 }

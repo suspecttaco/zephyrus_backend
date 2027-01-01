@@ -5,6 +5,7 @@ import { DomainValidationError } from "../errors.js";
 import { requiredText, validDate } from "../text.js";
 
 export const MAX_NOTIFICATION_MESSAGE_LENGTH = 500;
+export const RELEASE_NOTE_NOTIFICATION_MESSAGE = "Hay novedades en la app. Toca para verlas.";
 
 export interface NotificationProps {
     id: string;
@@ -21,13 +22,16 @@ export interface NotificationProps {
     dueDate: string | null;
     recurringPaymentId: string | null;
     personalDebtId: string | null;
-    amountInCents: number;
+    releaseNoteId: string | null;
+    // Solo es null en RELEASE_NOTE, que no habla de dinero.
+    amountInCents: number | null;
     message: string;
     readAt: Date | null;
     createdAt: Date;
 }
 
-export type NewNotification = Pick<NotificationProps, "id" | "userId" | "type" | "amountInCents" | "message"> & {
+export type NewNotification = Pick<NotificationProps, "id" | "userId" | "type" | "message"> & {
+    amountInCents: number;
     settlementId: string;
     groupId: string;
     historyEntryId: string;
@@ -57,6 +61,13 @@ export interface NewCardCutOffReminder {
     amountInCents: number;
     message: string;
     createdAt?: Date;
+}
+
+export interface NewReleaseNoteNotification {
+    id: string;
+    userId: string;
+    releaseNoteId: string;
+    publishedAt: Date;
 }
 
 export interface ReminderSource {
@@ -118,7 +129,8 @@ export class Notification {
     readonly dueDate: string | null;
     readonly recurringPaymentId: string | null;
     readonly personalDebtId: string | null;
-    readonly amountInCents: number;
+    readonly releaseNoteId: string | null;
+    readonly amountInCents: number | null;
     readonly message: string;
     readonly readAt: Date | null;
     readonly createdAt: Date;
@@ -138,6 +150,7 @@ export class Notification {
         this.dueDate = props.dueDate;
         this.recurringPaymentId = props.recurringPaymentId;
         this.personalDebtId = props.personalDebtId;
+        this.releaseNoteId = props.releaseNoteId;
         this.amountInCents = props.amountInCents;
         this.message = props.message;
         this.readAt = props.readAt;
@@ -164,6 +177,7 @@ export class Notification {
             dueDate: this.dueDate,
             recurringPaymentId: this.recurringPaymentId,
             personalDebtId: this.personalDebtId,
+            releaseNoteId: this.releaseNoteId,
             amountInCents: this.amountInCents,
             message: this.message,
             readAt: this.readAt,
@@ -191,7 +205,10 @@ export class Notification {
                 `message must have at most ${String(MAX_NOTIFICATION_MESSAGE_LENGTH)} characters`,
             );
         }
-        if (!Number.isSafeInteger(props.amountInCents) || props.amountInCents <= 0) {
+        const amount = props.amountInCents;
+        if (props.type === NotificationType.RELEASE_NOTE) {
+            if (amount !== null) throw new DomainValidationError("a release note notification has no amount");
+        } else if (amount === null || !Number.isSafeInteger(amount) || amount <= 0) {
             throw new DomainValidationError("amount must be a positive integer number of cents");
         }
         const createdAt = validDate(props.createdAt, "createdAt");
@@ -222,6 +239,7 @@ export class Notification {
             dueDate: null,
             recurringPaymentId: null,
             personalDebtId: null,
+            releaseNoteId: null,
             readAt: null,
             createdAt: props.createdAt ?? new Date(),
         });
@@ -240,6 +258,7 @@ export class Notification {
             dueDate: null,
             recurringPaymentId: null,
             personalDebtId: null,
+            releaseNoteId: null,
             readAt: null,
             createdAt: props.createdAt ?? new Date(),
         });
@@ -255,6 +274,7 @@ export class Notification {
             dueDate: null,
             recurringPaymentId: null,
             personalDebtId: null,
+            releaseNoteId: null,
             readAt: null,
             createdAt: props.createdAt ?? new Date(),
         });
@@ -278,10 +298,35 @@ export class Notification {
             dueDate: props.dueDate,
             recurringPaymentId: props.recurringPaymentId ?? null,
             personalDebtId: props.personalDebtId ?? null,
+            releaseNoteId: null,
             amountInCents: props.amountInCents,
             message: props.message,
             readAt: null,
             createdAt: props.createdAt ?? new Date(),
+        });
+    }
+
+    static createForReleaseNote(props: NewReleaseNoteNotification): Notification {
+        return Notification.restore({
+            id: props.id,
+            userId: props.userId,
+            type: NotificationType.RELEASE_NOTE,
+            settlementId: null,
+            groupId: null,
+            historyEntryId: null,
+            actorUserId: null,
+            accountId: null,
+            cutOffDate: null,
+            householdDebtId: null,
+            originKey: null,
+            dueDate: null,
+            recurringPaymentId: null,
+            personalDebtId: null,
+            releaseNoteId: props.releaseNoteId,
+            amountInCents: null,
+            message: RELEASE_NOTE_NOTIFICATION_MESSAGE,
+            readAt: null,
+            createdAt: props.publishedAt,
         });
     }
 
@@ -301,12 +346,17 @@ export class Notification {
         | "dueDate"
         | "recurringPaymentId"
         | "personalDebtId"
+        | "releaseNoteId"
     > {
+        if (props.type === NotificationType.RELEASE_NOTE) return Notification.validatedReleaseNoteOrigin(props);
+        if (props.releaseNoteId !== null) {
+            throw new DomainValidationError("only a release note notification can reference a release note");
+        }
         if (isReminderType(props.type)) return Notification.validatedReminderOrigin(props, props.type);
         if (props.dueDate !== null || props.recurringPaymentId !== null || props.personalDebtId !== null) {
             throw new DomainValidationError("only a payment reminder can reference a due date or its source");
         }
-        const notReminder = { dueDate: null, recurringPaymentId: null, personalDebtId: null };
+        const notReminder = { dueDate: null, recurringPaymentId: null, personalDebtId: null, releaseNoteId: null };
         const settlementFields = [props.settlementId, props.groupId, props.historyEntryId, props.actorUserId];
         const debtFields = [props.householdDebtId, props.originKey];
         if (props.type.startsWith("HOUSEHOLD_DEBT_")) {
@@ -401,6 +451,40 @@ export class Notification {
             dueDate: props.dueDate,
             recurringPaymentId: props.recurringPaymentId,
             personalDebtId: props.personalDebtId,
+            releaseNoteId: null,
+        };
+    }
+
+    private static validatedReleaseNoteOrigin(props: NotificationProps) {
+        const others = [
+            props.settlementId,
+            props.groupId,
+            props.historyEntryId,
+            props.actorUserId,
+            props.accountId,
+            props.cutOffDate,
+            props.householdDebtId,
+            props.originKey,
+            props.dueDate,
+            props.recurringPaymentId,
+            props.personalDebtId,
+        ];
+        if (others.some((field) => field !== null)) {
+            throw new DomainValidationError("a release note notification only references its release note");
+        }
+        return {
+            settlementId: null,
+            groupId: null,
+            historyEntryId: null,
+            actorUserId: null,
+            accountId: null,
+            cutOffDate: null,
+            householdDebtId: null,
+            originKey: null,
+            dueDate: null,
+            recurringPaymentId: null,
+            personalDebtId: null,
+            releaseNoteId: requiredText(props.releaseNoteId ?? "", "release note id"),
         };
     }
 }

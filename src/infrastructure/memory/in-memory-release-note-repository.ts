@@ -20,6 +20,8 @@ export class InMemoryReleaseNoteRepository implements IReleaseNoteRepository, Sn
     private readonly notes = new MemoryStore<ReleaseNote>();
     private readonly seen = new MemoryStore<Date>();
 
+    constructor(private readonly notified: (userId: string, releaseNoteId: string) => boolean = () => false) {}
+
     create(note: ReleaseNote): Promise<void> {
         return this.store(note);
     }
@@ -55,19 +57,17 @@ export class InMemoryReleaseNoteRepository implements IReleaseNoteRepository, Sn
     }
 
     findPending(query: { after: Date; limit: number }): Promise<PendingReleaseNotes> {
-        const pending = this.notes
-            .values()
-            .filter(
-                (note) =>
-                    note.status === ReleaseNoteStatus.PUBLISHED &&
-                    note.announce &&
-                    note.firstPublishedAt !== null &&
-                    note.firstPublishedAt > query.after,
-            )
-            .sort((a, b) => byDate(b, a));
+        const pending = this.announcedAfter(query.after).sort((a, b) => byDate(b, a));
         const times = pending.map((note) => note.firstPublishedAt?.getTime() ?? 0);
         const through = times.length === 0 ? null : new Date(Math.max(...times));
         return Promise.resolve({ notes: pending.slice(0, query.limit), through });
+    }
+
+    findUnnotified(userId: string, after: Date): Promise<ReleaseNote[]> {
+        const missing = this.announcedAfter(after)
+            .filter((note) => !this.notified(userId, note.id))
+            .sort((a, b) => (a.firstPublishedAt?.getTime() ?? 0) - (b.firstPublishedAt?.getTime() ?? 0));
+        return Promise.resolve(missing);
     }
 
     advanceSeen(userId: string, through: Date): Promise<void> {
@@ -94,6 +94,18 @@ export class InMemoryReleaseNoteRepository implements IReleaseNoteRepository, Sn
     rollback(): void {
         this.notes.rollback();
         this.seen.rollback();
+    }
+
+    private announcedAfter(after: Date): ReleaseNote[] {
+        return this.notes
+            .values()
+            .filter(
+                (note) =>
+                    note.status === ReleaseNoteStatus.PUBLISHED &&
+                    note.announce &&
+                    note.firstPublishedAt !== null &&
+                    note.firstPublishedAt > after,
+            );
     }
 
     private holderOf(date: CivilDate): ReleaseNote | undefined {

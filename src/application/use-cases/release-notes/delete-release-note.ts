@@ -1,6 +1,7 @@
 import { NotFoundError } from "../../../domain/errors.js";
 import { isUuid } from "../../../domain/identifiers.js";
 import { Permission, assertPermission } from "../../../domain/permissions.js";
+import type { INotificationRepository } from "../../../domain/repositories/notification-repository.js";
 import type { IReleaseNoteRepository } from "../../../domain/repositories/release-note-repository.js";
 import type { AuthenticatedContext } from "../../request-context.js";
 import type { UnitOfWork } from "../../unit-of-work.js";
@@ -8,6 +9,7 @@ import { logReleaseNoteChange } from "./release-note-log.js";
 
 export interface DeleteReleaseNoteDependencies {
     notes: Pick<IReleaseNoteRepository, "findByIdForUpdate" | "delete">;
+    notifications: Pick<INotificationRepository, "deleteByReleaseNote">;
     unitOfWork: UnitOfWork;
 }
 
@@ -21,6 +23,7 @@ export class DeleteReleaseNote {
             const current = await this.deps.notes.findByIdForUpdate(input.noteId);
             if (!current) throw new NotFoundError("release note not found");
             current.assertDeletable();
+            await this.deps.notifications.deleteByReleaseNote(current.id);
             await this.deps.notes.delete(current.id);
             return current;
         });

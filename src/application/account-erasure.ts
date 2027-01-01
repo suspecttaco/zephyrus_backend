@@ -272,6 +272,7 @@ export class AccountErasure {
 // Las del hogar son avisos de hechos o recordatorios, y cada familia tiene su plantilla.
 function messageWithoutName(notification: Notification): string {
     const { type, amountInCents, dueDate, message } = notification;
+    if (amountInCents === null) return message;
     if (dueDate === null) {
         return householdDebtMessage(type as HouseholdDebtNotificationType, DELETED_USER_NAME, amountInCents);
     }
