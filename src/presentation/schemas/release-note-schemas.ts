@@ -1,18 +1,9 @@
 import { z } from "zod";
-import { parseCivilIso } from "../../domain/civil-date.js";
 import { RELEASE_NOTE_TEXT_MAX_LENGTH } from "../../domain/entities/release-note.js";
 import { ReleaseNoteStatus } from "../../domain/enums.js";
-import { atLeastOneField, pageShape } from "./entity-fields.js";
+import { atLeastOneField, civilDateField, pageShape } from "./entity-fields.js";
 import { hasForbiddenControl } from "./feedback-schemas.js";
 import { orderField } from "./search-fields.js";
-
-// z.iso.date admite el año 0, que ni el calendario del dominio ni PostgreSQL tienen.
-const dateField = z.iso.date().transform((value, context) => {
-    const parsed = parseCivilIso(value);
-    if (parsed) return parsed;
-    context.addIssue({ code: "custom", message: "Invalid date" });
-    return z.NEVER;
-});
 
 // Se normaliza antes de medir: la longitud es la del texto que se guarda.
 const textField = z
@@ -27,14 +18,14 @@ const textField = z
     );
 
 export const createReleaseNoteSchema = z.strictObject({
-    date: dateField,
+    date: civilDateField,
     text: textField,
     announce: z.boolean().optional(),
 });
 
 export const updateReleaseNoteSchema = atLeastOneField(
     z.strictObject({
-        date: dateField.optional(),
+        date: civilDateField.optional(),
         text: textField.optional(),
         announce: z.boolean().optional(),
         status: z.enum(ReleaseNoteStatus).optional(),

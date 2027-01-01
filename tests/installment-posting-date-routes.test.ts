@@ -13,7 +13,7 @@ const fieldOf = (reply: Reply): unknown => errorOf(reply).details?.[0]?.field;
 void test("R2, R3, R18: fuera de rango o mal formada responde 400 en el campo y sin escrituras", async () => {
     await withPostingDateWorld(async (w) => {
         const card = await w.cycleCard();
-        for (const postedDate of ["2026-11-24", "2027-01-25", "25/12/2026", "2026-13-01", 5]) {
+        for (const postedDate of ["2026-11-24", "2027-01-25", "25/12/2026", "2026-13-01", "0000-01-01", 5]) {
             for (const reply of [
                 await w.create(w.ana, card.id, { postedDate }),
                 await w.previewNew(w.ana, card.id, { postedDate }),
