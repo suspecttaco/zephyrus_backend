@@ -130,6 +130,8 @@ export async function fingerprint(world: World): Promise<string> {
     const group = ids.group;
     const reads: [string | undefined, string][] = [
         [tokens.admin, `/soporte/solicitudes?limit=100`],
+        // Las solicitudes sembradas comparten fecha: sin filtrar, la de este mundo puede quedar fuera de la página.
+        [tokens.admin, `/soporte/solicitudes?usuarioId=${ids.loner}`],
         [tokens.owner, `/grupohogares/${group}`],
         [tokens.owner, `/grupohogares/${ids.emptyGroup}`],
         [tokens.owner, `/grupohogares/${group}/miembros`],
