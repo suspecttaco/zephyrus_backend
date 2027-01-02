@@ -64,6 +64,20 @@ export class PostgresDebtCollectionRepository extends PostgresRepository impleme
         });
     }
 
+    findByDebtsAndKey(debtIds: readonly string[], key: string): Promise<DebtCollection[]> {
+        const ids = debtIds.filter(isUuid);
+        if (ids.length === 0) return Promise.resolve([]);
+        return this.guard(async () => {
+            const rows = await this.manager
+                .getRepository(debtCollectionSchema)
+                .createQueryBuilder("c")
+                .where("c.deuda_id = ANY(:ids)", { ids })
+                .andWhere("c.clave_idempotencia = :key", { key })
+                .getMany();
+            return rows.map(toDebtCollection);
+        });
+    }
+
     deleteByDebts(debtIds: readonly string[]): Promise<void> {
         const ids = debtIds.filter(isUuid);
         if (ids.length === 0) return Promise.resolve();

@@ -44,6 +44,13 @@ export class InMemoryDebtCollectionRepository implements IDebtCollectionReposito
         );
     }
 
+    findByDebtsAndKey(debtIds: readonly string[], key: string): Promise<DebtCollection[]> {
+        const wanted = new Set(debtIds);
+        return Promise.resolve(
+            this.store.values().filter((item) => wanted.has(item.debtId) && item.idempotencyKey === key),
+        );
+    }
+
     save(collection: DebtCollection): Promise<void> {
         return attempt(() => {
             const clash = this.store

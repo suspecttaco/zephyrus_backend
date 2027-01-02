@@ -76,6 +76,21 @@ export class ReleaseNoteConflictError extends BusinessConflictError {
         super(reason);
     }
 }
+export const BULK_COLLECTION_CONFLICT_REASONS = [
+    "debts_changed",
+    "nothing_to_collect",
+    "amount_exceeds_balance",
+    "too_many_debts",
+] as const;
+export type BulkCollectionConflictReason = (typeof BULK_COLLECTION_CONFLICT_REASONS)[number];
+export class BulkCollectionConflictError extends BusinessConflictError {
+    constructor(
+        readonly reason: BulkCollectionConflictReason,
+        readonly limit?: number,
+    ) {
+        super(reason);
+    }
+}
 export const ACCOUNT_DELETION_BLOCK_REASONS = ["last_system_admin", "last_group_admin"] as const;
 export type AccountDeletionBlockReason = (typeof ACCOUNT_DELETION_BLOCK_REASONS)[number];
 export class AccountDeletionBlockedError extends BusinessConflictError {

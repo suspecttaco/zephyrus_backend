@@ -18,6 +18,9 @@ export { fingerprintOf };
 export const MAX_OPEN_DEBTS = DEFAULT_RESOURCE_LIMITS.personal_debts;
 export const MAX_COLLECTIONS_PER_DEBT = DEFAULT_RESOURCE_LIMITS.personal_debt_collections;
 
+// La transacción retiene el candado global de eventos: el tope acota cuánto bloquea al resto de escrituras.
+export const MAX_DEBTS_PER_BULK_COLLECTION = 100;
+
 const DESCRIPTION_MAX = 200;
 
 export function describeDebtMovement(prefix: string, concept: string, contactName: string): string {
@@ -43,6 +46,26 @@ export async function assertHasCollectionAccount(accounts: IAccountRepository, u
     }
 }
 
+function chosenCollectionAccount(own: readonly Account[], accountId: string): Account {
+    const chosen = own.find((account) => account.id === accountId);
+    if (!chosen) throw new NotFoundError("account not found");
+    if (!isCollectionAccount(chosen)) {
+        if (!own.some(isCollectionAccount)) {
+            throw new CollectionAccountRequiredError("a cash or debit account is required to collect debts");
+        }
+        throw new UnprocessableEntityError("collections can only enter a cash or debit account");
+    }
+    return chosen;
+}
+
+export async function requireCollectionAccount(
+    accounts: IAccountRepository,
+    userId: string,
+    accountId: string,
+): Promise<Account> {
+    return chosenCollectionAccount(await accounts.findByUser(userId), accountId);
+}
+
 // Lee sin bloqueo para decidir; el llamador bloquea después solo la cuenta elegida.
 export async function resolveCollectionAccount(
     accounts: IAccountRepository,
@@ -51,18 +74,8 @@ export async function resolveCollectionAccount(
     accountId?: string,
 ): Promise<Account> {
     const own = await accounts.findByUser(creditorUserId);
+    if (accountId !== undefined) return chosenCollectionAccount(own, accountId);
     const eligible = own.filter(isCollectionAccount);
-    if (accountId !== undefined) {
-        const chosen = own.find((account) => account.id === accountId);
-        if (!chosen) throw new NotFoundError("account not found");
-        if (!isCollectionAccount(chosen)) {
-            if (eligible.length === 0) {
-                throw new CollectionAccountRequiredError("a cash or debit account is required to collect debts");
-            }
-            throw new UnprocessableEntityError("collections can only enter a cash or debit account");
-        }
-        return chosen;
-    }
     if (eligible.length === 0) {
         throw new CollectionAccountRequiredError("a cash or debit account is required to collect debts");
     }

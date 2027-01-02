@@ -163,6 +163,8 @@ import { addPersonalDebtRoutes } from "./routes/personal-debt-routes.js";
 import { PersonalDebtContactUsage } from "../application/personal-debt-contact-usage.js";
 import { CancelPersonalDebt } from "../application/use-cases/personal-debts/cancel-personal-debt.js";
 import { SetPersonalDebtDueDate } from "../application/use-cases/personal-debts/set-personal-debt-due-date.js";
+import { CollectContactDebts } from "../application/use-cases/personal-debts/collect-contact-debts.js";
+import { GetContactReceivable } from "../application/use-cases/personal-debts/contact-receivable.js";
 import { CreatePersonalDebt } from "../application/use-cases/personal-debts/create-personal-debt.js";
 import { MovementMarker } from "../application/use-cases/personal-debts/movement-marks.js";
 import { PersonalDebtViewBuilder } from "../application/use-cases/personal-debts/personal-debt-views.js";
@@ -1245,6 +1247,18 @@ export function createApp(deps: AppDependencies): Express {
         restoreContact: new RestoreContact(deps.contactRepository, unitOfWork, domainEvents, limits),
         deleteContact: new DeleteContact(deps.contactRepository, unitOfWork, domainEvents, contactUsage),
     });
+    const registerDebtCollection = new RegisterDebtCollection(
+        deps.personalDebtRepository,
+        deps.debtCollectionRepository,
+        deps.contactRepository,
+        deps.accountRepository,
+        deps.movementRepository,
+        new RecordCollectionIncome(registerMovement),
+        unitOfWork,
+        domainEvents,
+        deps.now,
+        limits,
+    );
     addPersonalDebtRoutes(protectedRouter, {
         createPersonalDebt: new CreatePersonalDebt(
             deps.personalDebtRepository,
@@ -1259,17 +1273,24 @@ export function createApp(deps: AppDependencies): Express {
             limits,
             zones,
         ),
-        registerDebtCollection: new RegisterDebtCollection(
+        registerDebtCollection,
+        getContactReceivable: new GetContactReceivable(
+            deps.personalDebtRepository,
+            deps.contactRepository,
+            deps.accountRepository,
+            deps.now,
+            zones,
+        ),
+        collectContactDebts: new CollectContactDebts(
             deps.personalDebtRepository,
             deps.debtCollectionRepository,
             deps.contactRepository,
             deps.accountRepository,
             deps.movementRepository,
-            new RecordCollectionIncome(registerMovement),
+            registerDebtCollection,
             unitOfWork,
-            domainEvents,
             deps.now,
-            limits,
+            zones,
         ),
         cancelPersonalDebt: new CancelPersonalDebt(deps.personalDebtRepository, unitOfWork, domainEvents, deps.now),
         setDebtDueDate: new SetPersonalDebtDueDate(

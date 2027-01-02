@@ -1,5 +1,7 @@
 import type { Request, Response } from "express";
 import type { CancelPersonalDebt } from "../../application/use-cases/personal-debts/cancel-personal-debt.js";
+import type { CollectContactDebts } from "../../application/use-cases/personal-debts/collect-contact-debts.js";
+import type { GetContactReceivable } from "../../application/use-cases/personal-debts/contact-receivable.js";
 import type { CreatePersonalDebt } from "../../application/use-cases/personal-debts/create-personal-debt.js";
 import type {
     GetDebtSummary,
@@ -18,13 +20,19 @@ import { routeParams } from "../route-params.js";
 import { idParams } from "../schemas/param-schemas.js";
 import {
     cancelDebtSchema,
+    collectContactDebtsSchema,
     collectionListQuerySchema,
     createPersonalDebtSchema,
     personalDebtListQuerySchema,
     personalDebtDueDateSchema,
     registerCollectionSchema,
 } from "../schemas/personal-debt-schemas.js";
-import { serializeDebtCollection, serializePage, serializePersonalDebt } from "../serializers.js";
+import {
+    serializeContactReceivable,
+    serializeDebtCollection,
+    serializePage,
+    serializePersonalDebt,
+} from "../serializers.js";
 
 export interface PersonalDebtsControllerDependencies {
     createPersonalDebt: CreatePersonalDebt;
@@ -36,6 +44,8 @@ export interface PersonalDebtsControllerDependencies {
     listDebtCollections: ListDebtCollections;
     getDebtSummary: GetDebtSummary;
     views: PersonalDebtViewBuilder;
+    getContactReceivable: GetContactReceivable;
+    collectContactDebts: CollectContactDebts;
 }
 
 export class PersonalDebtsController {
@@ -112,6 +122,38 @@ export class PersonalDebtsController {
         res.status(result.replayed ? 200 : 201).json({
             collection: serializeDebtCollection({ collection: result.collection, movementId: result.movementId }),
             debt: serializePersonalDebt(view),
+        });
+    });
+
+    receivable = asyncHandler(async (req: Request, res: Response) => {
+        const receivable = await this.deps.getContactReceivable.execute({
+            context: getAuthenticatedContext(req),
+            contactId: routeParams(idParams, req).id,
+        });
+        res.status(200).json(serializeContactReceivable(receivable));
+    });
+
+    collectContact = asyncHandler(async (req: Request, res: Response) => {
+        const context = getAuthenticatedContext(req);
+        const body = parseBody(collectContactDebtsSchema, req.body);
+        const idempotencyKey = idempotencyKeyOf(req);
+        const result = await this.deps.collectContactDebts.execute({
+            context,
+            contactId: routeParams(idParams, req).id,
+            accountId: body.accountId,
+            amountInCents: body.amountInCents,
+            snapshot: body.snapshot,
+            creditorAccountId: body.creditorAccountId,
+            note: body.note,
+            idempotencyKey,
+        });
+        if (result.replayed) res.setHeader("Idempotent-Replayed", "true");
+        const views = await this.deps.views.build(result.debts);
+        res.status(result.replayed ? 200 : 201).json({
+            accountId: result.accountId,
+            amountInCents: result.amountInCents,
+            collections: result.collections.map(serializeDebtCollection),
+            debts: views.map(serializePersonalDebt),
         });
     });
 

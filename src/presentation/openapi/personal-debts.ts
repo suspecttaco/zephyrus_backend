@@ -2,6 +2,7 @@ import { CATEGORY_ASSIGNMENT_NOTE } from "./personal-category.js";
 import {
     createPersonalDebtSchema,
     personalDebtListQuerySchema,
+    collectContactDebtsSchema,
     collectionListQuerySchema,
     registerCollectionSchema,
     cancelDebtSchema,
@@ -163,6 +164,40 @@ export function personalDebtOperations(): DocumentedOperation[] {
             pathParams: ["id"],
             body: { $ref: "#/components/schemas/SetPersonalDebtDueDateRequest" },
         },
+        {
+            ...common,
+            method: "get",
+            path: "/contactos/{id}/por-cobrar",
+            operationId: "getContactReceivable",
+            summary: "Consultar lo cobrable de un contacto, por cuenta de origen",
+            description: `Solo deudas ACTIVE propias de ese contacto, sin paginar. \`debts\` viene en el orden en que se reparte un cobro agrupado: primero las vencidas (por \`dueDate\`), después las demás por fecha; \`byAccount\` va por saldo descendente. \`dueNowInCents\` es lo exigible hoy. Cada \`snapshot\` (global y por cuenta) identifica el estado de su alcance y se devuelve al cobrar. ${NOT_FOUND_NOTE}`,
+            success: { status: 200, schema: "ContactReceivable", description: "Lo cobrable", headers: NO_STORE },
+            errors: [400, 401, 404, 405],
+            pathParams: ["id"],
+        },
+        {
+            ...common,
+            method: "post",
+            path: "/contactos/{id}/cobros",
+            operationId: "collectContactDebts",
+            summary: "Cobrar de una vez las deudas de un contacto, todas o las de una cuenta",
+            description: `Operación atómica. Con \`creditorAccountId\` el alcance son las deudas originadas en esa cuenta; sin él, todas. \`snapshot\` es el del alcance leído en \`por-cobrar\`. El monto (hasta el saldo del alcance) cubre primero lo exigible de todas las deudas y después las cuotas futuras; cada deuda que recibe dinero genera un cobro y un INCOME en \`accountId\` (DEBIT o CASH propia; CREDIT responde 422). Cuenta como una sola escritura del cupo diario. Responde 409 con \`details[0].reason\`: \`debts_changed\`, \`nothing_to_collect\`, \`amount_exceeds_balance\` o \`too_many_debts\` (más de 100 deudas con dinero, en \`limit\`); \`limit_reached\` si una deuda ya tiene 200 cobros; y 409 si la \`Idempotency-Key\` se usó con otro cuerpo u otro contacto. En ningún rechazo queda efecto alguno. La repetición idempotente responde 200. ${NOT_FOUND_NOTE}`,
+            success: {
+                status: 201,
+                schema: "ContactCollectionResult",
+                description: "Cobros registrados",
+                headers: NO_STORE,
+            },
+            replay: {
+                status: 200,
+                description: "Repetición idempotente: los cobros ya registrados",
+                headers: REPLAY_HEADERS,
+            },
+            errors: [400, 401, 403, 404, 405, 409, 413, 415, 422],
+            pathParams: ["id"],
+            body: { $ref: "#/components/schemas/CollectContactDebtsRequest" },
+            headerParams: IDEMPOTENCY_HEADER,
+        },
     ];
 }
 
@@ -181,7 +216,43 @@ export function personalDebtSchemas(): Record<string, Json> {
         collectedInCents: CENTS,
         due: { type: "boolean" },
     });
+    const totals = {
+        remainingInCents: CENTS,
+        dueNowInCents: CENTS,
+        count: { type: "integer", minimum: 0 },
+        snapshot: { type: "string", pattern: "^[0-9a-f]{64}$" },
+    };
     return {
+        ContactReceivable: object({
+            contactId: UUID,
+            contactName: { type: "string" },
+            ...totals,
+            maxDebtsPerCollection: { type: "integer", minimum: 1 },
+            byAccount: {
+                type: "array",
+                items: object({ accountId: UUID, accountName: { type: "string" }, ...totals }),
+            },
+            debts: {
+                type: "array",
+                items: object({
+                    debtId: UUID,
+                    accountId: UUID,
+                    concept: { type: "string" },
+                    date: DATE_TIME,
+                    dueDate: { type: "string", format: "date", nullable: true },
+                    overdue: { type: "boolean" },
+                    remainingInCents: CENTS,
+                    dueNowInCents: CENTS,
+                }),
+            },
+        }),
+        ContactCollectionResult: object({
+            accountId: UUID,
+            amountInCents: { type: "integer", minimum: 1 },
+            collections: { type: "array", items: { $ref: "#/components/schemas/DebtCollection" } },
+            debts: { type: "array", items: { $ref: "#/components/schemas/PersonalDebt" } },
+        }),
+        CollectContactDebtsRequest: toOpenApiSchema(collectContactDebtsSchema),
         PersonalDebt: object(
             {
                 id: UUID,

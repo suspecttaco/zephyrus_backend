@@ -46,6 +46,7 @@ import type { InvestmentReturnRecord } from "../domain/entities/investment-retur
 import { NO_MARKS } from "../application/use-cases/personal-debts/movement-marks.js";
 import type { MovementMarks } from "../application/use-cases/personal-debts/movement-marks.js";
 import type { DebtCollection } from "../domain/entities/debt-collection.js";
+import type { ContactReceivable } from "../application/use-cases/personal-debts/contact-receivable.js";
 import type { PersonalDebtView } from "../application/use-cases/personal-debts/personal-debt-views.js";
 import type { FeedbackView } from "../application/use-cases/feedback/feedback-view.js";
 import type { Feedback } from "../domain/entities/feedback.js";
@@ -1520,6 +1521,22 @@ export function serializeDebtCollection(view: {
         movementId: view.movementId,
         note: collection.note,
         createdAt: collection.createdAt.toISOString(),
+    };
+}
+
+export function serializeContactReceivable(receivable: ContactReceivable) {
+    return {
+        ...receivable,
+        debts: receivable.debts.map((debt) => ({
+            debtId: debt.debtId,
+            accountId: debt.accountId,
+            concept: debt.concept,
+            date: debt.date.toISOString(),
+            dueDate: debt.dueDate === null ? null : civilToIso(debt.dueDate),
+            overdue: debt.overdue,
+            remainingInCents: debt.remainingInCents,
+            dueNowInCents: debt.dueNowInCents,
+        })),
     };
 }
 

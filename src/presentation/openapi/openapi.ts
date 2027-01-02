@@ -9,6 +9,7 @@ import {
     LIMITED_RESOURCES,
     CATEGORY_CONFLICT_REASONS,
     INSTALLMENT_EDIT_CONFLICT_REASONS,
+    BULK_COLLECTION_CONFLICT_REASONS,
     RELEASE_NOTE_CONFLICT_REASONS,
 } from "../../domain/errors.js";
 import { IDEMPOTENCY_KEY_PATTERN } from "../schemas/personal-debt-schemas.js";
@@ -1824,6 +1825,7 @@ function buildComponents(): OpenApiDocument["components"] {
                                                 ...CATEGORY_CONFLICT_REASONS,
                                                 ...INSTALLMENT_EDIT_CONFLICT_REASONS,
                                                 ...RELEASE_NOTE_CONFLICT_REASONS,
+                                                ...BULK_COLLECTION_CONFLICT_REASONS,
                                                 "limit_reached",
                                                 "write_quota_exceeded",
                                             ],

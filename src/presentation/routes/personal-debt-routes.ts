@@ -6,6 +6,7 @@ import type { PersonalDebtsControllerDependencies } from "../controllers/persona
 import { noStore } from "../http.js";
 import { methodNotAllowed } from "../method-not-allowed.js";
 import { rejectUnknownQuery } from "../query-guard.js";
+import { CONTACT_PATH } from "./contact-routes.js";
 
 const { RESOURCE_READ, RESOURCE_WRITE_OWN } = Permission;
 
@@ -40,4 +41,12 @@ export function addPersonalDebtRoutes(router: Router, deps: PersonalDebtsControl
         .route(`${PERSONAL_DEBT_PATH}/:id/vencimiento`)
         .patch(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.setDueDate)
         .all(requirePermission(RESOURCE_READ), methodNotAllowed("PATCH"));
+    router
+        .route(`${CONTACT_PATH}/:id/por-cobrar`)
+        .get(requirePermission(RESOURCE_READ), noStore, rejectUnknownQuery, controller.receivable)
+        .all(requirePermission(RESOURCE_READ), methodNotAllowed("GET", "HEAD"));
+    router
+        .route(`${CONTACT_PATH}/:id/cobros`)
+        .post(requirePermission(RESOURCE_WRITE_OWN), noStore, rejectUnknownQuery, controller.collectContact)
+        .all(requirePermission(RESOURCE_READ), methodNotAllowed("POST"));
 }

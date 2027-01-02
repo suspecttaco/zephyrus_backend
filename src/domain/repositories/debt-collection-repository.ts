@@ -12,6 +12,8 @@ export interface IDebtCollectionRepository {
     search(query: DebtCollectionSearchQuery): Promise<Page<DebtCollection>>;
     countByDebt(debtId: string): Promise<number>;
     findByIdempotencyKey(debtId: string, key: string): Promise<DebtCollection | null>;
+    // Cobros de un mismo lote: comparten clave en deudas distintas.
+    findByDebtsAndKey(debtIds: readonly string[], key: string): Promise<DebtCollection[]>;
     save(collection: DebtCollection): Promise<void>;
     deleteByDebts(debtIds: readonly string[]): Promise<void>;
 }

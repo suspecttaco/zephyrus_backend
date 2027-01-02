@@ -33,6 +33,8 @@ export interface RegisterDebtCollectionInput {
     accountId?: string;
     note?: string;
     idempotencyKey?: string;
+    // Solo para el cobro agrupado: la repetición se resuelve sobre el lote completo, no por deuda.
+    batch?: { key: string; fingerprint: string };
 }
 
 export interface RegisterDebtCollectionResult {
@@ -112,8 +114,8 @@ export class RegisterDebtCollection {
             amountInCents: input.amountInCents,
             accountId: destination,
             note: input.note,
-            idempotencyKey: input.idempotencyKey,
-            fingerprint,
+            idempotencyKey: input.batch?.key ?? input.idempotencyKey,
+            fingerprint: input.batch?.fingerprint ?? fingerprint,
             now: at,
         });
         const contact = await this.contacts.findById(debt.contactId);

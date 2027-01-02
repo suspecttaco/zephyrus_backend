@@ -48,6 +48,14 @@ export const registerCollectionSchema = z.strictObject({
     note: noteField.optional(),
 });
 
+export const collectContactDebtsSchema = z.strictObject({
+    accountId: uuidField,
+    amountInCents: amountField,
+    snapshot: z.string().regex(/^[0-9a-f]{64}$/),
+    creditorAccountId: uuidField.optional(),
+    note: noteField.optional(),
+});
+
 export const cancelDebtSchema = z.strictObject({ note: noteField.optional() });
 
 export const idempotencyKeySchema = z.string().regex(IDEMPOTENCY_KEY_PATTERN);

@@ -4,6 +4,8 @@ import {
     type AccountDeletionBlockReason,
     AccountRejectedError,
     type AccountRejectionReason,
+    BulkCollectionConflictError,
+    type BulkCollectionConflictReason,
     BusinessConflictError,
     CategoryConflictError,
     type CategoryConflictReason,
@@ -86,6 +88,7 @@ export interface ErrorDetail {
         | CategoryConflictReason
         | InstallmentEditConflictReason
         | ReleaseNoteConflictReason
+        | BulkCollectionConflictReason
         | "limit_reached"
         | "write_quota_exceeded";
     groupId?: string;
@@ -272,6 +275,18 @@ function releaseNoteConflict({ reason }: ReleaseNoteConflictError): ErrorRespons
     return build(409, "conflict", [{ ...RELEASE_NOTE_CONFLICTS[reason], reason }]);
 }
 
+const BULK_COLLECTION_CONFLICTS: Record<BulkCollectionConflictReason, { field: string; message: string }> = {
+    debts_changed: { field: "snapshot", message: "The debts changed. Review them and confirm again." },
+    nothing_to_collect: { field: "creditorAccountId", message: "There is nothing to collect." },
+    amount_exceeds_balance: { field: "amountInCents", message: "The amount exceeds the outstanding balance." },
+    too_many_debts: { field: "amountInCents", message: "The amount covers too many debts for a single collection." },
+};
+
+function bulkCollectionConflict({ reason, limit }: BulkCollectionConflictError): ErrorResponse {
+    const detail = { ...BULK_COLLECTION_CONFLICTS[reason], reason, ...(limit !== undefined && { limit }) };
+    return build(409, "conflict", [detail]);
+}
+
 function resourceLimit({ resource, limit }: ResourceLimitError): ErrorResponse {
     const message = ERROR_MESSAGES.limit_reached;
     return build(409, "limit_reached", [{ field: "limit", reason: "limit_reached", resource, limit, message }]);
@@ -361,6 +376,7 @@ export function errorToResponse(error: unknown): ErrorResponse {
     if (error instanceof InstallmentEditConflictError) return installmentEditConflict(error);
     if (error instanceof AccountDeletionBlockedError) return deletionBlocked(error);
     if (error instanceof ReleaseNoteConflictError) return releaseNoteConflict(error);
+    if (error instanceof BulkCollectionConflictError) return bulkCollectionConflict(error);
     if (error instanceof InstallmentCycleChargedError || error instanceof InstallmentRescheduleError) {
         return build(409, "conflict", [{ field: "installmentPurchase", message: error.message }]);
     }
