@@ -45,6 +45,7 @@ import { RecurringPayment } from "../src/domain/entities/recurring-payment.js";
 import { RecurringFrequency } from "../src/domain/enums.js";
 import { HOUSEHOLD_DEBTS, withHouseholdDebtWorld } from "./support/household-debt-http.js";
 import { withMyShareWorld } from "./support/my-share-http.js";
+import { receivablePaths } from "./support/bulk-collection.js";
 import { DEBTS, withDebtWorld } from "./support/personal-debt-http.js";
 import { seedCard, seedDebit } from "./support/card-payment-support.js";
 import { withGoogleRig } from "./support/google-support.js";
@@ -1310,6 +1311,19 @@ void test("cada código que declara una operación nueva se observa en las prueb
         await record("POST", `${DEBTS}/${String(viaCard.id)}/cobros`, w.ana, { amountInCents: 10, accountId: card });
         await record("POST", `${DEBTS}/${String(viaCard.id)}/anular`, w.ana, {});
         await record("PATCH", `${DEBTS}/${String(viaCard.id)}/vencimiento`, w.ana, { dueDate: null });
+
+        const receivable = receivablePaths(contact);
+        const view = await record("GET", receivable.view, w.ana);
+        await record("GET", receivablePaths(stranger).view, w.ana);
+        const collection = { accountId: cash, amountInCents: 1, snapshot: view.snapshot };
+        const key = { "Idempotency-Key": "matriz-lote-1" };
+        for (let index = 0; index < 2; index += 1) {
+            const reply = await w.call("POST", receivable.collect, w.ana, collection, key);
+            observed.record("POST", receivable.collect, reply.status);
+        }
+        await record("POST", receivable.collect, w.ana, collection);
+        await record("POST", receivable.collect, w.ana, { ...collection, accountId: card });
+        await record("POST", receivablePaths(stranger).collect, w.ana, collection);
     });
 
     await deletedHouseholdFlow(observed);

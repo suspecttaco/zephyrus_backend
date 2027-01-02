@@ -368,6 +368,15 @@ export function definePersonalDebtRepositoryContract(
                         now: at(5),
                     }),
                 );
+
+                const batch = await store.findByDebtsAndKey([debt.id, other.id, NOT_A_UUID], "cobro-12345678");
+                assert.deepEqual(batch.map((item) => item.debtId).sort(), [debt.id, other.id].sort());
+                assert.deepEqual(
+                    (await store.findByDebtsAndKey([debt.id], "cobro-12345678")).map((item) => item.id),
+                    [first.id],
+                );
+                assert.deepEqual(await store.findByDebtsAndKey([debt.id], "otra-clave-1234"), []);
+                assert.deepEqual(await store.findByDebtsAndKey([], "cobro-12345678"), []);
             }));
 
         void test("R15/R25: los movimientos conservan la marca de prestamo y el enlace al cobro, y se encuentran por cobro", () =>

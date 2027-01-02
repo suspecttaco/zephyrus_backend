@@ -79,6 +79,8 @@ export function slotsOf(row: BolaRow): IdField[] {
         },
     });
     row.request(probe);
+    // El token de la vista no es un id: sustituirlo solo probaría el formato del cuerpo.
+    touched.delete("receivableSnapshot");
     return [...touched];
 }
 

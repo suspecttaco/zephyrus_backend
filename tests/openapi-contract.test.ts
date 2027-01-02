@@ -32,6 +32,7 @@ import {
 } from "./support/user-preferences-http.js";
 import { withHouseholdDebtWorld } from "./support/household-debt-http.js";
 import { withMyShareWorld } from "./support/my-share-http.js";
+import { receivablePaths } from "./support/bulk-collection.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
 import { SHOPPING_LISTS, withShoppingListWorld } from "./support/shopping-list-http.js";
 import { withNotifications } from "./support/notifications-support.js";
@@ -521,6 +522,19 @@ async function personalDebtsFlow(): Promise<void> {
             }),
         );
         await w.cancel(w.ana, String(other.id));
+
+        const pending = await w.contact(w.ana, "Pendiente");
+        await w.ok(
+            w.create(w.ana, {
+                contactId: pending,
+                concept: "r",
+                amountInCents: 20,
+                source: { type: "CASH_LOAN", accountId: cash },
+            }),
+        );
+        const { view, collect } = receivablePaths(pending);
+        const { snapshot } = await w.ok(w.call("GET", view, w.ana), 200);
+        await w.ok(w.call("POST", collect, w.ana, { accountId: cash, amountInCents: 20, snapshot }));
     });
 }
 

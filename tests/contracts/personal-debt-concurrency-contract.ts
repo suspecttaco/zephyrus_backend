@@ -9,11 +9,14 @@ import { PersonalDebt } from "../../src/domain/entities/personal-debt.js";
 import { MAX_COLLECTIONS_PER_DEBT, MAX_OPEN_DEBTS } from "../../src/application/use-cases/personal-debts/debt-rules.js";
 import type { RequestContext } from "../../src/application/request-context.js";
 import { RegisterMovement } from "../../src/application/use-cases/register-movement.js";
+import { CollectContactDebts } from "../../src/application/use-cases/personal-debts/collect-contact-debts.js";
+import { snapshotOf } from "../../src/application/use-cases/personal-debts/contact-receivable.js";
+import { SetPersonalDebtDueDate } from "../../src/application/use-cases/personal-debts/set-personal-debt-due-date.js";
 import { CancelPersonalDebt } from "../../src/application/use-cases/personal-debts/cancel-personal-debt.js";
 import { CreatePersonalDebt } from "../../src/application/use-cases/personal-debts/create-personal-debt.js";
 import { RecordCollectionIncome } from "../../src/application/use-cases/personal-debts/record-collection-income.js";
 import { RegisterDebtCollection } from "../../src/application/use-cases/personal-debts/register-debt-collection.js";
-import { BusinessConflictError } from "../../src/domain/errors.js";
+import { BulkCollectionConflictError, BusinessConflictError } from "../../src/domain/errors.js";
 import { MovementType, PersonalDebtOrigin, PersonalDebtStatus } from "../../src/domain/enums.js";
 import { DEMO_USER_ID } from "./fixtures.js";
 import { seedWorld } from "./personal-debt-repository-contract.js";
@@ -34,8 +37,29 @@ function useCases(repos: ContractRepositories, recorder: DomainEventRecorder = n
         repos.unitOfWork,
         recorder,
     );
+    const collect = new RegisterDebtCollection(
+        repos.personalDebtRepository,
+        repos.debtCollectionRepository,
+        repos.contactRepository,
+        repos.accountRepository,
+        repos.movementRepository,
+        new RecordCollectionIncome(register),
+        repos.unitOfWork,
+        recorder,
+    );
     return {
         register,
+        collect,
+        bulk: new CollectContactDebts(
+            repos.personalDebtRepository,
+            repos.debtCollectionRepository,
+            repos.contactRepository,
+            repos.accountRepository,
+            repos.movementRepository,
+            collect,
+            repos.unitOfWork,
+        ),
+        dueDate: new SetPersonalDebtDueDate(repos.personalDebtRepository, repos.unitOfWork, recorder),
         create: new CreatePersonalDebt(
             repos.personalDebtRepository,
             repos.contactRepository,
@@ -43,16 +67,6 @@ function useCases(repos: ContractRepositories, recorder: DomainEventRecorder = n
             repos.movementRepository,
             repos.installmentPurchaseRepository,
             register,
-            repos.unitOfWork,
-            recorder,
-        ),
-        collect: new RegisterDebtCollection(
-            repos.personalDebtRepository,
-            repos.debtCollectionRepository,
-            repos.contactRepository,
-            repos.accountRepository,
-            repos.movementRepository,
-            new RecordCollectionIncome(register),
             repos.unitOfWork,
             recorder,
         ),
@@ -431,6 +445,210 @@ export function definePersonalDebtConcurrencyScenarios(
                 ];
                 for (const settled of await Promise.allSettled(attempts)) assert.equal(settled.status, "rejected");
                 assert.deepEqual(await snapshot(), before);
+            }));
+
+        async function bulkScope(repos: ContractRepositories) {
+            const world = await seedWorld(repos);
+            await useCases(repos).register.execute({
+                accountId: world.account.id,
+                type: MovementType.INCOME,
+                amountInCents: 10_000,
+                description: "Saldo",
+                context: ctx,
+            });
+            const movement = await world.expense(5_000);
+            const debts = [
+                world.debtOn(movement.id, { amountInCents: 200 }),
+                world.debtOn(movement.id, { amountInCents: 300 }),
+            ].sort((a, b) => (a.id < b.id ? -1 : 1));
+            for (const debt of debts) await repos.personalDebtRepository.save(debt);
+            const input = {
+                context: ctx,
+                contactId: world.contact.id,
+                accountId: world.account.id,
+                amountInCents: 500,
+                snapshot: snapshotOf(debts),
+            };
+            return { world, debts, input, movementId: movement.id };
+        }
+
+        const changedOnly = (failures: unknown[]) => {
+            for (const failure of failures) {
+                assert.ok(failure instanceof BulkCollectionConflictError, String(failure));
+                assert.equal(failure.reason, "debts_changed");
+            }
+        };
+
+        // Invariante común: lo cobrado por deuda es la suma de sus cobros y la cuenta sube exactamente eso.
+        async function assertLedger(repos: ContractRepositories, accountId: string, debtIds: readonly string[]) {
+            let collected = 0;
+            for (const id of debtIds) {
+                const debt = await repos.personalDebtRepository.findById(id);
+                assert.ok(debt);
+                const page = await repos.debtCollectionRepository.search({ debtId: id, page: 1, limit: 100 });
+                assert.equal(
+                    page.items.reduce((sum, item) => sum + item.amountInCents, 0),
+                    debt.collectedInCents,
+                );
+                collected += debt.collectedInCents;
+            }
+            assert.equal(await balanceOf(repos, accountId), 10_000 + collected);
+            return collected;
+        }
+
+        void test("R13: dos cobros agrupados con el mismo snapshot: uno gana y el otro recibe debts_changed", () =>
+            withRepos(async (repos) => {
+                const { world, debts, input } = await bulkScope(repos);
+                const { bulk } = useCases(repos);
+                const results = await Promise.allSettled([bulk.execute(input), bulk.execute(input)]);
+                const { ok, failures } = outcome(results);
+                assert.equal(ok, 1);
+                changedOnly(failures);
+                const ids = debts.map((debt) => debt.id);
+                assert.equal(await assertLedger(repos, world.account.id, ids), 500);
+            }));
+
+        void test("R12/R13: el mismo lote con la misma clave en paralelo se crea una vez y el resto repite", () =>
+            withRepos(async (repos) => {
+                const { world, debts, input } = await bulkScope(repos);
+                const { bulk } = useCases(repos);
+                const results = await Promise.all(
+                    Array.from({ length: 4 }, () => bulk.execute({ ...input, idempotencyKey: "lote-paralelo-1" })),
+                );
+                assert.equal(results.filter((result) => !result.replayed).length, 1);
+                const ids = debts.map((debt) => debt.id);
+                assert.equal(await assertLedger(repos, world.account.id, ids), 500);
+            }));
+
+        void test("R13: lote contra cobro individual, anulacion y vencimiento, sin cobros dobles", () =>
+            withRepos(async (repos) => {
+                for (const rival of ["collect", "cancel", "dueDate"] as const) {
+                    const { world, debts, input } = await bulkScope(repos);
+                    const cases = useCases(repos);
+                    const target = debts[1].id;
+                    const due = "2999-01-01";
+                    const other = {
+                        collect: () =>
+                            cases.collect.execute({
+                                context: ctx,
+                                debtId: target,
+                                amountInCents: 50,
+                                accountId: world.account.id,
+                            }),
+                        cancel: () => cases.cancel.execute({ context: ctx, debtId: target }),
+                        dueDate: () => cases.dueDate.execute({ context: ctx, debtId: target, dueDate: due }),
+                    }[rival];
+                    const [batch, single] = await Promise.allSettled([cases.bulk.execute(input), other()]);
+                    const collected = await assertLedger(
+                        repos,
+                        world.account.id,
+                        debts.map((debt) => debt.id),
+                    );
+                    const stored = await repos.personalDebtRepository.findById(target);
+                    if (batch.status === "rejected") changedOnly([batch.reason]);
+                    if (single.status === "rejected") assert.ok(single.reason instanceof BusinessConflictError);
+                    if (rival === "dueDate") {
+                        assert.equal(batch.status, "fulfilled");
+                        assert.equal(collected, 500);
+                    } else {
+                        assert.equal([batch, single].filter((result) => result.status === "fulfilled").length, 1);
+                        const alone = rival === "collect" ? 50 : 0;
+                        assert.equal(collected, batch.status === "fulfilled" ? 500 : alone);
+                        if (stored?.status === PersonalDebtStatus.CANCELLED) assert.equal(stored.collectedInCents, 0);
+                    }
+                }
+            }));
+
+        void test("R13: lote contra alta de deuda: o cobra todo lo visto o responde debts_changed", () =>
+            withRepos(async (repos) => {
+                const { world, debts, input, movementId } = await bulkScope(repos);
+                const { bulk, create } = useCases(repos);
+                const [batch, added] = await Promise.allSettled([
+                    bulk.execute(input),
+                    create.execute({
+                        context: ctx,
+                        contactId: world.contact.id,
+                        concept: "Nueva",
+                        amountInCents: 100,
+                        source: { type: "MOVEMENT", movementId },
+                    }),
+                ]);
+                assert.equal(added.status, "fulfilled");
+                if (batch.status === "rejected") changedOnly([batch.reason]);
+                const ids = debts.map((debt) => debt.id);
+                const collected = await assertLedger(repos, world.account.id, ids);
+                assert.equal(collected, batch.status === "fulfilled" ? 500 : 0);
+            }));
+
+        void test("R13: lote contra cargo de cuota termina sin interbloqueo y coherente, en cinco rondas", () =>
+            withRepos(async (repos) => {
+                for (let round = 0; round < 5; round += 1) {
+                    const { world, debts } = await bulkScope(repos);
+                    const card = (await repos.accountRepository.findById(world.card.id))?.clone();
+                    assert.ok(card);
+                    card.reserveCredit(world.purchase.remainingDebt);
+                    await repos.accountRepository.save(card);
+                    const plan = PersonalDebt.create({
+                        id: crypto.randomUUID(),
+                        creditorUserId: DEMO_USER_ID,
+                        contactId: world.contact.id,
+                        concept: "Laptop",
+                        amountInCents: 1_000,
+                        origin: PersonalDebtOrigin.INSTALLMENT_PURCHASE,
+                        purchaseId: world.purchase.id,
+                        creditorAccountId: world.card.id,
+                        date: new Date(),
+                        installmentCount: 10,
+                    });
+                    await repos.personalDebtRepository.save(plan);
+                    const charge = createChargeInstallment({
+                        zones: fixedTimeZoneResolver(),
+                        purchases: repos.installmentPurchaseRepository,
+                        movements: repos.movementRepository,
+                        accounts: repos.accountRepository,
+                        events: repos.eventRepository,
+                        auditLogs: repos.auditLogRepository,
+                        unitOfWork: repos.unitOfWork,
+                        debts: repos.personalDebtRepository,
+                    });
+                    const due = (await repos.installmentPurchaseRepository.findById(world.purchase.id))?.nextChargeDate;
+                    assert.ok(due);
+                    const now = new Date(Date.UTC(due.year, due.month - 1, due.day, 12));
+                    const [batch, charged] = await Promise.allSettled([
+                        useCases(repos).bulk.execute({
+                            context: ctx,
+                            contactId: world.contact.id,
+                            accountId: world.account.id,
+                            amountInCents: 600,
+                            snapshot: snapshotOf([...debts, plan]),
+                        }),
+                        charge.execute({ purchaseId: world.purchase.id, installmentNumber: 1, now }),
+                    ]);
+                    assert.equal(charged.status, "fulfilled");
+                    if (batch.status === "rejected") changedOnly([batch.reason]);
+                    const ids = [...debts, plan].map((debt) => debt.id);
+                    const collected = await assertLedger(repos, world.account.id, ids);
+                    assert.equal(collected, batch.status === "fulfilled" ? 600 : 0);
+                    const stored = await repos.personalDebtRepository.findById(plan.id);
+                    assert.equal(stored?.chargedInstallments, 1);
+                }
+            }));
+
+        void test("R8: un fallo inyectado en el segundo cobro del lote revierte todo", () =>
+            withRepos(async (repos) => {
+                const { world, debts, input } = await bulkScope(repos);
+                let collections = 0;
+                const failing: DomainEventRecorder = {
+                    record: (draft) =>
+                        draft.type === DomainEventType.PERSONAL_DEBT_COLLECTED && ++collections === 2
+                            ? Promise.reject(new Error("fallo inyectado"))
+                            : noopDomainEventRecorder.record(draft),
+                };
+                const movements = (await repos.movementRepository.findByAccount(world.account.id)).length;
+                await assert.rejects(useCases(repos, failing).bulk.execute(input), /fallo inyectado/);
+                const ids = debts.map((debt) => debt.id);
+                assert.equal(await assertLedger(repos, world.account.id, ids), 0);
+                assert.equal((await repos.movementRepository.findByAccount(world.account.id)).length, movements);
             }));
     });
 }

@@ -79,6 +79,8 @@ export interface HouseholdIds {
     card: string;
     purchase: string;
     contact: string;
+    debtContact: string;
+    receivableSnapshot: string;
     archivedContact: string;
     feedback: string;
     releaseNote: string;
@@ -114,6 +116,7 @@ export const HOUSEHOLD_ID_FIELDS = [
     "card",
     "purchase",
     "contact",
+    "debtContact",
     "archivedContact",
     "feedback",
     "releaseNote",
@@ -378,6 +381,8 @@ async function seedHousehold(
             })
         ).id,
     );
+    const receivable = await ok(harness, 200, "GET", `/api/v1/contactos/${debtContact}/por-cobrar`, token);
+    const receivableSnapshot = text(receivable.snapshot);
     const recurringPayment = text(
         (
             await ok(harness, 201, "POST", "/api/v1/pagos-recurrentes", token, {
@@ -441,6 +446,8 @@ async function seedHousehold(
         card: card.id,
         purchase: purchase.id,
         contact,
+        debtContact,
+        receivableSnapshot,
         archivedContact,
         feedback: feedback.id,
         releaseNote: releaseNote.id,

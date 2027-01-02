@@ -92,6 +92,8 @@ void test("las rutas /api/v1 de la app real son exactamente las públicas más l
         "/api/v1/contactos",
         "/api/v1/contactos/:id",
         "/api/v1/contactos/:id/archivar",
+        "/api/v1/contactos/:id/cobros",
+        "/api/v1/contactos/:id/por-cobrar",
         "/api/v1/contactos/:id/restaurar",
         "/api/v1/cuentas",
         "/api/v1/cuentas/:accountId/movimientos",

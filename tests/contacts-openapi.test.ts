@@ -18,7 +18,9 @@ const codes = (entry: Json): string[] =>
         .sort();
 
 void test("R15: el documento declara las siete operaciones de contactos con tag, seguridad y codigos observables", () => {
-    const operations = OPENAPI_OPERATIONS.filter((entry) => entry.path.startsWith("/contactos"));
+    const operations = OPENAPI_OPERATIONS.filter(
+        (entry) => entry.path.startsWith("/contactos") && entry.tag === "Contactos",
+    );
     assert.deepEqual(
         operations.map((entry) => [entry.method, entry.path, entry.operationId, entry.tag, entry.public]),
         [

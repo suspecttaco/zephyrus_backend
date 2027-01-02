@@ -125,8 +125,8 @@ void test("E2E contactos paso 4: el ajeno y el anonimo no ven ni tocan; el id ma
 });
 
 void test("E2E contactos: las siete rutas estan documentadas", () => {
-    const documented = OPENAPI_OPERATIONS.filter((operation) => operation.path.startsWith("/contactos")).map(
-        (operation) => `${operation.method} ${operation.path}`,
-    );
+    const documented = OPENAPI_OPERATIONS.filter(
+        (operation) => operation.path.startsWith("/contactos") && operation.tag === "Contactos",
+    ).map((operation) => `${operation.method} ${operation.path}`);
     assert.equal(documented.length, 7);
 });

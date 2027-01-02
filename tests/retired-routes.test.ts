@@ -112,6 +112,7 @@ const SPANISH_SEGMENTS = [
     "participaciongastos",
     "pdf",
     "personal",
+    "por-cobrar",
     "prestamos",
     "presupuestos",
     "rendimiento",

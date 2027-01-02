@@ -61,6 +61,7 @@ function sample(schema: Json): unknown {
             if (resolved.format === "email") return "sample@example.com";
             if (resolved.format === "date-time") return new Date().toISOString();
             if (resolved.format === "date") return "2026-01-15";
+            if (resolved.pattern === "^[0-9a-f]{64}$") return "0".repeat(64);
             if (resolved.minLength === 10) return "motivo suficiente";
             return resolved.minLength === 8 ? "abcdefg1" : "x";
     }
@@ -237,7 +238,7 @@ function expectRejected(outcome: Outcome, field: string, context: string): void 
 }
 
 void test("el documento declara cada cuerpo y variante sin propiedades adicionales y 400 en toda operación salvo la sonda", () => {
-    assert.equal(WITH_BODY.length, 94);
+    assert.equal(WITH_BODY.length, 95);
     for (const operation of WITH_BODY) {
         for (const variant of variantsOf(operation)) {
             assert.equal(variant.additionalProperties, false, label(operation));

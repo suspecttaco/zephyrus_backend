@@ -527,6 +527,32 @@ function personalDebtRows(): BolaRow[] {
     const one = (ids: HouseholdIds): string => `/deudas-personales/${ids.debt}`;
     return [
         {
+            operation: "GET /contactos/{id}/por-cobrar",
+            family: "personal",
+            carriers: ["path"],
+            request: read((ids) => `/contactos/${ids.debtContact}/por-cobrar`),
+            expect: OWN_ONLY(200),
+            write: false,
+            primary: "debtContact",
+        },
+        {
+            operation: "POST /contactos/{id}/cobros",
+            family: "personal",
+            carriers: ["path", "body"],
+            request: (ids) => ({
+                path: `/contactos/${ids.debtContact}/cobros`,
+                body: {
+                    accountId: ids.account,
+                    creditorAccountId: ids.account,
+                    amountInCents: 10,
+                    snapshot: ids.receivableSnapshot,
+                },
+            }),
+            expect: OWN_ONLY(201),
+            write: true,
+            primary: "debtContact",
+        },
+        {
             operation: "GET /deudas-personales",
             family: "personal",
             carriers: ["query"],

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { AccountType } from "../src/domain/enums.js";
 import { OPENAPI_OPERATIONS, buildOpenApiDocument } from "../src/presentation/openapi/openapi.js";
+import { bulkWorld } from "./support/bulk-collection.js";
 import { withDebtWorld } from "./support/personal-debt-http.js";
 import { createContractValidator } from "./support/openapi-contract.js";
 import { recordResponses } from "./support/response-recorder.js";
@@ -13,8 +14,8 @@ const doc = buildOpenApiDocument() as unknown as {
     tags: { name: string }[];
 };
 
-void test("R24: el documento declara las ocho operaciones de deudas con tag y seguridad", () => {
-    const operations = OPENAPI_OPERATIONS.filter((entry) => entry.path.startsWith("/deudas-personales"));
+void test("R24: el documento declara las diez operaciones de deudas con tag y seguridad", () => {
+    const operations = OPENAPI_OPERATIONS.filter((entry) => entry.tag === "DeudasPersonales");
     assert.deepEqual(
         operations.map((entry) => [entry.method, entry.path, entry.operationId, entry.tag, entry.public]).sort(),
         [
@@ -26,6 +27,8 @@ void test("R24: el documento declara las ocho operaciones de deudas con tag y se
             ["post", "/deudas-personales/{id}/anular", "cancelPersonalDebt", "DeudasPersonales", false],
             ["patch", "/deudas-personales/{id}/vencimiento", "setPersonalDebtDueDate", "DeudasPersonales", false],
             ["post", "/deudas-personales/{id}/cobros", "registerDebtCollection", "DeudasPersonales", false],
+            ["get", "/contactos/{id}/por-cobrar", "getContactReceivable", "DeudasPersonales", false],
+            ["post", "/contactos/{id}/cobros", "collectContactDebts", "DeudasPersonales", false],
         ].sort(),
     );
     assert.ok(doc.tags.some((tag) => tag.name === "DeudasPersonales"));
@@ -111,4 +114,43 @@ void test("R24: las respuestas reales de las ocho operaciones y sus rechazos cum
         "200",
         "409",
     ]);
+});
+
+void test("R15: las respuestas reales de la vista y del cobro agrupado cumplen el contrato", async () => {
+    const { schemas } = doc.components;
+    assert.equal(schemas.CollectContactDebtsRequest.additionalProperties, false);
+    assert.deepEqual(schemas.CollectContactDebtsRequest.required, ["accountId", "amountInCents", "snapshot"]);
+    const collect = doc.paths["/contactos/{id}/cobros"].post;
+    assert.deepEqual(
+        Object.keys(collect.responses as Json).filter((code) => code !== "default"),
+        ["200", "201", "400", "401", "403", "404", "405", "409", "413", "415", "422"],
+    );
+    assert.match(JSON.stringify(collect.parameters), /Idempotency-Key/);
+    const validator = createContractValidator(buildOpenApiDocument());
+    const recorder = recordResponses();
+    try {
+        await withDebtWorld(async (w) => {
+            const world = await bulkWorld(w);
+            await world.debtFrom(world.debit, 100);
+            await world.installmentDebt(1_000);
+            const view = await world.view();
+            const body = { accountId: world.debit, amountInCents: 150, snapshot: view.snapshot };
+            const key = { "Idempotency-Key": "contrato-lote-1" };
+            await world.send(body, key);
+            await world.send(body, key);
+            await world.send(body);
+            await world.send({ ...body, accountId: world.card });
+            await world.send(body, undefined, "00000000-0000-4000-8000-000000000000");
+            await world.send({});
+        });
+    } finally {
+        recorder.stop();
+    }
+    const seen = recorder.responses.filter((response) =>
+        /\/(por-cobrar|contactos\/[^/]+\/cobros)$/.test(response.path),
+    );
+    assert.deepEqual(
+        seen.map((response) => validator.validate(response).status),
+        ["200", "201", "200", "409", "422", "404", "400"],
+    );
 });
