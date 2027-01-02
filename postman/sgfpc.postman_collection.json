@@ -8244,6 +8244,99 @@
           "protocolProfileBehavior": {
             "disableBodyPruning": true
           }
+        },
+        {
+          "id": "5a86479b-0bcf-410a-836e-b776c929435e",
+          "name": "Consultar lo cobrable de un contacto, por cuenta de origen",
+          "request": {
+            "description": "Solo deudas ACTIVE propias de ese contacto, sin paginar. `debts` viene en el orden en que se reparte un cobro agrupado: primero las vencidas (por `dueDate`), después las demás por fecha; `byAccount` va por saldo descendente. `dueNowInCents` es lo exigible hoy. Cada `snapshot` (global y por cuenta) identifica el estado de su alcance y se devuelve al cobrar. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/contactos/:id/por-cobrar",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "contactos",
+                ":id",
+                "por-cobrar"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
+        },
+        {
+          "id": "974625d3-cb4b-4e81-845e-159ca2359b75",
+          "name": "Cobrar de una vez las deudas de un contacto, todas o las de una cuenta",
+          "request": {
+            "description": "Operación atómica. Con `creditorAccountId` el alcance son las deudas originadas en esa cuenta; sin él, todas. `snapshot` es el del alcance leído en `por-cobrar`. El monto (hasta el saldo del alcance) cubre primero lo exigible de todas las deudas y después las cuotas futuras; cada deuda que recibe dinero genera un cobro y un INCOME en `accountId` (DEBIT o CASH propia; CREDIT responde 422). Cuenta como una sola escritura del cupo diario. Responde 409 con `details[0].reason`: `debts_changed`, `nothing_to_collect`, `amount_exceeds_balance` o `too_many_debts` (más de 100 deudas con dinero, en `limit`); `limit_reached` si una deuda ya tiene 200 cobros; y 409 si la `Idempotency-Key` se usó con otro cuerpo u otro contacto. En ningún rechazo queda efecto alguno. La repetición idempotente responde 200. Una deuda, cobro, contacto, cuenta, movimiento o compra ajenos, inexistentes o con id mal formado responden igual (404), también al administrador del sistema.",
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/contactos/:id/cobros",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "contactos",
+                ":id",
+                "cobros"
+              ],
+              "query": [],
+              "variable": [
+                {
+                  "key": "id",
+                  "value": "00000000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            "header": [
+              {
+                "disabled": false,
+                "description": "Opcional, 8-64 caracteres [A-Za-z0-9_-]. Misma clave y mismo cuerpo repiten el resultado con 200 y `Idempotent-Replayed: true` sin nuevos efectos; el mismo cuerpo con otra clave crea otro recurso; la misma clave con otro cuerpo responde 409; una clave inválida, 400.",
+                "key": "Idempotency-Key",
+                "value": "deuda-2026-0001"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accountId\": \"00000000-0000-4000-8000-000000000001\",\n  \"amountInCents\": 1,\n  \"snapshot\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "protocolProfileBehavior": {
+            "disableBodyPruning": true
+          }
         }
       ],
       "event": []
