@@ -174,7 +174,7 @@ void describe("configuracion y artefactos contra el codigo", () => {
             version: string;
             packages: Record<string, { version: string }>;
         };
-        assert.deepEqual([manifest.version, lock.version, lock.packages[""].version], ["1.3.1", "1.3.1", "1.3.1"]);
+        assert.deepEqual([manifest.version, lock.version, lock.packages[""].version], ["2.0.0", "2.0.0", "2.0.0"]);
     });
 
     void test("el reporte k6 final existe y todos sus umbrales figuran aprobados", () => {

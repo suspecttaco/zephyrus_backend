@@ -4,8 +4,13 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 ## [Sin publicar]
 
+## [2.0.0] - 2027-01-01
+
 ### Agregado
 
+- Recordatorios de pago dentro de la app (pago de tarjeta, cargo de mensualidad, pagos recurrentes y deudas), con anticipación y activación por tipo en las preferencias, y fecha de vencimiento de las deudas con `PATCH /api/v1/deudas-personales/{id}/vencimiento` y `/deudas-hogar/{id}/vencimiento`.
+- Categorías propias, personales (`/api/v1/categorias`) y de cada hogar (`/api/v1/grupos/{id}/categorias`): crear, renombrar, quitar y restaurar, con un máximo de 15 activas; las compras a plazos admiten categoría.
+- Reportes personales separados de los del hogar: `GET /api/v1/reportes/personal/balance` y `/reportes/personal/distribucion-gastos`.
 - Cobro en bloque de las deudas de un contacto: `GET /api/v1/contactos/{id}/por-cobrar` da el total y lo exigible por cuenta de origen, y `POST /api/v1/contactos/{id}/cobros` cobra todas o las de una cuenta en una sola operación, con un cobro y un ingreso por deuda; si las deudas cambiaron desde la consulta responde `409 debts_changed` sin efectos.
 - Novedades de la app: `GET /api/v1/novedades` (historial), `GET /api/v1/novedades/pendientes` y `PUT /api/v1/novedades/vista` para cualquier cuenta, y `GET`, `POST`, `PATCH` y `DELETE /api/v1/novedades/gestion` para que el administrador del sistema las redacte, publique o retire. Cada entrada es una fecha, sin número de versión; el historial publicado se carga sin aviso. Responde `409` (`date_taken`, `published`, `announce_locked`). Aplica dos migraciones.
 - Aviso de novedades en las notificaciones: cada entrada con aviso llega como `RELEASE_NOTE` a las cuentas creadas antes de publicarla, aunque entren tarde y una sola vez. Se crea al consultar `GET /api/v1/notificaciones` o `/no-leidas`, se oculta mientras la entrada esté retirada (`404`) y se borra con el borrador. Aplica una migración reversible.
@@ -339,7 +344,8 @@ Todos los cambios relevantes de este proyecto se documentan en este archivo. El 
 
 - Secreto JWT de desarrollo solo fuera de producción.
 
-[Sin publicar]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.3.1...HEAD
+[Sin publicar]: https://github.com/suspecttaco/zephyrus_backend/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.3.1...v2.0.0
 [1.3.1]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/suspecttaco/zephyrus_backend/compare/v1.2.1...v1.2.2
